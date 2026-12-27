@@ -6,12 +6,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
 import type {
+  CommunityPreset,
   OptionCapability,
   TrainingConfig,
   TrainingPresetsResponse,
   VramPreset,
 } from "@/lib/api";
 import { formatGb } from "@/lib/format";
+import type { EvaluatedCommunityPreset } from "./communityPresets";
+import { CommunityPresetsSection } from "./CommunityPresetsSection";
 import { getTrainingPresetsForModality, type TrainingTaskPresetId } from "./trainingTaskPresets";
 
 interface TrainingProfileCardProps {
@@ -19,6 +22,9 @@ interface TrainingProfileCardProps {
   effectiveHideUnsupported: boolean;
   activeTaskPresetId: TrainingTaskPresetId | null;
   onSelectTaskPreset: (presetId: TrainingTaskPresetId) => void;
+  communityPresets: readonly EvaluatedCommunityPreset[];
+  activeCommunityPresetId: string | null;
+  onApplyCommunityPreset: (preset: CommunityPreset) => void;
   memoryAutoTuned: boolean;
   onAutoTuneMemory: () => void;
   targetLabel: string;
@@ -41,6 +47,9 @@ export function TrainingProfileCard({
   effectiveHideUnsupported,
   activeTaskPresetId,
   onSelectTaskPreset,
+  communityPresets,
+  activeCommunityPresetId,
+  onApplyCommunityPreset,
   memoryAutoTuned,
   onAutoTuneMemory,
   targetLabel,
@@ -72,11 +81,13 @@ export function TrainingProfileCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle className="text-sm">Training Preset</CardTitle>
-            {activeTaskPresetId === null && (
-              <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium">
-                Custom
-              </Badge>
-            )}
+            {activeTaskPresetId === null &&
+              activeCommunityPresetId === null &&
+              activePresetId === null && (
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium">
+                  Custom
+                </Badge>
+              )}
           </div>
           {headerNotice}
         </div>
@@ -147,6 +158,13 @@ export function TrainingProfileCard({
             </Button>
           )}
         </div>
+
+        <CommunityPresetsSection
+          presets={communityPresets}
+          activeCommunityPresetId={activeCommunityPresetId}
+          selectedModelLabel={modelLabel}
+          onApplyCommunityPreset={onApplyCommunityPreset}
+        />
 
         {showVramOverrides && presetsData && (
           <>

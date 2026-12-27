@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from backend.runners.backends import get_training_backend, resolve_training_engine
-from backend.runners.registry import BASE_MODELS
+from backend.runners.registry import BASE_MODELS, get_base_models, get_community_presets
 from backend.runners.schemas import (
     OptimizerType,
     PrecisionType,
@@ -136,6 +136,7 @@ def build_training_presets() -> TrainingPresetsResponse:
         ai_toolkit_installed=engine_health.installed,
         ai_toolkit_path=engine_health.engine_path,
         engine_health=engine_health,
-        models=list(BASE_MODELS.values()),
+        models=list(get_base_models().values()),
         presets=presets,
+        community_presets=list(get_community_presets().values()),
     )

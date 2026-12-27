@@ -1,14 +1,37 @@
 from __future__ import annotations
 
 import json
+import logging
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
-from backend.runners.schemas import BaseModelOption, ToolkitModelTemplate
+from pydantic import ValidationError
+
+from backend.config import get_catalog_dir, get_custom_catalog_dir, get_data_dir
+from backend.runners.schemas import BaseModelOption, CommunityPreset, ToolkitModelTemplate
+
+logger = logging.getLogger(__name__)
+
+SUPPORTED_CATALOG_SCHEMA_VERSION = 1
+REMOTE_INDEX_FILENAME = "remote_index.json"
+REMOTE_META_FILENAME = "remote_meta.json"
 
 _REGISTRY_PATH = Path(__file__).with_name("base_models.json")
 
 
-def _load_base_models() -> dict[str, BaseModelOption]:
+@dataclass(frozen=True)
+class LayeredCatalogStats:
+    bundled_count: int
+    remote_count: int
+    custom_count: int
+    total_count: int
+    remote_presets_count: int = 0
+    custom_presets_count: int = 0
+    total_presets_count: int = 0
+
+
+def _load_bundled_base_models() -> dict[str, BaseModelOption]:
     raw_entries = json.loads(_REGISTRY_PATH.read_text(encoding="utf-8"))
     if not isinstance(raw_entries, list):
         raise ValueError("base_models.json must contain a JSON array.")
@@ -19,7 +42,269 @@ def _load_base_models() -> dict[str, BaseModelOption]:
     return models
 
 
-BASE_MODELS: dict[str, BaseModelOption] = _load_base_models()
+BASE_MODELS: dict[str, BaseModelOption] = _load_bundled_base_models()
+
+_layer_cache_key: tuple[str, tuple[int, int] | None, tuple[tuple[str, int, int], ...]] | None = None
+_layer_cache_models: dict[str, BaseModelOption] | None = None
+_layer_cache_presets: dict[str, CommunityPreset] | None = None
+_layer_cache_stats: LayeredCatalogStats | None = None
+
+
+def invalidate_base_models_cache() -> None:
+    """Clear the cached 3-layer catalog registry so the next read reloads from disk."""
+    global _layer_cache_key, _layer_cache_models, _layer_cache_presets, _layer_cache_stats
+    _layer_cache_key = None
+    _layer_cache_models = None
+    _layer_cache_presets = None
+    _layer_cache_stats = None
+
+
+def _file_sig(path: Path) -> tuple[int, int] | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+def _compute_cache_key() -> tuple[str, tuple[int, int] | None, tuple[tuple[str, int, int], ...]]:
+    data_dir = get_data_dir()
+    remote_path = data_dir / "catalog" / REMOTE_INDEX_FILENAME
+    custom_dir = data_dir / "catalog" / "custom"
+    custom_sigs: list[tuple[str, int, int]] = []
+    if custom_dir.is_dir():
+        for entry in sorted(custom_dir.glob("*.json")):
+            sig = _file_sig(entry)
+            if sig is not None:
+                custom_sigs.append((entry.name, sig[0], sig[1]))
+    return (str(data_dir), _file_sig(remote_path), tuple(custom_sigs))
+
+
+def _check_schema_version(raw_version: Any, source_label: str) -> bool:
+    if raw_version is None:
+        return True
+    if not isinstance(raw_version, int) or isinstance(raw_version, bool):
+        logger.warning("Skipping %s: invalid schema_version %r.", source_label, raw_version)
+        return False
+    if raw_version > SUPPORTED_CATALOG_SCHEMA_VERSION:
+        logger.warning(
+            "Skipping %s: schema_version %d exceeds supported version %d.",
+            source_label,
+            raw_version,
+            SUPPORTED_CATALOG_SCHEMA_VERSION,
+        )
+        return False
+    return True
+
+
+def _is_preset_manifest(entry: Any) -> bool:
+    return isinstance(entry, dict) and "overrides" in entry and "toolkit" not in entry
+
+
+def _extract_model_entries(payload: Any, source_label: str) -> list[Any] | None:
+    if isinstance(payload, list):
+        return [entry for entry in payload if not _is_preset_manifest(entry)]
+    if isinstance(payload, dict):
+        if not _check_schema_version(payload.get("schema_version"), source_label):
+            return None
+        if "models" in payload:
+            raw_models = payload["models"]
+            if not isinstance(raw_models, list):
+                logger.warning("Skipping %s: 'models' field must be a list.", source_label)
+                return None
+            return raw_models
+        if "presets" in payload or _is_preset_manifest(payload):
+            return []
+        # Single model manifest
+        return [payload]
+    logger.warning("Skipping %s: expected JSON object or array.", source_label)
+    return None
+
+
+def _extract_preset_entries(payload: Any, source_label: str) -> list[Any] | None:
+    if isinstance(payload, list):
+        return [entry for entry in payload if _is_preset_manifest(entry)]
+    if isinstance(payload, dict):
+        if not _check_schema_version(payload.get("schema_version"), source_label):
+            return None
+        if "presets" in payload:
+            raw_presets = payload["presets"]
+            if not isinstance(raw_presets, list):
+                logger.warning("Skipping %s: 'presets' field must be a list.", source_label)
+                return None
+            return raw_presets
+        if _is_preset_manifest(payload):
+            return [payload]
+        return []
+    logger.warning("Skipping %s: expected JSON object or array.", source_label)
+    return None
+
+
+def _parse_presets_payload(
+    payload: Any, source_label: str
+) -> tuple[dict[str, CommunityPreset], int]:
+    """Validate preset entries from a catalog payload, skipping invalid or newer-schema items."""
+    raw_entries = _extract_preset_entries(payload, source_label)
+    if raw_entries is None:
+        return {}, 0
+
+    valid: dict[str, CommunityPreset] = {}
+    skipped = 0
+    for idx, entry in enumerate(raw_entries):
+        item_label = f"{source_label}:presets[{idx}]"
+        if not isinstance(entry, dict):
+            logger.warning("Skipping %s: preset entry must be a JSON object.", item_label)
+            skipped += 1
+            continue
+        preset_id = entry.get("id")
+        if isinstance(preset_id, str) and preset_id.strip():
+            item_label = f"{source_label}:preset:{preset_id.strip()}"
+        if not _check_schema_version(entry.get("schema_version"), item_label):
+            skipped += 1
+            continue
+        try:
+            preset = CommunityPreset.model_validate(entry)
+        except ValidationError as exc:
+            logger.warning("Skipping invalid preset entry %s: %s", item_label, exc.errors()[0])
+            skipped += 1
+            continue
+        valid[preset.id] = preset
+    return valid, skipped
+
+
+def _parse_models_payload(
+    payload: Any, source_label: str
+) -> tuple[dict[str, BaseModelOption], int]:
+    """Validate model entries from a catalog payload, skipping invalid or newer-schema items."""
+    raw_entries = _extract_model_entries(payload, source_label)
+    if raw_entries is None:
+        return {}, 0
+
+    valid: dict[str, BaseModelOption] = {}
+    skipped = 0
+    for idx, entry in enumerate(raw_entries):
+        item_label = f"{source_label}[{idx}]"
+        if not isinstance(entry, dict):
+            logger.warning("Skipping %s: model entry must be a JSON object.", item_label)
+            skipped += 1
+            continue
+        model_id = entry.get("id")
+        if isinstance(model_id, str) and model_id.strip():
+            item_label = f"{source_label}:{model_id.strip()}"
+        if not _check_schema_version(entry.get("schema_version"), item_label):
+            skipped += 1
+            continue
+        try:
+            option = BaseModelOption.model_validate(entry)
+        except ValidationError as exc:
+            logger.warning("Skipping invalid model entry %s: %s", item_label, exc.errors()[0])
+            skipped += 1
+            continue
+        valid[option.id] = option
+    return valid, skipped
+
+
+def _load_json_file(path: Path) -> Any | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("Skipping unreadable catalog file %s: %s", path.name, exc)
+        return None
+
+
+def _load_layered_catalog() -> tuple[
+    dict[str, BaseModelOption], dict[str, CommunityPreset], LayeredCatalogStats
+]:
+    merged_models: dict[str, BaseModelOption] = dict(BASE_MODELS)
+    merged_presets: dict[str, CommunityPreset] = {}
+    bundled_count = len(BASE_MODELS)
+    remote_count = 0
+    custom_count = 0
+    remote_presets_count = 0
+    custom_presets_count = 0
+
+    # Layer 2: cached remote index.json
+    remote_path = get_catalog_dir() / REMOTE_INDEX_FILENAME
+    if remote_path.is_file():
+        remote_payload = _load_json_file(remote_path)
+        if remote_payload is not None:
+            remote_models, _ = _parse_models_payload(remote_payload, REMOTE_INDEX_FILENAME)
+            remote_presets, _ = _parse_presets_payload(remote_payload, REMOTE_INDEX_FILENAME)
+            remote_count = len(remote_models)
+            remote_presets_count = len(remote_presets)
+            merged_models.update(remote_models)
+            merged_presets.update(remote_presets)
+
+    # Layer 3: local drop-in custom/*.json packs
+    custom_dir = get_custom_catalog_dir()
+    if custom_dir.is_dir():
+        for custom_file in sorted(custom_dir.glob("*.json")):
+            custom_payload = _load_json_file(custom_file)
+            if custom_payload is None:
+                continue
+            label = f"custom/{custom_file.name}"
+            custom_models, _ = _parse_models_payload(custom_payload, label)
+            custom_presets, _ = _parse_presets_payload(custom_payload, label)
+            custom_count += len(custom_models)
+            custom_presets_count += len(custom_presets)
+            merged_models.update(custom_models)
+            merged_presets.update(custom_presets)
+
+    # Keep the built-in "custom" placeholder at the end of iteration order.
+    if "custom" in merged_models:
+        custom_placeholder = merged_models.pop("custom")
+        merged_models["custom"] = custom_placeholder
+
+    stats = LayeredCatalogStats(
+        bundled_count=bundled_count,
+        remote_count=remote_count,
+        custom_count=custom_count,
+        total_count=len(merged_models),
+        remote_presets_count=remote_presets_count,
+        custom_presets_count=custom_presets_count,
+        total_presets_count=len(merged_presets),
+    )
+    return merged_models, merged_presets, stats
+
+
+def _ensure_catalog_loaded(
+    *, force_reload: bool = False
+) -> tuple[dict[str, BaseModelOption], dict[str, CommunityPreset], LayeredCatalogStats]:
+    global _layer_cache_key, _layer_cache_models, _layer_cache_presets, _layer_cache_stats
+    key = _compute_cache_key()
+    if (
+        not force_reload
+        and _layer_cache_models is not None
+        and _layer_cache_presets is not None
+        and _layer_cache_stats is not None
+        and _layer_cache_key == key
+    ):
+        return _layer_cache_models, _layer_cache_presets, _layer_cache_stats
+    models, presets, stats = _load_layered_catalog()
+    _layer_cache_key = key
+    _layer_cache_models = models
+    _layer_cache_presets = presets
+    _layer_cache_stats = stats
+    return models, presets, stats
+
+
+def get_base_models(*, force_reload: bool = False) -> dict[str, BaseModelOption]:
+    """Return merged base models from bundled JSON, cached remote index, and local custom packs."""
+    models, _, _ = _ensure_catalog_loaded(force_reload=force_reload)
+    return models
+
+
+def get_community_presets(*, force_reload: bool = False) -> dict[str, CommunityPreset]:
+    """Return merged community presets from cached remote index and local custom packs."""
+    _, presets, _ = _ensure_catalog_loaded(force_reload=force_reload)
+    return presets
+
+
+def load_layered_catalog_stats() -> LayeredCatalogStats:
+    """Return counts for each layer in the current merged catalog registry."""
+    _, _, stats = _ensure_catalog_loaded()
+    return stats
+
 
 _CUSTOM_ARCH_TEMPLATES: dict[str, ToolkitModelTemplate] = {
     "sdxl": ToolkitModelTemplate(
@@ -30,6 +315,7 @@ _CUSTOM_ARCH_TEMPLATES: dict[str, ToolkitModelTemplate] = {
         sample_steps=20,
         supports_layer_offloading=False,
         supports_text_embedding_cache=False,
+        supports_text_embedding_cache_when_sampling_disabled=True,
     ),
     "sd15": ToolkitModelTemplate(
         model_kwargs={"is_xl": False, "is_v2": False, "is_v_pred": False},
