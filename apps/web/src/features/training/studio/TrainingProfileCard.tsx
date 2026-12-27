@@ -13,6 +13,7 @@ import type {
   VramPreset,
 } from "@/lib/api";
 import { formatGb } from "@/lib/format";
+import type { EvaluatedCommunityPreset } from "./communityPresets";
 import { CommunityPresetsSection } from "./CommunityPresetsSection";
 import { getTrainingPresetsForModality, type TrainingTaskPresetId } from "./trainingTaskPresets";
 
@@ -21,11 +22,9 @@ interface TrainingProfileCardProps {
   effectiveHideUnsupported: boolean;
   activeTaskPresetId: TrainingTaskPresetId | null;
   onSelectTaskPreset: (presetId: TrainingTaskPresetId) => void;
-  communityPresets: readonly CommunityPreset[];
+  communityPresets: readonly EvaluatedCommunityPreset[];
   activeCommunityPresetId: string | null;
   onApplyCommunityPreset: (preset: CommunityPreset) => void;
-  availableVramMb: number;
-  isRemoteTarget: boolean;
   memoryAutoTuned: boolean;
   onAutoTuneMemory: () => void;
   targetLabel: string;
@@ -51,8 +50,6 @@ export function TrainingProfileCard({
   communityPresets,
   activeCommunityPresetId,
   onApplyCommunityPreset,
-  availableVramMb,
-  isRemoteTarget,
   memoryAutoTuned,
   onAutoTuneMemory,
   targetLabel,
@@ -166,8 +163,6 @@ export function TrainingProfileCard({
           presets={communityPresets}
           activeCommunityPresetId={activeCommunityPresetId}
           selectedModelLabel={modelLabel}
-          availableVramMb={availableVramMb}
-          isRemoteTarget={isRemoteTarget}
           onApplyCommunityPreset={onApplyCommunityPreset}
         />
 

@@ -13,6 +13,7 @@ import {
   useHardwareCapabilities,
 } from "@/hooks/useHardwareCapabilities";
 import type { RemoteServerProbeResponse, TrainingConfig, TrainingPresetsResponse } from "@/lib/api";
+import { partitionCommunityPresetsForModel } from "./communityPresets";
 import {
   applyBaseModelSelection,
   DTYPE_OPTIONS,
@@ -178,6 +179,25 @@ export function useTrainingCapabilities({
   const selectedModelMeta = useMemo(
     () => (presetsData?.models ?? []).find((m) => m.id === effectiveBaseModel),
     [effectiveBaseModel, presetsData?.models],
+  );
+
+  const filteredCommunityPresets = useMemo(
+    () =>
+      partitionCommunityPresetsForModel(presetsData?.community_presets ?? [], {
+        modality,
+        modelId: effectiveBaseModel,
+        modelGroup: selectedModelMeta?.group,
+        hw: hardwareContext,
+        hideUnsupported: effectiveHideUnsupported,
+      }),
+    [
+      effectiveBaseModel,
+      effectiveHideUnsupported,
+      hardwareContext,
+      modality,
+      presetsData?.community_presets,
+      selectedModelMeta?.group,
+    ],
   );
 
   const maxSafeRank = useMemo(
@@ -457,12 +477,14 @@ export function useTrainingCapabilities({
   const totalHiddenCount =
     filteredModels.hiddenCount +
     filteredPresets.hiddenCount +
+    filteredCommunityPresets.hiddenCount +
     filteredDtypes.hiddenCount +
     filteredOptimizers.hiddenCount +
     filteredPreviewModes.hiddenCount;
   const totalUnsupportedCount =
     filteredModels.unsupportedCount +
     filteredPresets.unsupportedCount +
+    filteredCommunityPresets.unsupportedCount +
     filteredDtypes.unsupportedCount +
     filteredOptimizers.unsupportedCount +
     filteredPreviewModes.unsupportedCount;
@@ -485,6 +507,7 @@ export function useTrainingCapabilities({
     previewModeCapMap,
     filteredModels,
     filteredPresets,
+    filteredCommunityPresets,
     filteredDtypes,
     filteredOptimizers,
     filteredPreviewModes,

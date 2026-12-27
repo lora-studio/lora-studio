@@ -17,7 +17,7 @@ import {
 import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
 import { projectRoute, type StudioRoute } from "@/lib/router";
 import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
-import { buildCommunityPresetConfigPatch } from "./CommunityPresetsSection";
+import { buildCommunityPresetConfigPatch } from "./communityPresets";
 import {
   applyBaseModelSelection,
   buildDefaultPromptsText,
@@ -25,6 +25,7 @@ import {
   findActiveProjectJob,
   resolveCustomModelArch,
 } from "./trainingConfigHelpers";
+import type { ModelMemoryProfile } from "./trainingMemoryProfile";
 import type { TrainingTaskPresetId } from "./trainingTaskPresets";
 import { useCatalogAutoSync } from "./useCatalogAutoSync";
 import { useTrainingJobActions } from "./useTrainingJobActions";
@@ -212,11 +213,19 @@ export function useTrainingStudioState({
   }, []);
 
   const applyCommunityPreset = useCallback(
-    (preset: CommunityPreset, modality: "image" | "video", datasetItemCount?: number) => {
+    (
+      preset: CommunityPreset,
+      options: {
+        modality: "image" | "video";
+        datasetItemCount?: number;
+        recommendedMemory?: ModelMemoryProfile;
+        autoTuneMemory?: boolean;
+      },
+    ) => {
       setActiveCommunityPresetId(preset.id);
       setActiveTaskPresetId(null);
       setActivePresetId(null);
-      const patch = buildCommunityPresetConfigPatch(preset, modality, datasetItemCount);
+      const patch = buildCommunityPresetConfigPatch(preset, options);
       setConfig((prev) => ({ ...prev, ...patch }));
     },
     [],

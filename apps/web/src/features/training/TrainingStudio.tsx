@@ -16,7 +16,6 @@ import type { RemoteServerStatusState } from "@/hooks/useRemoteServerStatus";
 import type { TrainingConfig } from "@/lib/api";
 import { isHeadlessWebRuntime } from "@/lib/backend-lifecycle";
 import { type StudioRoute } from "@/lib/router";
-import { filterCommunityPresetsForModel } from "./studio/CommunityPresetsSection";
 import { recommendStepsForDataset } from "./studio/trainingConfigHelpers";
 import { ExecutionTargetCard } from "./studio/ExecutionTargetCard";
 import { TrainingAdvancedSection } from "./studio/TrainingAdvancedSection";
@@ -114,12 +113,6 @@ export function TrainingStudio({
   const selectedJob = studio.jobs.find((j) => j.id === studio.selectedJobId) ?? null;
   const selectedBaseModel = (studio.presetsData?.models ?? []).find(
     (m) => m.id === caps.effectiveBaseModel,
-  );
-  const matchingCommunityPresets = filterCommunityPresetsForModel(
-    studio.presetsData?.community_presets ?? [],
-    activeModality,
-    caps.effectiveBaseModel,
-    selectedBaseModel?.group,
   );
   const recommendedSteps = recommendStepsForDataset(
     selectedDataset?.item_count,
@@ -257,13 +250,16 @@ export function TrainingStudio({
                   effectiveHideUnsupported={caps.effectiveHideUnsupported}
                   activeTaskPresetId={studio.activeTaskPresetId}
                   onSelectTaskPreset={(presetId) => caps.handleSelectTaskPreset(presetId)}
-                  communityPresets={matchingCommunityPresets}
+                  communityPresets={caps.filteredCommunityPresets.visible}
                   activeCommunityPresetId={studio.activeCommunityPresetId}
                   onApplyCommunityPreset={(preset) =>
-                    studio.applyCommunityPreset(preset, activeModality, selectedDataset?.item_count)
+                    studio.applyCommunityPreset(preset, {
+                      modality: activeModality,
+                      datasetItemCount: selectedDataset?.item_count,
+                      recommendedMemory: caps.recommendedMemory,
+                      autoTuneMemory: caps.effectiveHideUnsupported,
+                    })
                   }
-                  availableVramMb={availableVramMb}
-                  isRemoteTarget={isRemoteTarget}
                   memoryAutoTuned={caps.memoryAutoTuned}
                   onAutoTuneMemory={caps.handleAutoTuneMemory}
                   targetLabel={targetLabel}
