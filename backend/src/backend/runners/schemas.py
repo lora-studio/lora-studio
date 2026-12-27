@@ -175,6 +175,7 @@ class TrainingConfig(BaseModel):
     sample_fps: int = Field(default=16, ge=1, le=60)
     engine: TrainingEngineKind | None = None
     ai_toolkit_path: str | None = None
+    preset_id: str | None = Field(default=None, max_length=64)
     dry_run: bool = False
 
     @field_validator("base_model")
@@ -199,6 +200,20 @@ class TrainingConfig(BaseModel):
         if not _CUSTOM_ARCH_RE.match(cleaned):
             raise ValueError(
                 "custom_model_arch may only contain letters, digits, underscores, and hyphens."
+            )
+        return cleaned
+
+    @field_validator("preset_id")
+    @classmethod
+    def _validate_preset_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not _MODEL_ID_RE.match(cleaned):
+            raise ValueError(
+                "preset_id may only contain letters, digits, dots, underscores, and hyphens."
             )
         return cleaned
 
@@ -442,6 +457,9 @@ class TrainingDiagnosis(BaseModel):
     matched_line: str | None = None
 
 
+HardwareReportJobStatus = Literal["submitted", "duplicate", "skipped", "failed"]
+
+
 class TrainingJob(BaseModel):
     id: str
     dataset_id: str
@@ -457,6 +475,12 @@ class TrainingJob(BaseModel):
     last_loss: float | None = None
     steps_per_sec: float | None = None
     eta_seconds: int | None = None
+    peak_vram_mb: int | None = None
+    peak_ram_mb: int | None = None
+    hw_report_status: HardwareReportJobStatus | None = None
+    hw_report_id: str | None = None
+    hw_report_submitted_at: str | None = None
+    hw_report_error: str | None = None
     phase: TrainingPhase | None = None
     phase_message: str | None = None
     phase_progress: int | None = None
@@ -556,6 +580,7 @@ __all__ = [
     "DiagnosisAction",
     "DiagnosisActionKind",
     "DiagnosisCode",
+    "HardwareReportJobStatus",
     "OptimizerType",
     "PrecisionType",
     "PreflightActionKind",

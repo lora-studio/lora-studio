@@ -21,6 +21,7 @@ from backend.process_utils import (
     terminate_process_tree,
 )
 from backend.runners.ai_toolkit.storage import _find_latest_safetensors, _scan_samples
+from backend.runners.hardware_monitor import PeakMemoryTracker
 from backend.runners.mflux.inspection import inspect_mflux_engine, resolve_mflux_launch_cmd
 from backend.runners.schemas import TrainingPhase
 from backend.system.settings import build_hf_env
@@ -194,6 +195,9 @@ def run_mflux_subprocess(
 
     creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     proc: subprocess.Popen[str] | None = None
+    tracker = PeakMemoryTracker(
+        pid_getter=lambda: active.process.pid if active.process is not None else None
+    )
     try:
         proc = subprocess.Popen(
             cmd,
@@ -218,6 +222,7 @@ def run_mflux_subprocess(
             terminate_process_tree(proc)
             return 0
 
+        tracker.start()
         seen_samples: set[str] = set()
         last_sample_scan = 0.0
         assert proc.stdout is not None
@@ -293,6 +298,12 @@ def run_mflux_subprocess(
 
         return proc.wait()
     finally:
+        sampled_vram, sampled_ram = tracker.stop()
+        with active.lock:
+            if sampled_vram is not None:
+                active.peak_vram_mb = max(active.peak_vram_mb or 0, sampled_vram)
+            if sampled_ram is not None:
+                active.peak_ram_mb = max(active.peak_ram_mb or 0, sampled_ram)
         if proc is not None:
             if proc.poll() is None:
                 terminate_process_tree(proc)

@@ -1752,6 +1752,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/training/jobs/{job_id}/hardware-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Training Hardware Report */
+        get: operations["previewTrainingHardwareReport"];
+        put?: never;
+        /** Submit Training Hardware Report */
+        post: operations["submitTrainingHardwareReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1839,6 +1857,16 @@ export interface components {
              * @default true
              */
             model_registry_sync_enabled: boolean;
+            /**
+             * Hardware Reports Enabled
+             * @default false
+             */
+            hardware_reports_enabled: boolean;
+            /**
+             * Hardware Reports Api Url
+             * @default https://api.lora-studio.rodio.sh
+             */
+            hardware_reports_api_url: string;
         };
         /** AppSettingsUpdate */
         AppSettingsUpdate: {
@@ -1859,6 +1887,10 @@ export interface components {
             model_registry_url?: string | null;
             /** Model Registry Sync Enabled */
             model_registry_sync_enabled?: boolean | null;
+            /** Hardware Reports Enabled */
+            hardware_reports_enabled?: boolean | null;
+            /** Hardware Reports Api Url */
+            hardware_reports_api_url?: string | null;
         };
         /** AuthSessionLoginRequest */
         AuthSessionLoginRequest: {
@@ -3500,6 +3532,206 @@ export interface components {
             /** Gpu Architecture */
             gpu_architecture?: string | null;
         };
+        /** HardwareReportHardware */
+        HardwareReportHardware: {
+            /**
+             * Gpu Vendor
+             * @enum {string}
+             */
+            gpu_vendor: "nvidia" | "amd" | "apple" | "intel" | "cpu";
+            /** Gpu Name Raw */
+            gpu_name_raw: string;
+            /** Gpu Count */
+            gpu_count: number;
+            /** Vram Total Mb */
+            vram_total_mb: number;
+            /** Gpu Arch */
+            gpu_arch?: string | null;
+            /** Compute Capability */
+            compute_capability?: string | null;
+            /** Supports Bf16 */
+            supports_bf16: boolean;
+            /** Supports Fp8 */
+            supports_fp8: boolean;
+            /** Ram Total Gb */
+            ram_total_gb: number;
+            /**
+             * Cpu Arch
+             * @enum {string}
+             */
+            cpu_arch: "x86_64" | "arm64" | "other";
+        };
+        /** HardwareReportPreviewResponse */
+        HardwareReportPreviewResponse: {
+            /** Eligible */
+            eligible: boolean;
+            /** Ineligible Reason */
+            ineligible_reason?: string | null;
+            /**
+             * Already Submitted
+             * @default false
+             */
+            already_submitted: boolean;
+            /** Report Status */
+            report_status?: ("submitted" | "duplicate" | "skipped" | "failed") | null;
+            /** Report Id */
+            report_id?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Api Url */
+            api_url: string;
+            payload?: components["schemas"]["HardwareReportV1"] | null;
+        };
+        /** HardwareReportProfile */
+        HardwareReportProfile: {
+            /** Resolution */
+            resolution: number[];
+            /**
+             * Dtype
+             * @enum {string}
+             */
+            dtype: "bf16" | "fp16";
+            /** Quantize */
+            quantize: boolean;
+            /** Low Vram */
+            low_vram: boolean;
+            /** Gradient Checkpointing */
+            gradient_checkpointing: boolean;
+            /** Cache Text Embeddings */
+            cache_text_embeddings: boolean;
+            /**
+             * Optimizer
+             * @enum {string}
+             */
+            optimizer: "adamw8bit" | "prodigy" | "adamw";
+            /** Lora Rank */
+            lora_rank: number;
+            /** Lora Alpha */
+            lora_alpha: number;
+            /** Batch Size */
+            batch_size: number;
+            /** Gradient Accumulation */
+            gradient_accumulation: number;
+            /**
+             * Preview Mode
+             * @enum {string}
+             */
+            preview_mode: "during" | "post_training" | "off";
+            /** Video Num Frames */
+            video_num_frames?: number | null;
+            /** Video Fps */
+            video_fps?: number | null;
+        };
+        /** HardwareReportResult */
+        HardwareReportResult: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "completed" | "failed" | "stopped";
+            /** Failure Code */
+            failure_code?: ("cuda_oom" | "system_ram_oom" | "missing_cuda" | "missing_dependency" | "unknown") | null;
+            /** Steps Completed */
+            steps_completed: number;
+            /** Steps Total */
+            steps_total: number;
+            /** Avg Steps Per Sec */
+            avg_steps_per_sec?: number | null;
+            /** Peak Vram Mb */
+            peak_vram_mb?: number | null;
+            /** Peak Ram Mb */
+            peak_ram_mb?: number | null;
+            /** Duration Sec */
+            duration_sec?: number | null;
+        };
+        /** HardwareReportSubmitResponse */
+        HardwareReportSubmitResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "accepted" | "duplicate" | "ineligible" | "error";
+            /** Message */
+            message: string;
+            /** Report Id */
+            report_id?: string | null;
+            /**
+             * Verified
+             * @default false
+             */
+            verified: boolean;
+            /** Gpu Slug */
+            gpu_slug?: string | null;
+            /** Vram Tier */
+            vram_tier?: string | null;
+            /** Http Status */
+            http_status?: number | null;
+        };
+        /** HardwareReportSystem */
+        HardwareReportSystem: {
+            /**
+             * Os Family
+             * @enum {string}
+             */
+            os_family: "windows" | "linux" | "macos";
+            /** Os Label */
+            os_label: string;
+            /**
+             * Accel Backend
+             * @enum {string}
+             */
+            accel_backend: "cuda" | "rocm" | "mps" | "mlx" | "cpu";
+            /** Cuda Version */
+            cuda_version?: string | null;
+            /** Rocm Version */
+            rocm_version?: string | null;
+            /** Driver Version */
+            driver_version?: string | null;
+            /** Torch Version */
+            torch_version?: string | null;
+            /** Python Minor */
+            python_minor?: string | null;
+        };
+        /** HardwareReportV1 */
+        HardwareReportV1: {
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Dedupe Key */
+            dedupe_key: string;
+            /** App Version */
+            app_version: string;
+            /**
+             * Run Mode
+             * @enum {string}
+             */
+            run_mode: "desktop" | "headless" | "remote";
+            /** Model Id */
+            model_id: string;
+            /** Model Arch */
+            model_arch: string;
+            /**
+             * Modality
+             * @enum {string}
+             */
+            modality: "image" | "video";
+            /** Preset Id */
+            preset_id?: string | null;
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "ai-toolkit" | "mflux";
+            /** Engine Version */
+            engine_version?: string | null;
+            hardware: components["schemas"]["HardwareReportHardware"];
+            system: components["schemas"]["HardwareReportSystem"];
+            profile: components["schemas"]["HardwareReportProfile"];
+            result: components["schemas"]["HardwareReportResult"];
+        };
         /** HeadlessRestartResponse */
         HeadlessRestartResponse: {
             /** Restarting */
@@ -4582,6 +4814,8 @@ export interface components {
             engine?: ("ai-toolkit" | "mflux" | "remote") | null;
             /** Ai Toolkit Path */
             ai_toolkit_path?: string | null;
+            /** Preset Id */
+            preset_id?: string | null;
             /**
              * Dry Run
              * @default false
@@ -4777,6 +5011,18 @@ export interface components {
             steps_per_sec?: number | null;
             /** Eta Seconds */
             eta_seconds?: number | null;
+            /** Peak Vram Mb */
+            peak_vram_mb?: number | null;
+            /** Peak Ram Mb */
+            peak_ram_mb?: number | null;
+            /** Hw Report Status */
+            hw_report_status?: ("submitted" | "duplicate" | "skipped" | "failed") | null;
+            /** Hw Report Id */
+            hw_report_id?: string | null;
+            /** Hw Report Submitted At */
+            hw_report_submitted_at?: string | null;
+            /** Hw Report Error */
+            hw_report_error?: string | null;
             /** Phase */
             phase?: ("exporting" | "starting" | "downloading" | "loading_model" | "caching" | "training" | "sampling" | "saving") | null;
             /** Phase Message */
@@ -8838,6 +9084,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingComparisonState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewTrainingHardwareReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareReportPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submitTrainingHardwareReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareReportSubmitResponse"];
                 };
             };
             /** @description Validation Error */

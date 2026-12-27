@@ -16,6 +16,12 @@ from backend.runners.backends import get_training_backend, resolve_training_engi
 from backend.runners.compare.manager import training_comparison_manager
 from backend.runners.diagnostics import run_training_preflight
 from backend.runners.engine_installer import training_engine_manager
+from backend.runners.hw_reports import (
+    HardwareReportPreviewResponse,
+    HardwareReportSubmitResponse,
+    build_hardware_report_preview,
+    submit_hardware_report,
+)
 from backend.runners.presets import build_training_presets
 from backend.runners.registry_sync import (
     delete_custom_catalog_pack,
@@ -404,3 +410,27 @@ def download_training_log(job_id: str) -> FileResponse:
         media_type="text/plain; charset=utf-8",
         filename=filename,
     )
+
+
+@router.get(
+    "/jobs/{job_id}/hardware-report",
+    response_model=HardwareReportPreviewResponse,
+    operation_id="previewTrainingHardwareReport",
+)
+async def preview_training_hardware_report(job_id: str) -> HardwareReportPreviewResponse:
+    job = await asyncio.to_thread(training_manager.get_job, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Training job not found")
+    return await asyncio.to_thread(build_hardware_report_preview, job)
+
+
+@router.post(
+    "/jobs/{job_id}/hardware-report",
+    response_model=HardwareReportSubmitResponse,
+    operation_id="submitTrainingHardwareReport",
+)
+async def submit_training_hardware_report(job_id: str) -> HardwareReportSubmitResponse:
+    try:
+        return await asyncio.to_thread(submit_hardware_report, job_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Training job not found") from exc

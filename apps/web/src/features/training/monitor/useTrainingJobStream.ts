@@ -137,6 +137,7 @@ export function useTrainingJobStream(
 
   return {
     liveJob,
+    setLiveJob,
     logs,
     resuming,
     handleStop,

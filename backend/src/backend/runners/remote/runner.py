@@ -12,11 +12,16 @@ from typing import TYPE_CHECKING, Any
 from backend.dataset import service as dataset_service
 from backend.path_safety import safe_subpath, validate_safe_segment
 from backend.runners.ai_toolkit.storage import _now_iso
+from backend.runners.hw_reports import (
+    REMOTE_HW_SNAPSHOT_FILENAME,
+    schedule_auto_hardware_report,
+)
 from backend.runners.remote.client import (
     RemoteApiError,
     download_remote_file,
     get_remote_training_job,
     iter_remote_sse,
+    remote_request_json,
     start_remote_training_job,
     stop_remote_training_job,
     upload_dataset_zip,
@@ -256,7 +261,54 @@ async def _fail_remote_job(manager: TrainingManager, job_id: str, err: str) -> N
         error_message=err,
         finished_at=_now_iso(),
     )
+    schedule_auto_hardware_report(job_id)
     manager._broadcast(job_id, {"type": "status", "status": "failed", "error": err})
+
+
+def _capture_remote_hw_snapshot(
+    base_url: str,
+    token: str | None,
+    remote_job_id: str,
+    remote_engine: str,
+    work_dir: Path,
+) -> None:
+    """Best-effort capture of remote server hardware info for optional report submission."""
+    remote_version: str | None = None
+    system_info: dict[str, Any] | None = None
+    engine_health: dict[str, Any] | None = None
+
+    with contextlib.suppress(RemoteApiError, Exception):
+        health_raw = remote_request_json(base_url, None, "GET", "/api/health", timeout=6.0)
+        if isinstance(health_raw, dict) and health_raw.get("version"):
+            remote_version = str(health_raw["version"])
+
+    with contextlib.suppress(RemoteApiError, Exception):
+        sys_raw = remote_request_json(base_url, token, "GET", "/api/system/info", timeout=8.0)
+        if isinstance(sys_raw, dict):
+            system_info = sys_raw
+
+    with contextlib.suppress(RemoteApiError, Exception):
+        presets_raw = remote_request_json(
+            base_url, token, "GET", "/api/training/presets", timeout=8.0
+        )
+        if isinstance(presets_raw, dict) and isinstance(presets_raw.get("engine_health"), dict):
+            engine_health = presets_raw["engine_health"]
+
+    if system_info is None:
+        return
+
+    snapshot = {
+        "remote_job_id": remote_job_id,
+        "remote_version": remote_version,
+        "remote_engine": remote_engine,
+        "system_info": system_info,
+        "engine_health": engine_health,
+    }
+    with contextlib.suppress(OSError):
+        (work_dir / REMOTE_HW_SNAPSHOT_FILENAME).write_text(
+            json.dumps(snapshot, indent=2),
+            encoding="utf-8",
+        )
 
 
 async def execute_remote_job(
@@ -335,10 +387,18 @@ async def execute_remote_job(
             json.dumps({"remote_job_id": remote_job_id, "base_url": base_url}),
             encoding="utf-8",
         )
+    remote_engine_name = str(started.get("engine") or "ai-toolkit")
+    await asyncio.to_thread(
+        _capture_remote_hw_snapshot,
+        base_url,
+        token,
+        remote_job_id,
+        remote_engine_name,
+        output_dir.parent,
+    )
     manager._emit_log(
         job_id,
-        f"[Remote] Job {remote_job_id} started on {base_url} "
-        f"(engine: {started.get('engine', 'auto')})",
+        f"[Remote] Job {remote_job_id} started on {base_url} (engine: {remote_engine_name})",
     )
 
     samples_dir = output_dir / "samples"
@@ -452,6 +512,15 @@ async def execute_remote_job(
         if remote_job
         else active.current_step
     )
+    remote_peak_fields: dict[str, int] = {}
+    if remote_job:
+        raw_peak_vram = remote_job.get("peak_vram_mb")
+        if isinstance(raw_peak_vram, (int, float)) and raw_peak_vram > 0:
+            remote_peak_fields["peak_vram_mb"] = int(raw_peak_vram)
+        raw_peak_ram = remote_job.get("peak_ram_mb")
+        if isinstance(raw_peak_ram, (int, float)) and raw_peak_ram > 0:
+            remote_peak_fields["peak_ram_mb"] = int(raw_peak_ram)
+
     if was_cancelled or terminal_status == "stopped":
         await asyncio.to_thread(
             manager._update_job_fields,
@@ -460,7 +529,9 @@ async def execute_remote_job(
             current_step=final_step,
             output_path=str(local_artifact) if local_artifact else None,
             finished_at=_now_iso(),
+            **remote_peak_fields,
         )
+        schedule_auto_hardware_report(job_id)
         manager._broadcast(job_id, {"type": "status", "status": "stopped"})
     elif terminal_status == "completed":
         completed_step = (
@@ -473,9 +544,13 @@ async def execute_remote_job(
             current_step=completed_step,
             output_path=str(local_artifact) if local_artifact else None,
             finished_at=_now_iso(),
+            **remote_peak_fields,
         )
+        schedule_auto_hardware_report(job_id)
         manager._broadcast(job_id, {"type": "status", "status": "completed"})
     else:
+        if remote_peak_fields:
+            await asyncio.to_thread(manager._update_job_fields, job_id, **remote_peak_fields)
         err = terminal_error or "Remote training job failed or disconnected unexpectedly."
         await _fail_remote_job(manager, job_id, err)
 

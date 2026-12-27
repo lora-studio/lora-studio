@@ -100,9 +100,11 @@ export function TrainingStudio({
     (updater) => {
       const prev = configRef.current;
       const next = typeof updater === "function" ? updater(prev) : updater;
-      configRef.current = next;
-      setStudioConfig(next);
-      if (hasPresetTrackedFieldChanged(prev, next)) {
+      const trackedChanged = hasPresetTrackedFieldChanged(prev, next);
+      const finalNext = trackedChanged ? { ...next, preset_id: null } : next;
+      configRef.current = finalNext;
+      setStudioConfig(finalNext);
+      if (trackedChanged) {
         setActiveTaskPresetId(null);
         setActivePresetId(null);
         setActiveCommunityPresetId(null);

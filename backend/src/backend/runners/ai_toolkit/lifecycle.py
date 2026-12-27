@@ -156,6 +156,13 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
                         eta_seconds = NULL,
                         output_path = NULL,
                         error_message = NULL,
+                        peak_vram_mb = NULL,
+                        peak_ram_mb = NULL,
+                        hw_report_status = NULL,
+                        hw_report_id = NULL,
+                        hw_report_submitted_at = NULL,
+                        hw_report_error = NULL,
+                        hw_report_dedupe_key = NULL,
                         finished_at = NULL
                     WHERE id = ?
                     """,
@@ -170,6 +177,11 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
                         work_dir = ?,
                         total_steps = ?,
                         error_message = NULL,
+                        hw_report_status = NULL,
+                        hw_report_id = NULL,
+                        hw_report_submitted_at = NULL,
+                        hw_report_error = NULL,
+                        hw_report_dedupe_key = NULL,
                         finished_at = NULL
                     WHERE id = ?
                     """,

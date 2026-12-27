@@ -33,6 +33,8 @@ from backend.runners.ai_toolkit.storage import (
     _scan_samples,
 )
 from backend.runners.engine_installer import inspect_ai_toolkit_engine
+from backend.runners.hardware_monitor import PeakMemoryTracker
+from backend.runners.hw_reports import schedule_auto_hardware_report
 from backend.runners.mflux import (
     build_mflux_config,
     extract_mflux_safetensors,
@@ -101,6 +103,9 @@ def run_ai_toolkit_subprocess(
 
     creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     proc: subprocess.Popen[str] | None = None
+    tracker = PeakMemoryTracker(
+        pid_getter=lambda: active.process.pid if active.process is not None else None
+    )
     try:
         proc = subprocess.Popen(
             [runner_py, str(run_py), str(config_file)],
@@ -125,6 +130,7 @@ def run_ai_toolkit_subprocess(
             terminate_process_tree(proc)
             return 0
 
+        tracker.start()
         seen_samples: set[str] = set()
         last_sample_scan = 0.0
 
@@ -202,6 +208,12 @@ def run_ai_toolkit_subprocess(
 
         return proc.wait()
     finally:
+        sampled_vram, sampled_ram = tracker.stop()
+        with active.lock:
+            if sampled_vram is not None:
+                active.peak_vram_mb = max(active.peak_vram_mb or 0, sampled_vram)
+            if sampled_ram is not None:
+                active.peak_ram_mb = max(active.peak_ram_mb or 0, sampled_ram)
         if proc is not None:
             if proc.poll() is None:
                 terminate_process_tree(proc)
@@ -213,15 +225,29 @@ def run_ai_toolkit_subprocess(
                 active.process = None
 
 
+def _collect_peak_fields(active: _ActiveJob) -> dict[str, int]:
+    fields: dict[str, int] = {}
+    with active.lock:
+        if active.peak_vram_mb is not None and active.peak_vram_mb > 0:
+            fields["peak_vram_mb"] = active.peak_vram_mb
+        if active.peak_ram_mb is not None and active.peak_ram_mb > 0:
+            fields["peak_ram_mb"] = active.peak_ram_mb
+    return fields
+
+
 async def _fail_job(manager: TrainingManager, job_id: str, err: str) -> None:
     manager._emit_log(job_id, f"[Error] {err}")
+    active = manager._active.get(job_id)
+    peak_fields = _collect_peak_fields(active) if active is not None else {}
     await asyncio.to_thread(
         manager._update_job_fields,
         job_id,
         status="failed",
         error_message=err,
         finished_at=_now_iso(),
+        **peak_fields,
     )
+    schedule_auto_hardware_report(job_id)
     manager._broadcast(job_id, {"type": "status", "status": "failed", "error": err})
 
 
@@ -430,6 +456,7 @@ async def execute_job(
             artifact = await asyncio.to_thread(_find_latest_safetensors, work_dir)
         with active.lock:
             was_cancelled = active.cancelled
+        peak_fields = _collect_peak_fields(active)
         if was_cancelled:
             await asyncio.to_thread(
                 manager._update_job_fields,
@@ -437,7 +464,9 @@ async def execute_job(
                 status="stopped",
                 output_path=str(artifact) if artifact else None,
                 finished_at=_now_iso(),
+                **peak_fields,
             )
+            schedule_auto_hardware_report(job_id)
             manager._broadcast(job_id, {"type": "status", "status": "stopped"})
         elif rc == 0:
             await asyncio.to_thread(
@@ -447,7 +476,9 @@ async def execute_job(
                 current_step=config.steps,
                 output_path=str(artifact) if artifact else None,
                 finished_at=_now_iso(),
+                **peak_fields,
             )
+            schedule_auto_hardware_report(job_id)
             manager._broadcast(job_id, {"type": "status", "status": "completed"})
         else:
             err = format_subprocess_exit_error(rc, list(active.logs))
@@ -459,7 +490,9 @@ async def execute_job(
                 error_message=err,
                 output_path=str(artifact) if artifact else None,
                 finished_at=_now_iso(),
+                **peak_fields,
             )
+            schedule_auto_hardware_report(job_id)
             manager._broadcast(job_id, {"type": "status", "status": "failed", "error": err})
     except Exception as exc:
         err = format_exception(exc)
@@ -470,7 +503,9 @@ async def execute_job(
             status="failed",
             error_message=err,
             finished_at=_now_iso(),
+            **_collect_peak_fields(active),
         )
+        schedule_auto_hardware_report(job_id)
         manager._broadcast(job_id, {"type": "status", "status": "failed", "error": err})
     finally:
         with active.lock:

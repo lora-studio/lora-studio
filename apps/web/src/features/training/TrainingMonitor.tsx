@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
@@ -13,7 +13,13 @@ import {
   TrainingTroubleshootingCard,
 } from "@/features/training/TrainingTroubleshootingCard";
 import { YamlCodeBlock } from "@/features/training/YamlCodeBlock";
-import type { TrainingJob } from "@/lib/api";
+import { api, type TrainingJob } from "@/lib/api";
+import { readStoredBoolean, UI_STORAGE_KEYS, writeStoredBoolean } from "@/lib/ui-state";
+import { HardwareReportDialog } from "./monitor/HardwareReportDialog";
+import {
+  HardwareReportPromptCard,
+  isJobLikelyReportEligible,
+} from "./monitor/HardwareReportPromptCard";
 import { TrainingCheckpointsCard } from "./monitor/TrainingCheckpointsCard";
 import { TrainingComparisonCard } from "./monitor/TrainingComparisonCard";
 import { TrainingConsoleCard } from "./monitor/TrainingConsoleCard";
@@ -40,13 +46,45 @@ export function TrainingMonitor({
   onOpenSettings,
   onRequestDelete,
 }: TrainingMonitorProps) {
-  const { liveJob, logs, resuming, handleStop, handleResume } = useTrainingJobStream(
+  const { liveJob, setLiveJob, logs, resuming, handleStop, handleResume } = useTrainingJobStream(
     job,
     onJobUpdated,
   );
+  const handleLocalJobUpdated = (fresh: TrainingJob) => {
+    setLiveJob(fresh);
+    onJobUpdated(fresh);
+  };
   const [yamlOpen, setYamlOpen] = useState(false);
+  const [hwReportDialogOpen, setHwReportDialogOpen] = useState(false);
+  const [hwAutoShareEnabled, setHwAutoShareEnabled] = useState<boolean | null>(null);
+  const [promptDismissed, setPromptDismissed] = useState<boolean>(() =>
+    readStoredBoolean(UI_STORAGE_KEYS.hardwareReportPromptDismissed, false),
+  );
+
+  useEffect(() => {
+    let active = true;
+    void api
+      .getAppSettings()
+      .then((res) => {
+        if (active) setHwAutoShareEnabled(Boolean(res.hardware_reports_enabled));
+      })
+      .catch(() => {
+        if (active) setHwAutoShareEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const viewState = deriveMonitorViewState(liveJob);
+  const reportAlreadyShared =
+    liveJob.hw_report_status === "submitted" || liveJob.hw_report_status === "duplicate";
+  const showHwReportPrompt =
+    !viewState.isRunning &&
+    hwAutoShareEnabled === false &&
+    !promptDismissed &&
+    !reportAlreadyShared &&
+    isJobLikelyReportEligible(liveJob);
 
   return (
     <div className="space-y-5">
@@ -59,9 +97,25 @@ export function TrainingMonitor({
         onResume={() => void handleResume()}
         onStop={() => void handleStop()}
         onOpenYaml={() => setYamlOpen(true)}
+        onShareReport={() => setHwReportDialogOpen(true)}
         onEditConfig={onEditConfig}
         onRequestDelete={onRequestDelete}
       />
+
+      {showHwReportPrompt && (
+        <HardwareReportPromptCard
+          job={liveJob}
+          onReviewAndShare={() => setHwReportDialogOpen(true)}
+          onAlwaysShareComplete={(fresh) => {
+            setHwAutoShareEnabled(true);
+            if (fresh) handleLocalJobUpdated(fresh);
+          }}
+          onDismiss={() => {
+            writeStoredBoolean(UI_STORAGE_KEYS.hardwareReportPromptDismissed, true);
+            setPromptDismissed(true);
+          }}
+        />
+      )}
 
       {liveJob.diagnosis ? (
         <TrainingTroubleshootingCard
@@ -118,6 +172,15 @@ export function TrainingMonitor({
           <YamlCodeBlock value={liveJob.yaml_config} className="max-h-[65vh]" />
         </DialogContent>
       </Dialog>
+
+      <HardwareReportDialog
+        open={hwReportDialogOpen}
+        onOpenChange={setHwReportDialogOpen}
+        job={liveJob}
+        autoShareEnabled={Boolean(hwAutoShareEnabled)}
+        onJobUpdated={handleLocalJobUpdated}
+        onAutoShareEnabled={() => setHwAutoShareEnabled(true)}
+      />
     </div>
   );
 }

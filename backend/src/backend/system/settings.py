@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 from backend.db import get_conn
 from backend.system.schemas import (
+    DEFAULT_HARDWARE_REPORTS_API_URL,
     DEFAULT_MODEL_REGISTRY_URL,
     AppSettingsResponse,
     AppSettingsUpdate,
@@ -23,6 +24,8 @@ _KEY_HF_DISABLE_HUB_KERNELS = "hf_disable_hub_kernels"
 _KEY_HIDE_UNSUPPORTED_OPTIONS = "hide_unsupported_options"
 _KEY_MODEL_REGISTRY_URL = "model_registry_url"
 _KEY_MODEL_REGISTRY_SYNC_ENABLED = "model_registry_sync_enabled"
+_KEY_HARDWARE_REPORTS_ENABLED = "hardware_reports_enabled"
+_KEY_HARDWARE_REPORTS_API_URL = "hardware_reports_api_url"
 _LEGACY_MODEL_REGISTRY_URLS = frozenset(
     {"https://lora-studio.github.io/lora-studio-registry/index.json"}
 )
@@ -47,6 +50,23 @@ def validate_registry_url(url: str) -> str:
     if not host:
         raise ValueError("Registry URL must include a valid host.")
     raise ValueError("Registry URL must use https:// (or http://localhost for local testing).")
+
+
+def validate_hardware_reports_api_url(url: str) -> str:
+    """Validate a hardware reports API base URL (https:// or localhost http://)."""
+    cleaned = url.strip().rstrip("/")
+    if not cleaned:
+        return DEFAULT_HARDWARE_REPORTS_API_URL
+    parsed = urllib.parse.urlparse(cleaned)
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    if scheme == "https" and host:
+        return cleaned
+    if scheme == "http" and host in {"localhost", "127.0.0.1", "::1"}:
+        return cleaned
+    raise ValueError(
+        "Hardware reports API URL must use https:// (or http://localhost for local testing)."
+    )
 
 
 def _now_iso() -> str:
@@ -115,6 +135,8 @@ def get_app_settings() -> AppSettingsResponse:
     stored_registry_url = raw.get(_KEY_MODEL_REGISTRY_URL, "").strip()
     if stored_registry_url in _LEGACY_MODEL_REGISTRY_URLS:
         stored_registry_url = ""
+    stored_hw_api_url = raw.get(_KEY_HARDWARE_REPORTS_API_URL, "").strip().rstrip("/")
+    env_hw_api_url = os.environ.get("LORA_STUDIO_HARDWARE_REPORTS_API_URL", "").strip().rstrip("/")
     return AppSettingsResponse(
         hf_token_configured=token_configured,
         hf_token_source=token_source,
@@ -125,6 +147,10 @@ def get_app_settings() -> AppSettingsResponse:
         model_registry_url=stored_registry_url or DEFAULT_MODEL_REGISTRY_URL,
         model_registry_sync_enabled=_parse_bool(
             raw.get(_KEY_MODEL_REGISTRY_SYNC_ENABLED), default=True
+        ),
+        hardware_reports_enabled=_parse_bool(raw.get(_KEY_HARDWARE_REPORTS_ENABLED), default=False),
+        hardware_reports_api_url=(
+            stored_hw_api_url or env_hw_api_url or DEFAULT_HARDWARE_REPORTS_API_URL
         ),
     )
 
@@ -269,6 +295,19 @@ def update_app_settings(patch: AppSettingsUpdate) -> AppSettingsResponse:
             _KEY_MODEL_REGISTRY_SYNC_ENABLED,
             "1" if patch.model_registry_sync_enabled else "0",
         )
+
+    if patch.hardware_reports_enabled is not None:
+        _upsert_setting(
+            _KEY_HARDWARE_REPORTS_ENABLED,
+            "1" if patch.hardware_reports_enabled else "0",
+        )
+
+    if patch.hardware_reports_api_url is not None:
+        cleaned_hw_url = validate_hardware_reports_api_url(patch.hardware_reports_api_url)
+        if cleaned_hw_url == DEFAULT_HARDWARE_REPORTS_API_URL:
+            _delete_setting(_KEY_HARDWARE_REPORTS_API_URL)
+        else:
+            _upsert_setting(_KEY_HARDWARE_REPORTS_API_URL, cleaned_hw_url)
 
     return get_app_settings()
 
