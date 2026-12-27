@@ -34,7 +34,7 @@ from backend.runners.hw_reports.schemas import (
 from backend.runners.mflux import inspect_mflux_engine
 from backend.runners.registry import get_base_models
 from backend.runners.schemas import TrainingJob
-from backend.system.profiler import collect_system_info
+from backend.system.profiler import collect_system_info, infer_nvidia_architecture
 from backend.system.settings import get_app_settings
 
 MAX_REPORT_BYTES = 4096
@@ -395,6 +395,8 @@ def build_hardware_report_preview(job: TrainingJob) -> HardwareReportPreviewResp
         vram_total_mb = max(0, min(2_097_152, int(primary.get("vram_total_mb") or 0)))
         gpu_arch = _clean_opt_str(primary.get("architecture"), 64)
         compute_capability = _clean_opt_str(primary.get("compute_capability"), 16)
+        if gpu_vendor == "nvidia" and gpu_arch is None and compute_capability is not None:
+            gpu_arch = infer_nvidia_architecture(compute_capability)
         supports_bf16 = bool(primary.get("supports_bf16"))
         supports_fp8 = bool(primary.get("supports_fp8"))
         cuda_version = _clean_opt_str(primary.get("cuda_version"), 32)

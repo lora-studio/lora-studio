@@ -279,6 +279,7 @@ def test_build_report_schema_and_no_pii(
     assert preview.payload.engine == "ai-toolkit"
     assert preview.payload.engine_version == "abc12345"
     assert preview.payload.hardware.gpu_vendor == "nvidia"
+    assert preview.payload.hardware.gpu_arch == "ada"
     assert preview.payload.hardware.vram_total_mb == 8188
     assert preview.payload.system.accel_backend == "cuda"
     assert preview.payload.system.python_minor == "3.12"
@@ -399,6 +400,7 @@ def test_remote_job_uses_snapshot_and_remote_dedupe_key(client: TestClient, tmp_
     assert preview.payload.run_mode == "remote"
     assert preview.payload.app_version == "1.9.1"
     assert preview.payload.hardware.gpu_name_raw == "NVIDIA H100 80GB HBM3"
+    assert preview.payload.hardware.gpu_arch == "hopper"
     assert preview.payload.system.os_family == "linux"
     assert preview.payload.dedupe_key == compute_dedupe_key("remote-xyz-999", "completed", 250)
 
@@ -617,3 +619,30 @@ def test_peak_memory_tracker_records_and_survives_errors(
     safe_tracker = PeakMemoryTracker(interval_sec=0.05)
     safe_tracker.start()
     assert safe_tracker.stop() == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("compute_capability", "expected_arch"),
+    [
+        ("5.2", "maxwell"),
+        ("6.1", "pascal"),
+        ("7.0", "volta"),
+        ("7.5", "turing"),
+        ("8.0", "ampere"),
+        ("8.6", "ampere"),
+        ("8.9", "ada"),
+        ("9.0", "hopper"),
+        ("10.0", "blackwell"),
+        ("12.0", "blackwell"),
+        ("12.1", "blackwell"),
+        (None, None),
+        ("bad", None),
+    ],
+)
+def test_infer_nvidia_architecture(
+    compute_capability: str | None,
+    expected_arch: str | None,
+) -> None:
+    from backend.system.profiler import infer_nvidia_architecture
+
+    assert infer_nvidia_architecture(compute_capability) == expected_arch
