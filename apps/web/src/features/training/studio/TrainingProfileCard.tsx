@@ -25,6 +25,7 @@ interface TrainingProfileCardProps {
   communityPresets: readonly EvaluatedCommunityPreset[];
   activeCommunityPresetId: string | null;
   onApplyCommunityPreset: (preset: CommunityPreset) => void;
+  autoManageMemory: boolean;
   memoryAutoTuned: boolean;
   onAutoTuneMemory: () => void;
   targetLabel: string;
@@ -50,6 +51,7 @@ export function TrainingProfileCard({
   communityPresets,
   activeCommunityPresetId,
   onApplyCommunityPreset,
+  autoManageMemory,
   memoryAutoTuned,
   onAutoTuneMemory,
   targetLabel,
@@ -137,9 +139,10 @@ export function TrainingProfileCard({
             </Badge>
           </div>
 
-          {memoryAutoTuned ? (
+          {memoryAutoTuned || autoManageMemory ? (
             <Badge
               variant="outline"
+              title="Quantization, offloading, precision, and batch size are automatically tuned for your detected GPU."
               className="h-5 gap-1 border-emerald-500/30 bg-emerald-500/10 px-2 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
             >
               <Check className="size-2.5" aria-hidden="true" />
@@ -150,11 +153,12 @@ export function TrainingProfileCard({
               type="button"
               size="xs"
               variant="outline"
+              title="Restore recommended quantization, offloading, precision, and batch size for this GPU."
               onClick={onAutoTuneMemory}
               className="h-6 gap-1 px-2 text-[10px]"
             >
               <Cpu className="size-3" aria-hidden="true" />
-              Auto-tune memory
+              Reset memory
             </Button>
           )}
         </div>
