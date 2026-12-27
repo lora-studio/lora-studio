@@ -257,6 +257,8 @@ export function TrainingStudio({
                   models={studio.presetsData?.models ?? []}
                   visibleModels={caps.filteredModels.visible}
                   indexedModels={studio.indexedModels}
+                  preflight={studio.preflight}
+                  onModelStorageUpdated={studio.handleModelStorageUpdated}
                   effectiveBaseModel={caps.effectiveBaseModel}
                   selectedBaseModel={selectedBaseModel}
                   baseModelCapMap={caps.baseModelCapMap}

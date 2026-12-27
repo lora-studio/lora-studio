@@ -22,6 +22,7 @@ import type {
   IndexedModelInfo,
   OptionCapability,
   TrainingConfig,
+  TrainingPreflightResponse,
 } from "@/lib/api";
 import { CustomModelSourceField } from "./CustomModelSourceField";
 import {
@@ -85,6 +86,8 @@ interface TrainingIdentityCardProps {
   models: BaseModelOption[];
   visibleModels: Array<BaseModelOption & { value: string }>;
   indexedModels: IndexedModelInfo[];
+  preflight?: TrainingPreflightResponse | null;
+  onModelStorageUpdated?: (models: IndexedModelInfo[]) => void;
   effectiveBaseModel: NonNullable<TrainingConfig["base_model"]>;
   selectedBaseModel?: BaseModelOption;
   baseModelCapMap: Map<string, OptionCapability>;
@@ -102,6 +105,8 @@ export function TrainingIdentityCard({
   models,
   visibleModels,
   indexedModels,
+  preflight = null,
+  onModelStorageUpdated,
   effectiveBaseModel,
   selectedBaseModel,
   baseModelCapMap,
@@ -286,6 +291,8 @@ export function TrainingIdentityCard({
           setConfig={setConfig}
           selectedBaseModel={selectedBaseModel}
           indexedModels={indexedModels}
+          preflight={preflight}
+          onModelStorageUpdated={onModelStorageUpdated}
           onOpenSettings={onOpenSettings}
         />
       </CardContent>

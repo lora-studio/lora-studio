@@ -11,7 +11,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
-import type { BaseModelOption, IndexedModelInfo, TrainingConfig } from "@/lib/api";
+import type {
+  BaseModelOption,
+  IndexedModelInfo,
+  TrainingConfig,
+  TrainingPreflightResponse,
+} from "@/lib/api";
+import { LocalCheckpointField } from "./LocalCheckpointField";
+import { formatIndexedLabel } from "./localCheckpointHelpers";
 import {
   KNOWN_CUSTOM_ARCHES,
   isIndexedModelCompatibleWithModality,
@@ -29,18 +36,9 @@ interface CustomModelSourceFieldProps {
   setConfig: Dispatch<SetStateAction<TrainingConfig>>;
   selectedBaseModel?: BaseModelOption;
   indexedModels: IndexedModelInfo[];
+  preflight?: TrainingPreflightResponse | null;
+  onModelStorageUpdated?: (models: IndexedModelInfo[]) => void;
   onOpenSettings?: (scope: SettingsScope) => void;
-}
-
-function formatBytesGb(bytes: number): string {
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-}
-
-function formatIndexedLabel(m: IndexedModelInfo): string {
-  const arch =
-    m.architecture && m.architecture !== "unknown" ? m.architecture.toUpperCase() : "MODEL";
-  const prec = m.precision && m.precision !== "unknown" ? ` · ${m.precision.toUpperCase()}` : "";
-  return `${m.filename} (${arch}${prec} · ${formatBytesGb(m.size_bytes)})`;
 }
 
 export function CustomModelSourceField({
@@ -49,82 +47,24 @@ export function CustomModelSourceField({
   setConfig,
   selectedBaseModel,
   indexedModels,
+  preflight = null,
+  onModelStorageUpdated,
   onOpenSettings,
 }: CustomModelSourceFieldProps) {
   const isCustomMode = (selectedBaseModel?.id ?? config.base_model) === "custom";
 
   if (!isCustomMode) {
-    const targetArch = selectedBaseModel?.arch;
-    const matching = indexedModels.filter(
-      (m) =>
-        isIndexedModelCompatibleWithModality(m.architecture, modality) &&
-        (!targetArch ||
-          m.architecture === targetArch ||
-          (targetArch === "wan21" && m.architecture === "wan") ||
-          m.architecture === "unknown"),
-    );
-    const hasOverride = Boolean(config.custom_model_path);
-    if (matching.length === 0 && !hasOverride) return null;
-
-    const currentValue = config.custom_model_path || DEFAULT_OVERRIDE_SENTINEL;
-    const currentMatch = matching.find((m) => m.path === config.custom_model_path);
-
     return (
-      <div className="mt-4 rounded-lg border bg-muted/20 p-3">
-        <Field>
-          <div className="flex items-center justify-between gap-2">
-            <FieldLabel htmlFor="train-local-override" className="text-xs text-muted-foreground">
-              Local Checkpoint Override (Optional)
-            </FieldLabel>
-            {onOpenSettings && (
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                className="h-5 px-1.5 text-[11px]"
-                onClick={() => onOpenSettings("models")}
-              >
-                <FolderOpen className="size-3" />
-                Manage Folders
-              </Button>
-            )}
-          </div>
-          <Select
-            value={currentValue}
-            onValueChange={(value) => {
-              if (!value) return;
-              setConfig((c) => ({
-                ...c,
-                custom_model_path: value === DEFAULT_OVERRIDE_SENTINEL ? undefined : value,
-              }));
-            }}
-          >
-            <SelectTrigger id="train-local-override" className="w-full">
-              <SelectValue>
-                {currentValue === DEFAULT_OVERRIDE_SENTINEL
-                  ? "Default (Hugging Face / Auto Cache)"
-                  : currentMatch
-                    ? formatIndexedLabel(currentMatch)
-                    : currentValue}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={DEFAULT_OVERRIDE_SENTINEL}>
-                Default (Hugging Face / Auto Cache)
-              </SelectItem>
-              {matching.map((m) => (
-                <SelectItem key={m.id} value={m.path}>
-                  {formatIndexedLabel(m)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldDescription className="text-[11px]">
-            Use a locally indexed ComfyUI / Forge / Stability Matrix checkpoint instead of
-            downloading from Hugging Face.
-          </FieldDescription>
-        </Field>
-      </div>
+      <LocalCheckpointField
+        modality={modality}
+        config={config}
+        setConfig={setConfig}
+        selectedBaseModel={selectedBaseModel}
+        indexedModels={indexedModels}
+        preflight={preflight}
+        onModelStorageUpdated={onModelStorageUpdated}
+        onOpenSettings={onOpenSettings}
+      />
     );
   }
 
