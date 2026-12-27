@@ -5,6 +5,7 @@ export type ModelChipTone = "neutral" | "primary" | "emerald" | "sky" | "amber" 
 export interface ModelChip {
   label: string;
   tone: ModelChipTone;
+  title?: string;
 }
 
 export const MODEL_CHIP_TONE_CLASSES: Record<ModelChipTone, string> = {

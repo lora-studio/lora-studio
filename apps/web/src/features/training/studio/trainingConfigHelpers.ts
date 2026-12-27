@@ -138,13 +138,18 @@ export function buildBaseModelChips(
 
   if (model.id !== "custom") {
     chips.push({
-      label: `${model.min_vram_gb}GB+`,
+      label: `${model.min_vram_gb}GB+ VRAM`,
       tone: model.min_vram_gb <= 8 ? "emerald" : "sky",
+      title: `Minimum recommended GPU VRAM (${model.min_vram_gb} GB+)`,
     });
   }
 
   if (options?.includeSize && model.approx_size_gb > 0) {
-    chips.push({ label: `~${model.approx_size_gb}GB`, tone: "neutral" });
+    chips.push({
+      label: `↓ ${model.approx_size_gb}GB`,
+      tone: "neutral",
+      title: `Approximate download size on disk (~${model.approx_size_gb} GB)`,
+    });
   }
 
   if (model.gated) {

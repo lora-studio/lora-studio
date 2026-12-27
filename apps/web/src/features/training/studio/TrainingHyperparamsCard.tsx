@@ -103,6 +103,8 @@ function CapabilitySelectField<T extends string>({
 interface TrainingHyperparamsCardProps {
   config: TrainingConfig;
   setConfig: Dispatch<SetStateAction<TrainingConfig>>;
+  modality: "image" | "video";
+  datasetItemCount?: number;
   recommendedSteps: number;
   selectedBaseModelName?: string;
   hideUnsupported: boolean;
@@ -123,6 +125,8 @@ interface TrainingHyperparamsCardProps {
 export function TrainingHyperparamsCard({
   config,
   setConfig,
+  modality,
+  datasetItemCount,
   recommendedSteps,
   selectedBaseModelName,
   hideUnsupported,
@@ -152,6 +156,25 @@ export function TrainingHyperparamsCard({
   const clampedRank = clampLoraDimension(config.lora_rank ?? 16, loraRankMax);
   const clampedAlpha = clampLoraDimension(config.lora_alpha ?? 16, loraAlphaMax);
   const clampedLearningRate = clampLearningRate(config.learning_rate ?? DEFAULT_LEARNING_RATE);
+  const currentSteps = config.steps ?? recommendedSteps;
+  const effectiveBatch = Math.max(
+    1,
+    (config.batch_size ?? 1) * (config.gradient_accumulation ?? 1),
+  );
+  const hasDatasetItems = Boolean(datasetItemCount && datasetItemCount > 0);
+  const passesPerImage =
+    modality === "image" && hasDatasetItems
+      ? Math.max(1, Math.round((currentSteps * effectiveBatch) / (datasetItemCount ?? 1)))
+      : null;
+  const isAtRecommended = currentSteps === recommendedSteps;
+  const stepStatus: "underfit" | "overfit" | "good" =
+    passesPerImage !== null
+      ? passesPerImage < 20 || currentSteps < 300
+        ? "underfit"
+        : passesPerImage > 100
+          ? "overfit"
+          : "good"
+      : "good";
 
   const dryRunToggle = {
     id: "opt-dry-run",
@@ -258,13 +281,29 @@ export function TrainingHyperparamsCard({
                 <FieldLabel htmlFor="train-steps" className="text-xs">
                   Total Steps
                 </FieldLabel>
-                <button
-                  type="button"
-                  onClick={() => setConfig((c) => ({ ...c, steps: recommendedSteps }))}
-                  className="cursor-pointer text-[11px] font-medium text-primary hover:underline"
-                >
-                  Auto ({recommendedSteps})
-                </button>
+                {isAtRecommended ? (
+                  <span
+                    title={
+                      modality === "video"
+                        ? `Recommended ~${recommendedSteps} steps for video LoRA`
+                        : hasDatasetItems
+                          ? `Recommended for ${datasetItemCount} images (~40 steps/image)`
+                          : `Model default: ${recommendedSteps} steps`
+                    }
+                    className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+                  >
+                    Recommended
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    title={`Apply dataset-recommended ${recommendedSteps} steps`}
+                    onClick={() => setConfig((c) => ({ ...c, steps: recommendedSteps }))}
+                    className="cursor-pointer text-[11px] font-medium text-primary hover:underline"
+                  >
+                    Use {recommendedSteps}
+                  </button>
+                )}
               </div>
               <Input
                 id="train-steps"
@@ -300,6 +339,23 @@ export function TrainingHyperparamsCard({
                   );
                 })}
               </div>
+              <p
+                className={`mt-1.5 text-[11px] leading-snug ${
+                  stepStatus === "good"
+                    ? "text-muted-foreground"
+                    : "text-amber-600 dark:text-amber-400"
+                }`}
+              >
+                {modality === "image" && passesPerImage !== null
+                  ? stepStatus === "underfit"
+                    ? `${datasetItemCount} images · ~${passesPerImage} passes/img — may underfit (rec. ~${recommendedSteps} steps).`
+                    : stepStatus === "overfit"
+                      ? `${datasetItemCount} images · ~${passesPerImage} passes/img — overfitting risk (rec. ~${recommendedSteps} steps).`
+                      : `${datasetItemCount} images · ~${passesPerImage} passes/img (rec. ~${recommendedSteps} steps).`
+                  : modality === "video" && hasDatasetItems
+                    ? `${datasetItemCount} clips · recommended ~${recommendedSteps} steps for video LoRA.`
+                    : `Add captioned ${modality === "video" ? "clips" : "images"} to calculate recommended steps.`}
+              </p>
             </Field>
 
             <Field>

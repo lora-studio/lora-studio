@@ -1,5 +1,5 @@
 import type { CommunityPreset, TrainingConfig } from "@/lib/api";
-import { recommendCheckpointCount } from "./trainingConfigHelpers";
+import { recommendCheckpointCount, recommendStepsForDataset } from "./trainingConfigHelpers";
 import type { ModelMemoryProfile, TrainingHardwareContext } from "./trainingMemoryProfile";
 
 export interface EvaluatedCommunityPreset {
@@ -64,6 +64,7 @@ export function partitionCommunityPresetsForModel(
   visible: EvaluatedCommunityPreset[];
   hiddenCount: number;
   unsupportedCount: number;
+  hiddenVramSummary: string | null;
 } {
   const matching = presets.filter((preset) => {
     if (preset.modality !== modality) return false;
@@ -93,9 +94,52 @@ export function partitionCommunityPresetsForModel(
   const visible = hideUnsupported
     ? evaluated.filter((item) => item.support !== "unsupported")
     : evaluated;
-  const hiddenCount = evaluated.length - visible.length;
+  const hidden = hideUnsupported ? evaluated.filter((item) => item.support === "unsupported") : [];
+  const hiddenCount = hidden.length;
 
-  return { visible, hiddenCount, unsupportedCount };
+  let hiddenVramSummary: string | null = null;
+  if (hiddenCount > 0) {
+    const vrams = Array.from(new Set(hidden.map((item) => item.preset.recommended_vram_gb))).sort(
+      (a, b) => a - b,
+    );
+    if (vrams.length === 1) {
+      hiddenVramSummary = `${vrams[0]} GB`;
+    } else if (vrams.length > 1) {
+      hiddenVramSummary = `${vrams[0]}–${vrams[vrams.length - 1]} GB`;
+    }
+  }
+
+  return { visible, hiddenCount, unsupportedCount, hiddenVramSummary };
+}
+
+export function pickRecommendedCommunityPreset(
+  visible: readonly EvaluatedCommunityPreset[],
+  modelId: string,
+  hw: TrainingHardwareContext,
+): CommunityPreset | null {
+  const supported = visible.filter((item) => item.support === "supported");
+  if (supported.length === 0) return null;
+
+  const exactMatches = supported.filter((item) =>
+    (item.preset.target_models ?? []).includes(modelId),
+  );
+  let candidates = exactMatches.length > 0 ? exactMatches : supported;
+
+  if (hw.isRemote && hw.vramGb > 0) {
+    const fitting = candidates.filter((item) => item.preset.recommended_vram_gb <= hw.vramGb + 1.5);
+    if (fitting.length === 0) {
+      const lowest = candidates.reduce((best, cur) =>
+        cur.preset.recommended_vram_gb < best.preset.recommended_vram_gb ? cur : best,
+      );
+      return lowest.preset;
+    }
+    candidates = fitting;
+  }
+
+  const best = candidates.reduce((top, cur) =>
+    cur.preset.recommended_vram_gb > top.preset.recommended_vram_gb ? cur : top,
+  );
+  return best.preset;
 }
 
 export function buildCommunityPresetConfigPatch(
@@ -112,8 +156,12 @@ export function buildCommunityPresetConfigPatch(
   if (o.lora_rank != null) patch.lora_rank = o.lora_rank;
   if (o.lora_alpha != null) patch.lora_alpha = o.lora_alpha;
   if (o.steps != null) {
-    patch.steps = o.steps;
-    patch.checkpoint_count = recommendCheckpointCount(options.datasetItemCount, o.steps);
+    const effectiveSteps =
+      options.modality === "image" && options.datasetItemCount && options.datasetItemCount > 0
+        ? recommendStepsForDataset(options.datasetItemCount, o.steps)
+        : o.steps;
+    patch.steps = effectiveSteps;
+    patch.checkpoint_count = recommendCheckpointCount(options.datasetItemCount, effectiveSteps);
   }
   if (o.learning_rate != null) patch.learning_rate = o.learning_rate;
   if (o.batch_size != null) patch.batch_size = o.batch_size;
