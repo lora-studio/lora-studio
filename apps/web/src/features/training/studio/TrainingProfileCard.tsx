@@ -1,4 +1,4 @@
-import { Check, Cpu, Zap } from "lucide-react";
+import { Check, Cpu } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,9 @@ import type { TrainingTaskPresetId } from "./trainingTaskPresets";
 
 interface TrainingProfileCardProps {
   modality: "image" | "video";
+  datasetItemCount?: number;
   effectiveHideUnsupported: boolean;
   activeTaskPresetId: TrainingTaskPresetId | null;
-  isQuickTestActive: boolean;
-  onToggleQuickTest: () => void;
   communityPresets: readonly EvaluatedCommunityPreset[];
   hiddenCommunityPresetsCount: number;
   hiddenCommunityVramSummary: string | null;
@@ -36,10 +35,9 @@ interface TrainingProfileCardProps {
 
 export function TrainingProfileCard({
   modality,
+  datasetItemCount,
   effectiveHideUnsupported,
   activeTaskPresetId,
-  isQuickTestActive,
-  onToggleQuickTest,
   communityPresets,
   hiddenCommunityPresetsCount,
   hiddenCommunityVramSummary,
@@ -90,6 +88,8 @@ export function TrainingProfileCard({
           presets={communityPresets}
           activeCommunityPresetId={activeCommunityPresetId}
           selectedModelLabel={modelLabel}
+          modality={modality}
+          datasetItemCount={datasetItemCount}
           hiddenCount={hiddenCommunityPresetsCount}
           hiddenVramSummary={hiddenCommunityVramSummary}
           hideUnsupported={effectiveHideUnsupported}
@@ -128,51 +128,28 @@ export function TrainingProfileCard({
             </Badge>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          {memoryAutoTuned || autoManageMemory ? (
+            <Badge
+              variant="outline"
+              title="Quantization, offloading, precision, and batch size are automatically tuned for your detected GPU."
+              className="h-5 gap-1 border-emerald-500/30 bg-emerald-500/10 px-2 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+            >
+              <Check className="size-2.5" aria-hidden="true" />
+              Memory auto-tuned
+            </Badge>
+          ) : (
             <Button
               type="button"
               size="xs"
               variant="outline"
-              aria-pressed={isQuickTestActive}
-              title={
-                isQuickTestActive
-                  ? "Click to restore full preset defaults."
-                  : "Fast draft run (~50% steps, rank 8, lower resolution) to verify dataset, captions, and trigger word."
-              }
-              onClick={onToggleQuickTest}
-              className={`h-6 gap-1 px-2 text-[10px] ${
-                isQuickTestActive
-                  ? "border-primary/50 bg-primary/15 text-primary hover:bg-primary/20"
-                  : ""
-              }`}
+              title="Restore recommended quantization, offloading, precision, and batch size for this GPU."
+              onClick={onAutoTuneMemory}
+              className="h-6 gap-1 px-2 text-[10px]"
             >
-              <Zap className="size-3" aria-hidden="true" />
-              {modality === "video" ? "Fast Draft" : "Quick Test"}
+              <Cpu className="size-3" aria-hidden="true" />
+              Reset memory
             </Button>
-
-            {memoryAutoTuned || autoManageMemory ? (
-              <Badge
-                variant="outline"
-                title="Quantization, offloading, precision, and batch size are automatically tuned for your detected GPU."
-                className="h-5 gap-1 border-emerald-500/30 bg-emerald-500/10 px-2 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
-              >
-                <Check className="size-2.5" aria-hidden="true" />
-                Memory auto-tuned
-              </Badge>
-            ) : (
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                title="Restore recommended quantization, offloading, precision, and batch size for this GPU."
-                onClick={onAutoTuneMemory}
-                className="h-6 gap-1 px-2 text-[10px]"
-              >
-                <Cpu className="size-3" aria-hidden="true" />
-                Reset memory
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       </CardContent>
     </Card>

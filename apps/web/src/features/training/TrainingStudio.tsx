@@ -110,10 +110,13 @@ export function TrainingStudio({
   const selectedBaseModel = (studio.presetsData?.models ?? []).find(
     (m) => m.id === caps.effectiveBaseModel,
   );
-  const recommendedSteps = recommendStepsForDataset(
-    selectedDataset?.item_count,
-    selectedBaseModel?.default_steps ?? 1000,
-  );
+  const recommendedSteps =
+    activeModality === "video"
+      ? (selectedBaseModel?.default_steps ?? 1500)
+      : recommendStepsForDataset(
+          selectedDataset?.item_count,
+          selectedBaseModel?.default_steps ?? 1000,
+        );
   const isMonitorMode = studio.mode === "monitor" && Boolean(selectedJob);
   const advancedOpen = advancedOverride ?? !caps.hideUnsupported;
   const canStart =
@@ -265,10 +268,9 @@ export function TrainingStudio({
 
                 <TrainingProfileCard
                   modality={activeModality}
+                  datasetItemCount={selectedDataset?.item_count}
                   effectiveHideUnsupported={caps.effectiveHideUnsupported}
                   activeTaskPresetId={studio.activeTaskPresetId}
-                  isQuickTestActive={caps.isQuickTestActive}
-                  onToggleQuickTest={caps.handleToggleQuickTest}
                   communityPresets={caps.filteredCommunityPresets.visible}
                   hiddenCommunityPresetsCount={caps.filteredCommunityPresets.hiddenCount}
                   hiddenCommunityVramSummary={caps.filteredCommunityPresets.hiddenVramSummary}
@@ -325,6 +327,8 @@ export function TrainingStudio({
                   <TrainingHyperparamsCard
                     config={studio.config}
                     setConfig={setManualConfig}
+                    modality={activeModality}
+                    datasetItemCount={selectedDataset?.item_count}
                     recommendedSteps={recommendedSteps}
                     selectedBaseModelName={selectedBaseModel?.name}
                     hideUnsupported={caps.effectiveHideUnsupported}

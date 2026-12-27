@@ -3,11 +3,14 @@ import { Badge } from "@/components/ui/badge";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { CommunityPreset } from "@/lib/api";
 import type { EvaluatedCommunityPreset } from "./communityPresets";
+import { recommendStepsForDataset } from "./trainingConfigHelpers";
 
 interface CommunityPresetsSectionProps {
   presets: readonly EvaluatedCommunityPreset[];
   activeCommunityPresetId: string | null;
   selectedModelLabel: string;
+  modality?: "image" | "video";
+  datasetItemCount?: number;
   hiddenCount: number;
   hiddenVramSummary: string | null;
   hideUnsupported: boolean;
@@ -19,6 +22,8 @@ export function CommunityPresetsSection({
   presets,
   activeCommunityPresetId,
   selectedModelLabel,
+  modality = "image",
+  datasetItemCount,
   hiddenCount,
   hiddenVramSummary,
   hideUnsupported,
@@ -116,11 +121,26 @@ export function CommunityPresetsSection({
                       r{o.lora_rank}/{o.lora_alpha ?? o.lora_rank}
                     </Badge>
                   )}
-                  {o.steps != null && (
-                    <Badge variant="outline" className="h-4 px-1.5 text-[10px] tabular-nums">
-                      {o.steps} steps
-                    </Badge>
-                  )}
+                  {o.steps != null &&
+                    (() => {
+                      const displaySteps =
+                        modality === "image" && datasetItemCount && datasetItemCount > 0
+                          ? recommendStepsForDataset(datasetItemCount, o.steps)
+                          : o.steps;
+                      return (
+                        <Badge
+                          variant="outline"
+                          title={
+                            displaySteps !== o.steps
+                              ? `Auto-scaled for ${datasetItemCount} images (preset base: ${o.steps} steps)`
+                              : undefined
+                          }
+                          className="h-4 px-1.5 text-[10px] tabular-nums"
+                        >
+                          {displaySteps} steps
+                        </Badge>
+                      );
+                    })()}
                   {o.resolution != null && o.resolution.length > 0 && (
                     <Badge variant="outline" className="h-4 px-1.5 text-[10px] tabular-nums">
                       {o.resolution.join("/")}px

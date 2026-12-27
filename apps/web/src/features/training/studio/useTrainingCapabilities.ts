@@ -34,7 +34,6 @@ import {
 import {
   buildTrainingPresetOverrides,
   getDefaultTrainingPresetId,
-  getQuickTestPresetId,
   isMemoryProfileMatched,
   isPresetForModality,
   resolveModelMemoryProfile,
@@ -272,62 +271,6 @@ export function useTrainingCapabilities({
       setConfig,
     ],
   );
-
-  const quickTestPresetId = getQuickTestPresetId(modality);
-  const isQuickTestActive = activeTaskPresetId === quickTestPresetId;
-
-  const handleToggleQuickTest = useCallback(() => {
-    if (isQuickTestActive) {
-      const bestPreset = pickRecommendedCommunityPreset(
-        filteredCommunityPresets.visible,
-        effectiveBaseModel,
-        hardwareContext,
-      );
-      if (bestPreset) {
-        const patch = buildCommunityPresetConfigPatch(bestPreset, {
-          modality,
-          datasetItemCount,
-          recommendedMemory,
-          autoTuneMemory: effectiveHideUnsupported,
-        });
-        setActiveCommunityPresetId(bestPreset.id);
-        setActiveTaskPresetId(null);
-        setConfig((prev) => ({
-          ...prev,
-          ...patch,
-          lora_rank: clampLoraDimension(
-            patch.lora_rank ?? prev.lora_rank ?? 16,
-            loraLimits.rankMax,
-          ),
-          lora_alpha: clampLoraDimension(
-            patch.lora_alpha ?? prev.lora_alpha ?? 16,
-            loraLimits.alphaMax,
-          ),
-          preset_id: bestPreset.id,
-        }));
-      } else {
-        handleSelectTaskPreset(getDefaultTrainingPresetId(modality));
-      }
-      return;
-    }
-    handleSelectTaskPreset(quickTestPresetId);
-  }, [
-    datasetItemCount,
-    effectiveBaseModel,
-    effectiveHideUnsupported,
-    filteredCommunityPresets.visible,
-    handleSelectTaskPreset,
-    hardwareContext,
-    isQuickTestActive,
-    loraLimits.alphaMax,
-    loraLimits.rankMax,
-    modality,
-    quickTestPresetId,
-    recommendedMemory,
-    setActiveCommunityPresetId,
-    setActiveTaskPresetId,
-    setConfig,
-  ]);
 
   const handleAutoTuneMemory = useCallback(() => {
     setConfig((prev) => ({
@@ -657,9 +600,7 @@ export function useTrainingCapabilities({
     hardwareContext,
     recommendedMemory,
     memoryAutoTuned,
-    isQuickTestActive,
     handleSelectTaskPreset,
-    handleToggleQuickTest,
     handleAutoTuneMemory,
     handleSelectBaseModel,
     baseModelCapMap,

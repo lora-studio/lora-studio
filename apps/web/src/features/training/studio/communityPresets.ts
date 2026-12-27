@@ -1,5 +1,5 @@
 import type { CommunityPreset, TrainingConfig } from "@/lib/api";
-import { recommendCheckpointCount } from "./trainingConfigHelpers";
+import { recommendCheckpointCount, recommendStepsForDataset } from "./trainingConfigHelpers";
 import type { ModelMemoryProfile, TrainingHardwareContext } from "./trainingMemoryProfile";
 
 export interface EvaluatedCommunityPreset {
@@ -156,8 +156,12 @@ export function buildCommunityPresetConfigPatch(
   if (o.lora_rank != null) patch.lora_rank = o.lora_rank;
   if (o.lora_alpha != null) patch.lora_alpha = o.lora_alpha;
   if (o.steps != null) {
-    patch.steps = o.steps;
-    patch.checkpoint_count = recommendCheckpointCount(options.datasetItemCount, o.steps);
+    const effectiveSteps =
+      options.modality === "image" && options.datasetItemCount && options.datasetItemCount > 0
+        ? recommendStepsForDataset(options.datasetItemCount, o.steps)
+        : o.steps;
+    patch.steps = effectiveSteps;
+    patch.checkpoint_count = recommendCheckpointCount(options.datasetItemCount, effectiveSteps);
   }
   if (o.learning_rate != null) patch.learning_rate = o.learning_rate;
   if (o.batch_size != null) patch.batch_size = o.batch_size;

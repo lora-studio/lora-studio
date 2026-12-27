@@ -30,10 +30,6 @@ export function getDefaultTrainingPresetId(modality: "image" | "video"): Trainin
   return modality === "video" ? "video_balanced" : "character";
 }
 
-export function getQuickTestPresetId(modality: "image" | "video"): TrainingTaskPresetId {
-  return modality === "video" ? "video_fast_draft" : "quick_test";
-}
-
 export function isPresetForModality(
   presetId: TrainingTaskPresetId | null,
   modality: "image" | "video",
