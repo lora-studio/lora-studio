@@ -12,7 +12,6 @@ import {
   type TrainingJob,
   type TrainingPreflightResponse,
   type TrainingPresetsResponse,
-  type VramPreset,
 } from "@/lib/api";
 import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
 import { projectRoute, type StudioRoute } from "@/lib/router";
@@ -75,7 +74,6 @@ export function useTrainingStudioState({
     createInitialTrainingConfig(projectId),
   );
   const [customPromptsText, setCustomPromptsText] = useState<string | null>(null);
-  const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [activeTaskPresetId, setActiveTaskPresetId] = useState<TrainingTaskPresetId | null>(null);
   const [activeCommunityPresetId, setActiveCommunityPresetId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +82,6 @@ export function useTrainingStudioState({
   const [editProjectOpen, setEditProjectOpen] = useState(false);
 
   const selectedJobIdRef = useRef(selectedJobId);
-  const activePresetIdRef = useRef(activePresetId);
   const wasActiveTabRef = useRef(isActiveTab);
   const explicitConfigureRef = useRef(false);
   const isActiveTabRef = useRef(isActiveTab);
@@ -94,7 +91,6 @@ export function useTrainingStudioState({
 
   useEffect(() => {
     selectedJobIdRef.current = selectedJobId;
-    activePresetIdRef.current = activePresetId;
     isActiveTabRef.current = isActiveTab;
     routeJobIdRef.current = routeJobId;
   });
@@ -149,7 +145,6 @@ export function useTrainingStudioState({
       : undefined;
     if (needsModelSwitch) {
       setActiveTaskPresetId(null);
-      setActivePresetId(null);
       setActiveCommunityPresetId(null);
     }
     setCustomPromptsText(null);
@@ -206,13 +201,6 @@ export function useTrainingStudioState({
     setJobs((prev) => prev.map((j) => (j.id === fresh.id ? fresh : j)));
   }, []);
 
-  const applyPreset = useCallback((preset: VramPreset) => {
-    setActivePresetId(preset.id);
-    setActiveTaskPresetId(null);
-    setActiveCommunityPresetId(null);
-    setConfig((prev) => ({ ...prev, ...preset.overrides, preset_id: null }));
-  }, []);
-
   const applyCommunityPreset = useCallback(
     (
       preset: CommunityPreset,
@@ -225,7 +213,6 @@ export function useTrainingStudioState({
     ) => {
       setActiveCommunityPresetId(preset.id);
       setActiveTaskPresetId(null);
-      setActivePresetId(null);
       const patch = buildCommunityPresetConfigPatch(preset, options);
       setConfig((prev) => ({ ...prev, ...patch, preset_id: preset.id }));
     },
@@ -271,12 +258,9 @@ export function useTrainingStudioState({
         }
       }
 
-      const recommended = presetRes.presets.find((p) => p.recommended) ?? presetRes.presets[0];
-      if (recommended && !activePresetIdRef.current) {
-        setActivePresetId(recommended.id);
+      if (!appliedSmartDefaultRef.current) {
         setConfig((prev) => ({
           ...prev,
-          ...recommended.overrides,
           dry_run: !presetRes.engine_health?.ready,
         }));
       }
@@ -318,7 +302,7 @@ export function useTrainingStudioState({
     } catch {
       // handled globally
     }
-  }, [onNavigateRoute, projectId]);
+  }, [appliedSmartDefaultRef, onNavigateRoute, projectId]);
 
   useEffect(() => {
     const ds = datasets.find((d) => d.id === projectId);
@@ -484,11 +468,10 @@ export function useTrainingStudioState({
     presetsData,
     selectedJobId,
     setJobs,
-    setActivePresetId,
     setActiveTaskPresetId,
+    setActiveCommunityPresetId,
     setError,
     appliedSmartDefaultRef,
-    applyPreset,
     openConfigureMode,
     openMonitorJob,
     onNavigateRoute,
@@ -507,8 +490,6 @@ export function useTrainingStudioState({
     customPromptsText,
     setCustomPromptsText,
     effectivePromptsText,
-    activePresetId,
-    setActivePresetId,
     activeTaskPresetId,
     setActiveTaskPresetId,
     activeCommunityPresetId,
@@ -522,7 +503,6 @@ export function useTrainingStudioState({
     handleUpdateProjectDataset,
     handleEngineHealthChanged,
     handleJobUpdated,
-    applyPreset,
     applyCommunityPreset,
     openConfigureMode,
     openMonitorJob,
