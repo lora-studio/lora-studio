@@ -6,12 +6,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
 import type {
+  CommunityPreset,
   OptionCapability,
   TrainingConfig,
   TrainingPresetsResponse,
   VramPreset,
 } from "@/lib/api";
 import { formatGb } from "@/lib/format";
+import { CommunityPresetsSection } from "./CommunityPresetsSection";
 import { getTrainingPresetsForModality, type TrainingTaskPresetId } from "./trainingTaskPresets";
 
 interface TrainingProfileCardProps {
@@ -19,6 +21,11 @@ interface TrainingProfileCardProps {
   effectiveHideUnsupported: boolean;
   activeTaskPresetId: TrainingTaskPresetId | null;
   onSelectTaskPreset: (presetId: TrainingTaskPresetId) => void;
+  communityPresets: readonly CommunityPreset[];
+  activeCommunityPresetId: string | null;
+  onApplyCommunityPreset: (preset: CommunityPreset) => void;
+  availableVramMb: number;
+  isRemoteTarget: boolean;
   memoryAutoTuned: boolean;
   onAutoTuneMemory: () => void;
   targetLabel: string;
@@ -41,6 +48,11 @@ export function TrainingProfileCard({
   effectiveHideUnsupported,
   activeTaskPresetId,
   onSelectTaskPreset,
+  communityPresets,
+  activeCommunityPresetId,
+  onApplyCommunityPreset,
+  availableVramMb,
+  isRemoteTarget,
   memoryAutoTuned,
   onAutoTuneMemory,
   targetLabel,
@@ -72,11 +84,13 @@ export function TrainingProfileCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle className="text-sm">Training Preset</CardTitle>
-            {activeTaskPresetId === null && (
-              <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium">
-                Custom
-              </Badge>
-            )}
+            {activeTaskPresetId === null &&
+              activeCommunityPresetId === null &&
+              activePresetId === null && (
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium">
+                  Custom
+                </Badge>
+              )}
           </div>
           {headerNotice}
         </div>
@@ -147,6 +161,15 @@ export function TrainingProfileCard({
             </Button>
           )}
         </div>
+
+        <CommunityPresetsSection
+          presets={communityPresets}
+          activeCommunityPresetId={activeCommunityPresetId}
+          selectedModelLabel={modelLabel}
+          availableVramMb={availableVramMb}
+          isRemoteTarget={isRemoteTarget}
+          onApplyCommunityPreset={onApplyCommunityPreset}
+        />
 
         {showVramOverrides && presetsData && (
           <>

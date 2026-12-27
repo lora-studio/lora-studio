@@ -48,6 +48,7 @@ interface UseTrainingCapabilitiesParams {
   setActivePresetId: Dispatch<SetStateAction<string | null>>;
   activeTaskPresetId: TrainingTaskPresetId | null;
   setActiveTaskPresetId: Dispatch<SetStateAction<TrainingTaskPresetId | null>>;
+  setActiveCommunityPresetId: Dispatch<SetStateAction<string | null>>;
   appliedSmartDefaultRef: RefObject<boolean>;
 }
 
@@ -62,6 +63,7 @@ export function useTrainingCapabilities({
   setActivePresetId,
   activeTaskPresetId,
   setActiveTaskPresetId,
+  setActiveCommunityPresetId,
   appliedSmartDefaultRef,
 }: UseTrainingCapabilitiesParams) {
   const { capabilities, hideUnsupported } = useHardwareCapabilities(isActiveTab);
@@ -230,6 +232,7 @@ export function useTrainingCapabilities({
         datasetItemCount,
       });
       setActivePresetId(null);
+      setActiveCommunityPresetId(null);
       setActiveTaskPresetId(presetId);
       setConfig((prev) => ({ ...prev, ...overrides }));
     },
@@ -240,6 +243,7 @@ export function useTrainingCapabilities({
       hideUnsupported,
       modality,
       selectedModelMeta,
+      setActiveCommunityPresetId,
       setActivePresetId,
       setActiveTaskPresetId,
       setConfig,
@@ -270,6 +274,7 @@ export function useTrainingCapabilities({
       appliedSmartDefaultRef.current = true;
       const nextModel = (presetsData?.models ?? []).find((m) => m.id === modelId);
       setActivePresetId(null);
+      setActiveCommunityPresetId(null);
       setConfig((prev) => {
         const withModel = applyBaseModelSelection(prev, nextModel, modelId, modality);
         const nextArch =
@@ -334,6 +339,7 @@ export function useTrainingCapabilities({
       hardwareContext,
       modality,
       presetsData?.models,
+      setActiveCommunityPresetId,
       setActivePresetId,
       setConfig,
       appliedSmartDefaultRef,
@@ -363,6 +369,7 @@ export function useTrainingCapabilities({
     const timer = window.setTimeout(() => {
       appliedSmartDefaultRef.current = true;
       setActivePresetId(null);
+      setActiveCommunityPresetId(null);
       setActiveTaskPresetId(defaultPresetId);
       setConfig((prev) => ({
         ...applyBaseModelSelection(prev, chosenModel, chosenModelId, modality),
@@ -383,6 +390,7 @@ export function useTrainingCapabilities({
     hardwareContext,
     modality,
     presetsData,
+    setActiveCommunityPresetId,
     setActivePresetId,
     setActiveTaskPresetId,
     setConfig,

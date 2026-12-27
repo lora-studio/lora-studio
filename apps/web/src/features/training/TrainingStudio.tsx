@@ -16,6 +16,7 @@ import type { RemoteServerStatusState } from "@/hooks/useRemoteServerStatus";
 import type { TrainingConfig } from "@/lib/api";
 import { isHeadlessWebRuntime } from "@/lib/backend-lifecycle";
 import { type StudioRoute } from "@/lib/router";
+import { filterCommunityPresetsForModel } from "./studio/CommunityPresetsSection";
 import { recommendStepsForDataset } from "./studio/trainingConfigHelpers";
 import { ExecutionTargetCard } from "./studio/ExecutionTargetCard";
 import { TrainingAdvancedSection } from "./studio/TrainingAdvancedSection";
@@ -80,6 +81,7 @@ export function TrainingStudio({
     setActivePresetId: studio.setActivePresetId,
     activeTaskPresetId: studio.activeTaskPresetId,
     setActiveTaskPresetId: studio.setActiveTaskPresetId,
+    setActiveCommunityPresetId: studio.setActiveCommunityPresetId,
     appliedSmartDefaultRef,
   });
 
@@ -88,7 +90,12 @@ export function TrainingStudio({
     configRef.current = studio.config;
   });
 
-  const { setConfig: setStudioConfig, setActiveTaskPresetId, setActivePresetId } = studio;
+  const {
+    setConfig: setStudioConfig,
+    setActiveTaskPresetId,
+    setActivePresetId,
+    setActiveCommunityPresetId,
+  } = studio;
   const setManualConfig: Dispatch<SetStateAction<TrainingConfig>> = useCallback(
     (updater) => {
       const prev = configRef.current;
@@ -98,14 +105,21 @@ export function TrainingStudio({
       if (hasPresetTrackedFieldChanged(prev, next)) {
         setActiveTaskPresetId(null);
         setActivePresetId(null);
+        setActiveCommunityPresetId(null);
       }
     },
-    [setActivePresetId, setActiveTaskPresetId, setStudioConfig],
+    [setActiveCommunityPresetId, setActivePresetId, setActiveTaskPresetId, setStudioConfig],
   );
 
   const selectedJob = studio.jobs.find((j) => j.id === studio.selectedJobId) ?? null;
   const selectedBaseModel = (studio.presetsData?.models ?? []).find(
     (m) => m.id === caps.effectiveBaseModel,
+  );
+  const matchingCommunityPresets = filterCommunityPresetsForModel(
+    studio.presetsData?.community_presets ?? [],
+    activeModality,
+    caps.effectiveBaseModel,
+    selectedBaseModel?.group,
   );
   const recommendedSteps = recommendStepsForDataset(
     selectedDataset?.item_count,
@@ -243,6 +257,13 @@ export function TrainingStudio({
                   effectiveHideUnsupported={caps.effectiveHideUnsupported}
                   activeTaskPresetId={studio.activeTaskPresetId}
                   onSelectTaskPreset={(presetId) => caps.handleSelectTaskPreset(presetId)}
+                  communityPresets={matchingCommunityPresets}
+                  activeCommunityPresetId={studio.activeCommunityPresetId}
+                  onApplyCommunityPreset={(preset) =>
+                    studio.applyCommunityPreset(preset, activeModality, selectedDataset?.item_count)
+                  }
+                  availableVramMb={availableVramMb}
+                  isRemoteTarget={isRemoteTarget}
                   memoryAutoTuned={caps.memoryAutoTuned}
                   onAutoTuneMemory={caps.handleAutoTuneMemory}
                   targetLabel={targetLabel}
