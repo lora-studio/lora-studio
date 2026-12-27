@@ -1,21 +1,20 @@
-import { Check, Cpu } from "lucide-react";
+import { Check, Cpu, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { CommunityPreset, TrainingConfig } from "@/lib/api";
 import type { EvaluatedCommunityPreset } from "./communityPresets";
 import { CommunityPresetsSection } from "./CommunityPresetsSection";
-import { getTrainingPresetsForModality, type TrainingTaskPresetId } from "./trainingTaskPresets";
+import type { TrainingTaskPresetId } from "./trainingTaskPresets";
 
 interface TrainingProfileCardProps {
   modality: "image" | "video";
   effectiveHideUnsupported: boolean;
   activeTaskPresetId: TrainingTaskPresetId | null;
-  onSelectTaskPreset: (presetId: TrainingTaskPresetId) => void;
+  isQuickTestActive: boolean;
+  onToggleQuickTest: () => void;
   communityPresets: readonly EvaluatedCommunityPreset[];
   hiddenCommunityPresetsCount: number;
   hiddenCommunityVramSummary: string | null;
@@ -39,7 +38,8 @@ export function TrainingProfileCard({
   modality,
   effectiveHideUnsupported,
   activeTaskPresetId,
-  onSelectTaskPreset,
+  isQuickTestActive,
+  onToggleQuickTest,
   communityPresets,
   hiddenCommunityPresetsCount,
   hiddenCommunityVramSummary,
@@ -58,13 +58,11 @@ export function TrainingProfileCard({
   config,
   headerNotice,
 }: TrainingProfileCardProps) {
-  const presets = getTrainingPresetsForModality(modality);
   const modelLabel = selectedBaseModelName ?? effectiveBaseModel;
   const resolutionLabel =
     modality === "video"
       ? `${(config.resolution ?? []).join(" / ")}px · ${config.video_num_frames ?? 49}f @ ${config.video_fps ?? 16}fps`
       : `${(config.resolution ?? []).join(" / ")}px`;
-  const hasRegistrySection = communityPresets.length > 0 || hiddenCommunityPresetsCount > 0;
 
   return (
     <Card>
@@ -130,38 +128,52 @@ export function TrainingProfileCard({
             </Badge>
           </div>
 
-          {memoryAutoTuned || autoManageMemory ? (
-            <Badge
-              variant="outline"
-              title="Quantization, offloading, precision, and batch size are automatically tuned for your detected GPU."
-              className="h-5 gap-1 border-emerald-500/30 bg-emerald-500/10 px-2 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
-            >
-              <Check className="size-2.5" aria-hidden="true" />
-              Memory auto-tuned
-            </Badge>
-          ) : (
+          <div className="flex flex-wrap items-center gap-1.5">
             <Button
               type="button"
               size="xs"
               variant="outline"
-              title="Restore recommended quantization, offloading, precision, and batch size for this GPU."
-              onClick={onAutoTuneMemory}
-              className="h-6 gap-1 px-2 text-[10px]"
+              aria-pressed={isQuickTestActive}
+              title={
+                isQuickTestActive
+                  ? "Click to restore full preset defaults."
+                  : "Fast draft run (~50% steps, rank 8, lower resolution) to verify dataset, captions, and trigger word."
+              }
+              onClick={onToggleQuickTest}
+              className={`h-6 gap-1 px-2 text-[10px] ${
+                isQuickTestActive
+                  ? "border-primary/50 bg-primary/15 text-primary hover:bg-primary/20"
+                  : ""
+              }`}
             >
-              <Cpu className="size-3" aria-hidden="true" />
-              Reset memory
+              <Zap className="size-3" aria-hidden="true" />
+              {modality === "video" ? "Fast Draft" : "Quick Test"}
             </Button>
-          )}
+
+            {memoryAutoTuned || autoManageMemory ? (
+              <Badge
+                variant="outline"
+                title="Quantization, offloading, precision, and batch size are automatically tuned for your detected GPU."
+                className="h-5 gap-1 border-emerald-500/30 bg-emerald-500/10 px-2 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+              >
+                <Check className="size-2.5" aria-hidden="true" />
+                Memory auto-tuned
+              </Badge>
+            ) : (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                title="Restore recommended quantization, offloading, precision, and batch size for this GPU."
+                onClick={onAutoTuneMemory}
+                className="h-6 gap-1 px-2 text-[10px]"
+              >
+                <Cpu className="size-3" aria-hidden="true" />
+                Reset memory
+              </Button>
+            )}
+          </div>
         </div>
-
-        {hasRegistrySection && <Separator />}
-
-        <WorkerTaskPresets
-          label={communityPresets.length > 0 ? "Quick Adjustments" : "Training Recipe"}
-          presets={presets}
-          activePresetId={activeTaskPresetId}
-          onSelect={onSelectTaskPreset}
-        />
       </CardContent>
     </Card>
   );

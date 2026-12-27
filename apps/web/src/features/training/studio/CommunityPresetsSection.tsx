@@ -59,8 +59,8 @@ export function CommunityPresetsSection({
 
       {presets.length === 0 && hiddenCount > 0 ? (
         <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5 text-[11px] leading-snug text-muted-foreground">
-          No registry presets match your GPU VRAM for {selectedModelLabel}. Use Quick Adjustments
-          below or enable Advanced Mode to view {hiddenCount} higher-VRAM{" "}
+          No registry presets match your GPU VRAM for {selectedModelLabel}. Auto-tuned defaults are
+          active below, or enable Advanced Mode to view {hiddenCount} higher-VRAM{" "}
           {hiddenCount === 1 ? "preset" : "presets"}
           {hiddenVramSummary ? ` (${hiddenVramSummary})` : ""}.
         </div>

@@ -267,7 +267,8 @@ export function TrainingStudio({
                   modality={activeModality}
                   effectiveHideUnsupported={caps.effectiveHideUnsupported}
                   activeTaskPresetId={studio.activeTaskPresetId}
-                  onSelectTaskPreset={(presetId) => caps.handleSelectTaskPreset(presetId)}
+                  isQuickTestActive={caps.isQuickTestActive}
+                  onToggleQuickTest={caps.handleToggleQuickTest}
                   communityPresets={caps.filteredCommunityPresets.visible}
                   hiddenCommunityPresetsCount={caps.filteredCommunityPresets.hiddenCount}
                   hiddenCommunityVramSummary={caps.filteredCommunityPresets.hiddenVramSummary}

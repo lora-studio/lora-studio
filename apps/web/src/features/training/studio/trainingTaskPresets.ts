@@ -1,5 +1,3 @@
-import { Film, Palette, Sparkles, User, Zap } from "lucide-react";
-import type { WorkerTaskPresetItem } from "@/features/dataset/WorkerTaskPresets";
 import type { BaseModelOption, TrainingConfig } from "@/lib/api";
 import { recommendCheckpointCount, recommendStepsForDataset } from "./trainingConfigHelpers";
 import {
@@ -28,62 +26,12 @@ export type ImageTrainingPresetId = "quick_test" | "character" | "style" | "max_
 export type VideoTrainingPresetId = "video_fast_draft" | "video_balanced" | "video_high_coherence";
 export type TrainingTaskPresetId = ImageTrainingPresetId | VideoTrainingPresetId;
 
-export const IMAGE_TRAINING_PRESETS: readonly WorkerTaskPresetItem<ImageTrainingPresetId>[] = [
-  {
-    id: "quick_test",
-    label: "Quick Test",
-    icon: Zap,
-    hint: "Fast draft run (~50% steps, lower rank & resolution) to verify dataset, captions, and trigger word.",
-  },
-  {
-    id: "character",
-    label: "Character / Object",
-    icon: User,
-    hint: "Balanced capacity & dataset-scaled steps for faces, people, characters, and specific objects.",
-  },
-  {
-    id: "style",
-    label: "Style / Aesthetic",
-    icon: Palette,
-    hint: "Higher LoRA rank & longer schedule to absorb art style, lighting, or camera look.",
-  },
-  {
-    id: "max_quality",
-    label: "Max Quality",
-    icon: Sparkles,
-    hint: "Maximum safe rank, native resolution, and full schedule for the selected model & GPU.",
-  },
-];
-
-export const VIDEO_TRAINING_PRESETS: readonly WorkerTaskPresetItem<VideoTrainingPresetId>[] = [
-  {
-    id: "video_fast_draft",
-    label: "Fast Draft",
-    icon: Zap,
-    hint: "Short temporal clip window & ~50% steps to verify motion and trigger quickly.",
-  },
-  {
-    id: "video_balanced",
-    label: "Balanced Motion",
-    icon: Film,
-    hint: "Standard 49-frame window and balanced capacity for everyday video LoRAs.",
-  },
-  {
-    id: "video_high_coherence",
-    label: "High Coherence",
-    icon: Sparkles,
-    hint: "Extended schedule & temporal capacity for smoother motion and consistency.",
-  },
-];
-
-export function getTrainingPresetsForModality(
-  modality: "image" | "video",
-): readonly WorkerTaskPresetItem<TrainingTaskPresetId>[] {
-  return modality === "video" ? VIDEO_TRAINING_PRESETS : IMAGE_TRAINING_PRESETS;
-}
-
 export function getDefaultTrainingPresetId(modality: "image" | "video"): TrainingTaskPresetId {
   return modality === "video" ? "video_balanced" : "character";
+}
+
+export function getQuickTestPresetId(modality: "image" | "video"): TrainingTaskPresetId {
+  return modality === "video" ? "video_fast_draft" : "quick_test";
 }
 
 export function isPresetForModality(
