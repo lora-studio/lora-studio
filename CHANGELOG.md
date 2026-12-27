@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.10.0](https://github.com/lora-studio/lora-studio/compare/v1.9.0...v1.10.0) (2026-12-27)
+
+
+### 🚀 Features
+
+* **training:** add 3-layer declarative model and preset registry sync ([#133](https://github.com/lora-studio/lora-studio/issues/133)) ([cfcf746](https://github.com/lora-studio/lora-studio/commit/cfcf7462bf89b38ad0dcae7e38ca23eec1fe8c06))
+* **training:** add opt-in anonymous hardware compatibility reports ([#135](https://github.com/lora-studio/lora-studio/issues/135)) ([84547e8](https://github.com/lora-studio/lora-studio/commit/84547e87825ca6cde285dc81e1dabc9951a867e7))
+
+
+### 🐛 Bug Fixes
+
+* **training:** auto-tune memory in standard mode and on target switch ([#134](https://github.com/lora-studio/lora-studio/issues/134)) ([86ecc9d](https://github.com/lora-studio/lora-studio/commit/86ecc9d0cd382625e7192eec17ab8eccae127e35))
+
+
+### 🎨 UI
+
+* **settings:** move hardware reports to dedicated Privacy tab ([#136](https://github.com/lora-studio/lora-studio/issues/136)) ([c1af5a7](https://github.com/lora-studio/lora-studio/commit/c1af5a76197f909b21bf41c3cedd645017075992))
+* **updates:** use card surface background on update release card ([#128](https://github.com/lora-studio/lora-studio/issues/128)) ([d667fd8](https://github.com/lora-studio/lora-studio/commit/d667fd833d6791aaa840a9eede70530b76a85e8a))
+
 ## [1.9.0](https://github.com/lora-studio/lora-studio/compare/v1.8.0...v1.9.0) (2026-12-25)
 
 
