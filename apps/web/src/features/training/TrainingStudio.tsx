@@ -27,6 +27,7 @@ import { TrainingSamplesCard } from "./studio/TrainingSamplesCard";
 import { TrainingStudioDialogs } from "./studio/TrainingStudioDialogs";
 import {
   hasPresetTrackedFieldChanged,
+  resolveModelMemoryProfile,
   resolveTrainingHardwareContext,
 } from "./studio/trainingTaskPresets";
 import { TrainingWorkspaceToolbar } from "./studio/TrainingWorkspaceToolbar";
@@ -194,18 +195,26 @@ export function TrainingStudio({
                     hasLocalGpu={(caps.capabilities?.hardware.gpu_vendor ?? "cpu") !== "cpu"}
                     onSelectTarget={(target) => {
                       const nextIsRemote = target === "remote";
+                      const nextHw = resolveTrainingHardwareContext({
+                        hardware: caps.capabilities?.hardware,
+                        remoteProbe: remoteStatus?.probe ?? null,
+                        isRemote: nextIsRemote,
+                        supportsBnb: caps.supportsBnb,
+                      });
+                      const nextMemory = resolveModelMemoryProfile(
+                        selectedBaseModel,
+                        studio.config.custom_model_arch,
+                        activeModality,
+                        nextHw,
+                        false,
+                      );
                       studio.setConfig((prev) => ({
                         ...prev,
                         engine: nextIsRemote ? "remote" : undefined,
                         dry_run: nextIsRemote ? false : !studio.presetsData?.engine_health?.ready,
+                        ...(studio.activeTaskPresetId ? {} : nextMemory),
                       }));
                       if (studio.activeTaskPresetId) {
-                        const nextHw = resolveTrainingHardwareContext({
-                          hardware: caps.capabilities?.hardware,
-                          remoteProbe: remoteStatus?.probe ?? null,
-                          isRemote: nextIsRemote,
-                          supportsBnb: caps.supportsBnb,
-                        });
                         caps.handleSelectTaskPreset(studio.activeTaskPresetId, nextHw);
                       }
                     }}
@@ -243,6 +252,7 @@ export function TrainingStudio({
                   effectiveHideUnsupported={caps.effectiveHideUnsupported}
                   activeTaskPresetId={studio.activeTaskPresetId}
                   onSelectTaskPreset={(presetId) => caps.handleSelectTaskPreset(presetId)}
+                  autoManageMemory={caps.autoManageMemory}
                   memoryAutoTuned={caps.memoryAutoTuned}
                   onAutoTuneMemory={caps.handleAutoTuneMemory}
                   targetLabel={targetLabel}

@@ -178,6 +178,17 @@ export function useTrainingCapabilities({
     [effectiveBaseModel, presetsData?.models],
   );
 
+  const autoManageMemory =
+    effectiveHideUnsupported &&
+    Boolean(capabilities?.hardware) &&
+    (capabilities!.hardware.gpu_vendor === "cpu" ||
+      (capabilities!.hardware.gpu_vendor !== "apple" &&
+        capabilities!.hardware.vram_total_mb > 0 &&
+        capabilities!.hardware.vram_total_mb < 14.5 * 1024) ||
+      (capabilities!.hardware.gpu_vendor === "apple" &&
+        capabilities!.hardware.ram_total_mb > 0 &&
+        capabilities!.hardware.ram_total_mb < 32 * 1024));
+
   const maxSafeRank = useMemo(
     () =>
       resolveModelSafeRankLimit(
@@ -436,6 +447,37 @@ export function useTrainingCapabilities({
     ],
   );
 
+  useEffect(() => {
+    if (!autoManageMemory || !appliedSmartDefaultRef.current || !capabilities || !presetsData) {
+      return;
+    }
+    setConfig((prev) => {
+      if (isMemoryProfileMatched(prev, recommendedMemory)) return prev;
+      return {
+        ...prev,
+        dtype: recommendedMemory.dtype,
+        optimizer: recommendedMemory.optimizer,
+        quantize: recommendedMemory.quantize,
+        low_vram: recommendedMemory.low_vram,
+        gradient_checkpointing: recommendedMemory.gradient_checkpointing,
+        cache_text_embeddings: recommendedMemory.cache_text_embeddings,
+        batch_size: recommendedMemory.batch_size,
+        preview_mode: recommendedMemory.preview_mode,
+        ...(modality === "video" && recommendedMemory.video_cache_latents !== undefined
+          ? { video_cache_latents: recommendedMemory.video_cache_latents }
+          : {}),
+      };
+    });
+  }, [
+    appliedSmartDefaultRef,
+    autoManageMemory,
+    capabilities,
+    modality,
+    presetsData,
+    recommendedMemory,
+    setConfig,
+  ]);
+
   const memoryAutoTuned = useMemo(
     () => isMemoryProfileMatched(effectiveConfig, recommendedMemory),
     [effectiveConfig, recommendedMemory],
@@ -463,6 +505,7 @@ export function useTrainingCapabilities({
     capabilities,
     hideUnsupported,
     effectiveHideUnsupported,
+    autoManageMemory,
     supportsBnb,
     hardwareContext,
     recommendedMemory,
