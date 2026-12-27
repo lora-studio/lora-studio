@@ -197,6 +197,11 @@ export function useTrainingStudioState({
     [],
   );
 
+  const handleModelStorageUpdated = useCallback((models: IndexedModelInfo[]) => {
+    setIndexedModels(filterTrainableIndexedModels(models));
+    setEngineRefreshNonce((n) => n + 1);
+  }, []);
+
   const handleJobUpdated = useCallback((fresh: TrainingJob) => {
     setJobs((prev) => prev.map((j) => (j.id === fresh.id ? fresh : j)));
   }, []);
@@ -502,6 +507,7 @@ export function useTrainingStudioState({
     setEditProjectOpen,
     handleUpdateProjectDataset,
     handleEngineHealthChanged,
+    handleModelStorageUpdated,
     handleJobUpdated,
     applyCommunityPreset,
     openConfigureMode,
