@@ -1477,6 +1477,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/training/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Training Catalog Status */
+        get: operations["getTrainingCatalogStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/training/catalog/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Training Catalog */
+        post: operations["syncTrainingCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/training/catalog/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Custom Catalog Pack Route */
+        post: operations["importCustomCatalogPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/training/catalog/custom/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Custom Catalog Pack Route */
+        delete: operations["deleteCustomCatalogPack"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/training/engine/status": {
         parameters: {
             query?: never;
@@ -1761,6 +1829,16 @@ export interface components {
              * @default true
              */
             hide_unsupported_options: boolean;
+            /**
+             * Model Registry Url
+             * @default https://lora-studio.github.io/registry/index.json
+             */
+            model_registry_url: string;
+            /**
+             * Model Registry Sync Enabled
+             * @default true
+             */
+            model_registry_sync_enabled: boolean;
         };
         /** AppSettingsUpdate */
         AppSettingsUpdate: {
@@ -1777,6 +1855,10 @@ export interface components {
             hf_disable_hub_kernels?: boolean | null;
             /** Hide Unsupported Options */
             hide_unsupported_options?: boolean | null;
+            /** Model Registry Url */
+            model_registry_url?: string | null;
+            /** Model Registry Sync Enabled */
+            model_registry_sync_enabled?: boolean | null;
         };
         /** AuthSessionLoginRequest */
         AuthSessionLoginRequest: {
@@ -2033,6 +2115,11 @@ export interface components {
         };
         /** BaseModelOption */
         BaseModelOption: {
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
             /** Id */
             id: string;
             /** Name */
@@ -2053,15 +2140,32 @@ export interface components {
             /**
              * Group
              * @default sdxl
-             * @enum {string}
              */
-            group: "flux" | "sdxl" | "sd35" | "sd15" | "wan" | "ltx" | "hunyuan" | "custom";
+            group: string;
             /**
              * Domain
              * @default general
              * @enum {string}
              */
             domain: "general" | "photorealism" | "anime" | "video" | "custom";
+            /**
+             * Memory Class
+             * @default medium
+             * @enum {string}
+             */
+            memory_class: "light" | "medium" | "heavy" | "video";
+            /**
+             * Supports In Training Sampling
+             * @default true
+             */
+            supports_in_training_sampling: boolean;
+            /**
+             * Default Quantize
+             * @default true
+             */
+            default_quantize: boolean;
+            /** Min Ai Toolkit Commit */
+            min_ai_toolkit_commit?: string | null;
             /**
              * Recommended Captioner
              * @default vlm
@@ -2293,6 +2397,159 @@ export interface components {
             /** Avg Clip Tokens */
             avg_clip_tokens: number;
         };
+        /** CatalogCustomImportRequest */
+        CatalogCustomImportRequest: {
+            /** Filename */
+            filename: string;
+            /** Content */
+            content: string;
+        };
+        /** CatalogCustomImportResponse */
+        CatalogCustomImportResponse: {
+            /** Filename */
+            filename: string;
+            /**
+             * Imported Models
+             * @default 0
+             */
+            imported_models: number;
+            /**
+             * Skipped Models
+             * @default 0
+             */
+            skipped_models: number;
+            /** Model Ids */
+            model_ids?: string[];
+            /**
+             * Total Models
+             * @default 0
+             */
+            total_models: number;
+            /**
+             * Imported Presets
+             * @default 0
+             */
+            imported_presets: number;
+            /**
+             * Skipped Presets
+             * @default 0
+             */
+            skipped_presets: number;
+            /** Preset Ids */
+            preset_ids?: string[];
+            /**
+             * Total Presets
+             * @default 0
+             */
+            total_presets: number;
+        };
+        /** CatalogCustomPackInfo */
+        CatalogCustomPackInfo: {
+            /** Filename */
+            filename: string;
+            /** Model Ids */
+            model_ids?: string[];
+            /**
+             * Model Count
+             * @default 0
+             */
+            model_count: number;
+            /** Preset Ids */
+            preset_ids?: string[];
+            /**
+             * Preset Count
+             * @default 0
+             */
+            preset_count: number;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** CatalogStatusResponse */
+        CatalogStatusResponse: {
+            /** Schema Version */
+            schema_version: number;
+            /** Registry Url */
+            registry_url: string;
+            /** Sync Enabled */
+            sync_enabled: boolean;
+            /** Bundled Count */
+            bundled_count: number;
+            /** Remote Count */
+            remote_count: number;
+            /** Custom Count */
+            custom_count: number;
+            /** Total Count */
+            total_count: number;
+            /**
+             * Remote Presets Count
+             * @default 0
+             */
+            remote_presets_count: number;
+            /**
+             * Custom Presets Count
+             * @default 0
+             */
+            custom_presets_count: number;
+            /**
+             * Total Presets Count
+             * @default 0
+             */
+            total_presets_count: number;
+            /** Custom Dir */
+            custom_dir: string;
+            /** Custom Packs */
+            custom_packs?: components["schemas"]["CatalogCustomPackInfo"][];
+            /** Etag */
+            etag?: string | null;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+        };
+        /** CatalogSyncResponse */
+        CatalogSyncResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "updated" | "not_modified" | "offline_fallback" | "disabled";
+            /** Message */
+            message: string;
+            /** Registry Url */
+            registry_url: string;
+            /** Etag */
+            etag?: string | null;
+            /**
+             * Synced Models
+             * @default 0
+             */
+            synced_models: number;
+            /**
+             * Skipped Models
+             * @default 0
+             */
+            skipped_models: number;
+            /**
+             * Total Models
+             * @default 0
+             */
+            total_models: number;
+            /**
+             * Synced Presets
+             * @default 0
+             */
+            synced_presets: number;
+            /**
+             * Skipped Presets
+             * @default 0
+             */
+            skipped_presets: number;
+            /**
+             * Total Presets
+             * @default 0
+             */
+            total_presets: number;
+            /** Last Synced At */
+            last_synced_at?: string | null;
+        };
         /** CheckpointExportZipRequest */
         CheckpointExportZipRequest: {
             /** Filenames */
@@ -2324,6 +2581,74 @@ export interface components {
              * @default false
              */
             needs_metadata_setup: boolean;
+        };
+        /** CommunityPreset */
+        CommunityPreset: {
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /**
+             * Modality
+             * @enum {string}
+             */
+            modality: "image" | "video";
+            /** Target Models */
+            target_models?: string[];
+            /** Target Groups */
+            target_groups?: string[];
+            /** Recommended Vram Gb */
+            recommended_vram_gb: number;
+            /** Tags */
+            tags?: string[];
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            overrides?: components["schemas"]["CommunityPresetOverrides"];
+        };
+        /** CommunityPresetOverrides */
+        CommunityPresetOverrides: {
+            /** Lora Rank */
+            lora_rank?: number | null;
+            /** Lora Alpha */
+            lora_alpha?: number | null;
+            /** Steps */
+            steps?: number | null;
+            /** Learning Rate */
+            learning_rate?: number | null;
+            /** Batch Size */
+            batch_size?: number | null;
+            /** Gradient Accumulation */
+            gradient_accumulation?: number | null;
+            /** Resolution */
+            resolution?: number[] | null;
+            /** Optimizer */
+            optimizer?: ("adamw8bit" | "prodigy" | "adamw") | null;
+            /** Dtype */
+            dtype?: ("bf16" | "fp16") | null;
+            /** Quantize */
+            quantize?: boolean | null;
+            /** Low Vram */
+            low_vram?: boolean | null;
+            /** Gradient Checkpointing */
+            gradient_checkpointing?: boolean | null;
+            /** Cache Text Embeddings */
+            cache_text_embeddings?: boolean | null;
+            /** Preview Mode */
+            preview_mode?: ("during" | "post_training" | "off") | null;
+            /** Video Num Frames */
+            video_num_frames?: number | null;
+            /** Video Fps */
+            video_fps?: number | null;
         };
         /** ComparisonItem */
         ComparisonItem: {
@@ -3907,6 +4232,22 @@ export interface components {
             model_kwargs?: {
                 [key: string]: unknown;
             };
+            /** Train Kwargs */
+            train_kwargs?: {
+                [key: string]: unknown;
+            };
+            /** Network Kwargs */
+            network_kwargs?: {
+                [key: string]: unknown;
+            };
+            /** Dataset Kwargs */
+            dataset_kwargs?: {
+                [key: string]: unknown;
+            };
+            /** Sample Kwargs */
+            sample_kwargs?: {
+                [key: string]: unknown;
+            };
             /** Qtype */
             qtype?: string | null;
             /**
@@ -3919,15 +4260,13 @@ export interface components {
             /**
              * Noise Scheduler
              * @default ddpm
-             * @enum {string}
              */
-            noise_scheduler: "flowmatch" | "ddpm";
+            noise_scheduler: string;
             /**
              * Sampler
              * @default euler_a
-             * @enum {string}
              */
-            sampler: "flowmatch" | "euler_a";
+            sampler: string;
             /**
              * Guidance Scale
              * @default 7
@@ -3948,6 +4287,11 @@ export interface components {
              * @default true
              */
             supports_text_embedding_cache: boolean;
+            /**
+             * Supports Text Embedding Cache When Sampling Disabled
+             * @default false
+             */
+            supports_text_embedding_cache_when_sampling_disabled: boolean;
             /** Default Sample Prompts */
             default_sample_prompts?: string[];
             /** Default Num Frames */
@@ -4550,6 +4894,8 @@ export interface components {
             models: components["schemas"]["BaseModelOption"][];
             /** Presets */
             presets: components["schemas"]["VramPreset"][];
+            /** Community Presets */
+            community_presets?: components["schemas"]["CommunityPreset"][];
         };
         /** TrainingProfilePreset */
         TrainingProfilePreset: {
@@ -7939,6 +8285,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingPresetsResponse"];
+                };
+            };
+        };
+    };
+    getTrainingCatalogStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogStatusResponse"];
+                };
+            };
+        };
+    };
+    syncTrainingCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogSyncResponse"];
+                };
+            };
+        };
+    };
+    importCustomCatalogPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogCustomImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogCustomImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteCustomCatalogPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

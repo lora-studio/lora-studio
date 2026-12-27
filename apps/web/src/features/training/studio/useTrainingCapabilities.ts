@@ -13,6 +13,7 @@ import {
   useHardwareCapabilities,
 } from "@/hooks/useHardwareCapabilities";
 import type { RemoteServerProbeResponse, TrainingConfig, TrainingPresetsResponse } from "@/lib/api";
+import { partitionCommunityPresetsForModel } from "./communityPresets";
 import {
   applyBaseModelSelection,
   DTYPE_OPTIONS,
@@ -48,6 +49,7 @@ interface UseTrainingCapabilitiesParams {
   setActivePresetId: Dispatch<SetStateAction<string | null>>;
   activeTaskPresetId: TrainingTaskPresetId | null;
   setActiveTaskPresetId: Dispatch<SetStateAction<TrainingTaskPresetId | null>>;
+  setActiveCommunityPresetId: Dispatch<SetStateAction<string | null>>;
   appliedSmartDefaultRef: RefObject<boolean>;
 }
 
@@ -62,6 +64,7 @@ export function useTrainingCapabilities({
   setActivePresetId,
   activeTaskPresetId,
   setActiveTaskPresetId,
+  setActiveCommunityPresetId,
   appliedSmartDefaultRef,
 }: UseTrainingCapabilitiesParams) {
   const { capabilities, hideUnsupported } = useHardwareCapabilities(isActiveTab);
@@ -178,6 +181,25 @@ export function useTrainingCapabilities({
     [effectiveBaseModel, presetsData?.models],
   );
 
+  const filteredCommunityPresets = useMemo(
+    () =>
+      partitionCommunityPresetsForModel(presetsData?.community_presets ?? [], {
+        modality,
+        modelId: effectiveBaseModel,
+        modelGroup: selectedModelMeta?.group,
+        hw: hardwareContext,
+        hideUnsupported: effectiveHideUnsupported,
+      }),
+    [
+      effectiveBaseModel,
+      effectiveHideUnsupported,
+      hardwareContext,
+      modality,
+      presetsData?.community_presets,
+      selectedModelMeta?.group,
+    ],
+  );
+
   const autoManageMemory =
     effectiveHideUnsupported &&
     Boolean(capabilities?.hardware) &&
@@ -241,6 +263,7 @@ export function useTrainingCapabilities({
         datasetItemCount,
       });
       setActivePresetId(null);
+      setActiveCommunityPresetId(null);
       setActiveTaskPresetId(presetId);
       setConfig((prev) => ({ ...prev, ...overrides }));
     },
@@ -251,6 +274,7 @@ export function useTrainingCapabilities({
       hideUnsupported,
       modality,
       selectedModelMeta,
+      setActiveCommunityPresetId,
       setActivePresetId,
       setActiveTaskPresetId,
       setConfig,
@@ -281,6 +305,7 @@ export function useTrainingCapabilities({
       appliedSmartDefaultRef.current = true;
       const nextModel = (presetsData?.models ?? []).find((m) => m.id === modelId);
       setActivePresetId(null);
+      setActiveCommunityPresetId(null);
       setConfig((prev) => {
         const withModel = applyBaseModelSelection(prev, nextModel, modelId, modality);
         const nextArch =
@@ -345,6 +370,7 @@ export function useTrainingCapabilities({
       hardwareContext,
       modality,
       presetsData?.models,
+      setActiveCommunityPresetId,
       setActivePresetId,
       setConfig,
       appliedSmartDefaultRef,
@@ -374,6 +400,7 @@ export function useTrainingCapabilities({
     const timer = window.setTimeout(() => {
       appliedSmartDefaultRef.current = true;
       setActivePresetId(null);
+      setActiveCommunityPresetId(null);
       setActiveTaskPresetId(defaultPresetId);
       setConfig((prev) => ({
         ...applyBaseModelSelection(prev, chosenModel, chosenModelId, modality),
@@ -394,6 +421,7 @@ export function useTrainingCapabilities({
     hardwareContext,
     modality,
     presetsData,
+    setActiveCommunityPresetId,
     setActivePresetId,
     setActiveTaskPresetId,
     setConfig,
@@ -491,12 +519,14 @@ export function useTrainingCapabilities({
   const totalHiddenCount =
     filteredModels.hiddenCount +
     filteredPresets.hiddenCount +
+    filteredCommunityPresets.hiddenCount +
     filteredDtypes.hiddenCount +
     filteredOptimizers.hiddenCount +
     filteredPreviewModes.hiddenCount;
   const totalUnsupportedCount =
     filteredModels.unsupportedCount +
     filteredPresets.unsupportedCount +
+    filteredCommunityPresets.unsupportedCount +
     filteredDtypes.unsupportedCount +
     filteredOptimizers.unsupportedCount +
     filteredPreviewModes.unsupportedCount;
@@ -520,6 +550,7 @@ export function useTrainingCapabilities({
     previewModeCapMap,
     filteredModels,
     filteredPresets,
+    filteredCommunityPresets,
     filteredDtypes,
     filteredOptimizers,
     filteredPreviewModes,

@@ -1,0 +1,113 @@
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import type { CommunityPreset } from "@/lib/api";
+import type { EvaluatedCommunityPreset } from "./communityPresets";
+
+interface CommunityPresetsSectionProps {
+  presets: readonly EvaluatedCommunityPreset[];
+  activeCommunityPresetId: string | null;
+  selectedModelLabel: string;
+  onApplyCommunityPreset: (preset: CommunityPreset) => void;
+}
+
+export function CommunityPresetsSection({
+  presets,
+  activeCommunityPresetId,
+  selectedModelLabel,
+  onApplyCommunityPreset,
+}: CommunityPresetsSectionProps) {
+  if (presets.length === 0) return null;
+
+  return (
+    <>
+      <Separator />
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <p className="text-xs font-medium text-foreground">Community Presets</p>
+              <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+                {presets.length}
+              </Badge>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Curated presets synced from the registry matching {selectedModelLabel}.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {presets.map(({ preset, support, reason }) => {
+            const active = activeCommunityPresetId === preset.id;
+            const isUnsupported = support === "unsupported";
+            const o = preset.overrides ?? {};
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={active}
+                title={reason}
+                onClick={() => onApplyCommunityPreset(preset)}
+                className={`flex cursor-pointer flex-col gap-1.5 rounded-lg border p-3 text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  active
+                    ? "border-primary bg-primary/10 ring-1 ring-primary"
+                    : isUnsupported
+                      ? "border-amber-500/40 bg-amber-500/5 opacity-85 hover:border-amber-500/60"
+                      : "border-border bg-muted/20 hover:border-foreground/25 hover:bg-muted/40"
+                }`}
+              >
+                <div className="flex w-full items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold">{preset.name}</span>
+                    {preset.author && (
+                      <span className="ml-1.5 text-[10px] text-muted-foreground">
+                        by {preset.author}
+                      </span>
+                    )}
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={`h-4 shrink-0 px-1.5 text-[10px] tabular-nums ${
+                      isUnsupported
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        : ""
+                    }`}
+                  >
+                    {preset.recommended_vram_gb} GB
+                  </Badge>
+                </div>
+
+                <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                  {isUnsupported && reason ? reason : preset.description}
+                </p>
+
+                <div className="mt-auto flex flex-wrap items-center gap-1 pt-0.5">
+                  {o.lora_rank != null && (
+                    <Badge variant="outline" className="h-4 px-1.5 text-[10px] tabular-nums">
+                      r{o.lora_rank}/{o.lora_alpha ?? o.lora_rank}
+                    </Badge>
+                  )}
+                  {o.steps != null && (
+                    <Badge variant="outline" className="h-4 px-1.5 text-[10px] tabular-nums">
+                      {o.steps} steps
+                    </Badge>
+                  )}
+                  {o.resolution != null && o.resolution.length > 0 && (
+                    <Badge variant="outline" className="h-4 px-1.5 text-[10px] tabular-nums">
+                      {o.resolution.join("/")}px
+                    </Badge>
+                  )}
+                  {(preset.tags ?? []).slice(0, 2).map((tag) => (
+                    <Badge key={tag} variant="secondary" className="h-4 px-1.5 text-[10px]">
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+}

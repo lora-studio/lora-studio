@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import { toast } from "sonner";
 import {
   api,
+  type CommunityPreset,
   type DatasetSummary,
   type DatasetUpdate,
   type IndexedModelInfo,
@@ -16,6 +17,7 @@ import {
 import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
 import { projectRoute, type StudioRoute } from "@/lib/router";
 import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
+import { buildCommunityPresetConfigPatch } from "./communityPresets";
 import {
   applyBaseModelSelection,
   buildDefaultPromptsText,
@@ -23,7 +25,9 @@ import {
   findActiveProjectJob,
   resolveCustomModelArch,
 } from "./trainingConfigHelpers";
+import type { ModelMemoryProfile } from "./trainingMemoryProfile";
 import type { TrainingTaskPresetId } from "./trainingTaskPresets";
+import { useCatalogAutoSync } from "./useCatalogAutoSync";
 import { useTrainingJobActions } from "./useTrainingJobActions";
 
 interface UseTrainingStudioStateParams {
@@ -73,6 +77,7 @@ export function useTrainingStudioState({
   const [customPromptsText, setCustomPromptsText] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [activeTaskPresetId, setActiveTaskPresetId] = useState<TrainingTaskPresetId | null>(null);
+  const [activeCommunityPresetId, setActiveCommunityPresetId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preflight, setPreflight] = useState<TrainingPreflightResponse | null>(null);
   const [engineRefreshNonce, setEngineRefreshNonce] = useState(0);
@@ -145,6 +150,7 @@ export function useTrainingStudioState({
     if (needsModelSwitch) {
       setActiveTaskPresetId(null);
       setActivePresetId(null);
+      setActiveCommunityPresetId(null);
     }
     setCustomPromptsText(null);
     setConfig((prev) => {
@@ -202,8 +208,28 @@ export function useTrainingStudioState({
   const applyPreset = useCallback((preset: VramPreset) => {
     setActivePresetId(preset.id);
     setActiveTaskPresetId(null);
+    setActiveCommunityPresetId(null);
     setConfig((prev) => ({ ...prev, ...preset.overrides }));
   }, []);
+
+  const applyCommunityPreset = useCallback(
+    (
+      preset: CommunityPreset,
+      options: {
+        modality: "image" | "video";
+        datasetItemCount?: number;
+        recommendedMemory?: ModelMemoryProfile;
+        autoTuneMemory?: boolean;
+      },
+    ) => {
+      setActiveCommunityPresetId(preset.id);
+      setActiveTaskPresetId(null);
+      setActivePresetId(null);
+      const patch = buildCommunityPresetConfigPatch(preset, options);
+      setConfig((prev) => ({ ...prev, ...patch }));
+    },
+    [],
+  );
 
   const loadAll = useCallback(async () => {
     try {
@@ -343,6 +369,13 @@ export function useTrainingStudioState({
     return () => window.clearTimeout(id);
   }, [loadAll, settingsVersion]);
 
+  useCatalogAutoSync(
+    isActiveTab,
+    useCallback(() => {
+      void loadAll();
+    }, [loadAll]),
+  );
+
   // Refresh dataset list, training jobs, synced trigger word, and preflight when switching back to Training
   useEffect(() => {
     const wasActive = wasActiveTabRef.current;
@@ -477,6 +510,8 @@ export function useTrainingStudioState({
     setActivePresetId,
     activeTaskPresetId,
     setActiveTaskPresetId,
+    activeCommunityPresetId,
+    setActiveCommunityPresetId,
     error,
     preflight,
     setPreflight,
@@ -487,6 +522,7 @@ export function useTrainingStudioState({
     handleEngineHealthChanged,
     handleJobUpdated,
     applyPreset,
+    applyCommunityPreset,
     openConfigureMode,
     openMonitorJob,
     ...actions,

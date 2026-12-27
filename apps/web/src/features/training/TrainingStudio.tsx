@@ -81,6 +81,7 @@ export function TrainingStudio({
     setActivePresetId: studio.setActivePresetId,
     activeTaskPresetId: studio.activeTaskPresetId,
     setActiveTaskPresetId: studio.setActiveTaskPresetId,
+    setActiveCommunityPresetId: studio.setActiveCommunityPresetId,
     appliedSmartDefaultRef,
   });
 
@@ -89,7 +90,12 @@ export function TrainingStudio({
     configRef.current = studio.config;
   });
 
-  const { setConfig: setStudioConfig, setActiveTaskPresetId, setActivePresetId } = studio;
+  const {
+    setConfig: setStudioConfig,
+    setActiveTaskPresetId,
+    setActivePresetId,
+    setActiveCommunityPresetId,
+  } = studio;
   const setManualConfig: Dispatch<SetStateAction<TrainingConfig>> = useCallback(
     (updater) => {
       const prev = configRef.current;
@@ -99,9 +105,10 @@ export function TrainingStudio({
       if (hasPresetTrackedFieldChanged(prev, next)) {
         setActiveTaskPresetId(null);
         setActivePresetId(null);
+        setActiveCommunityPresetId(null);
       }
     },
-    [setActivePresetId, setActiveTaskPresetId, setStudioConfig],
+    [setActiveCommunityPresetId, setActivePresetId, setActiveTaskPresetId, setStudioConfig],
   );
 
   const selectedJob = studio.jobs.find((j) => j.id === studio.selectedJobId) ?? null;
@@ -252,6 +259,16 @@ export function TrainingStudio({
                   effectiveHideUnsupported={caps.effectiveHideUnsupported}
                   activeTaskPresetId={studio.activeTaskPresetId}
                   onSelectTaskPreset={(presetId) => caps.handleSelectTaskPreset(presetId)}
+                  communityPresets={caps.filteredCommunityPresets.visible}
+                  activeCommunityPresetId={studio.activeCommunityPresetId}
+                  onApplyCommunityPreset={(preset) =>
+                    studio.applyCommunityPreset(preset, {
+                      modality: activeModality,
+                      datasetItemCount: selectedDataset?.item_count,
+                      recommendedMemory: caps.recommendedMemory,
+                      autoTuneMemory: caps.effectiveHideUnsupported,
+                    })
+                  }
                   autoManageMemory={caps.autoManageMemory}
                   memoryAutoTuned={caps.memoryAutoTuned}
                   onAutoTuneMemory={caps.handleAutoTuneMemory}
