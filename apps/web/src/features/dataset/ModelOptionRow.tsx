@@ -13,7 +13,12 @@ export function ModelChips({
   return (
     <span className={cn("flex shrink-0 items-center gap-1", className)}>
       {chips.map((chip) => (
-        <Badge key={chip.label} variant="outline" className={MODEL_CHIP_TONE_CLASSES[chip.tone]}>
+        <Badge
+          key={chip.label}
+          variant="outline"
+          title={chip.title}
+          className={MODEL_CHIP_TONE_CLASSES[chip.tone]}
+        >
           {chip.label}
         </Badge>
       ))}

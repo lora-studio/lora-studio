@@ -1,5 +1,6 @@
+import { EyeOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { CommunityPreset } from "@/lib/api";
 import type { EvaluatedCommunityPreset } from "./communityPresets";
 
@@ -7,35 +8,63 @@ interface CommunityPresetsSectionProps {
   presets: readonly EvaluatedCommunityPreset[];
   activeCommunityPresetId: string | null;
   selectedModelLabel: string;
+  hiddenCount: number;
+  hiddenVramSummary: string | null;
+  hideUnsupported: boolean;
   onApplyCommunityPreset: (preset: CommunityPreset) => void;
+  onOpenSettings?: (scope: SettingsScope) => void;
 }
 
 export function CommunityPresetsSection({
   presets,
   activeCommunityPresetId,
   selectedModelLabel,
+  hiddenCount,
+  hiddenVramSummary,
+  hideUnsupported,
   onApplyCommunityPreset,
+  onOpenSettings,
 }: CommunityPresetsSectionProps) {
-  if (presets.length === 0) return null;
+  if (presets.length === 0 && hiddenCount === 0) return null;
 
   return (
-    <>
-      <Separator />
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-xs font-medium text-foreground">Community Presets</p>
-              <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
-                {presets.length}
-              </Badge>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Curated presets synced from the registry matching {selectedModelLabel}.
-            </p>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <p className="text-xs font-medium text-foreground">Registry Presets</p>
+            <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+              {presets.length}
+            </Badge>
           </div>
+          <p className="text-[11px] text-muted-foreground">
+            Curated presets synced from the registry matching {selectedModelLabel}.
+          </p>
         </div>
 
+        {hideUnsupported && hiddenCount > 0 && (
+          <button
+            type="button"
+            title={`Showing presets compatible with your GPU. ${hiddenCount} higher-VRAM ${hiddenCount === 1 ? "preset is" : "presets are"} hidden${hiddenVramSummary ? ` (${hiddenVramSummary})` : ""}. Click to open Settings → Advanced Mode.`}
+            onClick={() => onOpenSettings?.("general")}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <EyeOff className="size-3 shrink-0" aria-hidden="true" />
+            <span>
+              {hiddenCount} hidden{hiddenVramSummary ? ` (${hiddenVramSummary})` : ""} · Advanced →
+            </span>
+          </button>
+        )}
+      </div>
+
+      {presets.length === 0 && hiddenCount > 0 ? (
+        <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5 text-[11px] leading-snug text-muted-foreground">
+          No registry presets match your GPU VRAM for {selectedModelLabel}. Use Quick Adjustments
+          below or enable Advanced Mode to view {hiddenCount} higher-VRAM{" "}
+          {hiddenCount === 1 ? "preset" : "presets"}
+          {hiddenVramSummary ? ` (${hiddenVramSummary})` : ""}.
+        </div>
+      ) : (
         <div className="grid gap-2.5 sm:grid-cols-2">
           {presets.map(({ preset, support, reason }) => {
             const active = activeCommunityPresetId === preset.id;
@@ -107,7 +136,7 @@ export function CommunityPresetsSection({
             );
           })}
         </div>
-      </div>
-    </>
+      )}
+    </div>
   );
 }

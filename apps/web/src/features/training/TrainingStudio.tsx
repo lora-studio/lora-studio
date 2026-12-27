@@ -78,7 +78,6 @@ export function TrainingStudio({
     datasetItemCount: selectedDataset?.item_count,
     config: studio.config,
     setConfig: studio.setConfig,
-    setActivePresetId: studio.setActivePresetId,
     activeTaskPresetId: studio.activeTaskPresetId,
     setActiveTaskPresetId: studio.setActiveTaskPresetId,
     setActiveCommunityPresetId: studio.setActiveCommunityPresetId,
@@ -90,12 +89,7 @@ export function TrainingStudio({
     configRef.current = studio.config;
   });
 
-  const {
-    setConfig: setStudioConfig,
-    setActiveTaskPresetId,
-    setActivePresetId,
-    setActiveCommunityPresetId,
-  } = studio;
+  const { setConfig: setStudioConfig, setActiveTaskPresetId, setActiveCommunityPresetId } = studio;
   const setManualConfig: Dispatch<SetStateAction<TrainingConfig>> = useCallback(
     (updater) => {
       const prev = configRef.current;
@@ -106,11 +100,10 @@ export function TrainingStudio({
       setStudioConfig(finalNext);
       if (trackedChanged) {
         setActiveTaskPresetId(null);
-        setActivePresetId(null);
         setActiveCommunityPresetId(null);
       }
     },
-    [setActiveCommunityPresetId, setActivePresetId, setActiveTaskPresetId, setStudioConfig],
+    [setActiveCommunityPresetId, setActiveTaskPresetId, setStudioConfig],
   );
 
   const selectedJob = studio.jobs.find((j) => j.id === studio.selectedJobId) ?? null;
@@ -221,9 +214,23 @@ export function TrainingStudio({
                         ...prev,
                         engine: nextIsRemote ? "remote" : undefined,
                         dry_run: nextIsRemote ? false : !studio.presetsData?.engine_health?.ready,
-                        ...(studio.activeTaskPresetId ? {} : nextMemory),
+                        ...(studio.activeTaskPresetId || studio.activeCommunityPresetId
+                          ? {}
+                          : nextMemory),
                       }));
-                      if (studio.activeTaskPresetId) {
+                      if (studio.activeCommunityPresetId) {
+                        const activePreset = studio.presetsData?.community_presets?.find(
+                          (p) => p.id === studio.activeCommunityPresetId,
+                        );
+                        if (activePreset) {
+                          studio.applyCommunityPreset(activePreset, {
+                            modality: activeModality,
+                            datasetItemCount: selectedDataset?.item_count,
+                            recommendedMemory: nextMemory,
+                            autoTuneMemory: !nextIsRemote && caps.hideUnsupported,
+                          });
+                        }
+                      } else if (studio.activeTaskPresetId) {
                         caps.handleSelectTaskPreset(studio.activeTaskPresetId, nextHw);
                       }
                     }}
@@ -262,6 +269,8 @@ export function TrainingStudio({
                   activeTaskPresetId={studio.activeTaskPresetId}
                   onSelectTaskPreset={(presetId) => caps.handleSelectTaskPreset(presetId)}
                   communityPresets={caps.filteredCommunityPresets.visible}
+                  hiddenCommunityPresetsCount={caps.filteredCommunityPresets.hiddenCount}
+                  hiddenCommunityVramSummary={caps.filteredCommunityPresets.hiddenVramSummary}
                   activeCommunityPresetId={studio.activeCommunityPresetId}
                   onApplyCommunityPreset={(preset) =>
                     studio.applyCommunityPreset(preset, {
@@ -271,21 +280,17 @@ export function TrainingStudio({
                       autoTuneMemory: caps.effectiveHideUnsupported,
                     })
                   }
+                  onOpenSettings={onOpenSettings}
                   autoManageMemory={caps.autoManageMemory}
                   memoryAutoTuned={caps.memoryAutoTuned}
                   onAutoTuneMemory={caps.handleAutoTuneMemory}
                   targetLabel={targetLabel}
-                  presetsData={studio.presetsData}
                   selectedBaseModelName={selectedBaseModel?.name}
                   effectiveBaseModel={caps.effectiveBaseModel}
                   effectiveDtype={caps.effectiveDtype}
                   effectiveOptimizer={caps.effectiveOptimizer}
                   effectivePreviewMode={caps.effectivePreviewMode}
                   config={studio.config}
-                  visiblePresets={caps.filteredPresets.visible}
-                  activePresetId={studio.activePresetId}
-                  presetCapMap={caps.presetCapMap}
-                  onApplyPreset={studio.applyPreset}
                   headerNotice={
                     studio.config.engine !== "remote" ? (
                       <HardwareFilterNotice
