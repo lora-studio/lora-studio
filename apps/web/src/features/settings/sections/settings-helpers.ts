@@ -1,6 +1,21 @@
-import { Boxes, HardDrive, KeyRound, RefreshCw, Server, SlidersHorizontal } from "lucide-react";
+import {
+  Boxes,
+  HardDrive,
+  KeyRound,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  SlidersHorizontal,
+} from "lucide-react";
 
-export type SettingsScope = "general" | "huggingface" | "models" | "remote" | "updates" | "system";
+export type SettingsScope =
+  | "general"
+  | "huggingface"
+  | "models"
+  | "remote"
+  | "updates"
+  | "privacy"
+  | "system";
 
 export const AUTO_HIDE_REVEALED_MS = 10_000;
 export const AUTO_HIDE_AFTER_COPY_MS = 4_000;
@@ -46,6 +61,12 @@ export const SETTINGS_SCOPES: readonly ScopeNavItem[] = [
     label: "Updates",
     description: "Auto-updates and manual version checks",
     icon: RefreshCw,
+  },
+  {
+    id: "privacy",
+    label: "Privacy",
+    description: "Hardware compatibility reports and local-first telemetry guarantees",
+    icon: ShieldCheck,
   },
   {
     id: "system",
