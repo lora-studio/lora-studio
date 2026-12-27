@@ -498,6 +498,7 @@ impl BackendManager {
             &port.to_string(),
         ])
         .env("LORA_STUDIO_DATA_DIR", &data_dir)
+        .env("LORA_STUDIO_RUN_MODE", "desktop")
         .stdout(Stdio::null())
         .stderr(stderr_stdio);
 

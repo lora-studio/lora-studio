@@ -71,6 +71,13 @@ CREATE TABLE IF NOT EXISTS training_jobs (
     eta_seconds INTEGER,
     output_path TEXT,
     error_message TEXT,
+    peak_vram_mb INTEGER,
+    peak_ram_mb INTEGER,
+    hw_report_status TEXT,
+    hw_report_id TEXT,
+    hw_report_submitted_at TEXT,
+    hw_report_error TEXT,
+    hw_report_dedupe_key TEXT,
     created_at TEXT NOT NULL,
     started_at TEXT,
     finished_at TEXT
@@ -146,6 +153,17 @@ _DATASET_ITEM_MIGRATIONS: tuple[tuple[str, str], ...] = (
 )
 
 
+_TRAINING_JOB_MIGRATIONS: tuple[tuple[str, str], ...] = (
+    ("peak_vram_mb", "INTEGER"),
+    ("peak_ram_mb", "INTEGER"),
+    ("hw_report_status", "TEXT"),
+    ("hw_report_id", "TEXT"),
+    ("hw_report_submitted_at", "TEXT"),
+    ("hw_report_error", "TEXT"),
+    ("hw_report_dedupe_key", "TEXT"),
+)
+
+
 def _apply_migrations(conn: sqlite3.Connection) -> None:
     ds_cols = {str(row[1]) for row in conn.execute("PRAGMA table_info(datasets)").fetchall()}
     for col_name, col_type in _DATASET_MIGRATIONS:
@@ -156,6 +174,11 @@ def _apply_migrations(conn: sqlite3.Connection) -> None:
     for col_name, col_type in _DATASET_ITEM_MIGRATIONS:
         if col_name not in cols:
             conn.execute(f"ALTER TABLE dataset_items ADD COLUMN {col_name} {col_type}")
+
+    job_cols = {str(row[1]) for row in conn.execute("PRAGMA table_info(training_jobs)").fetchall()}
+    for col_name, col_type in _TRAINING_JOB_MIGRATIONS:
+        if col_name not in job_cols:
+            conn.execute(f"ALTER TABLE training_jobs ADD COLUMN {col_name} {col_type}")
 
 
 def init_db() -> None:

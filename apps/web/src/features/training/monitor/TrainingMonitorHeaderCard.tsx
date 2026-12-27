@@ -1,5 +1,7 @@
 import { cn } from "cn";
 import {
+  BarChart3,
+  Check,
   Download,
   FileCode2,
   Play,
@@ -23,6 +25,7 @@ interface TrainingMonitorHeaderCardProps {
   onResume: () => void;
   onStop: () => void;
   onOpenYaml: () => void;
+  onShareReport?: () => void;
   onEditConfig?: (job: TrainingJob) => void;
   onRequestDelete?: (job: TrainingJob) => void;
 }
@@ -36,9 +39,13 @@ export function TrainingMonitorHeaderCard({
   onResume,
   onStop,
   onOpenYaml,
+  onShareReport,
   onEditConfig,
   onRequestDelete,
 }: TrainingMonitorHeaderCardProps) {
+  const canShowReportButton =
+    !isRunning && !job.config.dry_run && job.base_model.toLowerCase() !== "custom" && onShareReport;
+  const reportShared = job.hw_report_status === "submitted" || job.hw_report_status === "duplicate";
   return (
     <Card>
       <CardHeader>
@@ -87,6 +94,22 @@ export function TrainingMonitorHeaderCard({
               <FileCode2 className="size-3.5" />
               YAML Config
             </Button>
+            {canShowReportButton && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onShareReport}
+                className={
+                  reportShared
+                    ? "border-emerald-500/35 text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"
+                    : undefined
+                }
+              >
+                {reportShared ? <Check className="size-3.5" /> : <BarChart3 className="size-3.5" />}
+                {reportShared ? "Report Shared" : "Share Report"}
+              </Button>
+            )}
             {isRunning && (
               <Button type="button" size="sm" variant="destructive" onClick={onStop}>
                 <Square className="size-3.5" />

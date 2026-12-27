@@ -33,6 +33,7 @@ from backend.runners.ai_toolkit.storage import (
     update_job_fields,
 )
 from backend.runners.diagnostics import resolve_job_log_path, safe_read_log_tail
+from backend.runners.hw_reports import schedule_auto_hardware_report
 from backend.runners.schemas import (
     TrainingConfig,
     TrainingEngineKind,
@@ -56,6 +57,8 @@ class _ActiveJob:
     remote_url: str | None = None
     remote_token: str | None = None
     remote_job_id: str | None = None
+    peak_vram_mb: int | None = None
+    peak_ram_mb: int | None = None
     logs: list[str] = field(default_factory=list)
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -315,9 +318,23 @@ class TrainingManager:
         if job is None:
             return None
         if job.status in ("pending", "exporting", "running"):
+            peak_fields: dict[str, Any] = {}
+            if active is not None:
+                with active.lock:
+                    if active.peak_vram_mb is not None:
+                        peak_fields["peak_vram_mb"] = max(
+                            job.peak_vram_mb or 0, active.peak_vram_mb
+                        )
+                    if active.peak_ram_mb is not None:
+                        peak_fields["peak_ram_mb"] = max(job.peak_ram_mb or 0, active.peak_ram_mb)
             await asyncio.to_thread(
-                self._update_job_fields, job_id, status="stopped", finished_at=_now_iso()
+                self._update_job_fields,
+                job_id,
+                status="stopped",
+                finished_at=_now_iso(),
+                **peak_fields,
             )
+            schedule_auto_hardware_report(job_id)
             self._broadcast(job_id, {"type": "status", "status": "stopped"})
         return await asyncio.to_thread(self.get_job, job_id)
 

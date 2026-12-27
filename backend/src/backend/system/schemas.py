@@ -148,6 +148,7 @@ class SystemInfoResponse(BaseModel):
 
 
 DEFAULT_MODEL_REGISTRY_URL = "https://lora-studio.github.io/registry/index.json"
+DEFAULT_HARDWARE_REPORTS_API_URL = "https://api.lora-studio.rodio.sh"
 
 
 class AppSettingsResponse(BaseModel):
@@ -159,6 +160,8 @@ class AppSettingsResponse(BaseModel):
     hide_unsupported_options: bool = True
     model_registry_url: str = DEFAULT_MODEL_REGISTRY_URL
     model_registry_sync_enabled: bool = True
+    hardware_reports_enabled: bool = False
+    hardware_reports_api_url: str = DEFAULT_HARDWARE_REPORTS_API_URL
 
 
 class HfTokenRevealResponse(BaseModel):
@@ -196,6 +199,8 @@ class AppSettingsUpdate(BaseModel):
     hide_unsupported_options: bool | None = None
     model_registry_url: str | None = None
     model_registry_sync_enabled: bool | None = None
+    hardware_reports_enabled: bool | None = None
+    hardware_reports_api_url: str | None = None
 
 
 ActiveTaskKind = Literal[

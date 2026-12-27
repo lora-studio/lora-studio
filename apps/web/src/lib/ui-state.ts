@@ -23,6 +23,7 @@ export const UI_STORAGE_KEYS = {
   autoCheckUpdates: "lora-studio:autoCheckUpdates",
   lastUpdateCheckAt: "lora-studio:lastUpdateCheckAt",
   closeToTray: "lora-studio:closeToTray",
+  hardwareReportPromptDismissed: "lora-studio:hardwareReportPromptDismissed",
 } as const;
 
 export function isStudioTab(value: unknown): value is StudioTab {

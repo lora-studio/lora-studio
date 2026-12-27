@@ -4815,6 +4815,88 @@
           }
         }
       }
+    },
+    "/api/training/jobs/{job_id}/hardware-report": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Preview Training Hardware Report",
+        "operationId": "previewTrainingHardwareReport",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareReportPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Submit Training Hardware Report",
+        "operationId": "submitTrainingHardwareReport",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareReportSubmitResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5015,6 +5097,16 @@
             "type": "boolean",
             "title": "Model Registry Sync Enabled",
             "default": true
+          },
+          "hardware_reports_enabled": {
+            "type": "boolean",
+            "title": "Hardware Reports Enabled",
+            "default": false
+          },
+          "hardware_reports_api_url": {
+            "type": "string",
+            "title": "Hardware Reports Api Url",
+            "default": "https://api.lora-studio.rodio.sh"
           }
         },
         "type": "object",
@@ -5092,6 +5184,28 @@
               }
             ],
             "title": "Model Registry Sync Enabled"
+          },
+          "hardware_reports_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardware Reports Enabled"
+          },
+          "hardware_reports_api_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardware Reports Api Url"
           }
         },
         "type": "object",
@@ -8987,6 +9101,691 @@
         ],
         "title": "HardwareProfile"
       },
+      "HardwareReportHardware": {
+        "properties": {
+          "gpu_vendor": {
+            "type": "string",
+            "enum": [
+              "nvidia",
+              "amd",
+              "apple",
+              "intel",
+              "cpu"
+            ],
+            "title": "Gpu Vendor"
+          },
+          "gpu_name_raw": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Gpu Name Raw"
+          },
+          "gpu_count": {
+            "type": "integer",
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Gpu Count"
+          },
+          "vram_total_mb": {
+            "type": "integer",
+            "maximum": 2097152,
+            "minimum": 0,
+            "title": "Vram Total Mb"
+          },
+          "gpu_arch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Arch"
+          },
+          "compute_capability": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compute Capability"
+          },
+          "supports_bf16": {
+            "type": "boolean",
+            "title": "Supports Bf16"
+          },
+          "supports_fp8": {
+            "type": "boolean",
+            "title": "Supports Fp8"
+          },
+          "ram_total_gb": {
+            "type": "integer",
+            "maximum": 4096,
+            "minimum": 1,
+            "title": "Ram Total Gb"
+          },
+          "cpu_arch": {
+            "type": "string",
+            "enum": [
+              "x86_64",
+              "arm64",
+              "other"
+            ],
+            "title": "Cpu Arch"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "gpu_vendor",
+          "gpu_name_raw",
+          "gpu_count",
+          "vram_total_mb",
+          "supports_bf16",
+          "supports_fp8",
+          "ram_total_gb",
+          "cpu_arch"
+        ],
+        "title": "HardwareReportHardware"
+      },
+      "HardwareReportPreviewResponse": {
+        "properties": {
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible"
+          },
+          "ineligible_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ineligible Reason"
+          },
+          "already_submitted": {
+            "type": "boolean",
+            "title": "Already Submitted",
+            "default": false
+          },
+          "report_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "submitted",
+                  "duplicate",
+                  "skipped",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Status"
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Id"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "api_url": {
+            "type": "string",
+            "title": "Api Url"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HardwareReportV1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "eligible",
+          "api_url"
+        ],
+        "title": "HardwareReportPreviewResponse"
+      },
+      "HardwareReportProfile": {
+        "properties": {
+          "resolution": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Resolution"
+          },
+          "dtype": {
+            "type": "string",
+            "enum": [
+              "bf16",
+              "fp16"
+            ],
+            "title": "Dtype"
+          },
+          "quantize": {
+            "type": "boolean",
+            "title": "Quantize"
+          },
+          "low_vram": {
+            "type": "boolean",
+            "title": "Low Vram"
+          },
+          "gradient_checkpointing": {
+            "type": "boolean",
+            "title": "Gradient Checkpointing"
+          },
+          "cache_text_embeddings": {
+            "type": "boolean",
+            "title": "Cache Text Embeddings"
+          },
+          "optimizer": {
+            "type": "string",
+            "enum": [
+              "adamw8bit",
+              "prodigy",
+              "adamw"
+            ],
+            "title": "Optimizer"
+          },
+          "lora_rank": {
+            "type": "integer",
+            "maximum": 128,
+            "minimum": 4,
+            "title": "Lora Rank"
+          },
+          "lora_alpha": {
+            "type": "integer",
+            "maximum": 128,
+            "minimum": 4,
+            "title": "Lora Alpha"
+          },
+          "batch_size": {
+            "type": "integer",
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Batch Size"
+          },
+          "gradient_accumulation": {
+            "type": "integer",
+            "maximum": 32,
+            "minimum": 1,
+            "title": "Gradient Accumulation"
+          },
+          "preview_mode": {
+            "type": "string",
+            "enum": [
+              "during",
+              "post_training",
+              "off"
+            ],
+            "title": "Preview Mode"
+          },
+          "video_num_frames": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 257,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Num Frames"
+          },
+          "video_fps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Fps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "resolution",
+          "dtype",
+          "quantize",
+          "low_vram",
+          "gradient_checkpointing",
+          "cache_text_embeddings",
+          "optimizer",
+          "lora_rank",
+          "lora_alpha",
+          "batch_size",
+          "gradient_accumulation",
+          "preview_mode"
+        ],
+        "title": "HardwareReportProfile"
+      },
+      "HardwareReportResult": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "failed",
+              "stopped"
+            ],
+            "title": "Outcome"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cuda_oom",
+                  "system_ram_oom",
+                  "missing_cuda",
+                  "missing_dependency",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "steps_completed": {
+            "type": "integer",
+            "maximum": 100000,
+            "minimum": 0,
+            "title": "Steps Completed"
+          },
+          "steps_total": {
+            "type": "integer",
+            "maximum": 100000,
+            "minimum": 10,
+            "title": "Steps Total"
+          },
+          "avg_steps_per_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Steps Per Sec"
+          },
+          "peak_vram_mb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2097152,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Vram Mb"
+          },
+          "peak_ram_mb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4194304,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Ram Mb"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 604800,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outcome",
+          "steps_completed",
+          "steps_total"
+        ],
+        "title": "HardwareReportResult"
+      },
+      "HardwareReportSubmitResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate",
+              "ineligible",
+              "error"
+            ],
+            "title": "Status"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Id"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "default": false
+          },
+          "gpu_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Slug"
+          },
+          "vram_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Tier"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "HardwareReportSubmitResponse"
+      },
+      "HardwareReportSystem": {
+        "properties": {
+          "os_family": {
+            "type": "string",
+            "enum": [
+              "windows",
+              "linux",
+              "macos"
+            ],
+            "title": "Os Family"
+          },
+          "os_label": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Os Label"
+          },
+          "accel_backend": {
+            "type": "string",
+            "enum": [
+              "cuda",
+              "rocm",
+              "mps",
+              "mlx",
+              "cpu"
+            ],
+            "title": "Accel Backend"
+          },
+          "cuda_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuda Version"
+          },
+          "rocm_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rocm Version"
+          },
+          "driver_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Version"
+          },
+          "torch_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Torch Version"
+          },
+          "python_minor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{1,2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Python Minor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "os_family",
+          "os_label",
+          "accel_backend"
+        ],
+        "title": "HardwareReportSystem"
+      },
+      "HardwareReportV1": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "dedupe_key": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32,64}$",
+            "title": "Dedupe Key"
+          },
+          "app_version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._+-]{1,40}$",
+            "title": "App Version"
+          },
+          "run_mode": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "headless",
+              "remote"
+            ],
+            "title": "Run Mode"
+          },
+          "model_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
+            "title": "Model Id"
+          },
+          "model_arch": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+            "title": "Model Arch"
+          },
+          "modality": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Modality"
+          },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "ai-toolkit",
+              "mflux"
+            ],
+            "title": "Engine"
+          },
+          "engine_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9._+-]{1,40}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Version"
+          },
+          "hardware": {
+            "$ref": "#/components/schemas/HardwareReportHardware"
+          },
+          "system": {
+            "$ref": "#/components/schemas/HardwareReportSystem"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/HardwareReportProfile"
+          },
+          "result": {
+            "$ref": "#/components/schemas/HardwareReportResult"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dedupe_key",
+          "app_version",
+          "run_mode",
+          "model_id",
+          "model_arch",
+          "modality",
+          "engine",
+          "hardware",
+          "system",
+          "profile",
+          "result"
+        ],
+        "title": "HardwareReportV1"
+      },
       "HeadlessRestartResponse": {
         "properties": {
           "restarting": {
@@ -11640,6 +12439,18 @@
             ],
             "title": "Ai Toolkit Path"
           },
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
+          },
           "dry_run": {
             "type": "boolean",
             "title": "Dry Run",
@@ -12021,6 +12832,78 @@
               }
             ],
             "title": "Eta Seconds"
+          },
+          "peak_vram_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Vram Mb"
+          },
+          "peak_ram_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Ram Mb"
+          },
+          "hw_report_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "submitted",
+                  "duplicate",
+                  "skipped",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hw Report Status"
+          },
+          "hw_report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hw Report Id"
+          },
+          "hw_report_submitted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hw Report Submitted At"
+          },
+          "hw_report_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hw Report Error"
           },
           "phase": {
             "anyOf": [

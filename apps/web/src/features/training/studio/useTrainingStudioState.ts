@@ -167,6 +167,7 @@ export function useTrainingStudioState({
         name: resolveDefaultRunName(prev.name, targetModality),
         dataset_id: projectId,
         trigger_word: ds?.trigger_word ?? "",
+        ...(needsModelSwitch ? { preset_id: null } : {}),
       };
     });
     if (!routeJobId) {
@@ -209,7 +210,7 @@ export function useTrainingStudioState({
     setActivePresetId(preset.id);
     setActiveTaskPresetId(null);
     setActiveCommunityPresetId(null);
-    setConfig((prev) => ({ ...prev, ...preset.overrides }));
+    setConfig((prev) => ({ ...prev, ...preset.overrides, preset_id: null }));
   }, []);
 
   const applyCommunityPreset = useCallback(
@@ -226,7 +227,7 @@ export function useTrainingStudioState({
       setActiveTaskPresetId(null);
       setActivePresetId(null);
       const patch = buildCommunityPresetConfigPatch(preset, options);
-      setConfig((prev) => ({ ...prev, ...patch }));
+      setConfig((prev) => ({ ...prev, ...patch, preset_id: preset.id }));
     },
     [],
   );

@@ -123,6 +123,41 @@ def _collect_environment() -> EnvironmentInfo:
     return env_info
 
 
+def infer_nvidia_architecture(compute_capability: str | None) -> str | None:
+    """Infer NVIDIA GPU microarchitecture name from CUDA compute capability (e.g. '8.6')."""
+    if not compute_capability:
+        return None
+    parts = compute_capability.strip().split(".")
+    if len(parts) < 2:
+        return None
+    try:
+        major = int(parts[0])
+        minor = int(parts[1])
+    except ValueError:
+        return None
+    if major == 5:
+        return "maxwell"
+    if major == 6:
+        return "pascal"
+    if major == 7:
+        if minor in (0, 2):
+            return "volta"
+        if minor == 5:
+            return "turing"
+        return None
+    if major == 8:
+        if minor in (0, 6, 7):
+            return "ampere"
+        if minor == 9:
+            return "ada"
+        return None
+    if major == 9:
+        return "hopper"
+    if major >= 10:
+        return "blackwell"
+    return None
+
+
 def _collect_nvidia_gpus() -> tuple[list[GpuInfo], str | None]:
     try:
         with warnings.catch_warnings():
@@ -215,6 +250,7 @@ def _collect_nvidia_gpus() -> tuple[list[GpuInfo], str | None]:
                         temperature_c=temp_c,
                         power_watts=power_watts,
                         compute_capability=cc_str,
+                        architecture=infer_nvidia_architecture(cc_str),
                         supports_bf16=supports_bf16,
                         supports_fp8=supports_fp8,
                         driver_version=driver_version,

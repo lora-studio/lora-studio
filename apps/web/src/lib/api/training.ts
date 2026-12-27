@@ -5,6 +5,8 @@ import type {
   CatalogCustomImportResponse,
   CatalogStatusResponse,
   CatalogSyncResponse,
+  HardwareReportPreviewResponse,
+  HardwareReportSubmitResponse,
   TrainingComparisonStartRequest,
   TrainingComparisonState,
   TrainingConfig,
@@ -107,4 +109,10 @@ export const trainingApi = {
     notifyActiveJobsChanged();
     return res;
   },
+  previewTrainingHardwareReport: (jobId: string) =>
+    request<HardwareReportPreviewResponse>(`/api/training/jobs/${jobId}/hardware-report`),
+  submitTrainingHardwareReport: (jobId: string) =>
+    request<HardwareReportSubmitResponse>(`/api/training/jobs/${jobId}/hardware-report`, {
+      method: "POST",
+    }),
 };
