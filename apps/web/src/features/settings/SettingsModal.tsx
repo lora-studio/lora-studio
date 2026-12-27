@@ -22,6 +22,7 @@ import type { ResolvedTheme, ThemeMode } from "@/lib/theme";
 import type { AppUpdaterState } from "@/lib/updater";
 import { GeneralSettingsSection } from "./sections/GeneralSettingsSection";
 import { HuggingFaceSettingsSection } from "./sections/HuggingFaceSettingsSection";
+import { PrivacySettingsSection } from "./sections/PrivacySettingsSection";
 import { RemoteServerSettingsSection } from "./sections/RemoteServerSettingsSection";
 import { SETTINGS_SCOPES, type SettingsScope } from "./sections/settings-helpers";
 import { SystemSettingsSection } from "./sections/SystemSettingsSection";
@@ -200,14 +201,20 @@ function SettingsModalContent({
 
               {activeScope === "updates" && <UpdatesSettingsSection updater={updater} />}
 
+              {activeScope === "privacy" && (
+                <PrivacySettingsSection
+                  backendReady={backendReady}
+                  settings={settings}
+                  onSettingsChange={setSettings}
+                />
+              )}
+
               {activeScope === "system" && (
                 <SystemSettingsSection
                   health={health}
                   systemInfo={systemInfo}
                   backendStatus={backendStatus}
                   appVersion={updater.appVersion}
-                  settings={settings}
-                  onSettingsChange={setSettings}
                   onRestartBackend={onRestartBackend}
                 />
               )}

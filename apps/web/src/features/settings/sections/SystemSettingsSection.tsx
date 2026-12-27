@@ -13,15 +13,9 @@ import {
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  api,
-  type AppSettingsResponse,
-  type HealthResponse,
-  type SystemInfoResponse,
-} from "@/lib/api";
+import { api, type HealthResponse, type SystemInfoResponse } from "@/lib/api";
 import { type BackendLifecycleStatus, isTauriRuntime } from "@/lib/backend-lifecycle";
 import { formatFileSize } from "@/lib/format";
-import { HardwareReportsSettingsCard } from "./HardwareReportsSettingsCard";
 import { GITHUB_ISSUES_URL, GITHUB_RELEASES_URL, GITHUB_REPO_URL } from "./settings-helpers";
 
 function PathCopyRow({ label, value }: { label: string; value: string }) {
@@ -72,8 +66,6 @@ interface SystemSettingsSectionProps {
   systemInfo: SystemInfoResponse | null;
   backendStatus: BackendLifecycleStatus;
   appVersion: string;
-  settings: AppSettingsResponse | null;
-  onSettingsChange: (updated: AppSettingsResponse) => void;
   onRestartBackend: () => Promise<void>;
 }
 
@@ -82,8 +74,6 @@ export function SystemSettingsSection({
   systemInfo,
   backendStatus,
   appVersion,
-  settings,
-  onSettingsChange,
   onRestartBackend,
 }: SystemSettingsSectionProps) {
   const [diagnosticDialogOpen, setDiagnosticDialogOpen] = useState(false);
@@ -176,14 +166,6 @@ export function SystemSettingsSection({
             </Button>
           )}
         </Field>
-
-        <FieldSeparator />
-
-        <HardwareReportsSettingsCard
-          backendReady={backendStatus.state === "ready"}
-          settings={settings}
-          onSettingsChange={onSettingsChange}
-        />
 
         <FieldSeparator />
 

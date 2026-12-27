@@ -254,7 +254,7 @@ function HardwareReportDialogContent({
                           Also share future finished runs automatically
                         </FieldLabel>
                         <FieldDescription className="text-[11px]">
-                          You can turn this off at any time in Settings → System &amp; Data.
+                          You can turn this off at any time in Settings → Privacy.
                         </FieldDescription>
                       </FieldContent>
                       <Switch
