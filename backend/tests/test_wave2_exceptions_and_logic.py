@@ -177,3 +177,203 @@ def test_app_trash_sweep_logs_sqlite_error(
     with caplog.at_level(logging.WARNING):
         asyncio.run(app_mod._trash_sweep_loop(stop_event))
     assert any("trash sweep" in r.message.lower() for r in caplog.records)
+
+
+def test_select_session_frames_rejects_explicit_empty_list(tmp_path: Path) -> None:
+    from backend.dataset.service.video_edit import (
+        _KeyframeEntry,
+        _KeyframeSession,
+        _select_session_frames,
+    )
+
+    f0 = tmp_path / "f0.png"
+    f1 = tmp_path / "f1.png"
+    f0.write_bytes(b"a")
+    f1.write_bytes(b"b")
+    sess = _KeyframeSession(
+        session_id="s1",
+        dataset_id="ds1",
+        item_id="it1",
+        filename="clip.mp4",
+        caption="",
+        session_dir=tmp_path,
+        created_at=0.0,
+        frames=[
+            _KeyframeEntry(index=0, timestamp_sec=0.0, width=64, height=64, path=f0),
+            _KeyframeEntry(index=1, timestamp_sec=1.0, width=64, height=64, path=f1),
+        ],
+    )
+
+    assert len(_select_session_frames(sess, None)) == 2
+    with pytest.raises(ValueError, match="No valid keyframes selected"):
+        _select_session_frames(sess, [])
+
+
+def test_export_video_clip_for_training_preserves_native_fps_on_container_transcode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from backend.dataset import video_ops
+    from backend.workers import _video_ffmpeg
+
+    src = tmp_path / "clip.mov"
+    dst = tmp_path / "clip.mp4"
+    src.write_bytes(b"fake-video")
+
+    recorded_cmds: list[list[str]] = []
+
+    def _fake_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        recorded_cmds.append(list(cmd))
+        out_path = Path(cmd[-1])
+        out_path.write_bytes(b"transcoded")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(_video_ffmpeg.subprocess, "run", _fake_run)
+    video_ops.export_video_clip_for_training(src, dst, ffmpeg_exe_override="ffmpeg")
+
+    assert dst.is_file()
+    assert len(recorded_cmds) == 1
+    assert "-vf" not in recorded_cmds[0]
+    assert not any("fps=" in arg for arg in recorded_cmds[0])
+
+
+def test_detect_scene_cuts_raises_on_ffmpeg_nonzero_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from backend.workers import _video_keyframes
+
+    clip = tmp_path / "broken.mp4"
+    clip.write_bytes(b"corrupt")
+
+    def _fail_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, "", "Invalid data found when processing input")
+
+    monkeypatch.setattr(_video_keyframes.subprocess, "run", _fail_run)
+    with pytest.raises(RuntimeError, match="Invalid data found"):
+        _video_keyframes.detect_scene_cuts(clip, ffmpeg_exe_override="ffmpeg")
+
+
+def test_delete_items_survives_oserror_on_file_unlink_and_logs_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from PIL import Image
+
+    from backend.dataset import service as dataset_service
+    from backend.dataset.schemas import DatasetCreate
+
+    monkeypatch.setenv("LORA_STUDIO_DATA_DIR", str(tmp_path / "data"))
+    init_db()
+
+    ds = dataset_service.create_dataset(DatasetCreate(name="Unlink Test"))
+    uploads_dir = tmp_path / "data" / "uploads" / ds.id
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    p1 = uploads_dir / "a.png"
+    p2 = uploads_dir / "b.png"
+    Image.new("RGB", (64, 64), (10, 20, 30)).save(p1)
+    Image.new("RGB", (64, 64), (30, 20, 10)).save(p2)
+
+    res = dataset_service.import_folder(ds.id, str(uploads_dir))
+    assert res.imported_count == 2
+    item_ids = [it.id for it in res.items]
+
+    orig_unlink = Path.unlink
+    locked_target = p1.resolve()
+
+    def _flaky_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self.resolve() == locked_target:
+            raise PermissionError("file in use")
+        orig_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", _flaky_unlink)
+
+    with caplog.at_level(logging.WARNING):
+        deleted = dataset_service.delete_items(ds.id, item_ids)
+
+    assert deleted == 2
+    assert not p2.exists()
+    assert any("failed to remove" in r.message.lower() for r in caplog.records)
+
+
+def test_build_ai_toolkit_yaml_skips_vram_warnings_on_cpu_only_hosts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.runners.ai_toolkit import config_builder
+    from backend.runners.schemas import TrainingConfig
+    from backend.system.schemas import (
+        CpuInfo,
+        EnvironmentInfo,
+        MemoryInfo,
+        SystemInfoResponse,
+    )
+
+    cpu_only_sys = SystemInfoResponse(
+        cpu=CpuInfo(
+            physical_cores=8,
+            logical_cores=16,
+            usage_pct=10.0,
+        ),
+        memory=MemoryInfo(total_mb=65536, available_mb=48000, used_mb=17536, usage_pct=26.7),
+        gpus=[],
+        environment=EnvironmentInfo(
+            os_name="Linux",
+            os_version="6.0",
+            python_version="3.14.0",
+        ),
+        recommended_vram_tier="cpu",
+        timestamp="2026-01-01T00:00:00Z",
+    )
+    monkeypatch.setattr(config_builder, "collect_system_info", lambda: cpu_only_sys)
+
+    img_cfg = TrainingConfig(
+        dataset_id="ds1",
+        name="cpu-img",
+        base_model="flux-dev",
+        steps=100,
+        quantize=False,
+    )
+    img_preview = config_builder.build_ai_toolkit_yaml(
+        img_cfg, str(tmp_path / "ds"), str(tmp_path / "out")
+    )
+    assert not any("vram" in w.lower() for w in img_preview.warnings)
+
+    vid_cfg = TrainingConfig(
+        dataset_id="ds1",
+        name="cpu-vid",
+        base_model="wan21-1.3b",
+        steps=100,
+        quantize=False,
+    )
+    vid_preview = config_builder.build_ai_toolkit_yaml(
+        vid_cfg, str(tmp_path / "ds"), str(tmp_path / "out")
+    )
+    assert not any("vram" in w.lower() for w in vid_preview.warnings)
+
+
+def test_probe_remote_server_returns_auth_ok_false_on_403_and_500(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.config import APP_VERSION
+    from backend.runners.remote import client as remote_client
+
+    for status_code in (403, 500):
+
+        def _fake_req(
+            _url: str,
+            _token: str | None,
+            _method: str,
+            path: str,
+            timeout: float = 10.0,
+            *,
+            _code: int = status_code,
+        ) -> dict[str, Any]:
+            if path == "/api/health":
+                return {"version": APP_VERSION, "auth_required": False}
+            raise RemoteApiError(f"HTTP {_code}", status_code=_code)
+
+        monkeypatch.setattr(remote_client, "remote_request_json", _fake_req)
+        res = remote_client.probe_remote_server("http://127.0.0.1:8000", None)
+        assert res.reachable is True
+        assert res.auth_ok is False

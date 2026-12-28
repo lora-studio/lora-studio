@@ -140,7 +140,7 @@ def probe_remote_server(
         return RemoteServerProbeResponse(
             reachable=True,
             auth_required=auth_required,
-            auth_ok=False if exc.status_code == 401 else not auth_required,
+            auth_ok=False,
             url=target_url,
             remote_version=remote_version or None,
             local_version=APP_VERSION,

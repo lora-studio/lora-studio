@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from backend.workers._video_ffmpeg import resample_video_fps, trim_video_file
+from backend.workers._video_ffmpeg import (
+    resample_video_fps,
+    transcode_video_file,
+    trim_video_file,
+)
 from backend.workers._video_keyframes import (
     KeyframeStrategy,
     compute_scene_segments,
@@ -44,11 +48,10 @@ def export_video_clip_for_training(
             ffmpeg_exe_override=ffmpeg_exe_override,
         )
         return
-    # Container transcode without trim/fps change -> re-encode via safe trim over full clip
-    resample_video_fps(
+    # Container transcode without trim/fps change -> preserve native frame rate
+    transcode_video_file(
         source,
         target,
-        target_fps=24.0,
         ffmpeg_exe_override=ffmpeg_exe_override,
     )
 

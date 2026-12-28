@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import mimetypes
 from collections import Counter
 from pathlib import Path
@@ -23,6 +24,8 @@ from backend.dataset.video_media import (
 )
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
+
+logger = logging.getLogger(__name__)
 
 
 def list_items(
@@ -314,7 +317,10 @@ def delete_items(dataset_id: str, item_ids: list[str]) -> int:
             )
 
     for path in files_to_unlink:
-        path.unlink(missing_ok=True)
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning("Failed to remove deleted item file %s: %s", path, exc)
     return deleted_total
 
 
