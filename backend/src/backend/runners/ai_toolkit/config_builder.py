@@ -90,7 +90,7 @@ def build_ai_toolkit_yaml(
     if sys_info.gpus and config.dtype == "bf16" and not sys_info.gpus[0].supports_bf16:
         warnings.append("Detected GPU does not support native bf16; consider switching to fp16.")
     if is_video:
-        if not config.quantize and vram_gb < 28:
+        if sys_info.gpus and not config.quantize and vram_gb < 28:
             warnings.append(f"{model_meta.name} without quantization usually exceeds 24 GB VRAM.")
         if sys_info.memory.total_mb < (model_meta.min_ram_gb * 1024 - 2048):
             ram_gb = sys_info.memory.total_mb / 1024.0
@@ -102,7 +102,12 @@ def build_ai_toolkit_yaml(
             warnings.append(
                 f"Training with {config.video_num_frames} frames increases OOM risk on <24 GB VRAM."
             )
-    elif model_meta.memory_class == "heavy" and not config.quantize and vram_gb < 22:
+    elif (
+        sys_info.gpus
+        and model_meta.memory_class == "heavy"
+        and not config.quantize
+        and vram_gb < 22
+    ):
         warnings.append(f"{model_meta.name} without quantization usually exceeds 16 GB VRAM.")
     if (
         not is_video

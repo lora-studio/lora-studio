@@ -327,7 +327,7 @@ async def execute_remote_job(
     active: _ActiveJob,
 ) -> None:
     """Upload exported dataset, run training on a remote headless server, and pull outputs."""
-    enabled, base_url, token, server_name = get_remote_server_credentials()
+    enabled, base_url, token, server_name = await asyncio.to_thread(get_remote_server_credentials)
     if not enabled or not base_url:
         await _fail_remote_job(
             manager,
@@ -391,10 +391,8 @@ async def execute_remote_job(
         active.remote_job_id = remote_job_id
     with contextlib.suppress(OSError):
         meta_path = output_dir.parent / "remote_meta.json"
-        meta_path.write_text(
-            json.dumps({"remote_job_id": remote_job_id, "base_url": base_url}),
-            encoding="utf-8",
-        )
+        meta_payload = json.dumps({"remote_job_id": remote_job_id, "base_url": base_url})
+        await asyncio.to_thread(meta_path.write_text, meta_payload, "utf-8")
     remote_engine_name = str(started.get("engine") or "ai-toolkit")
     await asyncio.to_thread(
         _capture_remote_hw_snapshot,

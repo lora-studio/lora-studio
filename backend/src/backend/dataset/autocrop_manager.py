@@ -82,7 +82,7 @@ class AutoCropManager(BaseDatasetWorkerManager[AutoCropJobStatus]):
             resolve_worker_hf_repo("autocrop", req.model),
             "autocrop",
         )
-        return self._launch_worker(
+        return await self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,
             model_name=req.model,

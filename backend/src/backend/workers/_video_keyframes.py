@@ -74,6 +74,9 @@ def detect_scene_cuts(
     )
 
     stderr = proc.stderr or ""
+    if proc.returncode != 0:
+        detail = stderr.strip() or f"FFmpeg exited with code {proc.returncode}"
+        raise RuntimeError(f"Failed to detect scene cuts: {detail}")
     detected: list[float] = []
     for match in _PTS_TIME_RE.finditer(stderr):
         try:

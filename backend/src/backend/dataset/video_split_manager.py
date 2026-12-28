@@ -46,7 +46,7 @@ class VideoSplitManager(BaseDatasetWorkerManager[VideoSceneSplitJobStatus]):
         if req.max_clip_sec is not None and req.max_clip_sec < req.min_clip_sec:
             raise ValueError("Max clip duration must be greater than or equal to min duration.")
 
-        ffmpeg_exe, _, _ = resolve_ffmpeg_binaries()
+        ffmpeg_exe, _, _ = await asyncio.to_thread(resolve_ffmpeg_binaries)
         if not ffmpeg_exe:
             raise RuntimeError("FFmpeg is not available to split video clips.")
 
@@ -120,7 +120,7 @@ class VideoSplitManager(BaseDatasetWorkerManager[VideoSceneSplitJobStatus]):
             "ffmpeg_exe": ffmpeg_exe,
             "items": manifest_items,
         }
-        return self._launch_worker(
+        return await self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,
             model_name="ffmpeg_scene",

@@ -3,9 +3,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import subprocess
 import threading
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -42,6 +44,8 @@ from backend.runners.schemas import (
     TrainingPhase,
 )
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass
 class _ActiveJob:
@@ -68,15 +72,36 @@ class TrainingManager:
     def __init__(self) -> None:
         self._active: dict[str, _ActiveJob] = {}
         self._guard = threading.Lock()
+        self._log_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="train-log")
+
+    @staticmethod
+    def _append_log_file(log_path: Path, line: str) -> None:
+        with contextlib.suppress(OSError), log_path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    def _flush_logs(self) -> None:
+        """Wait for all queued background train.log writes to hit disk."""
+        with contextlib.suppress(RuntimeError):
+            self._log_executor.submit(lambda: None).result(timeout=5.0)
 
     def _broadcast(self, job_id: str, event: dict[str, Any]) -> None:
         with self._guard:
             active = self._active.get(job_id)
         if active is None:
             return
+        is_terminal = event.get("type") in ("done", "error") or (
+            event.get("type") == "status"
+            and event.get("status") in ("completed", "stopped", "failed")
+        )
         for queue in list(active.subscribers):
-            with contextlib.suppress(asyncio.QueueFull):
+            try:
                 queue.put_nowait(event)
+            except asyncio.QueueFull:
+                if is_terminal:
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        queue.get_nowait()
+                    with contextlib.suppress(asyncio.QueueFull):
+                        queue.put_nowait(event)
 
     def _row_to_job(self, row: dict[str, Any], include_details: bool = True) -> TrainingJob:
         with self._guard:
@@ -141,6 +166,7 @@ class TrainingManager:
         return get_artifact_path(job_id)
 
     def get_log_path(self, job_id: str) -> tuple[Path, str] | None:
+        self._flush_logs()
         return get_log_path(job_id)
 
     def delete_job(self, job_id: str) -> bool:
@@ -176,25 +202,26 @@ class TrainingManager:
         with self._guard:
             active = self._active.get(job_id)
         replaced = False
+        log_path: Path | None = None
         if active is not None:
-            bucket = _progress_line_bucket(line)
-            if (
-                bucket is not None
-                and active.logs
-                and _progress_line_bucket(active.logs[-1]) == bucket
-            ):
-                active.logs[-1] = line
-                replaced = True
-            else:
-                active.logs.append(line)
-                if len(active.logs) > 500:
-                    active.logs = active.logs[-500:]
-            if not replaced and active.log_path is not None:
-                with (
-                    contextlib.suppress(OSError),
-                    active.log_path.open("a", encoding="utf-8") as fh,
+            with active.lock:
+                bucket = _progress_line_bucket(line)
+                if (
+                    bucket is not None
+                    and active.logs
+                    and _progress_line_bucket(active.logs[-1]) == bucket
                 ):
-                    fh.write(line + "\n")
+                    active.logs[-1] = line
+                    replaced = True
+                else:
+                    active.logs.append(line)
+                    if len(active.logs) > 500:
+                        active.logs = active.logs[-500:]
+                if not replaced:
+                    log_path = active.log_path
+            if log_path is not None:
+                with contextlib.suppress(RuntimeError):
+                    self._log_executor.submit(self._append_log_file, log_path, line)
         self._broadcast(job_id, {"type": "log", "line": line, "replace_last": replaced})
 
     def _set_phase(
@@ -237,7 +264,7 @@ class TrainingManager:
             },
         )
 
-    def _maybe_evict_active(self, job_id: str) -> None:
+    def _maybe_evict_active(self, job_id: str, *, task_finishing: bool = False) -> None:
         with self._guard:
             active = self._active.get(job_id)
         if active is None:
@@ -245,7 +272,7 @@ class TrainingManager:
         with active.lock:
             done = (
                 active.process is None
-                and (active.task is None or active.task.done())
+                and (task_finishing or active.task is None or active.task.done())
                 and not active.subscribers
             )
         if done:
@@ -266,18 +293,22 @@ class TrainingManager:
         resuming: bool = False,
         engine_kind: TrainingEngineKind = "ai-toolkit",
     ) -> None:
-        await execute_job(
-            self,
-            job_id,
-            config,
-            work_dir,
-            dataset_dir,
-            output_dir,
-            yaml_content,
-            reuse_existing_export=reuse_existing_export,
-            resuming=resuming,
-            engine_kind=engine_kind,
-        )
+        try:
+            await execute_job(
+                self,
+                job_id,
+                config,
+                work_dir,
+                dataset_dir,
+                output_dir,
+                yaml_content,
+                reuse_existing_export=reuse_existing_export,
+                resuming=resuming,
+                engine_kind=engine_kind,
+            )
+        finally:
+            await asyncio.to_thread(self._flush_logs)
+            self._maybe_evict_active(job_id, task_finishing=True)
 
     def _run_ai_toolkit_subprocess(
         self,
@@ -350,6 +381,7 @@ class TrainingManager:
         with self._guard:
             active = self._active.get(job_id)
         remote_target: tuple[str, str | None, str] | None = None
+        remote_stop_warning: str | None = None
         if active is not None:
             with active.lock:
                 active.cancelled = True
@@ -359,10 +391,21 @@ class TrainingManager:
             if proc is not None and proc.poll() is None:
                 await asyncio.to_thread(terminate_process_tree, proc, 5.0)
             if remote_target is not None:
-                from backend.runners.remote.client import stop_remote_training_job
+                from backend.runners.remote.client import RemoteApiError, stop_remote_training_job
 
-                with contextlib.suppress(Exception):
+                try:
                     await asyncio.to_thread(stop_remote_training_job, *remote_target)
+                except (RemoteApiError, OSError, RuntimeError) as exc:
+                    logger.warning(
+                        "Failed to confirm stop of remote training job %s (%s): %s",
+                        job_id,
+                        remote_target[2],
+                        exc,
+                    )
+                    remote_stop_warning = (
+                        f"Local job stopped, but remote stop could not be confirmed ({exc})."
+                    )
+                    self._emit_log(job_id, f"[Warning] {remote_stop_warning}")
         job = await asyncio.to_thread(self.get_job, job_id)
         if job is None:
             return None
@@ -376,6 +419,8 @@ class TrainingManager:
                         )
                     if active.peak_ram_mb is not None:
                         peak_fields["peak_ram_mb"] = max(job.peak_ram_mb or 0, active.peak_ram_mb)
+            if remote_stop_warning is not None:
+                peak_fields["error_message"] = remote_stop_warning
             await asyncio.to_thread(
                 self._update_job_fields,
                 job_id,
@@ -384,7 +429,10 @@ class TrainingManager:
                 **peak_fields,
             )
             schedule_auto_hardware_report(job_id)
-            self._broadcast(job_id, {"type": "status", "status": "stopped"})
+            stop_event: dict[str, Any] = {"type": "status", "status": "stopped"}
+            if remote_stop_warning is not None:
+                stop_event["warning"] = remote_stop_warning
+            self._broadcast(job_id, stop_event)
         return await asyncio.to_thread(self.get_job, job_id)
 
     def clear_active_for_tests(self) -> None:

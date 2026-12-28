@@ -7,6 +7,7 @@ import http.client
 import json
 import os
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -139,7 +140,7 @@ def probe_remote_server(
         return RemoteServerProbeResponse(
             reachable=True,
             auth_required=auth_required,
-            auth_ok=False if exc.status_code == 401 else not auth_required,
+            auth_ok=False,
             url=target_url,
             remote_version=remote_version or None,
             local_version=APP_VERSION,
@@ -432,6 +433,7 @@ def iter_remote_sse(
     stop_check: Callable[[], bool],
     *,
     socket_timeout: float = 20.0,
+    idle_timeout: float = 300.0,
 ) -> Iterator[dict[str, Any]]:
     """Stream JSON events from a remote Server-Sent Events endpoint."""
     conn, base_prefix = _open_http_connection(base_url, timeout=socket_timeout)
@@ -446,13 +448,19 @@ def iter_remote_sse(
                 status_code=resp.status,
             )
 
+        last_activity = time.monotonic()
         while not stop_check():
             try:
                 raw_line = resp.fp.readline()
-            except TimeoutError:
+            except TimeoutError as exc:
+                if time.monotonic() - last_activity >= idle_timeout:
+                    raise RemoteApiError(
+                        f"Remote SSE stream timed out after {idle_timeout:g}s without data."
+                    ) from exc
                 continue
             if not raw_line:
                 break
+            last_activity = time.monotonic()
             line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
             if not line or line.startswith(":"):
                 continue

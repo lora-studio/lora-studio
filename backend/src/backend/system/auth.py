@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -75,6 +76,20 @@ def get_api_token_with_source() -> tuple[str | None, ApiTokenSource]:
     if db_token:
         return db_token, "settings"
     return None, "none"
+
+
+async def _get_configured_api_token_async() -> str | None:
+    """Resolve the active API token without running sync SQLite I/O on the event loop."""
+    env_raw = os.environ.get(API_TOKEN_ENV_VAR, "").strip()
+    if env_raw:
+        return env_raw
+    with _db_token_cache_lock:
+        cached = _db_token_cache
+    if cached is not None:
+        data_key = str(get_data_dir())
+        if cached[0] == data_key:
+            return cached[1]
+    return await asyncio.to_thread(_read_db_host_token)
 
 
 def get_configured_api_token() -> str | None:
@@ -252,7 +267,8 @@ class ApiTokenAuthMiddleware:
             await self.app(scope, receive, send)
             return
 
-        if get_configured_api_token() is None:
+        expected = await _get_configured_api_token_async()
+        if expected is None:
             await self.app(scope, receive, send)
             return
 
@@ -268,14 +284,15 @@ class ApiTokenAuthMiddleware:
         auth_header = _header_value(scope, b"authorization")
         if auth_header is not None:
             candidate = extract_bearer_token(auth_header)
-            if is_api_token_valid(candidate):
+            if candidate and hmac.compare_digest(candidate.strip(), expected):
                 await self.app(scope, receive, send)
                 return
             await _reject_unauthenticated(scope_type, send)
             return
 
         cookie_val = extract_session_cookie(_header_value(scope, b"cookie"))
-        if cookie_val and is_session_cookie_valid(cookie_val):
+        expected_cookie = compute_session_cookie_value(expected)
+        if cookie_val and hmac.compare_digest(cookie_val.strip(), expected_cookie):
             if scope_type == "websocket":
                 await self.app(scope, receive, send)
                 return
@@ -289,7 +306,7 @@ class ApiTokenAuthMiddleware:
             params = parse_qs(raw_qs, keep_blank_values=False)
             tokens = params.get("token")
             ws_candidate = tokens[0] if tokens else None
-            if is_api_token_valid(ws_candidate):
+            if ws_candidate and hmac.compare_digest(ws_candidate.strip(), expected):
                 await self.app(scope, receive, send)
                 return
 

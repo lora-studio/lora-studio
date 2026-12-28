@@ -225,3 +225,52 @@ def resample_video_fps(
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise
+
+
+def transcode_video_file(
+    source: Path,
+    target: Path,
+    *,
+    ffmpeg_exe_override: str | None = None,
+) -> None:
+    """Re-encode a video clip into target container without altering its native frame rate."""
+    ffmpeg_exe = _resolve_ffmpeg_exe(ffmpeg_exe_override)
+    resolved_src = _require_resolved_file(source)
+    resolved_target = target.resolve()
+    resolved_target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = resolved_target.with_name(
+        f".{resolved_target.stem}.{uuid.uuid4().hex[:8]}.tmp{resolved_target.suffix}"
+    )
+
+    last_error = "FFmpeg failed to transcode video."
+    try:
+        for codec_name, video_args, audio_args in _video_codec_candidates(resolved_target.suffix):
+            tmp_path.unlink(missing_ok=True)
+            proc = subprocess.run(
+                [
+                    ffmpeg_exe,
+                    "-y",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    str(resolved_src),
+                    *video_args,
+                    *audio_args,
+                    str(tmp_path),
+                ],
+                shell=False,
+                timeout=240,
+                **_ffmpeg_subprocess_kwargs(),
+            )
+            if proc.returncode == 0 and tmp_path.is_file() and tmp_path.stat().st_size > 0:
+                tmp_path.replace(resolved_target)
+                return
+            stderr = (proc.stderr or "").strip()
+            last_error = (
+                f"{codec_name}: {stderr}" if stderr else f"{codec_name} exit {proc.returncode}"
+            )
+        raise RuntimeError(f"Failed to transcode video clip ({last_error})")
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise

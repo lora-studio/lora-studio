@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import logging
 import re
+import sqlite3
 from datetime import UTC, datetime
 
 from backend.db import get_conn
+
+logger = logging.getLogger(__name__)
 
 _HF_REPO_PART_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
 
@@ -65,7 +69,8 @@ def touch_model_usage(repo_id: str | None, context: str) -> None:
                     """,
                     (cleaned, now, context),
                 )
-    except Exception:
+    except (sqlite3.Error, OSError) as exc:
+        logger.warning("Failed to record model usage for %s: %s", cleaned, exc)
         return
 
 
@@ -123,7 +128,8 @@ def get_model_usage_map() -> dict[str, tuple[str, int, str]]:
                     int(row["use_count"] or 0),
                     str(row["last_context"] or ""),
                 )
-    except Exception:
+    except (sqlite3.Error, OSError) as exc:
+        logger.warning("Failed to read model usage map: %s", exc)
         return usage
     return usage
 

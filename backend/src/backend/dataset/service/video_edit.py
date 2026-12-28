@@ -126,7 +126,7 @@ def _select_session_frames(
     session: _KeyframeSession,
     selected_indices: list[int] | None,
 ) -> list[_KeyframeEntry]:
-    if not selected_indices:
+    if selected_indices is None:
         return [f for f in session.frames if f.path.is_file()]
     wanted = set(selected_indices)
     chosen = [f for f in session.frames if f.index in wanted and f.path.is_file()]

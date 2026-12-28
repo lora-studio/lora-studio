@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import shutil
 import uuid
+from io import BufferedWriter
 from pathlib import Path
 
 from fastapi import UploadFile
@@ -151,6 +153,16 @@ def import_uploaded_files(
     )
 
 
+def _ensure_dir_resolved(dest_dir: Path) -> Path:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    return dest_dir.resolve()
+
+
+def _open_dest_wb(dest: Path) -> BufferedWriter:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    return dest.open("wb")
+
+
 async def stream_uploads_to_dir(
     uploads: list[UploadFile],
     dest_dir: Path,
@@ -159,31 +171,40 @@ async def stream_uploads_to_dir(
     reject_unsupported_archive: bool = False,
 ) -> tuple[list[Path], list[str], int, str | None]:
     """Stream multipart uploads to disk in chunks without buffering entire payloads in RAM."""
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest_root = dest_dir.resolve()
+    dest_root = await asyncio.to_thread(_ensure_dir_resolved, dest_dir)
     staged_archives: list[Path] = []
     errors: list[str] = []
     skipped = 0
     total_written = 0
     first_rel_name: str | None = None
+    closed_ids: set[int] = set()
 
-    for upload in uploads:
-        rel = sanitize_relative_path(upload.filename or default_filename)
-        if rel is None:
-            await upload.close()
-            continue
-        if first_rel_name is None:
-            first_rel_name = rel.parts[0] if len(rel.parts) > 1 else _strip_archive_ext(rel.name)
-        try:
-            dest = safe_relpath(dest_root, rel)
-        except ValueError:
-            skipped += 1
-            await upload.close()
-            continue
+    async def _close_upload(item: UploadFile) -> None:
+        item_id = id(item)
+        if item_id not in closed_ids:
+            closed_ids.add(item_id)
+            await item.close()
 
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with dest.open("wb") as fh:
+    try:
+        for upload in uploads:
+            rel = sanitize_relative_path(upload.filename or default_filename)
+            if rel is None:
+                await _close_upload(upload)
+                continue
+            if first_rel_name is None:
+                first_rel_name = (
+                    rel.parts[0] if len(rel.parts) > 1 else _strip_archive_ext(rel.name)
+                )
+            try:
+                dest = safe_relpath(dest_root, rel)
+            except ValueError:
+                skipped += 1
+                await _close_upload(upload)
+                continue
+
+            fh: BufferedWriter | None = None
+            try:
+                fh = await asyncio.to_thread(_open_dest_wb, dest)
                 while True:
                     chunk = await upload.read(_UPLOAD_CHUNK_BYTES)
                     if not chunk:
@@ -191,21 +212,30 @@ async def stream_uploads_to_dir(
                     total_written += len(chunk)
                     if total_written > _MAX_UPLOAD_TOTAL_BYTES:
                         raise ValueError("Upload exceeds maximum allowed size (4 GiB).")
-                    fh.write(chunk)
-        except Exception:
-            dest.unlink(missing_ok=True)
-            raise
-        finally:
-            await upload.close()
+                    await asyncio.to_thread(fh.write, chunk)
+            except Exception:
+                if fh is not None:
+                    await asyncio.to_thread(fh.close)
+                    fh = None
+                await asyncio.to_thread(dest.unlink, missing_ok=True)
+                raise
+            finally:
+                if fh is not None:
+                    await asyncio.to_thread(fh.close)
+                await _close_upload(upload)
 
-        if is_supported_archive(dest):
-            staged_archives.append(dest)
-        elif is_unsupported_archive(dest):
-            dest.unlink(missing_ok=True)
-            msg = f"{dest.name}: .rar/.7z archives are not supported (use .zip or .tar.gz)"
-            if reject_unsupported_archive:
-                raise ValueError(msg)
-            errors.append(msg)
+            if is_supported_archive(dest):
+                staged_archives.append(dest)
+            elif is_unsupported_archive(dest):
+                await asyncio.to_thread(dest.unlink, missing_ok=True)
+                msg = f"{dest.name}: .rar/.7z archives are not supported (use .zip or .tar.gz)"
+                if reject_unsupported_archive:
+                    raise ValueError(msg)
+                errors.append(msg)
+    finally:
+        for remaining in uploads:
+            with contextlib.suppress(Exception):
+                await _close_upload(remaining)
 
     return staged_archives, errors, skipped, first_rel_name
 
@@ -234,7 +264,7 @@ async def stage_and_import_dataset_uploads(
             initial_skipped=skipped,
         )
     except Exception:
-        shutil.rmtree(batch_dir, ignore_errors=True)
+        await asyncio.to_thread(shutil.rmtree, batch_dir, True)
         raise
 
 
@@ -262,5 +292,5 @@ async def stage_and_import_collection_uploads(
             explicit_name=explicit_name,
         )
     except Exception:
-        shutil.rmtree(staging_dir, ignore_errors=True)
+        await asyncio.to_thread(shutil.rmtree, staging_dir, True)
         raise

@@ -6,6 +6,26 @@ import os
 from pathlib import Path
 
 _FORBIDDEN_POSIX_PREFIXES: tuple[str, ...] = ("/proc", "/sys", "/dev")
+_WINDOWS_RESERVED_NAMES: frozenset[str] = frozenset(
+    {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+)
+
+
+def _is_drive_relative_path(path: str) -> bool:
+    """Return True for Windows drive-relative paths like 'C:' or 'C:foo'."""
+    return (
+        len(path) >= 2
+        and path[0].isalpha()
+        and path[1] == ":"
+        and (len(path) == 2 or path[2] not in ("/", "\\"))
+    )
 
 
 def _allowed_local_roots() -> tuple[str, ...]:
@@ -29,6 +49,11 @@ def validate_safe_segment(value: str, label: str = "identifier") -> str:
         raise ValueError(f"Invalid {label}: {value!r}")
     if any(ord(ch) < 32 for ch in value):
         raise ValueError(f"Invalid {label}: {value!r}")
+    if value.endswith((".", " ")):
+        raise ValueError(f"Invalid {label}: {value!r}")
+    base_name = value.split(".", 1)[0].rstrip(" ").upper()
+    if base_name in _WINDOWS_RESERVED_NAMES:
+        raise ValueError(f"Invalid {label}: {value!r}")
     return value
 
 
@@ -51,11 +76,15 @@ def safe_subpath(base_dir: Path, *parts: str) -> Path:
 def safe_relpath(base_dir: Path, rel_path: Path | str) -> Path:
     """Resolve a multi-segment relative path under base_dir and guarantee containment."""
     raw = str(rel_path)
-    if not raw or "\x00" in raw:
+    if not raw or "\x00" in raw or ":" in raw or _is_drive_relative_path(raw):
         raise ValueError("Invalid relative path")
+    if raw.startswith(("/", "\\")):
+        raise ValueError("Absolute paths are not allowed as relative paths")
+    raw_parts = raw.replace("\\", "/").split("/")
+    clean_parts = [validate_safe_segment(part, "relative path segment") for part in raw_parts]
     base_str = os.path.normpath(os.path.realpath(str(base_dir)))
     base_prefix = base_str if base_str.endswith(os.sep) else base_str + os.sep
-    fullpath = os.path.normpath(os.path.join(base_str, raw))
+    fullpath = os.path.normpath(os.path.join(base_str, *clean_parts))
     if not fullpath.startswith(base_prefix):
         raise ValueError("Path escapes allowed base directory")
     resolved = os.path.realpath(fullpath)
@@ -78,6 +107,8 @@ def resolve_local_user_path(raw_path: str) -> Path:
         raise ValueError("Path cannot be empty.")
     if "\x00" in cleaned or any(ord(ch) < 32 for ch in cleaned):
         raise ValueError("Path contains invalid control characters.")
+    if _is_drive_relative_path(cleaned):
+        raise ValueError(f"Drive-relative paths are not allowed: {raw_path}")
 
     if ".." in cleaned.replace("\\", "/").split("/"):
         raise ValueError("Path traversal segments ('..') are not allowed.")

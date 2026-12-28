@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -24,6 +26,8 @@ from backend.process_utils import strip_inherited_python_env, terminate_process_
 from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import inspect_ml_venv
 from backend.system.settings import build_hf_env
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -65,9 +69,20 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
             return session.status.model_dump()
 
     def _broadcast(self, session: WorkerSession[StatusT], event: dict[str, Any]) -> None:
+        status_payload = event.get("status")
+        is_terminal = event.get("type") in ("done", "error") or (
+            isinstance(status_payload, dict)
+            and status_payload.get("status") in ("completed", "cancelled", "failed")
+        )
         for queue in list(session.subscribers):
-            with contextlib.suppress(asyncio.QueueFull):
+            try:
                 queue.put_nowait(event)
+            except asyncio.QueueFull:
+                if is_terminal:
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        queue.get_nowait()
+                    with contextlib.suppress(asyncio.QueueFull):
+                        queue.put_nowait(event)
 
     def _broadcast_threadsafe(
         self,
@@ -123,7 +138,7 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
             self._sessions[dataset_id] = session
         return status.model_copy()
 
-    def _launch_worker(
+    async def _launch_worker(
         self,
         *,
         dataset_id: str,
@@ -136,7 +151,8 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
         profile: dict[str, Any] | None = None,
     ) -> StatusT:
         manifest_file = Path(tempfile.gettempdir()) / f"{self.manifest_prefix}_{job_id}.json"
-        manifest_file.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        manifest_payload = json.dumps(manifest, ensure_ascii=False)
+        await asyncio.to_thread(manifest_file.write_text, manifest_payload, "utf-8")
 
         status = self.status_cls(
             job_id=job_id,
@@ -148,22 +164,25 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
             message=start_message,
         )
         session = WorkerSession(status=status)
+        conflict = False
         with self._sessions_lock:
             existing = self._sessions.get(dataset_id)
             if existing is not None:
                 with existing.lock:
                     if existing.status.status == "running" and not existing.cancelled:
-                        manifest_file.unlink(missing_ok=True)
-                        raise RuntimeError(
-                            f"A {self.job_label} job is already running for this dataset"
-                        )
-            self._sessions[dataset_id] = session
+                        conflict = True
+            if not conflict:
+                self._sessions[dataset_id] = session
+        if conflict:
+            await asyncio.to_thread(manifest_file.unlink, missing_ok=True)
+            raise RuntimeError(f"A {self.job_label} job is already running for this dataset")
 
         if self.task_kind:
             from backend.dataset.worker_runs import create_dataset_worker_run
 
-            with contextlib.suppress(Exception):
-                create_dataset_worker_run(
+            try:
+                await asyncio.to_thread(
+                    create_dataset_worker_run,
                     run_id=job_id,
                     dataset_id=dataset_id,
                     task=self.task_kind,
@@ -171,6 +190,8 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
                     total=total,
                     profile=profile,
                 )
+            except (sqlite3.Error, OSError) as exc:
+                logger.warning("Failed to record dataset worker run %s: %s", job_id, exc)
 
         loop = asyncio.get_running_loop()
         thread = threading.Thread(
@@ -182,7 +203,7 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
         try:
             thread.start()
         except Exception:
-            manifest_file.unlink(missing_ok=True)
+            await asyncio.to_thread(manifest_file.unlink, missing_ok=True)
             with session.lock:
                 session.status.status = "failed"
                 session.status.error = "Failed to start worker thread"

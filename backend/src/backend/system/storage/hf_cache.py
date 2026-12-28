@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import shutil
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -22,6 +24,8 @@ from backend.system.storage.model_usage import (
     resolve_training_hf_repo,
 )
 from backend.system.storage.schemas import CachedHfModelInfo, StorageCleanupResult
+
+logger = logging.getLogger(__name__)
 
 
 def _parse_iso_utc(raw: str) -> datetime | None:
@@ -145,7 +149,8 @@ def _count_jobs_by_repo() -> dict[str, int]:
             if repo:
                 key = repo.lower()
                 counts[key] = counts.get(key, 0) + 1
-    except Exception:
+    except (sqlite3.Error, OSError) as exc:
+        logger.warning("Failed to count training jobs referencing HF repos: %s", exc)
         return counts
     return counts
 
@@ -290,8 +295,12 @@ def delete_managed_hf_models(repo_ids: list[str]) -> StorageCleanupResult:
                         [(rid,) for rid in to_remove],
                     )
                 conn.execute("DELETE FROM model_usage WHERE LOWER(repo_id) = LOWER(?)", (key,))
-        except Exception:
-            pass
+        except (sqlite3.Error, OSError) as exc:
+            logger.warning(
+                "Failed to clean DB metadata after deleting HF model %s: %s",
+                canonical_id,
+                exc,
+            )
 
     if deleted_count > 0:
         invalidate_disk_usage_cache()
