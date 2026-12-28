@@ -14,7 +14,7 @@ from typing import Any
 
 from backend.db import get_conn
 from backend.process_utils import terminate_process_tree
-from backend.runners.ai_toolkit.dry_run import create_dry_run_sample, run_dry_run
+from backend.runners.ai_toolkit.dry_run import run_dry_run
 from backend.runners.ai_toolkit.lifecycle import (
     reconcile_orphaned_jobs,
     resume_training_job,
@@ -329,15 +329,10 @@ class TrainingManager:
         self,
         job_id: str,
         config: TrainingConfig,
-        work_dir: Path,
         output_dir: Path,
         active: _ActiveJob,
     ) -> None:
-        await run_dry_run(self, job_id, config, work_dir, output_dir, active)
-
-    @staticmethod
-    def _create_dry_run_sample(path: Path, name: str, step: int, loss: float) -> None:
-        create_dry_run_sample(path, name, step, loss)
+        await run_dry_run(self, job_id, config, output_dir, active)
 
     @staticmethod
     def _is_state_live(state: _ActiveJob | None) -> bool:

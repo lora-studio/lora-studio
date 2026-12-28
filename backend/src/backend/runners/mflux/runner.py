@@ -23,7 +23,7 @@ from backend.process_utils import (
 )
 from backend.runners.ai_toolkit.storage import _find_latest_safetensors, _scan_samples
 from backend.runners.hardware_monitor import PeakMemoryTracker
-from backend.runners.mflux.inspection import inspect_mflux_engine, resolve_mflux_launch_cmd
+from backend.runners.mflux.inspection import inspect_mflux_engine
 from backend.runners.schemas import TrainingPhase
 from backend.system.settings import build_hf_env
 
@@ -323,6 +323,5 @@ __all__ = [
     "find_latest_mflux_checkpoint_zip",
     "parse_mflux_log_line",
     "parse_mflux_phase_line",
-    "resolve_mflux_launch_cmd",
     "run_mflux_subprocess",
 ]

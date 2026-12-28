@@ -12,7 +12,6 @@ from backend.dataset.archives import (
     extract_archive,
     is_supported_archive,
     is_unsupported_archive,
-    sanitize_relative_path,
 )
 from backend.dataset.collection_importer.builder import _build_collection_from_root
 from backend.dataset.collection_importer.metadata import (
@@ -21,7 +20,7 @@ from backend.dataset.collection_importer.metadata import (
     _strip_archive_ext,
 )
 from backend.dataset.schemas import CollectionImportResult, DatasetCreate
-from backend.path_safety import resolve_local_user_path, safe_relpath
+from backend.path_safety import resolve_local_user_path
 
 
 def import_collection_from_staged_dir(
@@ -45,54 +44,6 @@ def import_collection_from_staged_dir(
             fallback_name=fallback_name,
             explicit_name=explicit_name,
             cleanup_dir=staging_dir,
-        )
-    except Exception:
-        shutil.rmtree(staging_dir, ignore_errors=True)
-        raise
-
-
-def import_collection_from_uploads(
-    files: list[tuple[str, bytes]],
-    *,
-    explicit_name: str | None = None,
-) -> CollectionImportResult:
-    """Import an uploaded archive (.zip/.tar.gz) or folder file list directly as a new dataset."""
-    if not files:
-        raise ValueError("No files provided")
-
-    staging_dir = get_uploads_dir() / "_staging" / f"col_{uuid.uuid4().hex[:10]}"
-    staging_dir.mkdir(parents=True, exist_ok=True)
-    staging_root = staging_dir.resolve()
-    staged_archives: list[Path] = []
-    fallback_name: str | None = None
-
-    try:
-        for filename, content in files:
-            rel = sanitize_relative_path(filename)
-            if rel is None:
-                continue
-            if fallback_name is None:
-                fallback_name = rel.parts[0] if len(rel.parts) > 1 else _strip_archive_ext(rel.name)
-            try:
-                dest = safe_relpath(staging_root, rel)
-            except ValueError:
-                continue
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(content)
-
-            if is_supported_archive(dest):
-                staged_archives.append(dest)
-            elif is_unsupported_archive(dest):
-                dest.unlink(missing_ok=True)
-                raise ValueError(
-                    f"{dest.name}: .rar/.7z archives are not supported (use .zip or .tar.gz)"
-                )
-
-        return import_collection_from_staged_dir(
-            staging_dir,
-            staged_archives,
-            fallback_name=fallback_name or "Imported Dataset",
-            explicit_name=explicit_name,
         )
     except Exception:
         shutil.rmtree(staging_dir, ignore_errors=True)
@@ -165,8 +116,6 @@ def import_collection_from_paths(
 
 
 __all__ = [
-    "_strip_archive_ext",
     "import_collection_from_paths",
     "import_collection_from_staged_dir",
-    "import_collection_from_uploads",
 ]

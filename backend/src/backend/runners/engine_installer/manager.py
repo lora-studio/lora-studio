@@ -115,7 +115,6 @@ class TrainingEngineManager:
     async def start_install(
         self,
         *,
-        has_nvidia_gpu: bool = True,
         gpu_vendor: GpuVendor | None = None,
         cuda_version: str | None = None,
         compute_capability: str | None = None,
@@ -123,9 +122,7 @@ class TrainingEngineManager:
         gpu_architecture: str | None = None,
         update: bool = False,
     ) -> TrainingEngineInstallStatus:
-        effective_vendor: GpuVendor = (
-            gpu_vendor if gpu_vendor is not None else ("nvidia" if has_nvidia_gpu else "cpu")
-        )
+        effective_vendor: GpuVendor = gpu_vendor if gpu_vendor is not None else "nvidia"
         loop = asyncio.get_running_loop()
         with self._state.lock:
             if self._state.status.status == "installing" or (

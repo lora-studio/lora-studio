@@ -362,7 +362,7 @@ async def execute_job(
         manager._broadcast(job_id, {"type": "status", "status": "running"})
 
         if config.dry_run:
-            await manager._run_dry_run(job_id, config, work_dir, output_dir, active)
+            await manager._run_dry_run(job_id, config, output_dir, active)
             return
 
         if engine_kind == "mflux":

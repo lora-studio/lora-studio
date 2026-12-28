@@ -66,14 +66,6 @@ def diagnose_dataset_worker_failure(
 
     task_label = task.replace("_", " ")
 
-    if "interrupted because the backend restarted" in haystack:
-        return DatasetWorkerDiagnosis(
-            code="interrupted",
-            title=f"{task_label.title()} interrupted by app restart",
-            summary="The backend closed or restarted while this worker was running.",
-            matched_line=_sanitize_line(combined_lines[-1])[:240],
-        )
-
     if any(tok in haystack for tok in _HF_AUTH_TOKENS):
         return DatasetWorkerDiagnosis(
             code="hf_gated_repo",

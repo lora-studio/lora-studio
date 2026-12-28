@@ -450,11 +450,6 @@ def test_mflux_job_execution_end_to_end_mocked(
     monkeypatch.setattr(mflux_runner, "inspect_mflux_engine", lambda _cp=None: ready_health)
     monkeypatch.setattr(ai_runner, "inspect_mflux_engine", lambda _cp=None: ready_health)
     monkeypatch.setattr(
-        mflux_runner,
-        "resolve_mflux_launch_cmd",
-        lambda _cp=None: [sys.executable, str(fake_script)],
-    )
-    monkeypatch.setattr(
         ai_runner,
         "resolve_mflux_launch_cmd",
         lambda _cp=None: [sys.executable, str(fake_script)],

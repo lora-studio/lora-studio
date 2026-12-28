@@ -14,7 +14,7 @@ from http.cookies import CookieError, SimpleCookie
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from backend.config import get_data_dir
 
@@ -311,10 +311,6 @@ class ApiTokenAuthMiddleware:
                 return
 
         await _reject_unauthenticated(scope_type, send)
-
-
-async def _noop_receive() -> Message:  # pragma: no cover - typing anchor if needed
-    return {"type": "http.request", "body": b"", "more_body": False}
 
 
 __all__ = [

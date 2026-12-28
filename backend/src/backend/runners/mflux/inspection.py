@@ -53,7 +53,7 @@ def inspect_mflux_engine(custom_path: str | None = None) -> TrainingEngineHealth
     missing = [pkg for pkg in _CORE_MFLUX_PACKAGES if pkg not in packages]
     mflux_version = packages.get("mflux")
     installed = "mflux" in packages or train_bin is not None
-    ready = len(missing) == 0 and (train_bin is not None or "mflux" in packages)
+    ready = len(missing) == 0
 
     return TrainingEngineHealth(
         engine="mflux",

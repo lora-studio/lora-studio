@@ -10,9 +10,7 @@ from backend.workers._video_ffmpeg import (
     trim_video_file,
 )
 from backend.workers._video_keyframes import (
-    KeyframeStrategy,
     compute_scene_segments,
-    detect_scene_cuts,
     extract_video_keyframes,
 )
 
@@ -57,11 +55,8 @@ def export_video_clip_for_training(
 
 
 __all__ = [
-    "KeyframeStrategy",
     "compute_scene_segments",
-    "detect_scene_cuts",
     "export_video_clip_for_training",
     "extract_video_keyframes",
-    "resample_video_fps",
     "trim_video_file",
 ]

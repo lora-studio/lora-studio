@@ -284,13 +284,6 @@ def build_dataset_hardware_report_preview(
         has_mps=bool(sys_info.environment.torch_mps_available),
     )
 
-    if os_family == "windows" and accel_backend == "rocm":
-        return _ineligible(
-            run,
-            api_url,
-            "Native Windows AMD ROCm is unsupported; run via WSL2 or native Linux.",
-        )
-
     modality: ModalityV1 = "video" if task == "video_caption" else "image"
     duration_sec = (
         max(0, min(604_800, int(run.duration_sec))) if run.duration_sec is not None else None

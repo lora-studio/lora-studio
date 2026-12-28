@@ -9,8 +9,6 @@ from typing import Any
 
 from backend.config import get_ml_python, get_ml_venv_dir
 
-_PYTORCH_CU124_INDEX = "https://download.pytorch.org/whl/cu124"
-
 
 def format_exception(exc: Exception) -> str:
     msg = str(exc).strip()

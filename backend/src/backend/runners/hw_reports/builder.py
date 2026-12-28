@@ -370,7 +370,6 @@ def build_hardware_report_preview(job: TrainingJob) -> HardwareReportPreviewResp
 
         sys_info = collect_system_info()
         gpus = [g.model_dump() for g in sys_info.gpus]
-        env_data = sys_info.environment.model_dump()
         os_family = _normalize_os_family(
             sys_info.environment.os_name, is_wsl=bool(sys_info.environment.is_wsl)
         )
