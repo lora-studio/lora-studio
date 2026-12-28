@@ -16,13 +16,13 @@ from backend.dataset.service.common import (
     _BATCH_UNDO_LOCK,
     _BATCH_UNDO_STORE,
     DatasetBusyError,
-    _now_iso,
 )
 from backend.dataset.service.datasets import _SUMMARY_SELECT_SQL, _row_to_summary, get_dataset
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
 from backend.system.models.disk import invalidate_disk_usage_cache
 from backend.system.settings import get_trash_settings
+from backend.utils import utc_now_iso
 
 _ACTIVE_JOB_STATUSES = ("pending", "exporting", "running")
 
@@ -163,7 +163,7 @@ def trash_dataset(dataset_id: str) -> bool:
     """Soft-delete a dataset by marking deleted_at while keeping files on disk."""
     with _BATCH_UNDO_LOCK:
         _BATCH_UNDO_STORE.pop(dataset_id, None)
-    now = _now_iso()
+    now = utc_now_iso()
     with get_conn(immediate=True) as conn:
         ds_row = conn.execute(
             "SELECT deleted_at FROM datasets WHERE id = ?",

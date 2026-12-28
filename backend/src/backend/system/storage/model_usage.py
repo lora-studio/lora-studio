@@ -3,9 +3,9 @@ from __future__ import annotations
 import logging
 import re
 import sqlite3
-from datetime import UTC, datetime
 
 from backend.db import get_conn
+from backend.utils import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +20,6 @@ _AUTOTAG_HF_REPOS: dict[str, str] = {
     "wd14_swinv2": "SmilingWolf/wd-swinv2-tagger-v3",
     "wd14_eva02": "SmilingWolf/wd-eva02-large-tagger-v3",
 }
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 def is_valid_hf_repo_id(value: str | None) -> bool:
@@ -45,7 +41,7 @@ def touch_model_usage(repo_id: str | None, context: str) -> None:
         return
     assert repo_id is not None
     cleaned = repo_id.strip()
-    now = _now_iso()
+    now = utc_now_iso()
     try:
         with get_conn() as conn:
             existing = conn.execute(

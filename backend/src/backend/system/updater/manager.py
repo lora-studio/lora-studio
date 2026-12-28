@@ -10,7 +10,6 @@ import signal
 import threading
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Any
 
 from backend.config import APP_VERSION
@@ -27,6 +26,7 @@ from backend.system.updater.core import (
     resolve_install_dir,
     stage_and_install_release,
 )
+from backend.utils import utc_now_iso
 
 _RESTART_REQUESTED = False
 _RESTART_LOCK = threading.Lock()
@@ -42,10 +42,6 @@ def reset_restart_requested_for_tests() -> None:
     global _RESTART_REQUESTED
     with _RESTART_LOCK:
         _RESTART_REQUESTED = False
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 @dataclass
@@ -171,7 +167,7 @@ class HeadlessUpdateManager:
             )
 
             newer = is_newer_version(remote_ver, APP_VERSION)
-            checked_at = _now_iso()
+            checked_at = utc_now_iso()
 
             with self._state.lock:
                 self._state.status.supported = True

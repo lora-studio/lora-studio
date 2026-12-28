@@ -1,17 +1,13 @@
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.db import get_conn
+from backend.utils import utc_now_iso
 
 _KEY_MANAGED_MODELS_DIR = "managed_models_dir"
 _KEY_MODELS_AUTO_DISCOVERED = "models_auto_discovered_v2"
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 def _normalize_path(raw: str | Path) -> str:
@@ -25,7 +21,7 @@ def _read_setting(key: str) -> str | None:
 
 
 def _upsert_setting(key: str, value: str) -> None:
-    now = _now_iso()
+    now = utc_now_iso()
     with get_conn() as conn:
         conn.execute(
             """

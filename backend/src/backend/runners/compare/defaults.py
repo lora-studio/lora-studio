@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-import os
 import shutil
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +18,7 @@ from backend.runners.compare.schemas import (
 )
 from backend.runners.registry import get_base_models
 from backend.runners.schemas import TrainingJob
+from backend.utils import atomic_write_text
 
 
 def checkpoint_label(filename: str, step: int | None, is_final: bool) -> str:
@@ -117,15 +116,9 @@ def build_idle_state(job: TrainingJob) -> TrainingComparisonState:
 
 def persist_manifest(work_dir: Path, state: TrainingComparisonState) -> None:
     comp_dir = safe_subpath(work_dir, "comparisons")
-    comp_dir.mkdir(parents=True, exist_ok=True)
     manifest = comp_dir / "manifest.json"
-    tmp_path = comp_dir / f".manifest.{uuid.uuid4().hex[:8]}.tmp"
-    try:
-        tmp_path.write_text(state.model_dump_json(indent=2), encoding="utf-8")
-        os.replace(tmp_path, manifest)
-    except OSError:
-        with contextlib.suppress(OSError):
-            tmp_path.unlink(missing_ok=True)
+    with contextlib.suppress(OSError):
+        atomic_write_text(manifest, state.model_dump_json(indent=2))
 
 
 def load_manifest(work_dir: Path) -> TrainingComparisonState | None:

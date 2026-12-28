@@ -9,7 +9,6 @@ from pathlib import Path
 from backend.config import get_uploads_dir
 from backend.dataset.schemas import BatchResult, BatchStatusRequest, DatasetItem, DatasetItemUpdate
 from backend.dataset.service.common import (
-    _now_iso,
     _row_to_item,
     bucket_fps_value,
     parse_tags_from_caption,
@@ -24,6 +23,7 @@ from backend.dataset.video_media import (
 )
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
+from backend.utils import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -249,7 +249,7 @@ def update_item(
     else:
         status = existing.status
 
-    now = _now_iso()
+    now = utc_now_iso()
     with get_conn() as conn:
         conn.execute(
             """
@@ -313,7 +313,7 @@ def delete_items(dataset_id: str, item_ids: list[str]) -> int:
                         continue
         if deleted_total:
             conn.execute(
-                "UPDATE datasets SET updated_at = ? WHERE id = ?", (_now_iso(), dataset_id)
+                "UPDATE datasets SET updated_at = ? WHERE id = ?", (utc_now_iso(), dataset_id)
             )
 
     for path in files_to_unlink:
@@ -344,7 +344,7 @@ def batch_set_status(dataset_id: str, req: BatchStatusRequest) -> BatchResult:
                 updated += 1
         if updated:
             conn.execute(
-                "UPDATE datasets SET updated_at = ? WHERE id = ?", (_now_iso(), dataset_id)
+                "UPDATE datasets SET updated_at = ? WHERE id = ?", (utc_now_iso(), dataset_id)
             )
     return BatchResult(updated_count=updated, matched_count=updated)
 

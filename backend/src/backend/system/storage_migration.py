@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.config import (
@@ -15,6 +14,7 @@ from backend.config import (
 )
 from backend.system.schemas import DataDirMigrationPrepResponse
 from backend.system.tasks import collect_active_tasks
+from backend.utils import utc_now_iso
 
 _KEY_LAST_DATA_DIR = "last_data_dir"
 _PORTABLE_DATA_ENTRIES: tuple[str, ...] = (
@@ -38,10 +38,6 @@ _TRAINING_JOB_PATH_COLUMNS: tuple[str, ...] = (
     "work_dir",
     "output_path",
 )
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 def _normalize_parts(path: Path, *, case_insensitive: bool) -> tuple[str, ...]:
@@ -84,7 +80,7 @@ def _upsert_last_data_dir(conn: sqlite3.Connection, data_dir: Path) -> None:
             value = excluded.value,
             updated_at = excluded.updated_at
         """,
-        (_KEY_LAST_DATA_DIR, str(data_dir), _now_iso()),
+        (_KEY_LAST_DATA_DIR, str(data_dir), utc_now_iso()),
     )
 
 

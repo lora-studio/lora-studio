@@ -13,7 +13,7 @@ from backend.system.models.inspectors import (
     _infer_hf_repo,
     inspect_safetensors_file,
 )
-from backend.system.models.settings import _now_iso
+from backend.utils import utc_now_iso
 
 _MAX_SCAN_DEPTH = 4
 _SKIP_DIR_NAMES = {
@@ -51,7 +51,7 @@ def _scan_single_path(
     }
 
     seen_paths: set[str] = set()
-    now = _now_iso()
+    now = utc_now_iso()
     upserts: list[tuple[Any, ...]] = []
 
     root_depth = len(root_dir.parts)

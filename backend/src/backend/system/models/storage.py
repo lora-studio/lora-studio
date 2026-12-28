@@ -15,7 +15,6 @@ from backend.system.models.settings import (
     _KEY_MANAGED_MODELS_DIR,
     _KEY_MODELS_AUTO_DISCOVERED,
     _delete_setting,
-    _now_iso,
     _read_setting,
     _upsert_setting,
     get_effective_hf_home,
@@ -28,6 +27,7 @@ from backend.system.schemas import (
     ModelSearchPath,
     ModelStorageResponse,
 )
+from backend.utils import utc_now_iso
 
 _DIFFUSERS_WEIGHT_COMPONENTS: tuple[str, ...] = (
     "unet",
@@ -138,7 +138,7 @@ def add_model_path(
 
     norm = str(resolved)
     display_label = (label or "").strip() or resolved.name or norm
-    now = _now_iso()
+    now = utc_now_iso()
 
     with get_conn() as conn:
         if sys.platform == "win32":
@@ -209,7 +209,7 @@ def discover_and_scan_model_paths(
 ) -> ModelDiscoveryResponse:
     candidates = discover_candidate_paths()
     added = 0
-    now = _now_iso()
+    now = utc_now_iso()
 
     def _path_key(p: str) -> str:
         return p.lower() if sys.platform == "win32" else p

@@ -12,9 +12,9 @@ from PIL import Image, ImageDraw
 from backend.dataset.video_media import ffmpeg_subprocess_kwargs, resolve_ffmpeg_binaries
 from backend.path_safety import safe_subpath
 from backend.runners.ai_toolkit.config_builder import _slugify, is_video_training_config
-from backend.runners.ai_toolkit.storage import _now_iso
 from backend.runners.schedule import resolve_checkpoint_schedule
 from backend.runners.schemas import SampleImage, TrainingConfig
+from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
     from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
@@ -112,7 +112,7 @@ async def run_dry_run(
     for tick in range(1, num_ticks + 1):
         if active.cancelled:
             await asyncio.to_thread(
-                manager._update_job_fields, job_id, status="stopped", finished_at=_now_iso()
+                manager._update_job_fields, job_id, status="stopped", finished_at=utc_now_iso()
             )
             manager._broadcast(job_id, {"type": "status", "status": "stopped"})
             return
@@ -164,7 +164,7 @@ async def run_dry_run(
                         step=step,
                         url=f"/api/training/jobs/{job_id}/samples/{video_file.name}",
                         media_type="video",
-                        created_at=_now_iso(),
+                        created_at=utc_now_iso(),
                     )
                     manager._broadcast(job_id, {"type": "sample", "sample": sample.model_dump()})
                     continue
@@ -175,7 +175,7 @@ async def run_dry_run(
                 step=step,
                 url=f"/api/training/jobs/{job_id}/samples/{sample_file.name}",
                 media_type="image",
-                created_at=_now_iso(),
+                created_at=utc_now_iso(),
             )
             manager._broadcast(job_id, {"type": "sample", "sample": sample.model_dump()})
 
@@ -190,6 +190,6 @@ async def run_dry_run(
         status="completed",
         current_step=total,
         output_path=str(artifact_path),
-        finished_at=_now_iso(),
+        finished_at=utc_now_iso(),
     )
     manager._broadcast(job_id, {"type": "status", "status": "completed"})

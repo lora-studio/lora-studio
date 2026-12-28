@@ -29,7 +29,6 @@ from backend.runners.ai_toolkit.log_parser import (
 from backend.runners.ai_toolkit.storage import (
     _EXPORTED_MEDIA_EXTS,
     _find_latest_safetensors,
-    _now_iso,
     _scan_samples,
 )
 from backend.runners.engine_installer import inspect_ai_toolkit_engine
@@ -47,6 +46,7 @@ from backend.runners.schemas import TrainingConfig, TrainingEngineKind
 from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import format_exception
 from backend.system.settings import build_hf_env
+from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
     from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
@@ -248,7 +248,7 @@ async def _fail_job(manager: TrainingManager, job_id: str, err: str) -> None:
         job_id,
         status="failed",
         error_message=err,
-        finished_at=_now_iso(),
+        finished_at=utc_now_iso(),
         **peak_fields,
     )
     schedule_auto_hardware_report(job_id)
@@ -316,7 +316,7 @@ async def execute_job(
             cancelled_after_export = active.cancelled
         if cancelled_after_export:
             await asyncio.to_thread(
-                manager._update_job_fields, job_id, status="stopped", finished_at=_now_iso()
+                manager._update_job_fields, job_id, status="stopped", finished_at=utc_now_iso()
             )
             manager._broadcast(job_id, {"type": "status", "status": "stopped"})
             return
@@ -334,7 +334,7 @@ async def execute_job(
             manager._emit_log(job_id, f"[LoRA Studio] Wrote ai-toolkit config to {config_file}")
 
         await asyncio.to_thread(
-            manager._update_job_fields, job_id, status="running", started_at=_now_iso()
+            manager._update_job_fields, job_id, status="running", started_at=utc_now_iso()
         )
 
         if engine_kind == "remote":
@@ -468,7 +468,7 @@ async def execute_job(
                 job_id,
                 status="stopped",
                 output_path=str(artifact) if artifact else None,
-                finished_at=_now_iso(),
+                finished_at=utc_now_iso(),
                 **peak_fields,
             )
             schedule_auto_hardware_report(job_id)
@@ -480,7 +480,7 @@ async def execute_job(
                 status="completed",
                 current_step=config.steps,
                 output_path=str(artifact) if artifact else None,
-                finished_at=_now_iso(),
+                finished_at=utc_now_iso(),
                 **peak_fields,
             )
             schedule_auto_hardware_report(job_id)
@@ -494,7 +494,7 @@ async def execute_job(
                 status="failed",
                 error_message=err,
                 output_path=str(artifact) if artifact else None,
-                finished_at=_now_iso(),
+                finished_at=utc_now_iso(),
                 **peak_fields,
             )
             schedule_auto_hardware_report(job_id)
@@ -507,7 +507,7 @@ async def execute_job(
             job_id,
             status="failed",
             error_message=err,
-            finished_at=_now_iso(),
+            finished_at=utc_now_iso(),
             **_collect_peak_fields(active),
         )
         schedule_auto_hardware_report(job_id)

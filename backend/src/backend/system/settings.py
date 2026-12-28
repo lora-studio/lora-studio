@@ -6,7 +6,6 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import UTC, datetime
 
 from backend.db import get_conn
 from backend.system.schemas import (
@@ -17,6 +16,7 @@ from backend.system.schemas import (
     HfTokenRevealResponse,
     HfTokenValidationResponse,
 )
+from backend.utils import utc_now_iso
 
 _KEY_HF_TOKEN = "hf_token"
 _KEY_HF_OFFLINE_FIRST = "hf_offline_first"
@@ -71,10 +71,6 @@ def validate_hardware_reports_api_url(url: str) -> str:
     )
 
 
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
-
-
 def _parse_bool(raw: str | None, default: bool) -> bool:
     if raw is None:
         return default
@@ -118,7 +114,7 @@ def _read_raw_settings() -> dict[str, str]:
 
 
 def _upsert_setting(key: str, value: str) -> None:
-    now = _now_iso()
+    now = utc_now_iso()
     with get_conn() as conn:
         conn.execute(
             """
@@ -355,7 +351,7 @@ def update_app_settings(patch: AppSettingsUpdate) -> AppSettingsResponse:
         upserts.append((_KEY_TRASH_RETENTION_DAYS, str(int(patch.trash_retention_days))))
 
     if upserts or deletes:
-        now = _now_iso()
+        now = utc_now_iso()
         with get_conn(immediate=True) as conn:
             for key in deletes:
                 conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))

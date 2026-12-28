@@ -10,7 +10,6 @@ import threading
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -40,12 +39,9 @@ from backend.runners.compare.worker_mflux import run_mflux_comparison
 from backend.runners.schemas import TrainingJob
 from backend.system.ml_runtime import format_exception
 from backend.system.storage import resolve_training_hf_repo, touch_model_usage
+from backend.utils import utc_now_iso
 
 _MEDIA_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".gif"})
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 @dataclass
@@ -147,7 +143,7 @@ class TrainingComparisonManager:
                     "total_items": total,
                     "progress": progress,
                     "message": message,
-                    "updated_at": _now_iso(),
+                    "updated_at": utc_now_iso(),
                 }
             )
             snap = active.state
@@ -198,7 +194,7 @@ class TrainingComparisonManager:
                     "progress": progress,
                     "message": message,
                     "error": error,
-                    "updated_at": _now_iso(),
+                    "updated_at": utc_now_iso(),
                 }
             )
             active.state = snap
@@ -256,7 +252,7 @@ class TrainingComparisonManager:
             run_id = uuid.uuid4().hex[:10]
             run_dir = safe_subpath(work_dir, "comparisons", run_id)
             state, defaults = build_initial_run_state(
-                job, req, run_id=run_id, updated_at=_now_iso()
+                job, req, run_id=run_id, updated_at=utc_now_iso()
             )
             active = _ActiveComparison(
                 state=state,

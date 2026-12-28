@@ -10,7 +10,6 @@ import os
 import threading
 import urllib.error
 import urllib.request
-from datetime import UTC, datetime
 from typing import Any
 
 from backend.config import APP_VERSION
@@ -18,6 +17,7 @@ from backend.db import get_conn
 from backend.runners.hw_reports.builder import build_hardware_report_preview
 from backend.runners.hw_reports.schemas import HardwareReportSubmitResponse
 from backend.system.settings import get_app_settings
+from backend.utils import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +25,6 @@ _SUBMIT_TIMEOUT_SEC = 10.0
 _IN_FLIGHT_LOCK = threading.Lock()
 _IN_FLIGHT_JOBS: set[str] = set()
 _BACKGROUND_TASKS: set[asyncio.Task[None]] = set()
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 def _extract_error_message(raw_body: bytes, http_status: int) -> str:
@@ -92,7 +88,7 @@ def submit_hardware_report(job_id: str) -> HardwareReportSubmitResponse:
             headers["X-Maintainer-Token"] = maintainer_token
 
         req = urllib.request.Request(endpoint, data=body_bytes, headers=headers, method="POST")
-        now = _now_iso()
+        now = utc_now_iso()
 
         try:
             with urllib.request.urlopen(req, timeout=_SUBMIT_TIMEOUT_SEC) as resp:

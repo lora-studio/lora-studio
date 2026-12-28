@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import http.client
 import json
-import os
 import tempfile
 import time
 import urllib.error
@@ -27,6 +26,7 @@ from backend.runners.remote.schemas import (
 )
 from backend.runners.schemas import TrainingEngineHealth
 from backend.system.schemas import GpuInfo, HeadlessUpdateStatus, VramTier
+from backend.utils import atomic_write_path
 
 
 class RemoteApiError(RuntimeError):
@@ -406,23 +406,22 @@ def download_remote_file(
         headers={**_auth_headers(token), "Accept": "*/*"},
         method="GET",
     )
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = dest.with_name(f".{dest.name}.{uuid.uuid4().hex[:6]}.tmp")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp, tmp_path.open("wb") as fh:
+        with (
+            atomic_write_path(dest) as tmp_path,
+            urllib.request.urlopen(req, timeout=timeout) as resp,
+            tmp_path.open("wb") as fh,
+        ):
             while True:
                 chunk = resp.read(256 * 1024)
                 if not chunk:
                     break
                 fh.write(chunk)
-        os.replace(tmp_path, dest)
         return dest
     except urllib.error.HTTPError as exc:
-        tmp_path.unlink(missing_ok=True)
         detail = _extract_http_error_detail(exc.read(), exc.code)
         raise RemoteApiError(detail, status_code=exc.code) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        tmp_path.unlink(missing_ok=True)
         raise RemoteApiError(f"Failed downloading file from remote server ({exc}).") from exc
 
 

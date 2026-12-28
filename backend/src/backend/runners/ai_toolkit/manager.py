@@ -24,7 +24,6 @@ from backend.runners.ai_toolkit.lifecycle import (
 from backend.runners.ai_toolkit.log_parser import _progress_line_bucket
 from backend.runners.ai_toolkit.runner import execute_job, run_ai_toolkit_subprocess
 from backend.runners.ai_toolkit.storage import (
-    _now_iso,
     delete_job_record,
     get_artifact_path,
     get_checkpoint_path,
@@ -43,6 +42,7 @@ from backend.runners.schemas import (
     TrainingMetricPoint,
     TrainingPhase,
 )
+from backend.utils import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -420,7 +420,7 @@ class TrainingManager:
                 self._update_job_fields,
                 job_id,
                 status="stopped",
-                finished_at=_now_iso(),
+                finished_at=utc_now_iso(),
                 **peak_fields,
             )
             schedule_auto_hardware_report(job_id)
@@ -449,7 +449,7 @@ class TrainingManager:
                 status="stopped",
                 error_message=job.error_message
                 or "Interrupted because the backend restarted before this run finished.",
-                finished_at=job.finished_at or _now_iso(),
+                finished_at=job.finished_at or utc_now_iso(),
             )
             refreshed = await asyncio.to_thread(self.get_job, job_id)
             if refreshed is not None:

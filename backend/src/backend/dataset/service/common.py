@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import threading
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.dataset.analysis import DEFAULT_BLUR_THRESHOLD
@@ -48,10 +47,6 @@ _BATCH_UNDO_LOCK = threading.Lock()
 def clear_batch_undo_store() -> None:
     with _BATCH_UNDO_LOCK:
         _BATCH_UNDO_STORE.clear()
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 def parse_tags_from_caption(caption: str) -> list[str]:
