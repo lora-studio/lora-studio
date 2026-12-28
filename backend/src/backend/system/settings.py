@@ -16,6 +16,7 @@ from backend.system.schemas import (
     HfTokenRevealResponse,
     HfTokenValidationResponse,
 )
+from backend.system.settings_store import delete_setting, read_all_settings, upsert_setting
 from backend.utils import utc_now_iso
 
 _KEY_HF_TOKEN = "hf_token"
@@ -108,29 +109,7 @@ def _mask_token(token: str) -> str:
 
 
 def _read_raw_settings() -> dict[str, str]:
-    with get_conn() as conn:
-        rows = conn.execute("SELECT key, value FROM app_settings").fetchall()
-    return {str(row["key"]): str(row["value"]) for row in rows}
-
-
-def _upsert_setting(key: str, value: str) -> None:
-    now = utc_now_iso()
-    with get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO app_settings (key, value, updated_at)
-            VALUES (?, ?, ?)
-            ON CONFLICT(key) DO UPDATE SET
-                value = excluded.value,
-                updated_at = excluded.updated_at
-            """,
-            (key, value, now),
-        )
-
-
-def _delete_setting(key: str) -> None:
-    with get_conn() as conn:
-        conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))
+    return read_all_settings()
 
 
 def get_app_settings() -> AppSettingsResponse:
@@ -354,18 +333,9 @@ def update_app_settings(patch: AppSettingsUpdate) -> AppSettingsResponse:
         now = utc_now_iso()
         with get_conn(immediate=True) as conn:
             for key in deletes:
-                conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))
+                delete_setting(key, conn=conn)
             for key, value in upserts:
-                conn.execute(
-                    """
-                    INSERT INTO app_settings (key, value, updated_at)
-                    VALUES (?, ?, ?)
-                    ON CONFLICT(key) DO UPDATE SET
-                        value = excluded.value,
-                        updated_at = excluded.updated_at
-                    """,
-                    (key, value, now),
-                )
+                upsert_setting(key, value, conn=conn, updated_at=now)
 
     return get_app_settings()
 

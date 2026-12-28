@@ -13,8 +13,8 @@ from backend.config import (
     get_ml_python,
 )
 from backend.system.schemas import DataDirMigrationPrepResponse
+from backend.system.settings_store import read_setting, upsert_setting
 from backend.system.tasks import collect_active_tasks
-from backend.utils import utc_now_iso
 
 _KEY_LAST_DATA_DIR = "last_data_dir"
 _PORTABLE_DATA_ENTRIES: tuple[str, ...] = (
@@ -72,16 +72,7 @@ def _rebase_path(
 
 
 def _upsert_last_data_dir(conn: sqlite3.Connection, data_dir: Path) -> None:
-    conn.execute(
-        """
-        INSERT INTO app_settings (key, value, updated_at)
-        VALUES (?, ?, ?)
-        ON CONFLICT(key) DO UPDATE SET
-            value = excluded.value,
-            updated_at = excluded.updated_at
-        """,
-        (_KEY_LAST_DATA_DIR, str(data_dir), utc_now_iso()),
-    )
+    upsert_setting(_KEY_LAST_DATA_DIR, str(data_dir), conn=conn)
 
 
 def _rewrite_table_paths(
@@ -126,15 +117,12 @@ def reconcile_data_dir_paths(
     """Rewrite stored absolute paths when the application data directory has moved."""
     ci = (sys.platform == "win32") if case_insensitive is None else case_insensitive
     current = (current_data_dir or get_data_dir()).resolve(strict=False)
-    row = conn.execute(
-        "SELECT value FROM app_settings WHERE key = ?",
-        (_KEY_LAST_DATA_DIR,),
-    ).fetchone()
-    if row is None or not str(row[0] or "").strip():
+    stored_raw = read_setting(_KEY_LAST_DATA_DIR, conn=conn)
+    if not (stored_raw or "").strip():
         _upsert_last_data_dir(conn, current)
         return 0
 
-    old_root = Path(str(row[0]).strip()).resolve(strict=False)
+    old_root = Path(str(stored_raw).strip()).resolve(strict=False)
     if _normalize_parts(old_root, case_insensitive=ci) == _normalize_parts(
         current, case_insensitive=ci
     ):

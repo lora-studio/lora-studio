@@ -14,9 +14,6 @@ from backend.system.models.scanner import _scan_single_path
 from backend.system.models.settings import (
     _KEY_MANAGED_MODELS_DIR,
     _KEY_MODELS_AUTO_DISCOVERED,
-    _delete_setting,
-    _read_setting,
-    _upsert_setting,
     get_effective_hf_home,
     get_managed_models_dir,
 )
@@ -27,6 +24,7 @@ from backend.system.schemas import (
     ModelSearchPath,
     ModelStorageResponse,
 )
+from backend.system.settings_store import delete_setting, read_setting, upsert_setting
 from backend.utils import utc_now_iso
 
 _DIFFUSERS_WEIGHT_COMPONENTS: tuple[str, ...] = (
@@ -110,7 +108,7 @@ def get_model_storage() -> ModelStorageResponse:
 def set_managed_models_dir(raw_path: str | None) -> ModelStorageResponse:
     cleaned = (raw_path or "").strip()
     if not cleaned:
-        _delete_setting(_KEY_MANAGED_MODELS_DIR)
+        delete_setting(_KEY_MANAGED_MODELS_DIR)
         invalidate_disk_usage_cache()
         return get_model_storage()
 
@@ -118,7 +116,7 @@ def set_managed_models_dir(raw_path: str | None) -> ModelStorageResponse:
     if resolved.exists() and not resolved.is_dir():
         raise ValueError("Managed models path must be a directory, not a file.")
     resolved.mkdir(parents=True, exist_ok=True)
-    _upsert_setting(_KEY_MANAGED_MODELS_DIR, str(resolved))
+    upsert_setting(_KEY_MANAGED_MODELS_DIR, str(resolved))
     invalidate_disk_usage_cache()
     return get_model_storage()
 
@@ -245,12 +243,12 @@ def ensure_initial_model_discovery(cancel_event: threading.Event | None = None) 
     """Run one-time automatic discovery & scan on first launch or after indexer upgrade."""
     if cancel_event is not None and cancel_event.is_set():
         return
-    if _read_setting(_KEY_MODELS_AUTO_DISCOVERED) == "1":
+    if read_setting(_KEY_MODELS_AUTO_DISCOVERED) == "1":
         return
     try:
         discover_and_scan_model_paths(cancel_event=cancel_event)
         if cancel_event is None or not cancel_event.is_set():
-            _upsert_setting(_KEY_MODELS_AUTO_DISCOVERED, "1")
+            upsert_setting(_KEY_MODELS_AUTO_DISCOVERED, "1")
     except Exception:
         # Never block backend startup if filesystem discovery encounters an issue
         return
