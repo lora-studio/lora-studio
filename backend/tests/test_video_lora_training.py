@@ -13,7 +13,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from backend.app import create_app
-from backend.dataset.video_media import probe_video_file, resolve_ffmpeg_binaries
+from backend.dataset.media.video_media import probe_video_file, resolve_ffmpeg_binaries
 from backend.db import init_db
 from backend.runners.ai_toolkit.config_builder import (
     build_ai_toolkit_yaml,

@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from backend.dataset import service
-from backend.dataset.analysis import transliterate_text
+from backend.dataset.media.analysis import transliterate_text
 from backend.dataset.schemas import (
     CropBox,
     DatasetExportFolderRequest,

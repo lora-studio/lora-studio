@@ -12,13 +12,13 @@ _PCT_RE = re.compile(r"(\d{1,3})%")
 def collect_active_tasks() -> ActiveTasksResponse:
     """Collect active training, dataset worker, and runtime/engine installer tasks."""
     from backend.dataset import service as dataset_service
-    from backend.dataset.autocrop_manager import autocrop_manager
-    from backend.dataset.autotag_manager import autotag_manager
-    from backend.dataset.upscale_manager import upscale_manager
-    from backend.dataset.upscale_preview_manager import upscale_preview_manager
-    from backend.dataset.video_caption_manager import video_caption_manager
-    from backend.dataset.video_fps_manager import video_fps_manager
-    from backend.dataset.video_split_manager import video_split_manager
+    from backend.dataset.workers.autocrop_manager import autocrop_manager
+    from backend.dataset.workers.autotag_manager import autotag_manager
+    from backend.dataset.workers.upscale_manager import upscale_manager
+    from backend.dataset.workers.upscale_preview_manager import upscale_preview_manager
+    from backend.dataset.workers.video_caption_manager import video_caption_manager
+    from backend.dataset.workers.video_fps_manager import video_fps_manager
+    from backend.dataset.workers.video_split_manager import video_split_manager
     from backend.runners.compare.manager import training_comparison_manager
     from backend.runners.engine_installer import training_engine_manager
     from backend.runners.jobs import training_manager
@@ -294,13 +294,13 @@ def collect_active_tasks() -> ActiveTasksResponse:
 
 async def stop_all_active_tasks() -> ActiveTasksResponse:
     """Stop every active training, dataset worker, or installer task and return updated tasks."""
-    from backend.dataset.autocrop_manager import autocrop_manager
-    from backend.dataset.autotag_manager import autotag_manager
-    from backend.dataset.upscale_manager import upscale_manager
-    from backend.dataset.upscale_preview_manager import upscale_preview_manager
-    from backend.dataset.video_caption_manager import video_caption_manager
-    from backend.dataset.video_fps_manager import video_fps_manager
-    from backend.dataset.video_split_manager import video_split_manager
+    from backend.dataset.workers.autocrop_manager import autocrop_manager
+    from backend.dataset.workers.autotag_manager import autotag_manager
+    from backend.dataset.workers.upscale_manager import upscale_manager
+    from backend.dataset.workers.upscale_preview_manager import upscale_preview_manager
+    from backend.dataset.workers.video_caption_manager import video_caption_manager
+    from backend.dataset.workers.video_fps_manager import video_fps_manager
+    from backend.dataset.workers.video_split_manager import video_split_manager
     from backend.runners.compare.manager import training_comparison_manager
     from backend.runners.engine_installer import training_engine_manager
     from backend.runners.jobs import training_manager

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from PIL import Image, ImageDraw
 
-from backend.dataset.video_media import ffmpeg_subprocess_kwargs, resolve_ffmpeg_binaries
+from backend.dataset.media.video_media import ffmpeg_subprocess_kwargs, resolve_ffmpeg_binaries
 from backend.path_safety import safe_subpath
 from backend.runners.ai_toolkit.config_builder import _slugify, is_video_training_config
 from backend.runners.schedule import resolve_checkpoint_schedule

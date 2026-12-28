@@ -33,7 +33,7 @@ from backend.system.schemas import DiagnosticReportRequest, DiagnosticReportResp
 from backend.system.settings import get_app_settings
 
 if TYPE_CHECKING:
-    from backend.dataset.worker_runs import DatasetWorkerRun
+    from backend.dataset.workers.worker_runs import DatasetWorkerRun
 
 _MAX_ZIP_LOG_LINES = 400
 _MAX_SUMMARY_LOG_LINES = 45
@@ -120,7 +120,7 @@ def _assemble_diagnostics(
     ml_install = ml_runtime_manager.get_status()
     settings = get_app_settings()
 
-    from backend.dataset.worker_runs import list_dataset_worker_runs
+    from backend.dataset.workers.worker_runs import list_dataset_worker_runs
 
     jobs = training_manager.list_jobs()
     dataset_runs = list_dataset_worker_runs(limit=10)

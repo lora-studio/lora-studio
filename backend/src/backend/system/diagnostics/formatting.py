@@ -13,7 +13,7 @@ from backend.system.diagnostics.sanitizer import sanitize_diagnostic_text
 from backend.system.schemas import SystemInfoResponse
 
 if TYPE_CHECKING:
-    from backend.dataset.worker_runs import DatasetWorkerRun
+    from backend.dataset.workers.worker_runs import DatasetWorkerRun
 
 GITHUB_REPO_URL = "https://github.com/lora-studio/lora-studio"
 GITHUB_NEW_ISSUE_URL = f"{GITHUB_REPO_URL}/issues/new"
@@ -198,7 +198,7 @@ def _select_dataset_run_for_report(
         for run in runs:
             if run.id == requested_run_id:
                 return run
-        from backend.dataset.worker_runs import get_dataset_worker_run
+        from backend.dataset.workers.worker_runs import get_dataset_worker_run
 
         return get_dataset_worker_run(requested_run_id)
 

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from backend.config import get_backend_src_dir, get_ml_python
-from backend.dataset.worker_progress import _PROGRESS_KEYWORDS, format_tqdm_status
+from backend.dataset.workers.worker_progress import _PROGRESS_KEYWORDS, format_tqdm_status
 from backend.path_safety import safe_subpath
 from backend.process_utils import apply_no_color_env, clean_subprocess_line, terminate_process_tree
 from backend.system.gpu.amd import apply_rocm_runtime_env, get_primary_amd_architecture
@@ -22,7 +22,7 @@ from backend.system.ml_runtime import format_exception, inspect_ml_venv
 from backend.system.settings import build_hf_env
 
 if TYPE_CHECKING:
-    from backend.dataset.upscale_preview_manager import _PreviewSession
+    from backend.dataset.workers.upscale_preview_manager import _PreviewSession
 
 _WORKER_SCRIPT = get_backend_src_dir() / "backend" / "workers" / "upscale_worker.py"
 _OFFLINE_MODELS = frozenset({"lanczos"})

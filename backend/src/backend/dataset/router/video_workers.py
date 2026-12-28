@@ -12,9 +12,9 @@ from backend.dataset.schemas import (
     VideoSceneSplitJobStatus,
     VideoSceneSplitStartRequest,
 )
-from backend.dataset.video_caption_manager import video_caption_manager
-from backend.dataset.video_fps_manager import video_fps_manager
-from backend.dataset.video_split_manager import video_split_manager
+from backend.dataset.workers.video_caption_manager import video_caption_manager
+from backend.dataset.workers.video_fps_manager import video_fps_manager
+from backend.dataset.workers.video_split_manager import video_split_manager
 from backend.sse import sse_response
 
 router = APIRouter(prefix="/api/datasets")

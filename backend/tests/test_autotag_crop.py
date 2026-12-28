@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from backend.dataset.autotag_manager import _format_tqdm_status
+from backend.dataset.workers.autotag_manager import _format_tqdm_status
 from backend.workers.autotag_worker import _heuristic_caption, _load_item_image
 
 

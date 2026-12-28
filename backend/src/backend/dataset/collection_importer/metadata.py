@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from backend.dataset import service
-from backend.dataset.archives import ARCHIVE_SUFFIXES
-from backend.dataset.exporter import MANIFEST_FILENAME
+from backend.dataset.media.archives import ARCHIVE_SUFFIXES
+from backend.dataset.media.exporter import MANIFEST_FILENAME
 
 _KOHYA_DIR_RE = re.compile(r"^(\d+)_(.+)$")
 _EXPORT_SUFFIX_RE = re.compile(

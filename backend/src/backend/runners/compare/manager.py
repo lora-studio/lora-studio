@@ -28,12 +28,12 @@ from backend.runners.compare.remote_proxy import (
     stop_remote_comparison,
 )
 from backend.runners.compare.runner_ai_toolkit import run_ai_toolkit_comparison
+from backend.runners.compare.runner_mflux import run_mflux_comparison
 from backend.runners.compare.schemas import (
     ComparisonItem,
     TrainingComparisonStartRequest,
     TrainingComparisonState,
 )
-from backend.runners.compare.worker_mflux import run_mflux_comparison
 from backend.runners.jobs import training_manager
 from backend.runners.schemas import TrainingJob
 from backend.sse import EventBroker, format_sse_data

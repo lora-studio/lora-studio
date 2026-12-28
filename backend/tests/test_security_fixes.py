@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.dataset import service as dataset_service
-from backend.dataset.analysis import collapse_repeated_commas
+from backend.dataset.media.analysis import collapse_repeated_commas
 from backend.path_safety import (
     resolve_local_user_path,
     safe_relpath,

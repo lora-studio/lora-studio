@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
-from backend.dataset.video_media import guess_video_mime_type
+from backend.dataset.media.video_media import guess_video_mime_type
 from backend.runners.ai_toolkit.config_builder import _slugify
 from backend.runners.backends import get_training_backend, resolve_training_engine
 from backend.runners.catalog.presets import build_training_presets

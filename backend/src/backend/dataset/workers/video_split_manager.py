@@ -10,14 +10,14 @@ from typing import Any
 
 from backend.config import get_backend_src_dir, get_uploads_dir
 from backend.dataset import service
+from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.dataset.schemas import (
     DatasetItem,
     DatasetItemUpdate,
     VideoSceneSplitJobStatus,
     VideoSceneSplitStartRequest,
 )
-from backend.dataset.video_media import resolve_ffmpeg_binaries
-from backend.dataset.worker_base import BaseDatasetWorkerManager
+from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
 

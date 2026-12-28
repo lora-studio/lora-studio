@@ -19,8 +19,8 @@ from typing import Any
 
 from backend.config import get_ml_python
 from backend.dataset.schemas import DatasetItem, WorkerJobStatus
-from backend.dataset.worker_progress import format_tqdm_status
-from backend.dataset.worker_runner import run_worker_subprocess
+from backend.dataset.workers.worker_progress import format_tqdm_status
+from backend.dataset.workers.worker_runner import run_worker_subprocess
 from backend.process_utils import strip_inherited_python_env, terminate_process_tree
 from backend.sse import EventBroker, format_sse_data
 from backend.system.gpu.amd import apply_rocm_runtime_env, get_primary_amd_architecture
@@ -179,7 +179,7 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
             raise RuntimeError(f"A {self.job_label} job is already running for this dataset")
 
         if self.task_kind:
-            from backend.dataset.worker_runs import create_dataset_worker_run
+            from backend.dataset.workers.worker_runs import create_dataset_worker_run
 
             try:
                 await asyncio.to_thread(

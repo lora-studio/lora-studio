@@ -7,9 +7,9 @@ from typing import Any
 
 from backend.config import get_backend_src_dir
 from backend.dataset import service
-from backend.dataset.buckets import assign_bucket, bucket_low_res_threshold, low_res_threshold
+from backend.dataset.media.buckets import assign_bucket, bucket_low_res_threshold, low_res_threshold
 from backend.dataset.schemas import DatasetItem, UpscaleJobStatus, UpscaleStartRequest
-from backend.dataset.worker_base import BaseDatasetWorkerManager
+from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 from backend.workers._upscale_registry import UPSCALE_MODEL_SPECS

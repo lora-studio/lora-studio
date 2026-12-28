@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from backend.dataset.worker_runs import get_dataset_worker_run, update_dataset_worker_run_fields
+from backend.dataset.workers.worker_runs import (
+    get_dataset_worker_run,
+    update_dataset_worker_run_fields,
+)
 from backend.runners.hw_reports.dataset_builder import build_dataset_hardware_report_preview
 from backend.runners.hw_reports.dataset_schemas import DatasetHardwareReportPreviewResponse
 from backend.runners.hw_reports.schemas import HardwareReportSubmitResponse

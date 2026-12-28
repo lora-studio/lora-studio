@@ -11,8 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import create_app
-from backend.dataset.video_media import resolve_ffmpeg_binaries
-from backend.dataset.video_ops import compute_scene_segments
+from backend.dataset.media.video_media import resolve_ffmpeg_binaries
+from backend.dataset.media.video_ops import compute_scene_segments
 from backend.db import init_db
 from backend.system.profiler import invalidate_environment_cache
 

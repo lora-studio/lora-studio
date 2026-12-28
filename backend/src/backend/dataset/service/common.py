@@ -5,8 +5,8 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from backend.dataset.analysis import DEFAULT_BLUR_THRESHOLD
-from backend.dataset.buckets import (
+from backend.dataset.media.analysis import DEFAULT_BLUR_THRESHOLD
+from backend.dataset.media.buckets import (
     assign_bucket,
     bucket_low_res_threshold,
     effective_dimensions,

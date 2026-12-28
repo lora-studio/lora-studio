@@ -711,8 +711,11 @@ def test_wsl2_and_windows_rocm_training_reports(
 def test_dataset_hardware_report_preview_eligibility_and_submit(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from backend.dataset.worker_diagnosis import diagnose_dataset_worker_failure
-    from backend.dataset.worker_runs import create_dataset_worker_run, finish_dataset_worker_run
+    from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
+    from backend.dataset.workers.worker_runs import (
+        create_dataset_worker_run,
+        finish_dataset_worker_run,
+    )
     from backend.runners.hw_reports import submit_dataset_hardware_report
     from backend.system.schemas import CpuInfo, EnvironmentInfo, MemoryInfo, SystemInfoResponse
 

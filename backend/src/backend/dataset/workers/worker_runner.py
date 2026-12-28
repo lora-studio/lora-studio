@@ -14,15 +14,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from backend.dataset.schemas import WorkerJobStatus
-from backend.dataset.worker_diagnosis import diagnose_dataset_worker_failure
-from backend.dataset.worker_progress import _PROGRESS_KEYWORDS, format_tqdm_status
-from backend.dataset.worker_runs import finish_dataset_worker_run
+from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
+from backend.dataset.workers.worker_progress import _PROGRESS_KEYWORDS, format_tqdm_status
+from backend.dataset.workers.worker_runs import finish_dataset_worker_run
 from backend.process_utils import terminate_process_tree
 from backend.runners.hardware_monitor import PeakMemoryTracker
 from backend.system.ml_runtime import format_exception
 
 if TYPE_CHECKING:
-    from backend.dataset.worker_base import BaseDatasetWorkerManager, WorkerSession
+    from backend.dataset.workers.worker_base import BaseDatasetWorkerManager, WorkerSession
 
 _REPORTABLE_DATASET_TASKS = frozenset({"autotag", "autocrop", "upscale", "video_caption"})
 _MAX_STDERR_LINES = 150

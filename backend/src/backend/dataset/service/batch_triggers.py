@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 
-from backend.dataset.analysis import collapse_repeated_commas
+from backend.dataset.media.analysis import collapse_repeated_commas
 from backend.dataset.schemas import BatchResult, BatchTriggerWordRequest, BatchUndoStatus
 from backend.dataset.service.common import (
     _BATCH_UNDO_LOCK,

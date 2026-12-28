@@ -18,8 +18,8 @@ from backend.runners.ai_toolkit.config_builder import build_ai_toolkit_yaml
 from backend.runners.catalog.presets import build_training_presets
 from backend.runners.compare.manager import training_comparison_manager
 from backend.runners.compare.runner_ai_toolkit import run_ai_toolkit_comparison
+from backend.runners.compare.runner_mflux import run_mflux_comparison
 from backend.runners.compare.schemas import ComparisonItem
-from backend.runners.compare.worker_mflux import run_mflux_comparison
 from backend.runners.engine_installer import training_engine_manager
 from backend.runners.jobs import training_manager
 from backend.runners.jobs.storage import _scan_checkpoints, _scan_samples
@@ -521,7 +521,7 @@ def test_mocked_ai_toolkit_comparison_worker_protocol(
 def test_mocked_mflux_comparison_runner_flags(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import backend.runners.compare.worker_mflux as mflux_cmp
+    import backend.runners.compare.runner_mflux as mflux_cmp
 
     work_dir = tmp_path / "job"
     run_dir = work_dir / "comparisons" / "r1"

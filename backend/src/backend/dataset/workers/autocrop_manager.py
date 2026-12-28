@@ -13,7 +13,7 @@ from backend.dataset.schemas import (
     DatasetItem,
     DatasetItemUpdate,
 )
-from backend.dataset.worker_base import BaseDatasetWorkerManager
+from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 

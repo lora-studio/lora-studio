@@ -24,7 +24,7 @@ from backend.dataset.schemas import (
     UpscalePreviewSessionStatus,
     UpscalePreviewStartRequest,
 )
-from backend.dataset.upscale_preview_runner import run_preview_model_subprocess
+from backend.dataset.workers.upscale_preview_runner import run_preview_model_subprocess
 from backend.path_safety import safe_subpath, validate_safe_segment
 from backend.process_utils import terminate_process_tree
 from backend.sse import EventBroker

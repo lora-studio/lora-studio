@@ -9,13 +9,13 @@ from typing import Any
 
 from backend.config import get_backend_src_dir
 from backend.dataset import service
+from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.dataset.schemas import (
     DatasetItem,
     VideoResampleFpsJobStatus,
     VideoResampleFpsStartRequest,
 )
-from backend.dataset.video_media import resolve_ffmpeg_binaries
-from backend.dataset.worker_base import BaseDatasetWorkerManager
+from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
 
 
 class VideoFpsManager(BaseDatasetWorkerManager[VideoResampleFpsJobStatus]):

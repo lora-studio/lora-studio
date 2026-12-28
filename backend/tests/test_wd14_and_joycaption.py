@@ -13,9 +13,9 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import create_app
-from backend.dataset.analysis import DEFAULT_VLM_BLACKLIST
-from backend.dataset.autotag_manager import AutotagManager
+from backend.dataset.media.analysis import DEFAULT_VLM_BLACKLIST
 from backend.dataset.schemas import AutotagStartRequest
+from backend.dataset.workers.autotag_manager import AutotagManager
 from backend.system.capabilities import build_hardware_capabilities
 from backend.system.schemas import (
     CpuInfo,

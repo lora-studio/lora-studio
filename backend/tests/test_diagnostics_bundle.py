@@ -255,8 +255,11 @@ def test_diagnostic_report_and_bundle_include_dataset_worker_run(
     client: TestClient,
     tmp_path: Path,
 ) -> None:
-    from backend.dataset.worker_diagnosis import diagnose_dataset_worker_failure
-    from backend.dataset.worker_runs import create_dataset_worker_run, finish_dataset_worker_run
+    from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
+    from backend.dataset.workers.worker_runs import (
+        create_dataset_worker_run,
+        finish_dataset_worker_run,
+    )
 
     client.patch(
         "/api/system/settings",

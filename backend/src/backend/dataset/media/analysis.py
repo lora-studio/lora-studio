@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat
 
-from backend.dataset.analysis_constants import (
+from backend.dataset.media.analysis_constants import (
     _CYRILLIC_MAP,
     _FRAMING_RULES,
     _STOPWORDS,

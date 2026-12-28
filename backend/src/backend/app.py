@@ -16,18 +16,18 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.config import APP_NAME, APP_VERSION
-from backend.dataset.autocrop_manager import autocrop_manager
-from backend.dataset.autotag_manager import autotag_manager
+from backend.dataset.media.thumbnails import shutdown_thumbnail_executor
+from backend.dataset.media.video_media import shutdown_video_media_executor
 from backend.dataset.router import router as dataset_router
 from backend.dataset.service.trash import purge_expired_trashed_datasets
 from backend.dataset.service.video_edit import shutdown_keyframe_sessions
-from backend.dataset.thumbnails import shutdown_thumbnail_executor
-from backend.dataset.upscale_manager import upscale_manager
-from backend.dataset.upscale_preview_manager import upscale_preview_manager
-from backend.dataset.video_caption_manager import video_caption_manager
-from backend.dataset.video_fps_manager import video_fps_manager
-from backend.dataset.video_media import shutdown_video_media_executor
-from backend.dataset.video_split_manager import video_split_manager
+from backend.dataset.workers.autocrop_manager import autocrop_manager
+from backend.dataset.workers.autotag_manager import autotag_manager
+from backend.dataset.workers.upscale_manager import upscale_manager
+from backend.dataset.workers.upscale_preview_manager import upscale_preview_manager
+from backend.dataset.workers.video_caption_manager import video_caption_manager
+from backend.dataset.workers.video_fps_manager import video_fps_manager
+from backend.dataset.workers.video_split_manager import video_split_manager
 from backend.db import init_db
 from backend.runners.compare.manager import training_comparison_manager
 from backend.runners.engine_installer import training_engine_manager

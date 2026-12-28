@@ -14,9 +14,9 @@ from backend.dataset.schemas import (
     UpscaleJobStatus,
     UpscaleStartRequest,
 )
-from backend.dataset.upscale_manager import upscale_manager
-from backend.dataset.worker_base import BaseDatasetWorkerManager, WorkerSession
-from backend.dataset.worker_runner import _handle_worker_event
+from backend.dataset.workers.upscale_manager import upscale_manager
+from backend.dataset.workers.worker_base import BaseDatasetWorkerManager, WorkerSession
+from backend.dataset.workers.worker_runner import _handle_worker_event
 from backend.db import init_db
 
 
@@ -237,7 +237,7 @@ def test_upscale_commit_promotes_staging_file_atomically(
 def test_run_worker_subprocess_early_cancel_does_not_deadlock(tmp_path: Path) -> None:
     import threading
 
-    from backend.dataset.worker_runner import run_worker_subprocess
+    from backend.dataset.workers.worker_runner import run_worker_subprocess
 
     async def _run() -> None:
         manager = _DummyWorkerManager()

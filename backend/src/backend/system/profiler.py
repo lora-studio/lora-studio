@@ -77,7 +77,7 @@ def _collect_environment() -> EnvironmentInfo:
     if not onnxruntime_installed:
         onnxruntime_installed = importlib.util.find_spec("onnxruntime") is not None
 
-    from backend.dataset.video_media import resolve_ffmpeg_binaries
+    from backend.dataset.media.video_media import resolve_ffmpeg_binaries
     from backend.runners.engine_installer import inspect_ai_toolkit_engine
     from backend.runners.mflux import inspect_mflux_engine
 

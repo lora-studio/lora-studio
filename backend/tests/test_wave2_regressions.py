@@ -14,9 +14,9 @@ from starlette.datastructures import UploadFile
 
 from backend.dataset.schemas import UpscalePreviewCandidate, UpscalePreviewSessionStatus
 from backend.dataset.service import uploads as uploads_mod
-from backend.dataset.upscale_preview_manager import UpscalePreviewManager, _PreviewSession
-from backend.dataset.video_caption_manager import VideoCaptionManager
-from backend.dataset.worker_base import BaseDatasetWorkerManager
+from backend.dataset.workers.upscale_preview_manager import UpscalePreviewManager, _PreviewSession
+from backend.dataset.workers.video_caption_manager import VideoCaptionManager
+from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
 from backend.db import init_db
 from backend.runners.jobs.manager import TrainingManager, _ActiveJob
 from backend.runners.remote import runner as remote_runner_mod
@@ -138,8 +138,8 @@ def test_stream_uploads_closes_remaining_files_and_offloads_writes(
 def test_worker_launch_and_ffmpeg_resolve_offloaded_from_event_loop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import backend.dataset.video_caption_manager as vcap_mod
-    import backend.dataset.worker_runs as worker_runs_mod
+    import backend.dataset.workers.video_caption_manager as vcap_mod
+    import backend.dataset.workers.worker_runs as worker_runs_mod
     from backend.dataset.schemas import DatasetSummary, VideoCaptionStartRequest
 
     ffmpeg_tids: list[int] = []
@@ -339,7 +339,7 @@ def test_training_manager_evicts_active_job_without_subscribers(
 
 def test_sse_broadcast_evicts_oldest_on_queue_full_for_terminal_events(tmp_path: Path) -> None:
     from backend.dataset.schemas import WorkerJobStatus
-    from backend.dataset.worker_base import WorkerSession
+    from backend.dataset.workers.worker_base import WorkerSession
     from backend.runners.compare.manager import TrainingComparisonManager, _ActiveComparison
     from backend.runners.compare.schemas import TrainingComparisonState
     from backend.runners.engine_installer.manager import TrainingEngineManager

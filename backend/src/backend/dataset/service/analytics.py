@@ -3,13 +3,13 @@ from __future__ import annotations
 import statistics
 from collections import Counter
 
-from backend.dataset.analysis import (
+from backend.dataset.media.analysis import (
     DEFAULT_BLUR_THRESHOLD,
     classify_shot_framing,
     estimate_clip_tokens,
     has_vlm_filler,
 )
-from backend.dataset.buckets import low_res_threshold
+from backend.dataset.media.buckets import low_res_threshold
 from backend.dataset.schemas import (
     CaptionHealthStats,
     DatasetAnalyticsResponse,

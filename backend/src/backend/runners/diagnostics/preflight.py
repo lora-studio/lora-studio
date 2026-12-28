@@ -5,8 +5,8 @@ from pathlib import Path
 
 from backend.config import get_jobs_dir
 from backend.dataset import service as dataset_service
+from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.dataset.schemas import DatasetSummary
-from backend.dataset.video_media import resolve_ffmpeg_binaries
 from backend.path_safety import resolve_local_user_path
 from backend.runners.backends import get_training_backend, resolve_training_engine
 from backend.runners.catalog.registry import get_base_models

@@ -6,8 +6,6 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from backend.dataset import service
-from backend.dataset.autocrop_manager import autocrop_manager
-from backend.dataset.autotag_manager import autotag_manager
 from backend.dataset.schemas import (
     AutoCropJobStatus,
     AutoCropStartRequest,
@@ -16,8 +14,10 @@ from backend.dataset.schemas import (
     UpscaleJobStatus,
     UpscaleStartRequest,
 )
-from backend.dataset.upscale_manager import upscale_manager
-from backend.dataset.worker_runs import get_dataset_worker_run
+from backend.dataset.workers.autocrop_manager import autocrop_manager
+from backend.dataset.workers.autotag_manager import autotag_manager
+from backend.dataset.workers.upscale_manager import upscale_manager
+from backend.dataset.workers.worker_runs import get_dataset_worker_run
 from backend.runners.hw_reports import (
     DatasetHardwareReportPreviewResponse,
     HardwareReportSubmitResponse,

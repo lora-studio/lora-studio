@@ -182,13 +182,13 @@ def delete_dataset(dataset_id: str) -> bool:
 
 
 async def _stop_dataset_workers(dataset_id: str) -> None:
-    from backend.dataset.autocrop_manager import autocrop_manager
-    from backend.dataset.autotag_manager import autotag_manager
-    from backend.dataset.upscale_manager import upscale_manager
-    from backend.dataset.upscale_preview_manager import upscale_preview_manager
-    from backend.dataset.video_caption_manager import video_caption_manager
-    from backend.dataset.video_fps_manager import video_fps_manager
-    from backend.dataset.video_split_manager import video_split_manager
+    from backend.dataset.workers.autocrop_manager import autocrop_manager
+    from backend.dataset.workers.autotag_manager import autotag_manager
+    from backend.dataset.workers.upscale_manager import upscale_manager
+    from backend.dataset.workers.upscale_preview_manager import upscale_preview_manager
+    from backend.dataset.workers.video_caption_manager import video_caption_manager
+    from backend.dataset.workers.video_fps_manager import video_fps_manager
+    from backend.dataset.workers.video_split_manager import video_split_manager
 
     await asyncio.gather(
         autotag_manager.stop_and_clear(dataset_id),

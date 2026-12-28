@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 
 from backend.dataset.schemas import WorkerJobStatus
-from backend.dataset.worker_base import BaseDatasetWorkerManager, WorkerSession
-from backend.dataset.worker_runner import _finalize_worker_run
+from backend.dataset.workers.worker_base import BaseDatasetWorkerManager, WorkerSession
+from backend.dataset.workers.worker_runner import _finalize_worker_run
 from backend.db import get_conn, init_db
 from backend.runners.jobs.manager import TrainingManager, _ActiveJob
 from backend.runners.remote.client import RemoteApiError
@@ -106,7 +106,7 @@ def test_storage_and_worker_db_errors_log_warning_and_do_not_swallow_bugs(
         hf_cache._count_jobs_by_repo()
 
     # 3. worker_base._launch_worker logs warning when create_dataset_worker_run fails
-    import backend.dataset.worker_runs as worker_runs_mod
+    import backend.dataset.workers.worker_runs as worker_runs_mod
 
     caplog.clear()
 
@@ -139,7 +139,7 @@ def test_storage_and_worker_db_errors_log_warning_and_do_not_swallow_bugs(
     assert any("worker run" in r.message.lower() for r in caplog.records)
 
     # 4. worker_runner._finalize_worker_run logs warning when finish_dataset_worker_run fails
-    import backend.dataset.worker_runner as wr_mod
+    import backend.dataset.workers.worker_runner as wr_mod
 
     caplog.clear()
 
@@ -214,7 +214,7 @@ def test_export_video_clip_for_training_preserves_native_fps_on_container_transc
 ) -> None:
     import subprocess
 
-    from backend.dataset import video_ops
+    from backend.dataset.media import video_ops
     from backend.workers import _video_ffmpeg
 
     src = tmp_path / "clip.mov"

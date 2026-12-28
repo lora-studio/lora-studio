@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from backend.dataset.worker_diagnosis import DatasetWorkerDiagnosis
+from backend.dataset.workers.worker_diagnosis import DatasetWorkerDiagnosis
 from backend.db import get_conn
 from backend.utils import utc_now_iso
 

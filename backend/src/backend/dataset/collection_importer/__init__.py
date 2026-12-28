@@ -8,16 +8,16 @@ from pathlib import Path
 
 from backend.config import get_uploads_dir
 from backend.dataset import service
-from backend.dataset.archives import (
-    extract_archive,
-    is_supported_archive,
-    is_unsupported_archive,
-)
 from backend.dataset.collection_importer.builder import _build_collection_from_root
 from backend.dataset.collection_importer.metadata import (
     _disambiguate_dataset_name,
     _pretty_dataset_name,
     _strip_archive_ext,
+)
+from backend.dataset.media.archives import (
+    extract_archive,
+    is_supported_archive,
+    is_unsupported_archive,
 )
 from backend.dataset.schemas import CollectionImportResult, DatasetCreate
 from backend.path_safety import resolve_local_user_path

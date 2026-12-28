@@ -7,12 +7,12 @@ from fastapi.testclient import TestClient
 
 from backend.app import create_app
 from backend.dataset import service as dataset_service
-from backend.dataset.autocrop_manager import autocrop_manager
-from backend.dataset.autotag_manager import autotag_manager
-from backend.dataset.upscale_manager import upscale_manager
-from backend.dataset.video_caption_manager import video_caption_manager
-from backend.dataset.video_fps_manager import video_fps_manager
-from backend.dataset.video_split_manager import video_split_manager
+from backend.dataset.workers.autocrop_manager import autocrop_manager
+from backend.dataset.workers.autotag_manager import autotag_manager
+from backend.dataset.workers.upscale_manager import upscale_manager
+from backend.dataset.workers.video_caption_manager import video_caption_manager
+from backend.dataset.workers.video_fps_manager import video_fps_manager
+from backend.dataset.workers.video_split_manager import video_split_manager
 from backend.db import init_db
 from backend.runners.jobs import training_manager
 from backend.system.auth import invalidate_host_api_token_cache
