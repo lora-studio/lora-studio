@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
@@ -15,6 +17,13 @@ from backend.dataset.schemas import (
     UpscaleStartRequest,
 )
 from backend.dataset.upscale_manager import upscale_manager
+from backend.dataset.worker_runs import get_dataset_worker_run
+from backend.runners.hw_reports import (
+    DatasetHardwareReportPreviewResponse,
+    HardwareReportSubmitResponse,
+    build_dataset_hardware_report_preview,
+    submit_dataset_hardware_report,
+)
 
 router = APIRouter(prefix="/api/datasets")
 
@@ -155,3 +164,27 @@ async def stream_upscale(dataset_id: str) -> StreamingResponse:
         media_type="text/event-stream",
         headers=_SSE_HEADERS,
     )
+
+
+@router.get(
+    "/worker-runs/{run_id}/hardware-report",
+    response_model=DatasetHardwareReportPreviewResponse,
+    operation_id="previewDatasetHardwareReport",
+)
+async def preview_dataset_hardware_report(run_id: str) -> DatasetHardwareReportPreviewResponse:
+    run = await asyncio.to_thread(get_dataset_worker_run, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Dataset worker run not found")
+    return await asyncio.to_thread(build_dataset_hardware_report_preview, run)
+
+
+@router.post(
+    "/worker-runs/{run_id}/hardware-report",
+    response_model=HardwareReportSubmitResponse,
+    operation_id="submitDatasetHardwareReport",
+)
+async def post_dataset_hardware_report(run_id: str) -> HardwareReportSubmitResponse:
+    try:
+        return await asyncio.to_thread(submit_dataset_hardware_report, run_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

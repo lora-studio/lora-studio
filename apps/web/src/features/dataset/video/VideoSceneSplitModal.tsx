@@ -319,6 +319,7 @@ export function VideoSceneSplitModal({
           {jobStatus && jobStatus.status !== "idle" && (
             <WorkerJobProgressCard
               jobStatus={jobStatus}
+              taskKind="video_split"
               runningIndicatorClass={getModalityTheme("video").progressIndicatorClass}
             />
           )}

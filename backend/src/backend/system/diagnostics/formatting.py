@@ -4,13 +4,16 @@ import platform
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
 from backend.runners.ai_toolkit import training_manager
 from backend.runners.schemas import TrainingJob
 from backend.system.diagnostics.sanitizer import sanitize_diagnostic_text
 from backend.system.schemas import SystemInfoResponse
+
+if TYPE_CHECKING:
+    from backend.dataset.worker_runs import DatasetWorkerRun
 
 GITHUB_REPO_URL = "https://github.com/lora-studio/lora-studio"
 GITHUB_NEW_ISSUE_URL = f"{GITHUB_REPO_URL}/issues/new"
@@ -29,9 +32,11 @@ class _AssembledDiagnostics:
     github_issue_url: str
     url_logs_truncated: bool
     included_job: TrainingJob | None
+    included_dataset_run: DatasetWorkerRun | None
     report_payload: dict[str, Any]
     job_log_text: str | None
     job_yaml_text: str | None
+    dataset_log_text: str | None
     installer_log_text: str | None
     bundle_files: list[str]
 
@@ -52,6 +57,10 @@ def detect_issue_os_label() -> str:
         return "Windows 10"
 
     if system == "Linux":
+        from backend.system.gpu_amd import is_wsl_environment
+
+        if is_wsl_environment():
+            return "Linux (WSL2)"
         os_release = Path("/etc/os-release")
         if os_release.is_file():
             try:
@@ -178,6 +187,57 @@ def _sanitize_job_summary(job: TrainingJob) -> dict[str, Any]:
         "created_at": job.created_at,
         "started_at": job.started_at,
         "finished_at": job.finished_at,
+    }
+
+
+def _select_dataset_run_for_report(
+    runs: list[DatasetWorkerRun],
+    requested_run_id: str | None,
+) -> DatasetWorkerRun | None:
+    if requested_run_id:
+        for run in runs:
+            if run.id == requested_run_id:
+                return run
+        from backend.dataset.worker_runs import get_dataset_worker_run
+
+        return get_dataset_worker_run(requested_run_id)
+
+    for run in runs:
+        if run.status == "failed":
+            return run
+    return None
+
+
+def _sanitize_dataset_run_summary(run: DatasetWorkerRun) -> dict[str, Any]:
+    return {
+        "id": run.id,
+        "task": run.task,
+        "model": run.model,
+        "status": run.status,
+        "processed": run.processed,
+        "total": run.total,
+        "profile": run.profile,
+        "error_message": sanitize_diagnostic_text(run.error_message) if run.error_message else None,
+        "diagnosis": (
+            {
+                "code": run.diagnosis.code,
+                "title": run.diagnosis.title,
+                "summary": sanitize_diagnostic_text(run.diagnosis.summary),
+                "matched_line": (
+                    sanitize_diagnostic_text(run.diagnosis.matched_line)
+                    if run.diagnosis.matched_line
+                    else None
+                ),
+            }
+            if run.diagnosis is not None
+            else None
+        ),
+        "peak_vram_mb": run.peak_vram_mb,
+        "peak_ram_mb": run.peak_ram_mb,
+        "duration_sec": run.duration_sec,
+        "created_at": run.created_at,
+        "started_at": run.started_at,
+        "finished_at": run.finished_at,
     }
 
 

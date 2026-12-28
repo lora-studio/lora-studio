@@ -12,6 +12,7 @@ from backend.dataset.schemas import DatasetItem, UpscaleJobStatus, UpscaleStartR
 from backend.dataset.worker_base import BaseDatasetWorkerManager
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
+from backend.workers._upscale_registry import UPSCALE_MODEL_SPECS
 
 
 class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
@@ -20,6 +21,7 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
     job_label = "upscaling"
     manifest_prefix = "lora_studio_upscale"
     item_progress_verb = "Upscaled"
+    task_kind = "upscale"
     offline_models = frozenset({"lanczos"})
     cancelled_message = "Upscaling cancelled and VRAM released."
     finished_message = "Upscaling finished."
@@ -104,6 +106,7 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
             resolve_worker_hf_repo("upscale", req.model),
             "upscale",
         )
+        spec = UPSCALE_MODEL_SPECS.get(req.model)
         return self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,
@@ -112,6 +115,10 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
             start_message=f"Starting {req.model} upscaler...",
             manifest=manifest,
             context=target_map,
+            profile={
+                "scale": req.scale,
+                "tile_size": spec.tile_size if spec is not None else None,
+            },
         )
 
     def _handle_item_event(

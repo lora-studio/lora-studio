@@ -97,6 +97,34 @@ CREATE TABLE IF NOT EXISTS training_metrics (
 CREATE INDEX IF NOT EXISTS idx_training_metrics_job_id
     ON training_metrics(job_id, step);
 
+CREATE TABLE IF NOT EXISTS dataset_worker_runs (
+    id TEXT PRIMARY KEY,
+    dataset_id TEXT NOT NULL,
+    task TEXT NOT NULL,
+    model TEXT NOT NULL,
+    status TEXT NOT NULL,
+    processed INTEGER NOT NULL DEFAULT 0,
+    total INTEGER NOT NULL DEFAULT 0,
+    profile_json TEXT NOT NULL DEFAULT '{}',
+    error_message TEXT,
+    diagnosis_json TEXT,
+    stderr_tail TEXT,
+    peak_vram_mb INTEGER,
+    peak_ram_mb INTEGER,
+    duration_sec INTEGER,
+    hw_report_status TEXT,
+    hw_report_id TEXT,
+    hw_report_submitted_at TEXT,
+    hw_report_error TEXT,
+    hw_report_dedupe_key TEXT,
+    created_at TEXT NOT NULL,
+    started_at TEXT,
+    finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_dataset_worker_runs_created
+    ON dataset_worker_runs(created_at DESC);
+
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,

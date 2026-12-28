@@ -89,8 +89,9 @@ export function PrivacySettingsSection({
               Share anonymous hardware compatibility reports
             </FieldLabel>
             <FieldDescription className="text-xs">
-              Automatically contribute anonymous training outcome metrics after finished runs to
-              improve the community compatibility matrix. Strictly opt-in and off by default.
+              Automatically contribute anonymous compatibility metrics after finished Training runs
+              and Dataset Studio tasks (VLM captioning, Auto-Crop, AI Upscaling) to improve the
+              community compatibility matrix. Strictly opt-in and off by default.
             </FieldDescription>
           </FieldContent>
           <Switch
@@ -108,8 +109,9 @@ export function PrivacySettingsSection({
               Shared (when opted-in or sent manually)
             </div>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              GPU name, VRAM, and architecture; OS &amp; backend; registry model ID and training
-              profile; outcome or OOM code; steps/sec, peak VRAM/RAM, and run duration.
+              GPU name, VRAM, and architecture; OS (including WSL2) &amp; backend; registry model ID
+              and run profile (Training or Dataset Studio); outcome or OOM code; throughput, peak
+              VRAM/RAM, and duration.
             </p>
           </div>
 

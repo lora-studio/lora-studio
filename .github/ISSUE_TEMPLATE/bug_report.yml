@@ -39,8 +39,10 @@ body:
       options:
         - Windows 11
         - Windows 10
+        - Linux (WSL2)
         - Linux (Ubuntu / Debian)
         - Linux (Other)
+        - macOS
     validations:
       required: true
   - type: input

@@ -4,7 +4,7 @@ import io
 import json
 import zipfile
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from backend.config import APP_VERSION
 from backend.runners.ai_toolkit import training_manager
@@ -15,7 +15,9 @@ from backend.system.diagnostics.formatting import (
     _AssembledDiagnostics,
     _build_github_issue_url,
     _read_sanitized_job_logs,
+    _sanitize_dataset_run_summary,
     _sanitize_job_summary,
+    _select_dataset_run_for_report,
     _select_job_for_report,
     detect_issue_os_label,
     format_issue_gpu_label,
@@ -29,6 +31,9 @@ from backend.system.ml_runtime import ml_runtime_manager
 from backend.system.profiler import collect_system_info
 from backend.system.schemas import DiagnosticReportRequest, DiagnosticReportResponse
 from backend.system.settings import get_app_settings
+
+if TYPE_CHECKING:
+    from backend.dataset.worker_runs import DatasetWorkerRun
 
 _MAX_ZIP_LOG_LINES = 400
 _MAX_SUMMARY_LOG_LINES = 45
@@ -54,11 +59,24 @@ def _collect_installer_logs() -> str | None:
 def _resolve_issue_title_and_description(
     req: DiagnosticReportRequest,
     selected_job: TrainingJob | None,
+    selected_dataset_run: DatasetWorkerRun | None,
 ) -> tuple[str, str]:
+    focus_dataset = bool(req.dataset_run_id and not req.job_id and selected_dataset_run is not None)
     if req.title and req.title.strip():
         suggested_title = req.title.strip()
         if not suggested_title.lower().startswith("bug:"):
             suggested_title = f"bug: {suggested_title}"
+    elif focus_dataset and selected_dataset_run is not None:
+        if selected_dataset_run.diagnosis is not None:
+            suggested_title = (
+                f"bug: [{selected_dataset_run.diagnosis.code}] "
+                f"{selected_dataset_run.diagnosis.title} "
+                f"({selected_dataset_run.task}/{selected_dataset_run.model})"
+            )
+        else:
+            suggested_title = (
+                f"bug: {selected_dataset_run.task} failed on {selected_dataset_run.model}"
+            )
     elif selected_job is not None and selected_job.diagnosis is not None:
         suggested_title = (
             f"bug: [{selected_job.diagnosis.code}] {selected_job.diagnosis.title} "
@@ -71,6 +89,15 @@ def _resolve_issue_title_and_description(
 
     if req.description and req.description.strip():
         issue_description = sanitize_diagnostic_text(req.description.strip())
+    elif focus_dataset and selected_dataset_run is not None:
+        if selected_dataset_run.diagnosis is not None:
+            issue_description = sanitize_diagnostic_text(
+                f"{selected_dataset_run.diagnosis.title}: {selected_dataset_run.diagnosis.summary}"
+            )
+        elif selected_dataset_run.error_message:
+            issue_description = sanitize_diagnostic_text(selected_dataset_run.error_message)
+        else:
+            issue_description = ""
     elif selected_job is not None and selected_job.diagnosis is not None:
         issue_description = sanitize_diagnostic_text(
             f"{selected_job.diagnosis.title}: {selected_job.diagnosis.summary}"
@@ -93,9 +120,20 @@ def _assemble_diagnostics(
     ml_install = ml_runtime_manager.get_status()
     settings = get_app_settings()
 
+    from backend.dataset.worker_runs import list_dataset_worker_runs
+
     jobs = training_manager.list_jobs()
+    dataset_runs = list_dataset_worker_runs(limit=10)
+    focus_dataset_only = bool(req.dataset_run_id and not req.job_id)
+    selected_dataset_run = (
+        _select_dataset_run_for_report(dataset_runs, req.dataset_run_id)
+        if (req.include_dataset_logs or req.dataset_run_id)
+        else None
+    )
     selected_job = (
-        _select_job_for_report(jobs, req.job_id) if (req.include_job_logs or req.job_id) else None
+        _select_job_for_report(jobs, req.job_id)
+        if (not focus_dataset_only and (req.include_job_logs or req.job_id))
+        else None
     )
 
     os_label = detect_issue_os_label()
@@ -107,13 +145,24 @@ def _assemble_diagnostics(
         if (selected_job is not None and req.include_job_logs)
         else []
     )
+    dataset_log_lines = (
+        [
+            sanitize_diagnostic_text(line)
+            for line in (selected_dataset_run.stderr_tail or "").splitlines()
+            if line.strip()
+        ]
+        if (selected_dataset_run is not None and req.include_dataset_logs)
+        else []
+    )
     job_yaml_text = (
         sanitize_training_yaml(selected_job.yaml_config)
         if (selected_job is not None and req.include_job_logs and selected_job.yaml_config)
         else None
     )
     installer_log_text = _collect_installer_logs()
-    suggested_title, issue_description = _resolve_issue_title_and_description(req, selected_job)
+    suggested_title, issue_description = _resolve_issue_title_and_description(
+        req, selected_job, selected_dataset_run
+    )
 
     sanitized_engine_health = engine_health.model_dump()
     for path_key in ("engine_path", "python_path"):
@@ -131,6 +180,7 @@ def _assemble_diagnostics(
             "system": sys_info.environment.os_name,
             "release": sys_info.environment.os_version,
             "python_version": sys_info.environment.python_version,
+            "is_wsl": bool(sys_info.environment.is_wsl),
         },
         "hardware": {
             "gpu_label": gpu_label,
@@ -174,6 +224,12 @@ def _assemble_diagnostics(
         },
         "selected_job": _sanitize_job_summary(selected_job) if selected_job is not None else None,
         "recent_jobs": [_sanitize_job_summary(job) for job in jobs[:5]],
+        "selected_dataset_run": (
+            _sanitize_dataset_run_summary(selected_dataset_run)
+            if selected_dataset_run is not None
+            else None
+        ),
+        "recent_dataset_runs": [_sanitize_dataset_run_summary(run) for run in dataset_runs[:5]],
         "redacted_items": list(_REDACTED_ITEMS),
     }
 
@@ -221,6 +277,25 @@ def _assemble_diagnostics(
         elif selected_job.error_message:
             header_lines.append(f"Error: {sanitize_diagnostic_text(selected_job.error_message)}")
 
+    if selected_dataset_run is not None:
+        header_lines.append(
+            f"Dataset Studio Task: id={selected_dataset_run.id}, task={selected_dataset_run.task}, "
+            f"model={selected_dataset_run.model}, status={selected_dataset_run.status}, "
+            f"items={selected_dataset_run.processed}/{selected_dataset_run.total}"
+        )
+        if selected_dataset_run.diagnosis is not None:
+            header_lines.append(
+                f"Dataset Diagnosis: [{selected_dataset_run.diagnosis.code}] "
+                f"{selected_dataset_run.diagnosis.title}"
+            )
+            if selected_dataset_run.diagnosis.matched_line:
+                matched = sanitize_diagnostic_text(selected_dataset_run.diagnosis.matched_line)
+                header_lines.append(f"Matched error: {matched}")
+        elif selected_dataset_run.error_message:
+            header_lines.append(
+                f"Dataset Error: {sanitize_diagnostic_text(selected_dataset_run.error_message)}"
+            )
+
     summary_sections = [
         "# LoRA Studio Diagnostic Report",
         "",
@@ -236,6 +311,10 @@ def _assemble_diagnostics(
         summary_sections.extend(["", "## Problem Summary", "", issue_description])
 
     summary_log_tail = job_log_lines[-_MAX_SUMMARY_LOG_LINES:]
+    dataset_summary_tail = dataset_log_lines[-_MAX_SUMMARY_LOG_LINES:]
+    primary_url_logs = (
+        dataset_summary_tail if (focus_dataset_only or not summary_log_tail) else summary_log_tail
+    )
     if summary_log_tail:
         summary_sections.extend(
             [
@@ -244,6 +323,17 @@ def _assemble_diagnostics(
                 "",
                 "```text",
                 *summary_log_tail,
+                "```",
+            ]
+        )
+    if dataset_summary_tail:
+        summary_sections.extend(
+            [
+                "",
+                f"## Dataset Studio Log Tail (last {len(dataset_summary_tail)} lines)",
+                "",
+                "```text",
+                *dataset_summary_tail,
                 "```",
             ]
         )
@@ -257,16 +347,25 @@ def _assemble_diagnostics(
         os_label=os_label,
         gpu_label=gpu_label,
         header_lines=header_lines,
-        log_lines=summary_log_tail,
+        log_lines=primary_url_logs,
     )
-    url_logs_truncated = url_trimmed_for_len or (len(job_log_lines) > len(summary_log_tail))
+    url_logs_truncated = (
+        url_trimmed_for_len
+        or (len(job_log_lines) > len(summary_log_tail))
+        or (len(dataset_log_lines) > len(dataset_summary_tail))
+    )
 
     bundle_files = ["summary.md", "report.json"]
     job_log_text = "\n".join(job_log_lines) + "\n" if job_log_lines else None
+    dataset_log_text = "\n".join(dataset_log_lines) + "\n" if dataset_log_lines else None
     if selected_job is not None and job_log_text:
         bundle_files.append(f"logs/training_{selected_job.id}.log")
     if selected_job is not None and job_yaml_text:
         bundle_files.append(f"logs/training_{selected_job.id}_config.yaml")
+    if selected_dataset_run is not None and dataset_log_text:
+        bundle_files.append(
+            f"logs/dataset_{selected_dataset_run.task}_{selected_dataset_run.id}.log"
+        )
     if installer_log_text:
         bundle_files.append("logs/installer.log")
 
@@ -280,9 +379,11 @@ def _assemble_diagnostics(
         github_issue_url=github_issue_url,
         url_logs_truncated=url_logs_truncated,
         included_job=selected_job,
+        included_dataset_run=selected_dataset_run,
         report_payload=report_payload,
         job_log_text=job_log_text,
         job_yaml_text=job_yaml_text,
+        dataset_log_text=dataset_log_text,
         installer_log_text=installer_log_text,
         bundle_files=bundle_files,
     )
@@ -303,6 +404,12 @@ def build_diagnostic_report(
         url_logs_truncated=assembled.url_logs_truncated,
         included_job_id=assembled.included_job.id if assembled.included_job else None,
         included_job_name=assembled.included_job.name if assembled.included_job else None,
+        included_dataset_run_id=(
+            assembled.included_dataset_run.id if assembled.included_dataset_run else None
+        ),
+        included_dataset_task=(
+            assembled.included_dataset_run.task if assembled.included_dataset_run else None
+        ),
         bundle_files=assembled.bundle_files,
         redacted_items=list(_REDACTED_ITEMS),
     )
@@ -328,6 +435,11 @@ def build_diagnostic_bundle(
             zf.writestr(
                 f"logs/training_{assembled.included_job.id}_config.yaml",
                 assembled.job_yaml_text,
+            )
+        if assembled.included_dataset_run is not None and assembled.dataset_log_text:
+            zf.writestr(
+                f"logs/dataset_{assembled.included_dataset_run.task}_{assembled.included_dataset_run.id}.log",
+                assembled.dataset_log_text,
             )
         if assembled.installer_log_text:
             zf.writestr("logs/installer.log", assembled.installer_log_text + "\n")

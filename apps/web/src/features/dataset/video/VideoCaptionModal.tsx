@@ -383,6 +383,7 @@ export function VideoCaptionModal({
           {jobStatus && jobStatus.status !== "idle" && (
             <WorkerJobProgressCard
               jobStatus={jobStatus}
+              taskKind="video_caption"
               runningIndicatorClass={getModalityTheme("video").progressIndicatorClass}
               onOpenSettings={onOpenSettings ? () => onOpenSettings("huggingface") : undefined}
             />

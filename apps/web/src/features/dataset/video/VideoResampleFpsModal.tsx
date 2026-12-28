@@ -251,6 +251,7 @@ export function VideoResampleFpsModal({
           {jobStatus && jobStatus.status !== "idle" && (
             <WorkerJobProgressCard
               jobStatus={jobStatus}
+              taskKind="video_fps"
               runningIndicatorClass={getModalityTheme("video").progressIndicatorClass}
             />
           )}

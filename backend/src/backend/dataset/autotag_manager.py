@@ -33,6 +33,7 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
     job_label = "auto-tagging"
     manifest_prefix = "lora_studio_autotag"
     item_progress_verb = "Processed"
+    task_kind = "autotag"
     offline_models = frozenset({"heuristic"})
     cancelled_message = "Auto-tagging cancelled and VRAM released."
     finished_message = "Auto-tagging finished."
@@ -111,6 +112,10 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
             total=len(target_items),
             start_message=f"Starting isolated {req.model} worker...",
             manifest=manifest,
+            profile={
+                "quantization": req.quantization,
+                "prompt_style": req.prompt_style,
+            },
         )
 
     def _handle_item_event(

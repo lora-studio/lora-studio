@@ -24,6 +24,7 @@ class VideoFpsManager(BaseDatasetWorkerManager[VideoResampleFpsJobStatus]):
     job_label = "FPS resampling"
     manifest_prefix = "lora_studio_vfps"
     item_progress_verb = "Resampled"
+    task_kind = "video_fps"
     offline_models = frozenset({"ffmpeg_fps"})
     cancelled_message = "FPS resampling cancelled."
     finished_message = "FPS resampling finished."

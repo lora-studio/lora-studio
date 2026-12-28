@@ -618,7 +618,238 @@ def test_peak_memory_tracker_records_and_survives_errors(
     monkeypatch.setattr("backend.runners.hardware_monitor._collect_gpus", _boom)
     safe_tracker = PeakMemoryTracker(interval_sec=0.05)
     safe_tracker.start()
-    assert safe_tracker.stop() == (None, None)
+    vram_none, ram_none = safe_tracker.stop()
+    assert vram_none is None
+    assert ram_none is None
+
+
+def test_wsl2_and_windows_rocm_training_reports(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.system.schemas import CpuInfo, EnvironmentInfo, MemoryInfo, SystemInfoResponse
+
+    def _wsl2_amd_sys() -> SystemInfoResponse:
+        return SystemInfoResponse(
+            gpus=[
+                GpuInfo(
+                    index=0,
+                    vendor="amd",
+                    name="AMD Radeon RX 7900 XTX",
+                    vram_total_mb=24576,
+                    vram_used_mb=1200,
+                    vram_free_mb=23376,
+                    architecture="gfx1100",
+                    rocm_version="6.3",
+                    supports_bf16=True,
+                )
+            ],
+            cpu=CpuInfo(physical_cores=8, logical_cores=16, usage_pct=10.0),
+            memory=MemoryInfo(total_mb=32768, used_mb=8000, available_mb=24768, usage_pct=24.4),
+            environment=EnvironmentInfo(
+                os_name="Linux",
+                os_version="5.15.167.4-microsoft-standard-WSL2",
+                python_version="3.12.7",
+                is_wsl=True,
+                torch_installed=True,
+                torch_version="2.6.0+rocm6.3",
+                torch_rocm_available=True,
+            ),
+            recommended_vram_tier="24gb_plus",
+            timestamp="2026-12-28T19:00:00+00:00",
+        )
+
+    monkeypatch.setattr("backend.runners.hw_reports.builder.collect_system_info", _wsl2_amd_sys)
+    monkeypatch.setattr(
+        "backend.system.diagnostics.formatting.detect_issue_os_label",
+        lambda: "Linux (WSL2)",
+    )
+    job = _insert_job(job_id="wsl2_rocm_job")
+    preview = build_hardware_report_preview(job)
+    assert preview.eligible is True
+    assert preview.payload is not None
+    assert preview.payload.system.os_family == "wsl2"
+    assert preview.payload.system.os_label == "Linux (WSL2)"
+    assert preview.payload.system.accel_backend == "rocm"
+
+    def _win_amd_sys() -> SystemInfoResponse:
+        return SystemInfoResponse(
+            gpus=[
+                GpuInfo(
+                    index=0,
+                    vendor="amd",
+                    name="AMD Radeon RX 7900 XTX",
+                    vram_total_mb=24576,
+                    vram_used_mb=0,
+                    vram_free_mb=24576,
+                    architecture="gfx1100",
+                    rocm_version="6.2",
+                    supports_bf16=True,
+                )
+            ],
+            cpu=CpuInfo(physical_cores=8, logical_cores=16, usage_pct=10.0),
+            memory=MemoryInfo(total_mb=32768, used_mb=8000, available_mb=24768, usage_pct=24.4),
+            environment=EnvironmentInfo(
+                os_name="Windows",
+                os_version="11",
+                python_version="3.12.7",
+                is_wsl=False,
+                torch_installed=True,
+                torch_version="2.5.1+rocm6.2",
+                torch_rocm_available=True,
+            ),
+            recommended_vram_tier="24gb_plus",
+            timestamp="2026-12-28T19:00:00+00:00",
+        )
+
+    monkeypatch.setattr("backend.runners.hw_reports.builder.collect_system_info", _win_amd_sys)
+    win_preview = build_hardware_report_preview(job)
+    assert win_preview.eligible is False
+    assert win_preview.ineligible_reason is not None
+    assert "WSL2" in win_preview.ineligible_reason
+
+
+def test_dataset_hardware_report_preview_eligibility_and_submit(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.dataset.worker_diagnosis import diagnose_dataset_worker_failure
+    from backend.dataset.worker_runs import create_dataset_worker_run, finish_dataset_worker_run
+    from backend.runners.hw_reports import submit_dataset_hardware_report
+    from backend.system.schemas import CpuInfo, EnvironmentInfo, MemoryInfo, SystemInfoResponse
+
+    def _wsl2_amd_sys() -> SystemInfoResponse:
+        return SystemInfoResponse(
+            gpus=[
+                GpuInfo(
+                    index=0,
+                    vendor="amd",
+                    name="AMD Radeon RX 7900 XTX",
+                    vram_total_mb=24576,
+                    vram_used_mb=1200,
+                    vram_free_mb=23376,
+                    architecture="gfx1100",
+                    rocm_version="6.3",
+                    supports_bf16=True,
+                )
+            ],
+            cpu=CpuInfo(physical_cores=8, logical_cores=16, usage_pct=10.0),
+            memory=MemoryInfo(total_mb=32768, used_mb=8000, available_mb=24768, usage_pct=24.4),
+            environment=EnvironmentInfo(
+                os_name="Linux",
+                os_version="5.15.167.4-microsoft-standard-WSL2",
+                python_version="3.12.7",
+                is_wsl=True,
+                torch_installed=True,
+                torch_version="2.6.0+rocm6.3",
+                torch_rocm_available=True,
+            ),
+            recommended_vram_tier="24gb_plus",
+            timestamp="2026-12-28T19:00:00+00:00",
+        )
+
+    monkeypatch.setattr(
+        "backend.runners.hw_reports.dataset_builder.collect_system_info", _wsl2_amd_sys
+    )
+    monkeypatch.setattr(
+        "backend.system.diagnostics.formatting.detect_issue_os_label",
+        lambda: "Linux (WSL2)",
+    )
+
+    # 1. Completed autotag Qwen2.5-VL run
+    create_dataset_worker_run(
+        run_id="ds_vlm_1",
+        dataset_id="ds1",
+        task="autotag",
+        model="qwen25vl",
+        total=10,
+        profile={"quantization": "4bit", "prompt_style": "detailed"},
+    )
+    finish_dataset_worker_run(
+        run_id="ds_vlm_1",
+        status="completed",
+        processed=10,
+        total=10,
+        peak_vram_mb=9100,
+        peak_ram_mb=4200,
+        duration_sec=20,
+    )
+    prev_res = client.get("/api/datasets/worker-runs/ds_vlm_1/hardware-report")
+    assert prev_res.status_code == 200
+    prev_body = prev_res.json()
+    assert prev_body["eligible"] is True
+    assert prev_body["payload"]["task"] == "autotag"
+    assert prev_body["payload"]["model_id"] == "qwen25vl"
+    assert prev_body["payload"]["engine"] == "transformers"
+    assert prev_body["payload"]["system"]["os_family"] == "wsl2"
+    assert prev_body["payload"]["system"]["accel_backend"] == "rocm"
+    assert prev_body["payload"]["result"]["items_processed"] == 10
+    assert prev_body["payload"]["result"]["avg_items_per_sec"] == 0.5
+
+    # 2. Offline heuristic model excluded
+    create_dataset_worker_run(
+        run_id="ds_heur_1",
+        dataset_id="ds1",
+        task="autotag",
+        model="heuristic",
+        total=5,
+    )
+    finish_dataset_worker_run(run_id="ds_heur_1", status="completed", processed=5, total=5)
+    assert (
+        client.get("/api/datasets/worker-runs/ds_heur_1/hardware-report").json()["eligible"]
+        is False
+    )
+
+    # 3. Non-hardware failure excluded; OOM failure included
+    create_dataset_worker_run(
+        run_id="ds_oom_1",
+        dataset_id="ds1",
+        task="upscale",
+        model="realesrgan_x2",
+        total=8,
+        profile={"scale": 2, "tile_size": 512},
+    )
+    oom_diag = diagnose_dataset_worker_failure(
+        "upscale", "realesrgan_x2", "HIP out of memory", ["RuntimeError: HIP out of memory"]
+    )
+    assert oom_diag is not None and oom_diag.code == "cuda_oom"
+    finish_dataset_worker_run(
+        run_id="ds_oom_1",
+        status="failed",
+        processed=1,
+        total=8,
+        error_message="HIP out of memory",
+        diagnosis=oom_diag,
+        stderr_lines=["RuntimeError: HIP out of memory"],
+    )
+    oom_prev = client.get("/api/datasets/worker-runs/ds_oom_1/hardware-report").json()
+    assert oom_prev["eligible"] is True
+    assert oom_prev["payload"]["engine"] == "spandrel"
+    assert oom_prev["payload"]["result"]["failure_code"] == "cuda_oom"
+
+    # 4. Submit hits /api/v1/dataset/reports
+    captured: list[urllib.request.Request] = []
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: float = 10.0) -> _FakeHttpResponse:
+        captured.append(req)
+        return _FakeHttpResponse(
+            201,
+            {
+                "status": "accepted",
+                "id": "ds-rep-1",
+                "verified": False,
+                "gpu_slug": "amd-rx-7900-xtx-24gb",
+                "vram_tier": "24gb",
+            },
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    sub_res = submit_dataset_hardware_report("ds_vlm_1")
+    assert sub_res.status == "accepted"
+    assert sub_res.report_id == "ds-rep-1"
+    assert captured[0].full_url == "https://api.lora-studio.rodio.sh/api/v1/dataset/reports"
+
+    # 5. 404 on unknown run
+    assert client.get("/api/datasets/worker-runs/missing/hardware-report").status_code == 404
+    assert client.post("/api/datasets/worker-runs/missing/hardware-report").status_code == 404
 
 
 @pytest.mark.parametrize(

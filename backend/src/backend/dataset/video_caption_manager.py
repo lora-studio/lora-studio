@@ -27,6 +27,7 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
     job_label = "video captioning"
     manifest_prefix = "lora_studio_vcap"
     item_progress_verb = "Captioned"
+    task_kind = "video_caption"
     offline_models = frozenset({"heuristic"})
     cancelled_message = "Video captioning cancelled and VRAM released."
     finished_message = "Video captioning finished."
@@ -123,6 +124,12 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             total=len(manifest_items),
             start_message=f"Starting isolated {req.model} video captioner...",
             manifest=manifest,
+            profile={
+                "quantization": req.quantization,
+                "prompt_style": req.prompt_style,
+                "frame_count": req.frame_count,
+                "sampling_strategy": req.sampling_strategy,
+            },
         )
 
     def _handle_item_event(

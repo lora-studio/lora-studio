@@ -43,6 +43,7 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
     job_label: str
     manifest_prefix: str
     item_progress_verb: str
+    task_kind: str = ""
     offline_models: frozenset[str] = frozenset({"heuristic"})
     cancelled_message: str = "Job cancelled and VRAM released."
     finished_message: str = "Job finished."
@@ -132,6 +133,7 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
         start_message: str,
         manifest: dict[str, Any],
         context: Any = None,
+        profile: dict[str, Any] | None = None,
     ) -> StatusT:
         manifest_file = Path(tempfile.gettempdir()) / f"{self.manifest_prefix}_{job_id}.json"
         manifest_file.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
@@ -156,6 +158,19 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
                             f"A {self.job_label} job is already running for this dataset"
                         )
             self._sessions[dataset_id] = session
+
+        if self.task_kind:
+            from backend.dataset.worker_runs import create_dataset_worker_run
+
+            with contextlib.suppress(Exception):
+                create_dataset_worker_run(
+                    run_id=job_id,
+                    dataset_id=dataset_id,
+                    task=self.task_kind,
+                    model=model_name,
+                    total=total,
+                    profile=profile,
+                )
 
         loop = asyncio.get_running_loop()
         thread = threading.Thread(

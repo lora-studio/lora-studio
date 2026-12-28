@@ -394,6 +394,7 @@ export function UpscaleBatchPane({
             !(isEmptyJobStatus && targets.noMatchingTargets) && (
               <WorkerJobProgressCard
                 jobStatus={jobStatus}
+                taskKind="upscale"
                 runningIndicatorClass={imageTheme.progressIndicatorClass}
               />
             )}

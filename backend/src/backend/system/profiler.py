@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 import psutil
 
-from backend.system.gpu_amd import collect_amd_gpus
+from backend.system.gpu_amd import collect_amd_gpus, is_wsl_environment
 from backend.system.gpu_apple import collect_apple_gpus
 from backend.system.ml_runtime import detect_torch_accelerator, detect_torch_mps, inspect_ml_venv
 from backend.system.schemas import (
@@ -98,6 +98,7 @@ def _collect_environment() -> EnvironmentInfo:
         os_name=platform.system(),
         os_version=platform.release(),
         python_version=platform.python_version(),
+        is_wsl=is_wsl_environment(),
         torch_installed=torch_installed,
         torch_version=torch_version,
         torch_cuda_available=torch_cuda,

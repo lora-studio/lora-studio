@@ -28,6 +28,7 @@ class VideoSplitManager(BaseDatasetWorkerManager[VideoSceneSplitJobStatus]):
     job_label = "scene split"
     manifest_prefix = "lora_studio_vsplit"
     item_progress_verb = "Scanned"
+    task_kind = "video_split"
     offline_models = frozenset({"ffmpeg_scene"})
     cancelled_message = "Scene split cancelled."
     finished_message = "Scene split finished."

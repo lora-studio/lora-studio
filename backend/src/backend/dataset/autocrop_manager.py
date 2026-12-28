@@ -24,6 +24,7 @@ class AutoCropManager(BaseDatasetWorkerManager[AutoCropJobStatus]):
     job_label = "auto-crop"
     manifest_prefix = "lora_studio_autocrop"
     item_progress_verb = "Auto-cropped"
+    task_kind = "autocrop"
     offline_models = frozenset({"heuristic"})
     cancelled_message = "Auto-crop cancelled and VRAM released."
     finished_message = "Auto-crop finished."
@@ -88,6 +89,10 @@ class AutoCropManager(BaseDatasetWorkerManager[AutoCropJobStatus]):
             total=len(target_items),
             start_message=f"Starting {req.model} auto-crop worker...",
             manifest=manifest,
+            profile={
+                "aspect": req.aspect,
+                "framing_preset": req.framing_preset,
+            },
         )
 
     def _handle_item_event(
