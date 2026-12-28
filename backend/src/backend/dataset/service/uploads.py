@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import UploadFile
 
 from backend.config import get_uploads_dir
-from backend.dataset.archives import (
+from backend.dataset.media.archives import (
     ARCHIVE_SUFFIXES,
     extract_archive,
     is_ignored_metadata_path,

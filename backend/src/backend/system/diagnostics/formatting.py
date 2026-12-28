@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
-from backend.runners.ai_toolkit import training_manager
+from backend.runners.jobs import training_manager
 from backend.runners.schemas import TrainingJob
 from backend.system.diagnostics.sanitizer import sanitize_diagnostic_text
 from backend.system.schemas import SystemInfoResponse
 
 if TYPE_CHECKING:
-    from backend.dataset.worker_runs import DatasetWorkerRun
+    from backend.dataset.workers.worker_runs import DatasetWorkerRun
 
 GITHUB_REPO_URL = "https://github.com/lora-studio/lora-studio"
 GITHUB_NEW_ISSUE_URL = f"{GITHUB_REPO_URL}/issues/new"
@@ -57,7 +57,7 @@ def detect_issue_os_label() -> str:
         return "Windows 10"
 
     if system == "Linux":
-        from backend.system.gpu_amd import is_wsl_environment
+        from backend.system.gpu.amd import is_wsl_environment
 
         if is_wsl_environment():
             return "Linux (WSL2)"
@@ -198,7 +198,7 @@ def _select_dataset_run_for_report(
         for run in runs:
             if run.id == requested_run_id:
                 return run
-        from backend.dataset.worker_runs import get_dataset_worker_run
+        from backend.dataset.workers.worker_runs import get_dataset_worker_run
 
         return get_dataset_worker_run(requested_run_id)
 

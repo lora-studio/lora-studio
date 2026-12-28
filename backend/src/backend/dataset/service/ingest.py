@@ -6,14 +6,27 @@ import uuid
 from pathlib import Path
 
 from backend.config import get_uploads_dir
-from backend.dataset.analysis import analyze_image_file
-from backend.dataset.archives import (
+from backend.dataset.media.analysis import analyze_image_file
+from backend.dataset.media.archives import (
     extract_archive,
     is_ignored_metadata_path,
     is_supported_archive,
     is_unsupported_archive,
 )
-from backend.dataset.buckets import assign_bucket
+from backend.dataset.media.buckets import assign_bucket
+from backend.dataset.media.thumbnails import (
+    get_thumb_path,
+    is_supported_image,
+    read_sidecar_caption,
+    schedule_thumbnail_generation,
+)
+from backend.dataset.media.video_media import (
+    generate_video_poster,
+    get_sprite_path,
+    is_supported_video,
+    probe_video_file,
+    schedule_video_previews,
+)
 from backend.dataset.schemas import DatasetItem, ImportResult, ProjectModality
 from backend.dataset.service.common import (
     DatasetNotFoundError,
@@ -21,19 +34,6 @@ from backend.dataset.service.common import (
 )
 from backend.dataset.service.datasets import get_dataset
 from backend.dataset.service.items import get_item
-from backend.dataset.thumbnails import (
-    get_thumb_path,
-    is_supported_image,
-    read_sidecar_caption,
-    schedule_thumbnail_generation,
-)
-from backend.dataset.video_media import (
-    generate_video_poster,
-    get_sprite_path,
-    is_supported_video,
-    probe_video_file,
-    schedule_video_previews,
-)
 from backend.db import get_conn
 from backend.path_safety import resolve_local_user_path, safe_subpath
 from backend.utils import utc_now_iso

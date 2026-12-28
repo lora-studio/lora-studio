@@ -10,8 +10,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from backend.runners.ai_toolkit.dry_run import create_dry_run_video_sample
 from backend.runners.compare.schemas import ComparisonItem
+from backend.runners.jobs.dry_run import create_dry_run_video_sample
 
 
 def _color_from_key(key: str) -> tuple[int, int, int]:

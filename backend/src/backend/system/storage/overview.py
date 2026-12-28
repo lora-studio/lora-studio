@@ -15,7 +15,7 @@ from backend.config import (
 )
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
-from backend.runners.ai_toolkit.storage import _scan_checkpoints
+from backend.runners.jobs.storage import _scan_checkpoints
 from backend.system.models.disk import (
     _BACKEND_ENGINES_ENTRIES,
     _dir_size_bytes,

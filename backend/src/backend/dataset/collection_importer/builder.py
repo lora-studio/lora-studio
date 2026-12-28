@@ -9,7 +9,6 @@ from typing import Any
 
 from backend.config import get_uploads_dir
 from backend.dataset import service
-from backend.dataset.archives import is_ignored_metadata_path
 from backend.dataset.collection_importer.metadata import (
     _disambiguate_dataset_name,
     _find_manifest,
@@ -17,6 +16,8 @@ from backend.dataset.collection_importer.metadata import (
     _load_hf_metadata_captions,
     _pretty_dataset_name,
 )
+from backend.dataset.media.archives import is_ignored_metadata_path
+from backend.dataset.media.thumbnails import is_supported_image
 from backend.dataset.schemas import (
     CollectionImportResult,
     CropBox,
@@ -26,7 +27,6 @@ from backend.dataset.schemas import (
     ImportResult,
 )
 from backend.dataset.schemas.core import validate_trigger_word
-from backend.dataset.thumbnails import is_supported_image
 
 
 def _safe_imported_trigger(raw: str) -> tuple[str, bool]:

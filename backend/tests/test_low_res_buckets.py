@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from backend.app import create_app
-from backend.dataset.buckets import bucket_low_res_threshold, get_buckets_for_resolution
+from backend.dataset.media.buckets import bucket_low_res_threshold, get_buckets_for_resolution
 
 
 @pytest.fixture()

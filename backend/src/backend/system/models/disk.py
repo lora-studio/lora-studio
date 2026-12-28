@@ -180,7 +180,7 @@ def _dir_size_bytes(
 def _get_known_model_modalities() -> dict[str, str]:
     modalities: dict[str, str] = {}
     try:
-        from backend.runners.registry import get_base_models
+        from backend.runners.catalog.registry import get_base_models
 
         for opt in get_base_models().values():
             if opt.hf_repo:

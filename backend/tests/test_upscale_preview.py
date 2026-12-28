@@ -15,7 +15,7 @@ from PIL import Image
 from backend.app import create_app
 from backend.config import get_upscale_previews_dir
 from backend.dataset.schemas import UpscalePreviewSessionStatus, UpscalePreviewStartRequest
-from backend.dataset.upscale_preview_manager import _PreviewSession, upscale_preview_manager
+from backend.dataset.workers.upscale_preview_manager import _PreviewSession, upscale_preview_manager
 
 
 @pytest.fixture()

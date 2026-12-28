@@ -9,14 +9,14 @@ from typing import Any
 
 import yaml
 
-from backend.path_safety import safe_subpath
+from backend.path_safety import safe_subpath, validate_safe_segment
 from backend.runners.ai_toolkit.config_builder import is_video_training_config
+from backend.runners.catalog.registry import get_base_models
 from backend.runners.compare.schemas import (
     ComparisonItem,
     TrainingComparisonStartRequest,
     TrainingComparisonState,
 )
-from backend.runners.registry import get_base_models
 from backend.runners.schemas import TrainingJob
 from backend.utils import atomic_write_text
 
@@ -227,6 +227,28 @@ def build_initial_run_state(
     return state, defaults
 
 
+_MEDIA_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".gif"})
+
+
+def resolve_comparison_media_path(work_dir: Path, run_id: str, filename: str) -> Path | None:
+    try:
+        safe_run = validate_safe_segment(run_id, label="comparison run id")
+        safe_name = validate_safe_segment(filename, label="comparison filename")
+    except ValueError:
+        return None
+    if Path(safe_name).suffix.lower() not in _MEDIA_EXTS:
+        return None
+    try:
+        resolved_work = work_dir.resolve()
+        comp_root = safe_subpath(resolved_work, "comparisons")
+        target = safe_subpath(comp_root, safe_run, safe_name)
+    except ValueError:
+        return None
+    if not target.is_file() or not target.resolve().is_relative_to(comp_root.resolve()):
+        return None
+    return target
+
+
 __all__ = [
     "build_idle_state",
     "build_initial_run_state",
@@ -236,5 +258,6 @@ __all__ = [
     "load_manifest",
     "persist_manifest",
     "read_sample_defaults_from_yaml",
+    "resolve_comparison_media_path",
     "resolve_generation_defaults",
 ]

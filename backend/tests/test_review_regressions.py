@@ -12,9 +12,9 @@ from PIL import Image
 from pydantic import ValidationError
 
 from backend.app import create_app
-from backend.dataset.analysis import has_vlm_filler
-from backend.dataset.archives import extract_archive, sanitize_relative_path
-from backend.dataset.exporter import slugify_name
+from backend.dataset.media.analysis import has_vlm_filler
+from backend.dataset.media.archives import extract_archive, sanitize_relative_path
+from backend.dataset.media.exporter import slugify_name
 from backend.dataset.schemas import BatchTriggerWordRequest, CropBox, DatasetCreate
 
 

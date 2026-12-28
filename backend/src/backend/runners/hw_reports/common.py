@@ -16,7 +16,7 @@ from backend.runners.hw_reports.schemas import (
     OsFamilyV1,
     RunModeV1,
 )
-from backend.system.profiler import infer_nvidia_architecture
+from backend.system.gpu.nvidia import infer_nvidia_architecture
 
 MAX_REPORT_BYTES = 4096
 

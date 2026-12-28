@@ -11,7 +11,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from backend.config import get_thumbs_dir, get_uploads_dir
-from backend.dataset.buckets import assign_bucket
+from backend.dataset.media.buckets import assign_bucket
+from backend.dataset.media.thumbnails import get_thumb_path
+from backend.dataset.media.video_media import (
+    generate_video_poster,
+    generate_video_sprite,
+    get_sprite_path,
+    probe_video_file,
+)
+from backend.dataset.media.video_ops import extract_video_keyframes, trim_video_file
 from backend.dataset.schemas import (
     DatasetCreate,
     DatasetItem,
@@ -30,14 +38,6 @@ from backend.dataset.service.datasets import create_dataset, get_dataset
 from backend.dataset.service.ingest import ingest_image_file
 from backend.dataset.service.items import get_item
 from backend.dataset.service.media import prepare_managed_edit_target
-from backend.dataset.thumbnails import get_thumb_path
-from backend.dataset.video_media import (
-    generate_video_poster,
-    generate_video_sprite,
-    get_sprite_path,
-    probe_video_file,
-)
-from backend.dataset.video_ops import extract_video_keyframes, trim_video_file
 from backend.db import get_conn
 from backend.path_safety import resolve_local_user_path, safe_subpath, validate_safe_segment
 from backend.utils import utc_now_iso

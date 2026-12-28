@@ -5,10 +5,11 @@ from pathlib import Path
 
 from backend.config import get_jobs_dir
 from backend.dataset import service as dataset_service
+from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.dataset.schemas import DatasetSummary
-from backend.dataset.video_media import resolve_ffmpeg_binaries
 from backend.path_safety import resolve_local_user_path
 from backend.runners.backends import get_training_backend, resolve_training_engine
+from backend.runners.catalog.registry import get_base_models
 from backend.runners.diagnostics.caption_style import build_caption_style_check
 from backend.runners.diagnostics.common import (
     _free_disk_gb_for_path,
@@ -20,7 +21,6 @@ from backend.runners.diagnostics.preflight_hardware import (
     append_model_weight_checks,
     append_vram_ram_and_disk_checks,
 )
-from backend.runners.registry import get_base_models
 from backend.runners.schemas import (
     BaseModelCacheStatus,
     TrainingConfig,

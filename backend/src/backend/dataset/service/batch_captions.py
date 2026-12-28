@@ -5,7 +5,7 @@ import re
 
 import regex
 
-from backend.dataset.analysis import (
+from backend.dataset.media.analysis import (
     DEFAULT_VLM_BLACKLIST,
     clean_caption_text,
     collapse_repeated_commas,

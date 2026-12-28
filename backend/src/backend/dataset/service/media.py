@@ -7,12 +7,12 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from backend.config import get_uploads_dir
-from backend.dataset.analysis import analyze_image_file
-from backend.dataset.buckets import assign_bucket
+from backend.dataset.media.analysis import analyze_image_file
+from backend.dataset.media.buckets import assign_bucket
+from backend.dataset.media.thumbnails import generate_thumbnail, get_thumb_path
 from backend.dataset.schemas import CropBox, DatasetItem, ImageTransformRequest
 from backend.dataset.service.datasets import get_dataset
 from backend.dataset.service.items import get_item
-from backend.dataset.thumbnails import generate_thumbnail, get_thumb_path
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
 from backend.utils import utc_now_iso

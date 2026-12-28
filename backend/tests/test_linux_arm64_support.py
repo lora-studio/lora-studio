@@ -9,7 +9,8 @@ import yaml
 
 from backend.runners.engine_installer import select_pytorch_cuda_index, select_pytorch_index
 from backend.system import profiler
-from backend.system.profiler import _collect_nvidia_gpus, compute_vram_tier
+from backend.system.gpu.nvidia import collect_nvidia_gpus as _collect_nvidia_gpus
+from backend.system.profiler import compute_vram_tier
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 

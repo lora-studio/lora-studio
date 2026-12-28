@@ -9,11 +9,11 @@ import yaml
 from PIL import Image, ImageOps
 
 from backend.dataset import service as dataset_service
-from backend.dataset.video_ops import export_video_clip_for_training
+from backend.dataset.media.video_ops import export_video_clip_for_training
 from backend.path_safety import resolve_local_user_path
+from backend.runners.catalog.registry import get_base_models, resolve_toolkit_template
 from backend.runners.diagnostics import find_cached_base_model, is_hf_repo_id
 from backend.runners.engine_installer import resolve_ai_toolkit_dir
-from backend.runners.registry import get_base_models, resolve_toolkit_template
 from backend.runners.schedule import resolve_checkpoint_schedule
 from backend.runners.schemas import TrainingConfig, YamlPreviewResponse
 from backend.system.profiler import collect_system_info

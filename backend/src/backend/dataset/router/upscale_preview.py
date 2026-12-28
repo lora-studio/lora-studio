@@ -10,7 +10,7 @@ from backend.dataset.schemas import (
     UpscalePreviewSessionStatus,
     UpscalePreviewStartRequest,
 )
-from backend.dataset.upscale_preview_manager import upscale_preview_manager
+from backend.dataset.workers.upscale_preview_manager import upscale_preview_manager
 from backend.sse import sse_response
 
 router = APIRouter(prefix="/api/datasets")

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import create_app
-from backend.dataset.video_media import (
+from backend.dataset.media.video_media import (
     SPRITE_FRAME_COUNT,
     SPRITE_TILE_HEIGHT,
     SPRITE_TILE_WIDTH,
@@ -293,10 +293,10 @@ def test_video_preview_ffmpeg_uses_explicit_shell_false_and_resolved_paths(
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
     monkeypatch.setattr(
-        "backend.dataset.video_media.resolve_ffmpeg_binaries",
+        "backend.dataset.media.video_media.resolve_ffmpeg_binaries",
         lambda: ("/usr/bin/ffmpeg", None, "system"),
     )
-    monkeypatch.setattr("backend.dataset.video_media.subprocess.run", fake_run)
+    monkeypatch.setattr("backend.dataset.media.video_media.subprocess.run", fake_run)
 
     # Pass a relative path starting with '-' to ensure it is resolved before passing to ffmpeg -i
     monkeypatch.chdir(tmp_path)
@@ -326,10 +326,10 @@ def test_video_preview_rejects_missing_video_without_spawning_ffmpeg(
         raise AssertionError("subprocess.run should not be called for missing video")
 
     monkeypatch.setattr(
-        "backend.dataset.video_media.resolve_ffmpeg_binaries",
+        "backend.dataset.media.video_media.resolve_ffmpeg_binaries",
         lambda: ("/usr/bin/ffmpeg", None, "system"),
     )
-    monkeypatch.setattr("backend.dataset.video_media.subprocess.run", fail_if_called)
+    monkeypatch.setattr("backend.dataset.media.video_media.subprocess.run", fail_if_called)
 
     missing = tmp_path / "does-not-exist.mp4"
     assert generate_video_poster(missing, tmp_path / "poster.webp", duration_sec=1.0) is False

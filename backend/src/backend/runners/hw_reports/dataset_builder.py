@@ -43,7 +43,7 @@ from backend.system.profiler import collect_system_info
 from backend.system.settings import get_app_settings
 
 if TYPE_CHECKING:
-    from backend.dataset.worker_runs import DatasetWorkerRun
+    from backend.dataset.workers.worker_runs import DatasetWorkerRun
 
 _EXCLUDED_MODELS = frozenset({"heuristic", "lanczos", "custom"})
 _NON_HARDWARE_FAILURE_REASONS: dict[str, str] = {

@@ -3,8 +3,12 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from backend.dataset.analysis import analyze_image_file, extract_caption_terms, hamming_distance
-from backend.dataset.buckets import assign_bucket, get_buckets_for_resolution
+from backend.dataset.media.analysis import (
+    analyze_image_file,
+    extract_caption_terms,
+    hamming_distance,
+)
+from backend.dataset.media.buckets import assign_bucket, get_buckets_for_resolution
 from backend.dataset.schemas import (
     AnalyzeDatasetResult,
     BucketDistributionResponse,

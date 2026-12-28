@@ -17,8 +17,8 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from backend.config import APP_VERSION
-from backend.dataset.thumbnails import is_supported_image
-from backend.dataset.video_media import is_supported_video
+from backend.dataset.media.thumbnails import is_supported_image
+from backend.dataset.media.video_media import is_supported_video
 from backend.runners.remote.config import get_remote_server_credentials, normalize_remote_url
 from backend.runners.remote.schemas import (
     RemoteServerProbeResponse,

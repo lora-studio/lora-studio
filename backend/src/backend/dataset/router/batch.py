@@ -4,7 +4,8 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from backend.dataset import exporter, service
+from backend.dataset import service
+from backend.dataset.media import exporter
 from backend.dataset.schemas import (
     AnalyzeDatasetResult,
     BatchCleanRequest,

@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 
 from backend.dataset import collection_importer, service
-from backend.dataset.analysis import DEFAULT_VLM_BLACKLIST
+from backend.dataset.media.analysis import DEFAULT_VLM_BLACKLIST
 from backend.dataset.schemas import (
     BlacklistPresetResponse,
     CollectionImportPathsRequest,

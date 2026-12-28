@@ -182,13 +182,13 @@ def delete_dataset(dataset_id: str) -> bool:
 
 
 async def _stop_dataset_workers(dataset_id: str) -> None:
-    from backend.dataset.autocrop_manager import autocrop_manager
-    from backend.dataset.autotag_manager import autotag_manager
-    from backend.dataset.upscale_manager import upscale_manager
-    from backend.dataset.upscale_preview_manager import upscale_preview_manager
-    from backend.dataset.video_caption_manager import video_caption_manager
-    from backend.dataset.video_fps_manager import video_fps_manager
-    from backend.dataset.video_split_manager import video_split_manager
+    from backend.dataset.workers.autocrop_manager import autocrop_manager
+    from backend.dataset.workers.autotag_manager import autotag_manager
+    from backend.dataset.workers.upscale_manager import upscale_manager
+    from backend.dataset.workers.upscale_preview_manager import upscale_preview_manager
+    from backend.dataset.workers.video_caption_manager import video_caption_manager
+    from backend.dataset.workers.video_fps_manager import video_fps_manager
+    from backend.dataset.workers.video_split_manager import video_split_manager
 
     await asyncio.gather(
         autotag_manager.stop_and_clear(dataset_id),
@@ -209,7 +209,7 @@ async def delete_dataset_with_workers(
 ) -> int:
     """Stop dataset workers and either move the dataset to Trash or permanently delete it."""
     from backend.dataset.service.trash import permanently_delete_dataset, trash_dataset
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
     from backend.system.settings import get_trash_settings
 
     if await asyncio.to_thread(get_dataset, dataset_id, include_deleted=permanent) is None:

@@ -183,7 +183,7 @@ def _insert_job(
                 finished_at,
             ),
         )
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
 
     job = training_manager.get_job(job_id)
     assert job is not None
@@ -711,8 +711,11 @@ def test_wsl2_and_windows_rocm_training_reports(
 def test_dataset_hardware_report_preview_eligibility_and_submit(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from backend.dataset.worker_diagnosis import diagnose_dataset_worker_failure
-    from backend.dataset.worker_runs import create_dataset_worker_run, finish_dataset_worker_run
+    from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
+    from backend.dataset.workers.worker_runs import (
+        create_dataset_worker_run,
+        finish_dataset_worker_run,
+    )
     from backend.runners.hw_reports import submit_dataset_hardware_report
     from backend.system.schemas import CpuInfo, EnvironmentInfo, MemoryInfo, SystemInfoResponse
 
@@ -874,6 +877,6 @@ def test_infer_nvidia_architecture(
     compute_capability: str | None,
     expected_arch: str | None,
 ) -> None:
-    from backend.system.profiler import infer_nvidia_architecture
+    from backend.system.gpu.nvidia import infer_nvidia_architecture
 
     assert infer_nvidia_architecture(compute_capability) == expected_arch

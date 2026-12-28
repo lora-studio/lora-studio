@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import create_app
-from backend.dataset.video_media import resolve_ffmpeg_binaries
-from backend.runners.ai_toolkit import training_manager
+from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.runners.diagnostics.caption_style import classify_caption_style
+from backend.runners.jobs import training_manager
 
 
 def _create_synthetic_mp4(dest: Path, *, color: str = "red", duration: float = 0.5) -> None:

@@ -247,7 +247,7 @@ def test_detect_issue_os_label_wsl2(monkeypatch: pytest.MonkeyPatch) -> None:
     from backend.system.diagnostics.formatting import detect_issue_os_label
 
     monkeypatch.setattr("platform.system", lambda: "Linux")
-    monkeypatch.setattr("backend.system.gpu_amd.is_wsl_environment", lambda: True)
+    monkeypatch.setattr("backend.system.gpu.amd.is_wsl_environment", lambda: True)
     assert detect_issue_os_label() == "Linux (WSL2)"
 
 
@@ -255,8 +255,11 @@ def test_diagnostic_report_and_bundle_include_dataset_worker_run(
     client: TestClient,
     tmp_path: Path,
 ) -> None:
-    from backend.dataset.worker_diagnosis import diagnose_dataset_worker_failure
-    from backend.dataset.worker_runs import create_dataset_worker_run, finish_dataset_worker_run
+    from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
+    from backend.dataset.workers.worker_runs import (
+        create_dataset_worker_run,
+        finish_dataset_worker_run,
+    )
 
     client.patch(
         "/api/system/settings",
