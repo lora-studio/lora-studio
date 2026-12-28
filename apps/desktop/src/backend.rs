@@ -830,13 +830,7 @@ fn check_health(host: &str, port: u16) -> bool {
 }
 
 fn resolve_data_dir(app: &AppHandle) -> PathBuf {
-    if let Ok(env_dir) = std::env::var("LORA_STUDIO_DATA_DIR") {
-        return PathBuf::from(env_dir);
-    }
-    if let Ok(dir) = app.path().app_data_dir() {
-        return dir;
-    }
-    std::env::temp_dir().join("lora-studio")
+    crate::storage::resolve_effective_data_dir(app)
 }
 
 fn venv_python_path(venv_dir: &Path) -> PathBuf {

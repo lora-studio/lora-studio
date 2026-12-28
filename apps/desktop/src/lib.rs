@@ -1,8 +1,13 @@
 mod backend;
+mod storage;
 
 use backend::{BackendManager, BackendStatus};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use storage::{
+    StorageMigrationGuard, change_data_dir, cleanup_previous_data_dir, dismiss_previous_data_dir,
+    get_data_dir_info,
+};
 use tauri::{
     AppHandle, Emitter, Manager, RunEvent, State, WindowEvent,
     menu::{MenuBuilder, MenuItemBuilder},
@@ -70,6 +75,7 @@ async fn restart_app(app: AppHandle, manager: State<'_, BackendManager>) -> Resu
 pub fn run() {
     let manager = BackendManager::new();
     let close_guard = CloseGuardState::default();
+    let migration_guard = StorageMigrationGuard::default();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -77,6 +83,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(manager.clone())
         .manage(close_guard.clone())
+        .manage(migration_guard)
         .invoke_handler(tauri::generate_handler![
             register_close_guard,
             get_backend_status,
@@ -84,7 +91,11 @@ pub fn run() {
             hide_to_tray,
             show_main_window,
             confirm_exit,
-            restart_app
+            restart_app,
+            get_data_dir_info,
+            change_data_dir,
+            cleanup_previous_data_dir,
+            dismiss_previous_data_dir
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
