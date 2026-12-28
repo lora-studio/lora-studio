@@ -215,6 +215,8 @@ function SettingsModalContent({
                   systemInfo={systemInfo}
                   backendStatus={backendStatus}
                   appVersion={updater.appVersion}
+                  settings={settings}
+                  onSettingsChange={setSettings}
                   onRestartBackend={onRestartBackend}
                 />
               )}

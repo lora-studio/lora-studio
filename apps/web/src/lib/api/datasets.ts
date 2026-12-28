@@ -31,11 +31,20 @@ import type {
   KeyframePreviewResponse,
   TagFrequency,
   TagFrequencyMode,
+  TrashListResponse,
+  TrashPurgeResponse,
   VideoTrimApplyRequest,
 } from "./types";
 
 export const datasetsApi = {
   listDatasets: () => request<DatasetSummary[]>("/api/datasets"),
+  listTrashedDatasets: () => request<TrashListResponse>("/api/datasets/trash"),
+  emptyDatasetTrash: () =>
+    request<TrashPurgeResponse>("/api/datasets/trash/empty", { method: "POST" }),
+  restoreDataset: (datasetId: string) =>
+    request<DatasetSummary>(`/api/datasets/${datasetId}/restore`, { method: "POST" }),
+  permanentlyDeleteDataset: (datasetId: string) =>
+    request<TrashPurgeResponse>(`/api/datasets/${datasetId}/permanent`, { method: "DELETE" }),
   getDataset: (datasetId: string) => request<DatasetSummary>(`/api/datasets/${datasetId}`),
   getBlacklistPreset: () => request<BlacklistPresetResponse>("/api/datasets/blacklist-preset"),
   createDataset: (body: DatasetCreate) =>
@@ -55,8 +64,10 @@ export const datasetsApi = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
-  deleteDataset: (datasetId: string) =>
-    request<void>(`/api/datasets/${datasetId}`, { method: "DELETE" }),
+  deleteDataset: (datasetId: string, options?: { permanent?: boolean }) =>
+    request<void>(`/api/datasets/${datasetId}${options?.permanent ? "?permanent=true" : ""}`, {
+      method: "DELETE",
+    }),
 
   listItems: (
     datasetId: string,

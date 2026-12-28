@@ -284,7 +284,9 @@ export function DatasetStudio({
     replaceUpdatedItem: data.replaceUpdatedItem,
     bumpImageRevision: data.bumpImageRevision,
     clearDatasetContents: data.clearDatasetContents,
+    trashEnabled: data.trash?.trash_enabled ?? true,
     loadDatasets: data.loadDatasets,
+    loadTrash: data.loadTrash,
     loadDatasetContents: data.loadDatasetContents,
     navigateToDataset,
     onNavigateRoute,
@@ -449,6 +451,7 @@ export function DatasetStudio({
       {!data.activeDataset ? (
         <DatasetPickerView
           datasets={data.datasets}
+          trash={data.trash}
           importing={importState.importing}
           pinningIds={mutations.pinningIds}
           onTogglePinDataset={(ds) => void mutations.handleTogglePinDataset(ds)}
@@ -467,7 +470,14 @@ export function DatasetStudio({
             navigateToDataset(id);
             requestDatasetModal({ datasetId: id, modal: "export" });
           }}
-          onRefreshDatasets={() => void data.loadDatasets()}
+          onRefreshDatasets={() => {
+            void data.loadDatasets();
+            void data.loadTrash();
+          }}
+          onRefreshTrash={() => void data.loadTrash()}
+          onRestoreDataset={mutations.handleRestoreDataset}
+          onPermanentDeleteDataset={mutations.handlePermanentDeleteDataset}
+          onEmptyTrash={mutations.handleEmptyTrash}
           onCreateDataset={() => modalState.setCreateOpen(true)}
           onImportCollectionArchive={() => importState.collectionArchiveInputRef.current?.click()}
           onImportCollectionFolder={() => importState.collectionFolderInputRef.current?.click()}
@@ -630,6 +640,8 @@ export function DatasetStudio({
           onCompleteImportSetup={mutations.handleCompleteImportSetup}
           onDiscardImportSetup={mutations.handleDiscardImportSetup}
           deleteDatasetTarget={modalState.deleteDatasetTarget}
+          trashEnabled={data.trash?.trash_enabled ?? true}
+          trashRetentionDays={data.trash?.retention_days ?? 30}
           deleteItemTargets={modalState.deleteItemTargets}
           fileInputRef={importState.fileInputRef}
           folderInputRef={importState.folderInputRef}

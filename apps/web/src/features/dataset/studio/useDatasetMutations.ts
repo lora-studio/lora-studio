@@ -34,7 +34,9 @@ interface UseDatasetMutationsParams {
   replaceUpdatedItem: (item: DatasetItem) => void;
   bumpImageRevision: (itemId: string) => void;
   clearDatasetContents: () => void;
+  trashEnabled: boolean;
   loadDatasets: () => Promise<void>;
+  loadTrash: () => Promise<void>;
   loadDatasetContents: (datasetId: string) => Promise<void>;
   navigateToDataset: (datasetId: string) => void;
   onNavigateRoute: (route: StudioRoute, options?: { replace?: boolean }) => void;
@@ -61,7 +63,9 @@ export function useDatasetMutations({
   replaceUpdatedItem,
   bumpImageRevision,
   clearDatasetContents,
+  trashEnabled,
   loadDatasets,
+  loadTrash,
   loadDatasetContents,
   navigateToDataset,
   onNavigateRoute,
@@ -129,7 +133,7 @@ export function useDatasetMutations({
 
   const handleDiscardImportSetup = async (datasetId: string) => {
     try {
-      await api.deleteDataset(datasetId);
+      await api.deleteDataset(datasetId, { permanent: true });
       await loadDatasets();
       toast.info("Discarded collection import");
     } catch (err) {
@@ -152,6 +156,49 @@ export function useDatasetMutations({
     }
   };
 
+  const handleRestoreDataset = useCallback(
+    async (datasetId: string, name: string) => {
+      try {
+        await api.restoreDataset(datasetId);
+        await Promise.all([loadDatasets(), loadTrash()]);
+        notifyProjectSummaryChanged(datasetId);
+        toast.success(`Restored "${name}"`);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to restore project");
+      }
+    },
+    [loadDatasets, loadTrash],
+  );
+
+  const handlePermanentDeleteDataset = useCallback(
+    async (datasetId: string, name: string) => {
+      try {
+        await api.permanentlyDeleteDataset(datasetId);
+        await Promise.all([loadDatasets(), loadTrash()]);
+        notifyProjectSummaryChanged(datasetId);
+        toast.success(`Permanently deleted "${name}"`);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to permanently delete project");
+      }
+    },
+    [loadDatasets, loadTrash],
+  );
+
+  const handleEmptyTrash = useCallback(async () => {
+    try {
+      const result = await api.emptyDatasetTrash();
+      await Promise.all([loadDatasets(), loadTrash()]);
+      notifyProjectSummaryChanged();
+      toast.success(
+        result.purged_count === 1
+          ? "Emptied Trash (1 project removed)"
+          : `Emptied Trash (${result.purged_count} projects removed)`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to empty Trash");
+    }
+  }, [loadDatasets, loadTrash]);
+
   const handleConfirmDeleteDataset = async () => {
     if (!deleteDatasetTarget) return;
     const id = deleteDatasetTarget.id;
@@ -161,14 +208,24 @@ export function useDatasetMutations({
       await api.deleteDataset(id);
       setSelectedIds(new Set());
       setActiveItemId(null);
-      await loadDatasets();
+      await Promise.all([loadDatasets(), loadTrash()]);
+      notifyProjectSummaryChanged(id);
       if (activeDatasetId === id) {
         clearDatasetContents();
         onNavigateRoute({ view: "projects" }, { replace: true });
       }
-      toast.success(`Deleted dataset "${name}"`);
+      if (trashEnabled) {
+        toast.success(`Moved "${name}" to Trash`, {
+          action: {
+            label: "Undo",
+            onClick: () => void handleRestoreDataset(id, name),
+          },
+        });
+      } else {
+        toast.success(`Deleted project "${name}" permanently`);
+      }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete dataset");
+      toast.error(err instanceof Error ? err.message : "Failed to delete project");
     }
   };
 
@@ -525,6 +582,9 @@ export function useDatasetMutations({
     handleUpdateDataset,
     handleCompleteImportSetup,
     handleDiscardImportSetup,
+    handleRestoreDataset,
+    handlePermanentDeleteDataset,
+    handleEmptyTrash,
     handleConfirmDeleteDataset,
     handleSaveItemCaption,
     handleToggleExclude,
