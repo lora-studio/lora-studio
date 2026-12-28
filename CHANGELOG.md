@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.11.0](https://github.com/lora-studio/lora-studio/compare/v1.10.0...v1.11.0) (2026-12-28)
+
+
+### 🚀 Features
+
+* **dataset:** add project Trash with soft delete, restore, and auto-purge ([#142](https://github.com/lora-studio/lora-studio/issues/142)) ([c21e244](https://github.com/lora-studio/lora-studio/commit/c21e2447d1c6daf83ffdcfda8049131396551c96))
+* **storage:** add native folder picker, disk space indicators, and managed package caches ([#140](https://github.com/lora-studio/lora-studio/issues/140)) ([b311d97](https://github.com/lora-studio/lora-studio/commit/b311d97fdad1af1976758f92e214870a06d26a68))
+* **storage:** add Storage Manager with usage overview, unused model cleanup, and cache tools ([#143](https://github.com/lora-studio/lora-studio/issues/143)) ([cd195d8](https://github.com/lora-studio/lora-studio/commit/cd195d836dfec2fd03dd5d849446fe59f82b3604))
+* **storage:** support relocating Data Directory to another drive with DB path rewriting ([#141](https://github.com/lora-studio/lora-studio/issues/141)) ([a51d662](https://github.com/lora-studio/lora-studio/commit/a51d662c9409c07acc7b23b9db6402465d493ad3))
+
+
+### 🎨 UI
+
+* **settings:** reorganize settings into 6 cohesive sections ([#144](https://github.com/lora-studio/lora-studio/issues/144)) ([6bce60f](https://github.com/lora-studio/lora-studio/commit/6bce60f860d7d6dc8925b1f3748ac8cb3daeba06))
+* **training:** promote registry presets, add dataset-aware step hints, and clarify model badges ([#137](https://github.com/lora-studio/lora-studio/issues/137)) ([4ce1431](https://github.com/lora-studio/lora-studio/commit/4ce14314fd16b408830a0d3a1dca50acf4600496))
+* **training:** rework local checkpoint detection and collapsed locator ([#139](https://github.com/lora-studio/lora-studio/issues/139)) ([8d169d2](https://github.com/lora-studio/lora-studio/commit/8d169d251f561f555ce7ec3bc075bde074640bab))
+
 ## [1.10.0](https://github.com/lora-studio/lora-studio/compare/v1.9.0...v1.10.0) (2026-12-27)
 
 
