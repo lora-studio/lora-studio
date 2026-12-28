@@ -232,3 +232,40 @@ def test_upscale_commit_promotes_staging_file_atomically(
     assert (updated.width, updated.height) == (512, 512)
     assert not staging_path.exists()
     upscale_manager._cleanup_context(captured["context"])
+
+
+def test_run_worker_subprocess_early_cancel_does_not_deadlock(tmp_path: Path) -> None:
+    import threading
+
+    from backend.dataset.worker_runner import run_worker_subprocess
+
+    async def _run() -> None:
+        manager = _DummyWorkerManager()
+        session = WorkerSession(
+            status=UpscaleJobStatus(
+                job_id="job-early-cancel",
+                dataset_id="ds-early-cancel",
+                status="running",
+                model="lanczos",
+                processed=0,
+                total=1,
+                message="Starting...",
+            ),
+            cancelled=True,
+        )
+        manifest = tmp_path / "manifest.json"
+        manifest.write_text("{}", encoding="utf-8")
+        loop = asyncio.get_running_loop()
+
+        thread = threading.Thread(
+            target=run_worker_subprocess,
+            args=(manager, loop, "ds-early-cancel", session, manifest, "lanczos", None),
+            daemon=True,
+        )
+        thread.start()
+        thread.join(timeout=2.0)
+
+        assert not thread.is_alive(), "run_worker_subprocess deadlocked on early cancel"
+        assert session.status.status == "cancelled"
+
+    asyncio.run(_run())

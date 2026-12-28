@@ -198,14 +198,16 @@ def run_worker_subprocess[StatusT: WorkerJobStatus](
     peak_ram_mb: int | None = None
     try:
         with session.lock:
-            if session.cancelled:
+            early_cancelled = session.cancelled
+            if early_cancelled:
                 session.status.status = "cancelled"
                 session.status.message = manager.cancelled_message
-                snap = _finalize_worker_run(
-                    manager, loop, session, model_name, stderr_lines, started_mono, None, None
-                )
-                manager._broadcast_threadsafe(loop, session, {"type": "status", "status": snap})
-                return
+        if early_cancelled:
+            snap = _finalize_worker_run(
+                manager, loop, session, model_name, stderr_lines, started_mono, None, None
+            )
+            manager._broadcast_threadsafe(loop, session, {"type": "status", "status": snap})
+            return
 
         worker_py, env = manager._select_worker_python(model_name)
         creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0

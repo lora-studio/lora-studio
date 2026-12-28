@@ -19,6 +19,7 @@ from backend.runners.ai_toolkit.storage import (
 )
 from backend.runners.backends import get_training_backend, resolve_training_engine
 from backend.runners.diagnostics import validate_dataset_ready_for_training
+from backend.runners.mflux.runner import find_latest_mflux_checkpoint_zip
 from backend.runners.schemas import TrainingConfig, TrainingEngineKind, TrainingJob
 from backend.system.profiler import collect_system_info
 from backend.system.storage import resolve_training_hf_repo, touch_model_usage
@@ -85,7 +86,8 @@ async def start_training_job(manager: TrainingManager, config: TrainingConfig) -
         log_path.write_text("", encoding="utf-8")
 
     active = _ActiveJob(log_path=log_path)
-    manager._active[job_id] = active
+    with manager._guard:
+        manager._active[job_id] = active
     active.task = asyncio.create_task(
         manager._execute_job(
             job_id,
@@ -112,7 +114,9 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
     if job is None:
         return None
 
-    if manager._is_state_live(manager._active.get(job_id)) or job.status in (
+    with manager._guard:
+        existing_active = manager._active.get(job_id)
+    if manager._is_state_live(existing_active) or job.status in (
         "pending",
         "exporting",
         "running",
@@ -140,16 +144,19 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
         "mflux" if job.engine == "mflux" else ("remote" if job.engine == "remote" else "ai-toolkit")
     )
     has_checkpoint = (await asyncio.to_thread(_find_latest_safetensors, work_dir)) is not None
+    if not has_checkpoint and engine_kind == "mflux":
+        has_checkpoint = (
+            await asyncio.to_thread(find_latest_mflux_checkpoint_zip, output_dir)
+        ) is not None
     backend = get_training_backend(engine_kind)
     preview = await asyncio.to_thread(
         backend.build_config_preview, job.config, str(dataset_dir), str(output_dir)
     )
 
-    def _reset_job_for_resume() -> None:
+    def _reset_job_for_resume() -> bool:
         with get_conn(immediate=True) as conn:
             if not has_checkpoint:
-                conn.execute("DELETE FROM training_metrics WHERE job_id = ?", (job_id,))
-                conn.execute(
+                cursor = conn.execute(
                     """
                     UPDATE training_jobs
                     SET status = 'exporting',
@@ -171,11 +178,15 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
                         hw_report_dedupe_key = NULL,
                         finished_at = NULL
                     WHERE id = ?
+                      AND status NOT IN ('pending', 'exporting', 'running', 'completed')
                     """,
                     (preview.yaml_content, str(work_dir), job.config.steps, job_id),
                 )
+                if cursor.rowcount != 1:
+                    return False
+                conn.execute("DELETE FROM training_metrics WHERE job_id = ?", (job_id,))
             else:
-                conn.execute(
+                cursor = conn.execute(
                     """
                     UPDATE training_jobs
                     SET status = 'exporting',
@@ -190,11 +201,16 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
                         hw_report_dedupe_key = NULL,
                         finished_at = NULL
                     WHERE id = ?
+                      AND status NOT IN ('pending', 'exporting', 'running', 'completed')
                     """,
                     (preview.yaml_content, str(work_dir), job.config.steps, job_id),
                 )
+                if cursor.rowcount != 1:
+                    return False
+        return True
 
-    await asyncio.to_thread(_reset_job_for_resume)
+    if not await asyncio.to_thread(_reset_job_for_resume):
+        raise RuntimeError("Training job is already running.")
     await asyncio.to_thread(
         touch_model_usage,
         resolve_training_hf_repo(job.base_model, job.config.custom_model_path),
@@ -213,7 +229,8 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
         current_step=job.current_step if has_checkpoint else 0,
         log_path=log_path,
     )
-    manager._active[job_id] = active
+    with manager._guard:
+        manager._active[job_id] = active
     active.task = asyncio.create_task(
         manager._execute_job(
             job_id,

@@ -55,6 +55,8 @@ class _ActiveComparison:
     process: subprocess.Popen[str] | None = None
     task: asyncio.Task[None] | None = None
     cancelled: bool = False
+    finalized: bool = False
+    loop: asyncio.AbstractEventLoop | None = None
     remote_job_id: str | None = None
     logs: list[str] = field(default_factory=list)
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
@@ -66,6 +68,7 @@ class TrainingComparisonManager:
 
     def __init__(self) -> None:
         self._active: dict[str, _ActiveComparison] = {}
+        self._starting: set[str] = set()
         self._guard = threading.Lock()
 
     def _is_live(self, active: _ActiveComparison | None) -> bool:
@@ -77,9 +80,27 @@ class TrainingComparisonManager:
             return task_alive or proc_alive
 
     def _broadcast(self, active: _ActiveComparison, event: dict[str, Any]) -> None:
-        for queue in list(active.subscribers):
+        with active.lock:
+            subscribers = list(active.subscribers)
+        for queue in subscribers:
             with contextlib.suppress(asyncio.QueueFull):
                 queue.put_nowait(event)
+
+    def _broadcast_threadsafe(self, active: _ActiveComparison, event: dict[str, Any]) -> None:
+        with active.lock:
+            loop = active.loop
+        if loop is not None and not loop.is_closed():
+            try:
+                running = asyncio.get_running_loop()
+            except RuntimeError:
+                running = None
+            if running is loop:
+                self._broadcast(active, event)
+            else:
+                with contextlib.suppress(RuntimeError):
+                    loop.call_soon_threadsafe(self._broadcast, active, event)
+        else:
+            self._broadcast(active, event)
 
     def _emit_log(self, active: _ActiveComparison, line: str) -> None:
         with active.lock:
@@ -142,6 +163,9 @@ class TrainingComparisonManager:
         error: str | None = None,
     ) -> None:
         with active.lock:
+            if active.finalized:
+                return
+            active.finalized = True
             items = [
                 it.model_copy(update={"status": "failed", "error": error or "Cancelled"})
                 if it.status == "running" and status in ("failed", "stopped")
@@ -167,12 +191,11 @@ class TrainingComparisonManager:
                     "updated_at": _now_iso(),
                 }
             )
+            active.state = snap
         persist_manifest(active.work_dir, snap)
         if snap.run_id:
             cleanup_old_runs(active.work_dir, snap.run_id)
-        with active.lock:
-            active.state = snap
-        self._broadcast(
+        self._broadcast_threadsafe(
             active,
             {"type": "status", "status": status, "message": message, "error": error},
         )
@@ -214,35 +237,46 @@ class TrainingComparisonManager:
 
         with self._guard:
             existing = self._active.get(job_id)
-            if self._is_live(existing):
+            if job_id in self._starting or self._is_live(existing):
                 raise RuntimeError("A checkpoint comparison is already running for this job.")
+            self._starting.add(job_id)
 
-        work_dir = Path(job.work_dir)
-        run_id = uuid.uuid4().hex[:10]
-        run_dir = safe_subpath(work_dir, "comparisons", run_id)
-        state, defaults = build_initial_run_state(job, req, run_id=run_id, updated_at=_now_iso())
-        active = _ActiveComparison(state=state, work_dir=work_dir)
-        with self._guard:
-            self._active[job_id] = active
+        try:
+            work_dir = Path(job.work_dir)
+            run_id = uuid.uuid4().hex[:10]
+            run_dir = safe_subpath(work_dir, "comparisons", run_id)
+            state, defaults = build_initial_run_state(
+                job, req, run_id=run_id, updated_at=_now_iso()
+            )
+            active = _ActiveComparison(
+                state=state,
+                work_dir=work_dir,
+                loop=asyncio.get_running_loop(),
+            )
+            with self._guard:
+                self._active[job_id] = active
 
-        await asyncio.to_thread(persist_manifest, work_dir, state)
-        await asyncio.to_thread(
-            touch_model_usage,
-            resolve_training_hf_repo(job.base_model, job.config.custom_model_path),
-            "comparison",
-        )
-        active.task = asyncio.create_task(
-            self._execute(
-                active,
-                job=job,
-                run_id=run_id,
-                run_dir=run_dir,
-                req=req,
-                defaults=defaults,
-            ),
-            name=f"compare-{job_id}-{run_id}",
-        )
-        return state
+            await asyncio.to_thread(persist_manifest, work_dir, state)
+            await asyncio.to_thread(
+                touch_model_usage,
+                resolve_training_hf_repo(job.base_model, job.config.custom_model_path),
+                "comparison",
+            )
+            active.task = asyncio.create_task(
+                self._execute(
+                    active,
+                    job=job,
+                    run_id=run_id,
+                    run_dir=run_dir,
+                    req=req,
+                    defaults=defaults,
+                ),
+                name=f"compare-{job_id}-{run_id}",
+            )
+            return state
+        finally:
+            with self._guard:
+                self._starting.discard(job_id)
 
     async def _execute(
         self,
@@ -398,11 +432,12 @@ class TrainingComparisonManager:
                 active.cancelled = True
                 proc = active.process
                 remote_job_id = active.remote_job_id
+                should_finalize = not active.finalized and active.state.status == "running"
             if proc is not None and proc.poll() is None:
                 await asyncio.to_thread(terminate_process_tree, proc, 5.0)
             if remote_job_id:
                 await asyncio.to_thread(stop_remote_comparison, remote_job_id)
-            if active.state.status == "running":
+            if should_finalize:
                 await asyncio.to_thread(
                     self._finalize, active, "stopped", message="Comparison stopped."
                 )
@@ -463,7 +498,8 @@ class TrainingComparisonManager:
             return
 
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
-        active.subscribers.add(queue)
+        with active.lock:
+            active.subscribers.add(queue)
         try:
             snap = json.dumps({"type": "snapshot", "state": state.model_dump()})
             yield f"data: {snap}\n\n"
@@ -480,7 +516,8 @@ class TrainingComparisonManager:
                 except TimeoutError:
                     yield ": keepalive\n\n"
         finally:
-            active.subscribers.discard(queue)
+            with active.lock:
+                active.subscribers.discard(queue)
 
 
 training_comparison_manager = TrainingComparisonManager()

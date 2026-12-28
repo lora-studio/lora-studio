@@ -399,6 +399,7 @@ async def execute_job(
                 work_dir,
                 config.steps,
                 resume_zip=resume_zip,
+                custom_path=config.ai_toolkit_path,
             )
             artifact = await asyncio.to_thread(extract_mflux_safetensors, output_dir)
             if artifact is None:

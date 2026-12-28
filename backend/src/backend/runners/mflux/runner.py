@@ -167,13 +167,14 @@ def run_mflux_subprocess(
     total_steps: int,
     *,
     resume_zip: Path | None = None,
+    custom_path: str | None = None,
 ) -> int:
     """Run mflux-train as a managed subprocess and stream logs, metrics, and samples."""
     with active.lock:
         if active.cancelled:
             return 0
 
-    health = inspect_mflux_engine()
+    health = inspect_mflux_engine(custom_path)
     env = apply_no_color_env(build_hf_env())
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
