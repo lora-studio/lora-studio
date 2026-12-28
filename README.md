@@ -108,9 +108,9 @@ When run as `root` (common in cloud pods) or when `/usr/local/bin` is writable, 
 ### System Requirements
 
 - **OS:** Windows 10/11 (64-bit), Linux (`x86_64` / `aarch64` headless), or macOS 14+ (Apple Silicon M1–M4+)
-- **GPU:** NVIDIA (CUDA) or AMD (ROCm) with **8 GB+ VRAM** recommended for LoRA training (12 GB+ for larger models and higher resolutions); Apple Silicon (Metal MPS / MLX) accelerates Dataset Studio and supports local FLUX LoRA training via `mflux` (≥24 GB Unified Memory, 32–64 GB recommended)
+- **GPU:** NVIDIA (CUDA on Windows/Linux), AMD (ROCm on Linux, or Windows via WSL2 Headless for RDNA 3/4 RX 7000/9000 — native Windows ROCm is not supported) with **8 GB+ VRAM** recommended for LoRA training (12 GB+ for larger models and higher resolutions); Apple Silicon (Metal MPS / MLX) accelerates Dataset Studio and supports local FLUX LoRA training via `mflux` (≥24 GB Unified Memory, 32–64 GB recommended)
 - **Memory & Storage:** 16 GB+ system RAM and 20 GB+ free SSD space for base models, caches, and isolated Python environments
-- **Verified Hardware:** Tested end-to-end on **NVIDIA GeForce RTX 3070 (8 GB)** and **AMD Radeon RX 6700 XT (12 GB)**
+- **Verified Hardware:** Tested end-to-end on **NVIDIA GeForce RTX 3070 (8 GB, Windows)** and **AMD Radeon RX 6700 XT (12 GB, Linux ROCm)**
 
 ### Try It With the Demo Dataset
 

@@ -54,8 +54,12 @@ def diagnose_training_failure(
             summary="PyTorch could not initialize AMD ROCm/HIP on your GPU.",
             steps=[
                 (
-                    "Verify AMD ROCm / Adrenalin drivers are installed and your user belongs "
-                    "to the `render` and `video` groups on Linux."
+                    "Native Windows AMD ROCm is unsupported. Use native Linux ROCm, "
+                    "WSL2 Headless (RDNA 3/4), or a Remote / Cloud GPU."
+                ),
+                (
+                    "On Linux, verify AMD ROCm drivers are installed and your user belongs "
+                    "to the `render` and `video` groups."
                 ),
                 (
                     "In Training Studio, click Repair / Re-install ai-toolkit so the ROCm "

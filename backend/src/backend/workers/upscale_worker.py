@@ -26,6 +26,7 @@ except ImportError:
     from _upscale_registry import UPSCALE_MODEL_SPECS  # type: ignore[no-redef]
 
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 _MODEL_REGISTRY: dict[str, tuple[str, str]] = {
     model_id: (spec.hf_repo, spec.filename) for model_id, spec in UPSCALE_MODEL_SPECS.items()

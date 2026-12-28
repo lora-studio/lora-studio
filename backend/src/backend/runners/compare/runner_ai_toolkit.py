@@ -102,11 +102,7 @@ def run_ai_toolkit_comparison(
     req_file = run_dir / "request.json"
     req_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
-    env = apply_rocm_runtime_env(
-        apply_no_color_env(build_hf_env()), is_amd_rocm=health.torch_rocm_available
-    )
-    env["PYTHONUNBUFFERED"] = "1"
-    env["PYTHONIOENCODING"] = "utf-8"
+    env = apply_no_color_env(build_hf_env())
     if venv_dir is not None:
         strip_inherited_python_env(env)
         env["VIRTUAL_ENV"] = str(venv_dir)
@@ -114,6 +110,9 @@ def run_ai_toolkit_comparison(
         if bin_dir.is_dir():
             existing = env.get("PATH", "")
             env["PATH"] = f"{bin_dir}{os.pathsep}{existing}" if existing else str(bin_dir)
+    env = apply_rocm_runtime_env(env, is_amd_rocm=health.torch_rocm_available)
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
 
     creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     proc: subprocess.Popen[str] | None = None
