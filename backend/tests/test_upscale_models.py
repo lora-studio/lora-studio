@@ -200,3 +200,33 @@ def test_upscale_endpoint_accepts_all_new_models(client: TestClient) -> None:
         assert res.status_code == 200
         assert res.json()["model"] == model_id
         assert res.json()["status"] == "completed"
+
+
+def test_configure_rocm_windows_inference(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.workers.upscale_worker import _configure_rocm_windows_inference
+
+    def _make_torch(hip: str | None) -> Any:
+        cudnn = types.SimpleNamespace(enabled=True, benchmark=True)
+        return types.SimpleNamespace(
+            version=types.SimpleNamespace(hip=hip),
+            backends=types.SimpleNamespace(cudnn=cudnn),
+        )
+
+    monkeypatch.delenv("LORA_STUDIO_ROCM_DISABLE_MIOPEN", raising=False)
+    rocm_torch = _make_torch("7.13.0")
+    assert _configure_rocm_windows_inference(rocm_torch, platform_name="win32") is True
+    assert rocm_torch.backends.cudnn.enabled is False
+    assert rocm_torch.backends.cudnn.benchmark is False
+
+    rocm_linux = _make_torch("7.13.0")
+    assert _configure_rocm_windows_inference(rocm_linux, platform_name="linux") is False
+    assert rocm_linux.backends.cudnn.enabled is True
+
+    cuda_win = _make_torch(None)
+    assert _configure_rocm_windows_inference(cuda_win, platform_name="win32") is False
+    assert cuda_win.backends.cudnn.enabled is True
+
+    monkeypatch.setenv("LORA_STUDIO_ROCM_DISABLE_MIOPEN", "0")
+    rocm_override = _make_torch("7.13.0")
+    assert _configure_rocm_windows_inference(rocm_override, platform_name="win32") is False
+    assert rocm_override.backends.cudnn.enabled is True

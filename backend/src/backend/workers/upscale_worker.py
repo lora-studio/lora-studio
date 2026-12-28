@@ -26,6 +26,7 @@ except ImportError:
     from _upscale_registry import UPSCALE_MODEL_SPECS  # type: ignore[no-redef]
 
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 _MODEL_REGISTRY: dict[str, tuple[str, str]] = {
     model_id: (spec.hf_repo, spec.filename) for model_id, spec in UPSCALE_MODEL_SPECS.items()
@@ -197,11 +198,32 @@ def _tiled_upscale_tensor(
     return out
 
 
+def _configure_rocm_windows_inference(torch_mod: Any, *, platform_name: str | None = None) -> bool:
+    """Disable MIOpen on Windows ROCm builds to avoid EvaluateInvokers launch failures."""
+    plat = (platform_name if platform_name is not None else sys.platform).lower()
+    if plat != "win32":
+        return False
+    if os.environ.get("LORA_STUDIO_ROCM_DISABLE_MIOPEN", "1") == "0":
+        return False
+    version_mod = getattr(torch_mod, "version", None)
+    if not getattr(version_mod, "hip", None):
+        return False
+    backends_mod = getattr(torch_mod, "backends", None)
+    cudnn_mod = getattr(backends_mod, "cudnn", None) if backends_mod is not None else None
+    if cudnn_mod is None:
+        return False
+    cudnn_mod.enabled = False
+    cudnn_mod.benchmark = False
+    return True
+
+
 def _run_spandrel(items: list[dict[str, Any]], cfg: dict[str, Any], model_key: str) -> None:
     import numpy as np  # type: ignore[import-not-found]
     import spandrel  # type: ignore[import-not-found]
     import torch  # type: ignore[import-not-found]
     from huggingface_hub import hf_hub_download  # type: ignore[import-not-found]
+
+    _configure_rocm_windows_inference(torch)
 
     spec = UPSCALE_MODEL_SPECS[model_key]
     repo_id, filename = spec.hf_repo, spec.filename

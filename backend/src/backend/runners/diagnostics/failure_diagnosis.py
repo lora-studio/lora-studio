@@ -7,6 +7,7 @@ from backend.runners.diagnostics.failure_patterns import (
     _DEP_TOKENS,
     _ENGINE_TOKENS,
     _NET_TOKENS,
+    _ROCM_DIST_TOKENS,
     _ROCM_TOKENS,
     _find_matching_line,
     match_auth_or_resource_failure,
@@ -46,6 +47,29 @@ def diagnose_training_failure(
     )
     if matched_diag is not None:
         return matched_diag
+
+    if any(tok in haystack for tok in _ROCM_DIST_TOKENS):
+        return TrainingDiagnosis(
+            code="missing_cuda",
+            title="Windows ROCm PyTorch lacks torch.distributed",
+            summary=(
+                "The Windows ROCm PyTorch build omits `torch._C._distributed_c10d`, "
+                "which `diffusers`/`torchao` attempted to import during startup."
+            ),
+            steps=[
+                "Update LoRA Studio so the Windows ROCm compatibility shim is enabled.",
+                (
+                    "Ensure `LORA_STUDIO_ROCM_WIN_SHIM` is not set to `0` in your "
+                    "environment variables."
+                ),
+                (
+                    "If using a custom `AI_TOOLKIT_PATH`, verify it runs through LoRA Studio "
+                    "with the built-in ROCm shim active."
+                ),
+            ],
+            actions=[DiagnosisAction(kind="repair_engine", label="Open Engine Setup")],
+            matched_line=_find_matching_line(combined_lines, _ROCM_DIST_TOKENS),
+        )
 
     if any(tok in haystack for tok in _ROCM_TOKENS):
         return TrainingDiagnosis(
