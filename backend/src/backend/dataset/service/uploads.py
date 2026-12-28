@@ -110,49 +110,6 @@ def import_staged_dir(
     )
 
 
-def import_uploaded_files(
-    dataset_id: str,
-    files: list[tuple[str, bytes]],
-) -> ImportResult:
-    ds = get_dataset(dataset_id)
-    if ds is None:
-        raise DatasetNotFoundError("Dataset not found")
-
-    batch_dir = safe_subpath(get_uploads_dir(), ds.id, f"batch_{uuid.uuid4().hex[:8]}")
-    batch_dir.mkdir(parents=True, exist_ok=True)
-    batch_root = batch_dir.resolve()
-
-    skipped = 0
-    errors: list[str] = []
-    staged_archives: list[Path] = []
-
-    for filename, content in files:
-        rel = sanitize_relative_path(filename)
-        if rel is None:
-            continue
-        try:
-            dest = safe_relpath(batch_root, rel)
-        except ValueError:
-            skipped += 1
-            continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(content)
-
-        if is_supported_archive(dest):
-            staged_archives.append(dest)
-        elif is_unsupported_archive(dest):
-            dest.unlink(missing_ok=True)
-            errors.append(f"{dest.name}: .rar/.7z archives are not supported (use .zip or .tar.gz)")
-
-    return import_staged_dir(
-        dataset_id,
-        batch_dir,
-        staged_archives,
-        initial_errors=errors,
-        initial_skipped=skipped,
-    )
-
-
 def _ensure_dir_resolved(dest_dir: Path) -> Path:
     dest_dir.mkdir(parents=True, exist_ok=True)
     return dest_dir.resolve()

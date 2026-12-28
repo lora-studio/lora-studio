@@ -281,79 +281,6 @@ def collect_amd_gpus_sysfs(
     return finalize_amd_gpus(gpus)
 
 
-def collect_amd_gpus_windows_registry() -> list[GpuInfo]:
-    """Detect discrete AMD GPUs (>=4 GB VRAM) on Windows via display adapter registry."""
-    if sys.platform != "win32":
-        return []
-    import winreg
-
-    class_path = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
-    rocm_ver = detect_rocm_version()
-    gpus: list[GpuInfo] = []
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, class_path) as base_key:
-            sub_count = winreg.QueryInfoKey(base_key)[0]
-            for idx in range(sub_count):
-                sub_name = winreg.EnumKey(base_key, idx)
-                if not sub_name.isdigit():
-                    continue
-                with contextlib.suppress(OSError), winreg.OpenKey(base_key, sub_name) as sub:
-                    provider = ""
-                    desc = ""
-                    driver_ver = None
-                    with contextlib.suppress(OSError):
-                        provider = str(winreg.QueryValueEx(sub, "ProviderName")[0])
-                    with contextlib.suppress(OSError):
-                        desc = str(winreg.QueryValueEx(sub, "DriverDesc")[0])
-                    with contextlib.suppress(OSError):
-                        driver_ver = str(winreg.QueryValueEx(sub, "DriverVersion")[0]).strip()
-
-                    hay = f"{provider} {desc}".lower()
-                    if not any(tok in hay for tok in ("amd", "advanced micro devices", "radeon")):
-                        continue
-
-                    vram_bytes = 0
-                    for val_name in (
-                        "HardwareInformation.qwMemorySize",
-                        "HardwareInformation.MemorySize",
-                    ):
-                        with contextlib.suppress(OSError):
-                            raw_mem, _ = winreg.QueryValueEx(sub, val_name)
-                            if isinstance(raw_mem, int):
-                                vram_bytes = raw_mem
-                            elif isinstance(raw_mem, (bytes, bytearray)) and len(raw_mem) <= 8:
-                                vram_bytes = int.from_bytes(raw_mem, "little")
-                            if vram_bytes > 0:
-                                break
-
-                    vram_mb = int(vram_bytes // (1024 * 1024))
-                    if vram_mb < 4096:
-                        continue
-
-                    name = desc.strip() or "AMD Radeon GPU"
-                    bf16, fp8, arch = infer_amd_gpu_capabilities(name)
-                    gpus.append(
-                        GpuInfo(
-                            index=len(gpus),
-                            vendor="amd",
-                            name=name,
-                            vram_total_mb=vram_mb,
-                            vram_used_mb=0,
-                            vram_free_mb=vram_mb,
-                            rocm_version=rocm_ver,
-                            architecture=arch,
-                            supports_bf16=bf16,
-                            supports_fp8=fp8,
-                            driver_version=driver_ver or None,
-                        )
-                    )
-    except OSError:
-        return []
-
-    gpus.sort(key=lambda g: g.vram_total_mb, reverse=True)
-    return [g.model_copy(update={"index": i}) for i, g in enumerate(gpus)]
-
-
 def collect_amd_gpus_rocminfo(
     rocm_version: str | None = None,
     *,
@@ -457,7 +384,6 @@ __all__ = [
     "collect_amd_gpus",
     "collect_amd_gpus_rocminfo",
     "collect_amd_gpus_sysfs",
-    "collect_amd_gpus_windows_registry",
     "detect_rocm_version",
     "get_primary_amd_architecture",
     "infer_amd_gpu_capabilities",

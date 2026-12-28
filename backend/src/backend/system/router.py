@@ -624,4 +624,4 @@ async def system_telemetry_ws(websocket: WebSocket) -> None:
         return
 
 
-__all__ = ["collect_active_tasks", "router"]
+__all__ = ["router"]

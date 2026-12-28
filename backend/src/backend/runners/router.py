@@ -134,7 +134,6 @@ async def install_training_engine(
     primary_gpu = sys_info.gpus[0] if sys_info.gpus else None
     gpu_vendor = primary_gpu.vendor if primary_gpu else "cpu"
     return await training_engine_manager.start_install(
-        has_nvidia_gpu=gpu_vendor == "nvidia",
         gpu_vendor=gpu_vendor,
         cuda_version=primary_gpu.cuda_version if primary_gpu else None,
         compute_capability=primary_gpu.compute_capability if primary_gpu else None,

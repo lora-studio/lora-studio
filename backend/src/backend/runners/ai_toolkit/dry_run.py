@@ -86,7 +86,6 @@ async def run_dry_run(
     manager: TrainingManager,
     job_id: str,
     config: TrainingConfig,
-    work_dir: Path,
     output_dir: Path,
     active: _ActiveJob,
 ) -> None:

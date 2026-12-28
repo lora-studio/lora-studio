@@ -61,7 +61,6 @@ from backend.dataset.service.trash import (
 )
 from backend.dataset.service.uploads import (
     import_staged_dir,
-    import_uploaded_files,
     stage_and_import_collection_uploads,
     stage_and_import_dataset_uploads,
     stream_uploads_to_dir,
@@ -114,7 +113,6 @@ __all__ = [
     "import_folder",
     "import_paths",
     "import_staged_dir",
-    "import_uploaded_files",
     "ingest_image_file",
     "ingest_video_file",
     "list_datasets",
