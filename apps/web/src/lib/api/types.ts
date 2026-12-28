@@ -29,6 +29,7 @@ export type StorageBreakdownItem = components["schemas"]["StorageBreakdownItem"]
 export type StorageCategoryId = StorageBreakdownItem["category"];
 export type DiskUsageInfo = components["schemas"]["DiskUsageInfo"];
 export type DiskProbeRequest = components["schemas"]["DiskProbeRequest"];
+export type DataDirMigrationPrepResponse = components["schemas"]["DataDirMigrationPrepResponse"];
 export type ModelStorageResponse = components["schemas"]["ModelStorageResponse"];
 export type ModelStorageUpdateRequest = components["schemas"]["ModelStorageUpdateRequest"];
 export type ModelPathCreateRequest = components["schemas"]["ModelPathCreateRequest"];

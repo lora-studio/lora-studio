@@ -140,8 +140,13 @@ export default function App() {
       .then((ds) => {
         if (!cancelled) setActiveProject(ds);
       })
-      .catch(() => {
-        // ignore transient error
+      .catch((err) => {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes("404") || /not found/i.test(msg)) {
+          setActiveProject(null);
+          navigate({ view: "projects" });
+        }
       });
     return () => {
       cancelled = true;
@@ -153,6 +158,7 @@ export default function App() {
     isTrainingViewport,
     isExportViewport,
     activeProject?.id,
+    navigate,
   ]);
 
   useEffect(() => {
@@ -592,6 +598,7 @@ export default function App() {
             void remoteStatus.refresh();
           }}
           onOpenRemoteSettings={() => openSettings("remote")}
+          onOpenSystemSettings={() => openSettings("system")}
         />
       </Suspense>
       {settingsOpen && (

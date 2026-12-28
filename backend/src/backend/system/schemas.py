@@ -319,6 +319,18 @@ class DiskProbeRequest(BaseModel):
     path: str
 
 
+class DataDirMigrationPrepResponse(BaseModel):
+    ready: bool
+    data_dir: str
+    estimated_copy_bytes: int = 0
+    required_target_bytes: int = 0
+    has_ml_venv: bool = False
+    has_ai_toolkit: bool = False
+    has_mflux: bool = False
+    block_reason: str | None = None
+    active_tasks: list[ActiveTaskInfo] = Field(default_factory=list)
+
+
 class ModelStorageResponse(BaseModel):
     managed_models_dir: str | None = None
     effective_hf_home: str

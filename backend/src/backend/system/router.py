@@ -67,6 +67,7 @@ from backend.system.schemas import (
     AppSettingsUpdate,
     AuthSessionLoginRequest,
     AuthSessionResponse,
+    DataDirMigrationPrepResponse,
     DiagnosticReportRequest,
     DiagnosticReportResponse,
     DiskProbeRequest,
@@ -93,6 +94,7 @@ from backend.system.settings import (
     update_app_settings,
     validate_hf_token,
 )
+from backend.system.storage_migration import prepare_data_dir_migration
 from backend.system.tasks import collect_active_tasks, stop_all_active_tasks
 from backend.system.updater import fetch_release_info, headless_update_manager
 
@@ -277,6 +279,15 @@ def post_probe_disk_usage(body: DiskProbeRequest) -> DiskUsageInfo:
         return probe_disk_usage(body.path)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post(
+    "/api/system/storage/prepare-migration",
+    response_model=DataDirMigrationPrepResponse,
+    operation_id="prepareDataDirMigration",
+)
+async def post_prepare_data_dir_migration() -> DataDirMigrationPrepResponse:
+    return await asyncio.to_thread(prepare_data_dir_migration)
 
 
 @router.patch(

@@ -1,4 +1,13 @@
-import { CheckCircle2, Download, Flame, Square, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Flame,
+  FolderSync,
+  Square,
+  XCircle,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,11 +28,15 @@ import {
 } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
-import type {
-  RuntimeInstallStatus,
-  SystemInfoResponse,
-  TrainingEngineInstallStatus,
+import {
+  api,
+  type DiskUsageInfo,
+  type RuntimeInstallStatus,
+  type SystemInfoResponse,
+  type TrainingEngineInstallStatus,
 } from "@/lib/api";
+import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { formatFileSize } from "@/lib/format";
 import { AutoHideBanner } from "./AutoHideBanner";
 import { isEngineStatusAutoHideable } from "./useRuntimeInstallStreams";
 
@@ -176,6 +189,7 @@ interface RuntimeReadinessCardProps {
   onStopEngineInstall: () => void;
   onDismissVlmStatus: () => void;
   onDismissEngineStatus: () => void;
+  onOpenSystemSettings?: () => void;
 }
 
 export function RuntimeReadinessCard({
@@ -188,6 +202,7 @@ export function RuntimeReadinessCard({
   onStopEngineInstall,
   onDismissVlmStatus,
   onDismissEngineStatus,
+  onOpenSystemSettings,
 }: RuntimeReadinessCardProps) {
   const env = systemInfo.environment;
   const primaryGpuVendor = systemInfo.gpus?.[0]?.vendor;
@@ -197,6 +212,28 @@ export function RuntimeReadinessCard({
   const needsTrainingEngine = isApple ? !env.mflux_ready : !env.ai_toolkit_ready;
   const isInstalling = installStatus?.status === "installing";
   const isInstallingEngine = engineInstallStatus?.status === "installing";
+  const [lowDisk, setLowDisk] = useState<DiskUsageInfo | null>(null);
+  const checkLowDisk = isTauriRuntime() && (needsVlmRuntime || needsTrainingEngine);
+
+  useEffect(() => {
+    if (!checkLowDisk) {
+      setLowDisk(null);
+      return;
+    }
+    let active = true;
+    api
+      .getHealth()
+      .then((health) => api.probeDiskUsage({ path: health.data_dir }))
+      .then((usage) => {
+        if (active) setLowDisk(usage.low_space ? usage : null);
+      })
+      .catch(() => {
+        if (active) setLowDisk(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [checkLowDisk]);
 
   return (
     <Card>
@@ -262,7 +299,26 @@ export function RuntimeReadinessCard({
         )}
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="space-y-3">
+        {lowDisk && (
+          <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="size-3.5 text-amber-500" />
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span>
+                Low disk space on <strong>{lowDisk.drive_label || lowDisk.probe_path}</strong> (
+                {formatFileSize(lowDisk.free_bytes)} free). Move Data Directory to another drive
+                before installing ML runtimes.
+              </span>
+              {onOpenSystemSettings && (
+                <Button type="button" size="xs" variant="outline" onClick={onOpenSystemSettings}>
+                  <FolderSync className="size-3" />
+                  Move Data Folder
+                </Button>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+
         {installStatus && installStatus.status !== "idle" && (
           <InstallProgressBanner
             status={installStatus.status}

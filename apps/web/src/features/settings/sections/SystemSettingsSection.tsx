@@ -16,7 +16,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api, type HealthResponse, type SystemInfoResponse } from "@/lib/api";
 import { type BackendLifecycleStatus, isTauriRuntime } from "@/lib/backend-lifecycle";
 import { formatFileSize } from "@/lib/format";
+import { ChangeDataDirDialog } from "./ChangeDataDirDialog";
+import { DataDirCard } from "./DataDirCard";
 import { GITHUB_ISSUES_URL, GITHUB_RELEASES_URL, GITHUB_REPO_URL } from "./settings-helpers";
+import { useDataDirSettings } from "./useDataDirSettings";
 
 function PathCopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -79,6 +82,8 @@ export function SystemSettingsSection({
   const [diagnosticDialogOpen, setDiagnosticDialogOpen] = useState(false);
   const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
   const [restartingBackend, setRestartingBackend] = useState(false);
+  const backendReady = backendStatus.state === "ready";
+  const dataDir = useDataDirSettings({ health, backendReady });
 
   const handleExportDiagnosticBundle = async () => {
     setExportingDiagnostics(true);
@@ -111,7 +116,21 @@ export function SystemSettingsSection({
             Storage &amp; Paths
           </FieldTitle>
           <div className="mt-1 space-y-2">
-            {health?.data_dir && <PathCopyRow label="Data Directory" value={health.data_dir} />}
+            {dataDir.activeDataDir && (
+              <DataDirCard
+                dataDir={dataDir.activeDataDir}
+                dataDirInfo={dataDir.dataDirInfo}
+                diskUsage={dataDir.diskUsage}
+                loadingDisk={dataDir.loadingDisk}
+                isDesktop={dataDir.isDesktop}
+                backendReady={backendReady}
+                cleaningUp={dataDir.cleaningUp}
+                dismissing={dataDir.dismissing}
+                onOpenChangeDialog={() => void dataDir.openChangeDialog()}
+                onCleanupPrevious={() => void dataDir.handleCleanupPrevious()}
+                onDismissPrevious={() => void dataDir.handleDismissPrevious()}
+              />
+            )}
             {systemInfo?.environment.ml_venv_path && (
               <PathCopyRow
                 label="ML Runtime Environment"
@@ -124,7 +143,7 @@ export function SystemSettingsSection({
                 value={systemInfo.environment.ai_toolkit_path}
               />
             )}
-            {!health?.data_dir &&
+            {!dataDir.activeDataDir &&
               !systemInfo?.environment.ml_venv_path &&
               !systemInfo?.environment.ai_toolkit_path && (
                 <p className="text-xs text-muted-foreground">
@@ -246,6 +265,17 @@ export function SystemSettingsSection({
       </FieldGroup>
 
       <DiagnosticReportDialog open={diagnosticDialogOpen} onOpenChange={setDiagnosticDialogOpen} />
+      <ChangeDataDirDialog
+        open={dataDir.dialogOpen}
+        onOpenChange={dataDir.setDialogOpen}
+        dataDirInfo={dataDir.dataDirInfo}
+        prep={dataDir.prep}
+        preparing={dataDir.preparing}
+        migrating={dataDir.migrating}
+        progress={dataDir.progress}
+        error={dataDir.migrationError}
+        onConfirm={dataDir.runMigration}
+      />
     </>
   );
 }

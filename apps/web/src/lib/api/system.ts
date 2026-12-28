@@ -5,6 +5,7 @@ import type {
   AppSettingsResponse,
   AppSettingsUpdate,
   AuthSessionResponse,
+  DataDirMigrationPrepResponse,
   DiagnosticReportRequest,
   DiagnosticReportResponse,
   DiskProbeRequest,
@@ -83,6 +84,10 @@ export const systemApi = {
     request<DiskUsageInfo>("/api/system/storage/probe-disk", {
       method: "POST",
       body: JSON.stringify(body),
+    }),
+  prepareDataDirMigration: () =>
+    request<DataDirMigrationPrepResponse>("/api/system/storage/prepare-migration", {
+      method: "POST",
     }),
   updateModelStorage: (body: ModelStorageUpdateRequest) =>
     request<ModelStorageResponse>("/api/system/models/storage", {
