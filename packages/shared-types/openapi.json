@@ -426,6 +426,27 @@
         }
       }
     },
+    "/api/system/storage/prepare-migration": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Post Prepare Data Dir Migration",
+        "operationId": "prepareDataDirMigration",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataDirMigrationPrepResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/system/models/paths": {
       "post": {
         "tags": [
@@ -7214,6 +7235,67 @@
           "height"
         ],
         "title": "CropBox"
+      },
+      "DataDirMigrationPrepResponse": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "data_dir": {
+            "type": "string",
+            "title": "Data Dir"
+          },
+          "estimated_copy_bytes": {
+            "type": "integer",
+            "title": "Estimated Copy Bytes",
+            "default": 0
+          },
+          "required_target_bytes": {
+            "type": "integer",
+            "title": "Required Target Bytes",
+            "default": 0
+          },
+          "has_ml_venv": {
+            "type": "boolean",
+            "title": "Has Ml Venv",
+            "default": false
+          },
+          "has_ai_toolkit": {
+            "type": "boolean",
+            "title": "Has Ai Toolkit",
+            "default": false
+          },
+          "has_mflux": {
+            "type": "boolean",
+            "title": "Has Mflux",
+            "default": false
+          },
+          "block_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Reason"
+          },
+          "active_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/ActiveTaskInfo"
+            },
+            "type": "array",
+            "title": "Active Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "data_dir"
+        ],
+        "title": "DataDirMigrationPrepResponse"
       },
       "DatasetAnalyticsResponse": {
         "properties": {

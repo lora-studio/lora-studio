@@ -182,6 +182,8 @@ def _apply_migrations(conn: sqlite3.Connection) -> None:
 
 
 def init_db() -> None:
+    from backend.system.storage_migration import reconcile_data_dir_paths
+
     db_path = get_db_path()
     conn = sqlite3.connect(db_path)
     try:
@@ -189,6 +191,7 @@ def init_db() -> None:
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.executescript(SCHEMA_SQL)
         _apply_migrations(conn)
+        reconcile_data_dir_paths(conn)
         conn.commit()
     finally:
         conn.close()

@@ -178,6 +178,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/storage/prepare-migration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Prepare Data Dir Migration */
+        post: operations["prepareDataDirMigration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/models/paths": {
         parameters: {
             query?: never;
@@ -2760,6 +2777,42 @@ export interface components {
             height: number;
             /** Aspect Label */
             aspect_label?: string | null;
+        };
+        /** DataDirMigrationPrepResponse */
+        DataDirMigrationPrepResponse: {
+            /** Ready */
+            ready: boolean;
+            /** Data Dir */
+            data_dir: string;
+            /**
+             * Estimated Copy Bytes
+             * @default 0
+             */
+            estimated_copy_bytes: number;
+            /**
+             * Required Target Bytes
+             * @default 0
+             */
+            required_target_bytes: number;
+            /**
+             * Has Ml Venv
+             * @default false
+             */
+            has_ml_venv: boolean;
+            /**
+             * Has Ai Toolkit
+             * @default false
+             */
+            has_ai_toolkit: boolean;
+            /**
+             * Has Mflux
+             * @default false
+             */
+            has_mflux: boolean;
+            /** Block Reason */
+            block_reason?: string | null;
+            /** Active Tasks */
+            active_tasks?: components["schemas"]["ActiveTaskInfo"][];
         };
         /** DatasetAnalyticsResponse */
         DatasetAnalyticsResponse: {
@@ -6102,6 +6155,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepareDataDirMigration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataDirMigrationPrepResponse"];
                 };
             };
         };
