@@ -5,7 +5,10 @@ import type {
   AppSettingsResponse,
   AppSettingsUpdate,
   AuthSessionResponse,
+  CleanCachesRequest,
+  CleanJobArtifactsRequest,
   DataDirMigrationPrepResponse,
+  DeleteCachedModelsRequest,
   DiagnosticReportRequest,
   DiagnosticReportResponse,
   DiskProbeRequest,
@@ -34,6 +37,8 @@ import type {
   RemoteServerUpdateResponse,
   RemoteTokenRevealResponse,
   RuntimeInstallStatus,
+  StorageCleanupResult,
+  StorageOverviewResponse,
   SystemInfoResponse,
 } from "./types";
 
@@ -88,6 +93,22 @@ export const systemApi = {
   prepareDataDirMigration: () =>
     request<DataDirMigrationPrepResponse>("/api/system/storage/prepare-migration", {
       method: "POST",
+    }),
+  getStorageOverview: () => request<StorageOverviewResponse>("/api/system/storage/overview"),
+  cleanStorageCaches: (body: CleanCachesRequest) =>
+    request<StorageCleanupResult>("/api/system/storage/clean-caches", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  cleanJobArtifacts: (body: CleanJobArtifactsRequest) =>
+    request<StorageCleanupResult>("/api/system/storage/clean-job-artifacts", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  deleteCachedModels: (body: DeleteCachedModelsRequest) =>
+    request<StorageCleanupResult>("/api/system/storage/models/delete", {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
   updateModelStorage: (body: ModelStorageUpdateRequest) =>
     request<ModelStorageResponse>("/api/system/models/storage", {
