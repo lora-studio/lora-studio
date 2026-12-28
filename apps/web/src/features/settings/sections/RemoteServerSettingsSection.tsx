@@ -18,7 +18,7 @@ export function RemoteServerSettingsSection({
   const [mode, setMode] = useState<"client" | "host">("client");
 
   if (isTauriRuntime()) {
-    return <RemoteClientPanel backendReady={backendReady} />;
+    return <RemoteClientPanel backendReady={backendReady} systemInfo={systemInfo} />;
   }
 
   if (isHeadlessWebRuntime()) {
@@ -45,7 +45,7 @@ export function RemoteServerSettingsSection({
       </TabsList>
 
       <TabsContent value="client" className="mt-0">
-        <RemoteClientPanel backendReady={backendReady} />
+        <RemoteClientPanel backendReady={backendReady} systemInfo={systemInfo} />
       </TabsContent>
 
       <TabsContent value="host" className="mt-0">
