@@ -292,60 +292,84 @@ def validate_hf_token(token: str | None = None) -> HfTokenValidationResponse:
 
 
 def update_app_settings(patch: AppSettingsUpdate) -> AppSettingsResponse:
+    deletes: list[str] = []
+    upserts: list[tuple[str, str]] = []
+
     if patch.clear_hf_token:
-        _delete_setting(_KEY_HF_TOKEN)
+        deletes.append(_KEY_HF_TOKEN)
     elif patch.hf_token is not None:
         cleaned = patch.hf_token.strip()
         if cleaned:
             format_error = validate_hf_token_format(cleaned)
             if format_error is not None:
                 raise ValueError(format_error)
-            _upsert_setting(_KEY_HF_TOKEN, cleaned)
+            upserts.append((_KEY_HF_TOKEN, cleaned))
         else:
-            _delete_setting(_KEY_HF_TOKEN)
+            deletes.append(_KEY_HF_TOKEN)
 
     if patch.hf_offline_first is not None:
-        _upsert_setting(_KEY_HF_OFFLINE_FIRST, "1" if patch.hf_offline_first else "0")
+        upserts.append((_KEY_HF_OFFLINE_FIRST, "1" if patch.hf_offline_first else "0"))
 
     if patch.hf_disable_hub_kernels is not None:
-        _upsert_setting(_KEY_HF_DISABLE_HUB_KERNELS, "1" if patch.hf_disable_hub_kernels else "0")
+        upserts.append((_KEY_HF_DISABLE_HUB_KERNELS, "1" if patch.hf_disable_hub_kernels else "0"))
 
     if patch.hide_unsupported_options is not None:
-        _upsert_setting(
-            _KEY_HIDE_UNSUPPORTED_OPTIONS, "1" if patch.hide_unsupported_options else "0"
+        upserts.append(
+            (_KEY_HIDE_UNSUPPORTED_OPTIONS, "1" if patch.hide_unsupported_options else "0")
         )
 
     if patch.model_registry_url is not None:
         cleaned_url = validate_registry_url(patch.model_registry_url)
         if cleaned_url == DEFAULT_MODEL_REGISTRY_URL or cleaned_url in _LEGACY_MODEL_REGISTRY_URLS:
-            _delete_setting(_KEY_MODEL_REGISTRY_URL)
+            deletes.append(_KEY_MODEL_REGISTRY_URL)
         else:
-            _upsert_setting(_KEY_MODEL_REGISTRY_URL, cleaned_url)
+            upserts.append((_KEY_MODEL_REGISTRY_URL, cleaned_url))
 
     if patch.model_registry_sync_enabled is not None:
-        _upsert_setting(
-            _KEY_MODEL_REGISTRY_SYNC_ENABLED,
-            "1" if patch.model_registry_sync_enabled else "0",
+        upserts.append(
+            (
+                _KEY_MODEL_REGISTRY_SYNC_ENABLED,
+                "1" if patch.model_registry_sync_enabled else "0",
+            )
         )
 
     if patch.hardware_reports_enabled is not None:
-        _upsert_setting(
-            _KEY_HARDWARE_REPORTS_ENABLED,
-            "1" if patch.hardware_reports_enabled else "0",
+        upserts.append(
+            (
+                _KEY_HARDWARE_REPORTS_ENABLED,
+                "1" if patch.hardware_reports_enabled else "0",
+            )
         )
 
     if patch.hardware_reports_api_url is not None:
         cleaned_hw_url = validate_hardware_reports_api_url(patch.hardware_reports_api_url)
         if cleaned_hw_url == DEFAULT_HARDWARE_REPORTS_API_URL:
-            _delete_setting(_KEY_HARDWARE_REPORTS_API_URL)
+            deletes.append(_KEY_HARDWARE_REPORTS_API_URL)
         else:
-            _upsert_setting(_KEY_HARDWARE_REPORTS_API_URL, cleaned_hw_url)
+            upserts.append((_KEY_HARDWARE_REPORTS_API_URL, cleaned_hw_url))
 
     if patch.trash_enabled is not None:
-        _upsert_setting(_KEY_TRASH_ENABLED, "1" if patch.trash_enabled else "0")
+        upserts.append((_KEY_TRASH_ENABLED, "1" if patch.trash_enabled else "0"))
 
     if patch.trash_retention_days is not None:
-        _upsert_setting(_KEY_TRASH_RETENTION_DAYS, str(int(patch.trash_retention_days)))
+        upserts.append((_KEY_TRASH_RETENTION_DAYS, str(int(patch.trash_retention_days))))
+
+    if upserts or deletes:
+        now = _now_iso()
+        with get_conn(immediate=True) as conn:
+            for key in deletes:
+                conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))
+            for key, value in upserts:
+                conn.execute(
+                    """
+                    INSERT INTO app_settings (key, value, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(key) DO UPDATE SET
+                        value = excluded.value,
+                        updated_at = excluded.updated_at
+                    """,
+                    (key, value, now),
+                )
 
     return get_app_settings()
 

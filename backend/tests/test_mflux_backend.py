@@ -491,3 +491,222 @@ def test_mflux_job_execution_end_to_end_mocked(
     export_resp = client.get(f"/api/training/jobs/{job_id}/export")
     assert export_resp.status_code == 200
     assert export_resp.content == b"MLX_FLUX_LORA_BYTES"
+
+
+def test_mflux_resume_preserves_metrics_when_only_zip_checkpoint_exists(
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    from datetime import UTC, datetime
+
+    from backend.config import get_jobs_dir
+    from backend.db import get_conn
+    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.ai_toolkit.lifecycle import resume_training_job
+    from backend.runners.schemas import TrainingConfig
+
+    ds_id = client.post(
+        "/api/datasets",
+        json={"name": "Mflux Resume Zip DS", "trigger_word": "ohwx", "target_resolution": 512},
+    ).json()["id"]
+    job_id = "mflux_zip_resume_01"
+    work_dir = get_jobs_dir() / job_id
+    dataset_dir = work_dir / "dataset"
+    output_dir = work_dir / "output"
+    dataset_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (64, 64), (10, 20, 30)).save(dataset_dir / "001.png")
+    (dataset_dir / "001.txt").write_text("ohwx portrait", encoding="utf-8")
+    (output_dir / "checkpoint_0100.zip").write_bytes(b"zip-placeholder")
+
+    cfg = TrainingConfig(
+        dataset_id=ds_id,
+        name="mflux-resume-zip",
+        engine="mflux",
+        base_model="flux-dev",
+        steps=200,
+    )
+    now = datetime.now(UTC).isoformat()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO training_jobs (
+                id, dataset_id, name, engine, base_model, status, config_json,
+                yaml_config, work_dir, current_step, total_steps, created_at
+            ) VALUES (?, ?, ?, 'mflux', 'flux-dev', 'stopped', ?, '{}', ?, 100, 200, ?)
+            """,
+            (job_id, ds_id, "mflux-resume-zip", cfg.model_dump_json(), str(work_dir), now),
+        )
+        conn.execute(
+            """
+            INSERT INTO training_metrics (job_id, step, loss, timestamp)
+            VALUES (?, 100, 0.25, ?)
+            """,
+            (job_id, now),
+        )
+
+    recorded: dict[str, object] = {}
+
+    async def _fake_execute_job(*_a: object, **kwargs: object) -> None:
+        recorded["resuming"] = kwargs.get("resuming")
+
+    monkeypatch.setattr(training_manager, "_execute_job", _fake_execute_job)
+
+    async def _run() -> None:
+        resumed = await resume_training_job(training_manager, job_id)
+        assert resumed is not None
+        assert resumed.current_step == 100
+        await asyncio.sleep(0)
+
+    asyncio.run(_run())
+    assert recorded.get("resuming") is True
+    with get_conn() as conn:
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM training_metrics WHERE job_id = ?", (job_id,)
+        ).fetchone()[0]
+    assert cnt == 1
+
+
+def test_concurrent_resume_training_job_allows_only_one_runner(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    import threading
+    from datetime import UTC, datetime
+
+    import backend.runners.ai_toolkit.lifecycle as lifecycle_mod
+    from backend.config import get_jobs_dir
+    from backend.db import get_conn
+    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.schemas import TrainingConfig
+
+    ds_id = client.post(
+        "/api/datasets",
+        json={"name": "Concurrent Resume DS", "trigger_word": "ohwx", "target_resolution": 512},
+    ).json()["id"]
+    job_id = "concurrent_resume_01"
+    work_dir = get_jobs_dir() / job_id
+    dataset_dir = work_dir / "dataset"
+    output_dir = work_dir / "output"
+    dataset_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (64, 64), (10, 20, 30)).save(dataset_dir / "001.png")
+    (dataset_dir / "001.txt").write_text("ohwx portrait", encoding="utf-8")
+
+    cfg = TrainingConfig(
+        dataset_id=ds_id,
+        name="concurrent-resume",
+        engine="ai-toolkit",
+        base_model="sdxl",
+        steps=100,
+    )
+    now = datetime.now(UTC).isoformat()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO training_jobs (
+                id, dataset_id, name, engine, base_model, status, config_json,
+                yaml_config, work_dir, current_step, total_steps, created_at
+            ) VALUES (?, ?, ?, 'ai-toolkit', 'sdxl', 'stopped', ?, '', ?, 0, 100, ?)
+            """,
+            (job_id, ds_id, "concurrent-resume", cfg.model_dump_json(), str(work_dir), now),
+        )
+
+    barrier = threading.Barrier(2, timeout=2.0)
+    orig_find = lifecycle_mod._find_latest_safetensors
+
+    def _sync_find(wd: Path | None) -> Path | None:
+        with contextlib.suppress(threading.BrokenBarrierError):
+            barrier.wait()
+        return orig_find(wd)
+
+    import contextlib
+
+    calls = 0
+
+    async def _fake_execute_job(*_a: object, **_kw: object) -> None:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.05)
+
+    monkeypatch.setattr(lifecycle_mod, "_find_latest_safetensors", _sync_find)
+    monkeypatch.setattr(training_manager, "_execute_job", _fake_execute_job)
+
+    async def _run() -> None:
+        results = await asyncio.gather(
+            lifecycle_mod.resume_training_job(training_manager, job_id),
+            lifecycle_mod.resume_training_job(training_manager, job_id),
+            return_exceptions=True,
+        )
+        errors = [r for r in results if isinstance(r, RuntimeError)]
+        successes = [r for r in results if not isinstance(r, BaseException)]
+        assert len(successes) == 1
+        assert len(errors) == 1
+        await asyncio.sleep(0.1)
+
+    asyncio.run(_run())
+    assert calls == 1
+
+
+def test_run_mflux_subprocess_forwards_custom_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import backend.runners.mflux.runner as mflux_runner
+    from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
+
+    seen_paths: list[str | None] = []
+
+    def _spy_inspect(custom_path: str | None = None) -> TrainingEngineHealth:
+        seen_paths.append(custom_path)
+        return TrainingEngineHealth(
+            engine="mflux",
+            installed=True,
+            ready=True,
+            engine_path=str(tmp_path / "custom_mflux"),
+            python_path=sys.executable,
+            uses_dedicated_venv=True,
+            mflux_version="0.9.0",
+        )
+
+    class _FakeProc:
+        pid = 12345
+
+        def __init__(self) -> None:
+            import io
+
+            self.stdout = io.StringIO("")
+
+        def poll(self) -> int:
+            return 0
+
+        def wait(self, timeout: float | None = None) -> int:
+            _ = timeout
+            return 0
+
+    monkeypatch.setattr(mflux_runner, "inspect_mflux_engine", _spy_inspect)
+    monkeypatch.setattr(mflux_runner.subprocess, "Popen", lambda *_a, **_kw: _FakeProc())
+
+    async def _run() -> None:
+        mgr = TrainingManager()
+        active = _ActiveJob()
+        cfg_file = tmp_path / "train.json"
+        cfg_file.write_text("{}", encoding="utf-8")
+        mflux_runner.run_mflux_subprocess(
+            mgr,
+            asyncio.get_running_loop(),
+            "job-custom",
+            active,
+            [sys.executable, "-c", "pass"],
+            cfg_file,
+            tmp_path,
+            10,
+            custom_path="/custom/mflux",
+        )
+
+    asyncio.run(_run())
+    assert seen_paths == ["/custom/mflux"]

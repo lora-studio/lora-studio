@@ -8,6 +8,7 @@ import json
 import os
 import secrets
 import sqlite3
+import threading
 from http.cookies import CookieError, SimpleCookie
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
@@ -23,21 +24,27 @@ _KEY_HOST_API_TOKEN = "host_api_token"
 _PUBLIC_API_PATHS = frozenset({"/api/health", "/api/auth/session"})
 _SAFE_HTTP_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _db_token_cache: tuple[str, str | None] | None = None
+_db_token_cache_lock = threading.Lock()
+_db_token_cache_gen = 0
 
 ApiTokenSource = Literal["env", "settings", "none"]
 
 
 def invalidate_host_api_token_cache() -> None:
     """Clear the cached DB host API token (called after generate/rotate/revoke or in tests)."""
-    global _db_token_cache
-    _db_token_cache = None
+    global _db_token_cache, _db_token_cache_gen
+    with _db_token_cache_lock:
+        _db_token_cache = None
+        _db_token_cache_gen += 1
 
 
 def _read_db_host_token() -> str | None:
     global _db_token_cache
     data_key = str(get_data_dir())
-    if _db_token_cache is not None and _db_token_cache[0] == data_key:
-        return _db_token_cache[1]
+    with _db_token_cache_lock:
+        if _db_token_cache is not None and _db_token_cache[0] == data_key:
+            return _db_token_cache[1]
+        read_gen = _db_token_cache_gen
 
     from backend.db import get_conn
 
@@ -53,7 +60,9 @@ def _read_db_host_token() -> str | None:
     except sqlite3.OperationalError:
         return None
 
-    _db_token_cache = (data_key, token)
+    with _db_token_cache_lock:
+        if _db_token_cache_gen == read_gen:
+            _db_token_cache = (data_key, token)
     return token
 
 

@@ -690,3 +690,168 @@ def test_active_comparison_reported_and_stopped_via_system_active_tasks(
         assert stopped["status"] == "stopped"
     finally:
         client.post(f"/api/training/jobs/{job_id}/compare/stop")
+
+
+def test_finalize_from_worker_thread_uses_call_soon_threadsafe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    from unittest.mock import patch
+
+    import backend.runners.compare.manager as cmp_manager
+    from backend.runners.compare.schemas import TrainingComparisonState
+
+    monkeypatch.setattr(cmp_manager, "persist_manifest", lambda *_a, **_kw: None)
+    monkeypatch.setattr(cmp_manager, "cleanup_old_runs", lambda *_a, **_kw: None)
+
+    async def _run() -> None:
+        mgr = cmp_manager.TrainingComparisonManager()
+        loop = asyncio.get_running_loop()
+        state = TrainingComparisonState(
+            job_id="job-ts",
+            run_id="r-ts",
+            status="running",
+            checkpoint_filenames=[],
+            prompts=["p1"],
+            items=[],
+        )
+        active = cmp_manager._ActiveComparison(state=state, work_dir=tmp_path)
+        active.loop = loop
+        queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=16)
+        active.subscribers.add(queue)
+
+        with patch.object(loop, "call_soon_threadsafe", wraps=loop.call_soon_threadsafe) as spy:
+            await asyncio.to_thread(mgr._finalize, active, "completed", message="Done")
+            await asyncio.sleep(0)
+            assert spy.call_count >= 1
+
+        event = queue.get_nowait()
+        assert event["type"] == "status"
+        assert event["status"] == "completed"
+
+    asyncio.run(_run())
+
+
+def test_finalize_is_idempotent_under_concurrent_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import backend.runners.compare.manager as cmp_manager
+    from backend.runners.compare.schemas import TrainingComparisonState
+
+    persisted: list[str] = []
+    monkeypatch.setattr(
+        cmp_manager, "persist_manifest", lambda _dir, snap: persisted.append(snap.status)
+    )
+    monkeypatch.setattr(cmp_manager, "cleanup_old_runs", lambda *_a, **_kw: None)
+
+    async def _run() -> None:
+        mgr = cmp_manager.TrainingComparisonManager()
+        state = TrainingComparisonState(
+            job_id="job-idem",
+            run_id="r-idem",
+            status="running",
+            checkpoint_filenames=[],
+            prompts=["p1"],
+            items=[],
+        )
+        active = cmp_manager._ActiveComparison(state=state, work_dir=tmp_path)
+        queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=16)
+        active.subscribers.add(queue)
+
+        mgr._finalize(active, "stopped", message="Stopped")
+        mgr._finalize(active, "completed", message="Done")
+
+        assert persisted == ["stopped"]
+        events = []
+        while not queue.empty():
+            events.append(queue.get_nowait())
+        assert len(events) == 1
+        assert events[0]["status"] == "stopped"
+
+    asyncio.run(_run())
+
+
+def test_concurrent_start_comparison_rejects_second_caller(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import threading
+    from types import SimpleNamespace
+
+    import backend.runners.compare.manager as cmp_manager
+    from backend.runners.compare.schemas import (
+        TrainingComparisonStartRequest,
+        TrainingComparisonState,
+    )
+
+    barrier = threading.Barrier(2, timeout=2.0)
+    fake_job = SimpleNamespace(
+        id="job-race",
+        name="race-job",
+        status="completed",
+        work_dir=str(tmp_path),
+        base_model="sdxl",
+        config=SimpleNamespace(custom_model_path=None, dry_run=True),
+    )
+
+    monkeypatch.setattr(cmp_manager.training_manager, "get_job", lambda _id: fake_job)
+
+    def _slow_build_initial(*_a: object, **_kw: object) -> tuple[TrainingComparisonState, dict]:
+        import contextlib
+
+        with contextlib.suppress(threading.BrokenBarrierError):
+            barrier.wait()
+        return (
+            TrainingComparisonState(
+                job_id="job-race",
+                run_id="r-race",
+                status="running",
+                checkpoint_filenames=[],
+                prompts=["p1"],
+                items=[],
+            ),
+            {
+                "is_video": False,
+                "width": 512,
+                "height": 512,
+                "sample_steps": 4,
+                "guidance_scale": 1.0,
+            },
+        )
+
+    monkeypatch.setattr(cmp_manager, "build_initial_run_state", _slow_build_initial)
+    monkeypatch.setattr(cmp_manager, "persist_manifest", lambda *_a, **_kw: None)
+    monkeypatch.setattr(cmp_manager, "touch_model_usage", lambda *_a, **_kw: None)
+    monkeypatch.setattr(cmp_manager, "resolve_training_hf_repo", lambda *_a, **_kw: "repo")
+
+    async def _fake_execute(self: object, *_a: object, **_kw: object) -> None:
+        await asyncio.sleep(0.2)
+
+    monkeypatch.setattr(cmp_manager.TrainingComparisonManager, "_execute", _fake_execute)
+
+    mgr = cmp_manager.TrainingComparisonManager()
+    req = TrainingComparisonStartRequest(prompts=["p1"], checkpoint_filenames=[])
+    results: list[object] = []
+    res_lock = threading.Lock()
+
+    def _run_caller() -> None:
+        try:
+            out: object = asyncio.run(mgr.start_comparison("job-race", req))
+        except BaseException as exc:
+            out = exc
+        with res_lock:
+            results.append(out)
+
+    t1 = threading.Thread(target=_run_caller)
+    t2 = threading.Thread(target=_run_caller)
+    t1.start()
+    t2.start()
+    t1.join(timeout=3.0)
+    t2.join(timeout=3.0)
+
+    errors = [r for r in results if isinstance(r, RuntimeError)]
+    successes = [r for r in results if not isinstance(r, BaseException)]
+    assert len(successes) == 1
+    assert len(errors) == 1

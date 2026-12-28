@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from backend.config import APP_VERSION
 from backend.dataset.thumbnails import is_supported_image
+from backend.dataset.video_media import is_supported_video
 from backend.runners.remote.config import get_remote_server_credentials, normalize_remote_url
 from backend.runners.remote.schemas import (
     RemoteServerProbeResponse,
@@ -313,8 +314,16 @@ def upload_dataset_zip(
     dataset_name: str,
     trigger_word: str = "",
     target_resolution: int = 1024,
+    *,
+    modality: Literal["image", "video"] | None = None,
 ) -> str:
-    """Create a remote dataset record and upload exported images + captions as a zip archive."""
+    """Create a remote dataset record and upload exported media + captions as a zip archive."""
+    entries = [entry for entry in sorted(dataset_dir.iterdir()) if entry.is_file()]
+    has_video = any(is_supported_video(entry) for entry in entries)
+    effective_modality: Literal["image", "video"] = (
+        modality if modality is not None else ("video" if has_video else "image")
+    )
+
     created = remote_request_json(
         base_url,
         token,
@@ -324,6 +333,7 @@ def upload_dataset_zip(
             "name": dataset_name[:100] or "Remote Training Dataset",
             "trigger_word": trigger_word,
             "target_resolution": target_resolution,
+            "modality": effective_modality,
         },
         timeout=20.0,
     )
@@ -333,16 +343,16 @@ def upload_dataset_zip(
         zip_path = Path(tmp.name)
 
     try:
-        file_count = 0
+        media_count = 0
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED) as zf:
-            for entry in sorted(dataset_dir.iterdir()):
-                if not entry.is_file():
-                    continue
-                if is_supported_image(entry) or entry.suffix.lower() == ".txt":
+            for entry in entries:
+                if is_supported_image(entry) or is_supported_video(entry):
                     zf.write(entry, arcname=entry.name)
-                    file_count += 1
-        if file_count == 0:
-            raise RemoteApiError("Exported dataset folder contains no images to upload.")
+                    media_count += 1
+                elif entry.suffix.lower() == ".txt":
+                    zf.write(entry, arcname=entry.name)
+        if media_count == 0:
+            raise RemoteApiError("Exported dataset folder contains no media files to upload.")
 
         result = _upload_multipart_file(
             base_url,

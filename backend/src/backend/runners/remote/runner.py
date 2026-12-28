@@ -83,10 +83,17 @@ def _download_sample_if_new(
             timeout=60.0,
         )
         seen_samples.add(raw_name)
+        raw_media_type = sample_obj.get("media_type")
+        media_type = (
+            raw_media_type
+            if raw_media_type in ("image", "video")
+            else ("video" if Path(safe_name).suffix.lower() in {".mp4", ".webm"} else "image")
+        )
         local_sample = {
             "filename": safe_name,
             "step": sample_obj.get("step"),
             "url": f"/api/training/jobs/{job_id}/samples/{safe_name}",
+            "media_type": media_type,
             "created_at": sample_obj.get("created_at") or _now_iso(),
         }
         with contextlib.suppress(RuntimeError):
@@ -346,6 +353,7 @@ async def execute_remote_job(
             ds_name,
             config.trigger_word,
             ds_resolution,
+            modality=ds_summary.modality if ds_summary else None,
         )
     except RemoteApiError as exc:
         await _fail_remote_job(

@@ -771,3 +771,116 @@ def test_headless_session_cookie_auth_for_sse_media_and_csrf_protection(
             "cookie_active": False,
         }
         assert client.get("/api/system/info").status_code == 401
+
+
+def test_upload_dataset_zip_includes_videos_and_sets_video_modality(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import zipfile
+
+    import backend.runners.remote.client as remote_client
+
+    ds_dir = tmp_path / "video_ds"
+    ds_dir.mkdir()
+    (ds_dir / "clip1.mp4").write_bytes(b"fake-mp4-bytes")
+    (ds_dir / "clip1.txt").write_text("ohwx walking in rain", encoding="utf-8")
+
+    captured_payload: dict[str, object] = {}
+    captured_zip_names: list[str] = []
+
+    def _fake_request_json(
+        _base_url: str,
+        _token: str | None,
+        _method: str,
+        _path: str,
+        *,
+        payload: dict[str, object] | None = None,
+        **_kw: object,
+    ) -> dict[str, object]:
+        if payload:
+            captured_payload.update(payload)
+        return {"id": "remote-video-ds"}
+
+    def _fake_upload(
+        _base_url: str,
+        _token: str | None,
+        _path: str,
+        _field: str,
+        zip_path: Path,
+        **_kw: object,
+    ) -> dict[str, object]:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            captured_zip_names.extend(zf.namelist())
+        return {"imported_count": 1}
+
+    monkeypatch.setattr(remote_client, "remote_request_json", _fake_request_json)
+    monkeypatch.setattr(remote_client, "_upload_multipart_file", _fake_upload)
+
+    remote_id = remote_client.upload_dataset_zip(
+        "http://remote.test", "tok", ds_dir, "Video DS", trigger_word="ohwx", target_resolution=512
+    )
+    assert remote_id == "remote-video-ds"
+    assert captured_payload.get("modality") == "video"
+    assert "clip1.mp4" in captured_zip_names
+    assert "clip1.txt" in captured_zip_names
+
+
+def test_download_sample_if_new_includes_media_type(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import backend.runners.remote.runner as remote_runner
+    from backend.runners.ai_toolkit.manager import TrainingManager
+
+    broadcasted: list[dict[str, object]] = []
+
+    monkeypatch.setattr(
+        remote_runner,
+        "download_remote_file",
+        lambda _url, _tok, _path, dest, **_kw: Path(dest).write_bytes(b"data"),
+    )
+
+    class _FakeLoop:
+        def call_soon_threadsafe(self, _fn: object, _job_id: str, event: dict[str, object]) -> None:
+            broadcasted.append(event)
+
+    mgr = TrainingManager()
+    loop = _FakeLoop()
+    seen: set[str] = set()
+
+    remote_runner._download_sample_if_new(
+        mgr,
+        loop,
+        "job-1",
+        "http://remote.test",
+        "tok",
+        "r-job-1",
+        tmp_path,
+        {"filename": "s1.mp4", "step": 10},
+        seen,
+    )
+    remote_runner._download_sample_if_new(
+        mgr,
+        loop,
+        "job-1",
+        "http://remote.test",
+        "tok",
+        "r-job-1",
+        tmp_path,
+        {"filename": "s2.mp4", "step": 20, "media_type": "video"},
+        seen,
+    )
+    remote_runner._download_sample_if_new(
+        mgr,
+        loop,
+        "job-1",
+        "http://remote.test",
+        "tok",
+        "r-job-1",
+        tmp_path,
+        {"filename": "s3.png", "step": 30},
+        seen,
+    )
+    _ = asyncio
+    assert [e["sample"]["media_type"] for e in broadcasted] == ["video", "video", "image"]

@@ -202,14 +202,15 @@ def restore_dataset(dataset_id: str) -> DatasetSummary | None:
     return get_dataset(dataset_id)
 
 
-def permanently_delete_dataset(dataset_id: str) -> tuple[bool, int]:
+def permanently_delete_dataset(
+    dataset_id: str, *, require_trashed: bool = False
+) -> tuple[bool, int]:
     """Delete a dataset (active or trashed) and clean its managed uploads, thumbs, and job dirs."""
-    with _BATCH_UNDO_LOCK:
-        _BATCH_UNDO_STORE.pop(dataset_id, None)
     work_dirs: list[str] = []
+    trashed_clause = " AND deleted_at IS NOT NULL" if require_trashed else ""
     with get_conn(immediate=True) as conn:
         ds_row = conn.execute(
-            "SELECT id FROM datasets WHERE id = ?",
+            f"SELECT id FROM datasets WHERE id = ?{trashed_clause}",
             (dataset_id,),
         ).fetchone()
         if ds_row is None:
@@ -228,11 +229,17 @@ def permanently_delete_dataset(dataset_id: str) -> tuple[bool, int]:
             (dataset_id,),
         ).fetchall()
         work_dirs = [str(r["work_dir"]) for r in job_rows]
-        cursor = conn.execute("DELETE FROM datasets WHERE id = ?", (dataset_id,))
+        cursor = conn.execute(
+            f"DELETE FROM datasets WHERE id = ?{trashed_clause}",
+            (dataset_id,),
+        )
         deleted = cursor.rowcount > 0
 
     if not deleted:
         return False, 0
+
+    with _BATCH_UNDO_LOCK:
+        _BATCH_UNDO_STORE.pop(dataset_id, None)
 
     managed_dirs = _resolve_managed_dataset_dirs(dataset_id, work_dirs)
     freed_bytes = sum(_dir_tree_size_bytes(target) for target in managed_dirs)
@@ -253,7 +260,7 @@ def empty_trash() -> TrashPurgeResponse:
     for row in rows:
         ds_id = str(row["id"])
         try:
-            deleted, freed = permanently_delete_dataset(ds_id)
+            deleted, freed = permanently_delete_dataset(ds_id, require_trashed=True)
         except DatasetBusyError:
             continue
         if deleted:
@@ -286,7 +293,7 @@ def purge_expired_trashed_datasets() -> TrashPurgeResponse:
         if deleted_dt > cutoff:
             continue
         try:
-            deleted, freed = permanently_delete_dataset(str(row["id"]))
+            deleted, freed = permanently_delete_dataset(str(row["id"]), require_trashed=True)
         except DatasetBusyError:
             continue
         if deleted:

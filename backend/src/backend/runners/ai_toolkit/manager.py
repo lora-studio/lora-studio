@@ -67,9 +67,11 @@ class _ActiveJob:
 class TrainingManager:
     def __init__(self) -> None:
         self._active: dict[str, _ActiveJob] = {}
+        self._guard = threading.Lock()
 
     def _broadcast(self, job_id: str, event: dict[str, Any]) -> None:
-        active = self._active.get(job_id)
+        with self._guard:
+            active = self._active.get(job_id)
         if active is None:
             return
         for queue in list(active.subscribers):
@@ -77,7 +79,9 @@ class TrainingManager:
                 queue.put_nowait(event)
 
     def _row_to_job(self, row: dict[str, Any], include_details: bool = True) -> TrainingJob:
-        return row_to_job(row, self._active.get(row["id"]), include_details=include_details)
+        with self._guard:
+            active = self._active.get(row["id"])
+        return row_to_job(row, active, include_details=include_details)
 
     def list_jobs(self) -> list[TrainingJob]:
         with get_conn() as conn:
@@ -117,7 +121,8 @@ class TrainingManager:
         for row in rows:
             if row["status"] in ("pending", "exporting", "running"):
                 return True
-            active = self._active.get(str(row["id"]))
+            with self._guard:
+                active = self._active.get(str(row["id"]))
             if active is not None:
                 with active.lock:
                     proc_running = active.process is not None and active.process.poll() is None
@@ -139,9 +144,12 @@ class TrainingManager:
         return get_log_path(job_id)
 
     def delete_job(self, job_id: str) -> bool:
-        deleted = delete_job_record(job_id, self._active.get(job_id))
+        with self._guard:
+            active = self._active.get(job_id)
+        deleted = delete_job_record(job_id, active)
         if deleted:
-            self._active.pop(job_id, None)
+            with self._guard:
+                self._active.pop(job_id, None)
         return deleted
 
     def _update_job_fields(self, job_id: str, **fields: Any) -> None:
@@ -165,7 +173,8 @@ class TrainingManager:
         return await resume_training_job(self, job_id)
 
     def _emit_log(self, job_id: str, line: str) -> None:
-        active = self._active.get(job_id)
+        with self._guard:
+            active = self._active.get(job_id)
         replaced = False
         if active is not None:
             bucket = _progress_line_bucket(line)
@@ -196,7 +205,8 @@ class TrainingManager:
         progress: int | None = None,
         preserve_progress_if_none: bool = False,
     ) -> None:
-        active = self._active.get(job_id)
+        with self._guard:
+            active = self._active.get(job_id)
         if active is None:
             return
         with active.lock:
@@ -228,7 +238,8 @@ class TrainingManager:
         )
 
     def _maybe_evict_active(self, job_id: str) -> None:
-        active = self._active.get(job_id)
+        with self._guard:
+            active = self._active.get(job_id)
         if active is None:
             return
         with active.lock:
@@ -238,7 +249,9 @@ class TrainingManager:
                 and not active.subscribers
             )
         if done:
-            self._active.pop(job_id, None)
+            with self._guard:
+                if self._active.get(job_id) is active:
+                    self._active.pop(job_id, None)
 
     async def _execute_job(
         self,
@@ -313,9 +326,9 @@ class TrainingManager:
         return reconcile_orphaned_jobs(self)
 
     def list_active_jobs(self) -> list[TrainingJob]:
-        active_ids = [
-            job_id for job_id, state in list(self._active.items()) if self._is_state_live(state)
-        ]
+        with self._guard:
+            items = list(self._active.items())
+        active_ids = [job_id for job_id, state in items if self._is_state_live(state)]
         if not active_ids:
             return []
         placeholders = ",".join("?" for _ in active_ids)
@@ -334,7 +347,8 @@ class TrainingManager:
         return len(active_jobs)
 
     async def stop_job(self, job_id: str) -> TrainingJob | None:
-        active = self._active.get(job_id)
+        with self._guard:
+            active = self._active.get(job_id)
         remote_target: tuple[str, str | None, str] | None = None
         if active is not None:
             with active.lock:
@@ -374,7 +388,8 @@ class TrainingManager:
         return await asyncio.to_thread(self.get_job, job_id)
 
     def clear_active_for_tests(self) -> None:
-        self._active.clear()
+        with self._guard:
+            self._active.clear()
 
     async def subscribe(self, job_id: str) -> AsyncIterator[str]:
         job = await asyncio.to_thread(self.get_job, job_id)
@@ -382,7 +397,8 @@ class TrainingManager:
             yield f"data: {json.dumps({'type': 'error', 'error': 'Job not found'})}\n\n"
             return
 
-        active = self._active.get(job_id)
+        with self._guard:
+            active = self._active.get(job_id)
         if job.status in ("pending", "exporting", "running") and not self._is_state_live(active):
             await asyncio.to_thread(
                 self._update_job_fields,

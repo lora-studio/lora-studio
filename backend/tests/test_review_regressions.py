@@ -238,3 +238,78 @@ def test_training_sample_blocks_glob_and_non_images(api_client: TestClient) -> N
     # Cleanly stop dry run
     stop = api_client.post(f"/api/training/jobs/{job_id}/stop")
     assert stop.status_code == 200
+
+
+def test_revoked_host_token_is_not_resurrected_by_inflight_read(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    import backend.db as db_mod
+    from backend.system import auth
+
+    monkeypatch.delenv(auth.API_TOKEN_ENV_VAR, raising=False)
+    auth.generate_host_api_token()
+    auth.invalidate_host_api_token_cache()
+
+    read_done = threading.Event()
+    proceed = threading.Event()
+    orig_get_conn = db_mod.get_conn
+
+    from typing import Any
+
+    class _PausedConn:
+        def __init__(self, inner: Any) -> None:
+            self._inner = inner
+
+        def __enter__(self) -> Any:
+            return self
+
+        def __exit__(self, *args: object) -> Any:
+            return self._inner.__exit__(*args)
+
+        def execute(self, sql: str, params: tuple[object, ...] = ()) -> Any:
+            res = self._inner.__enter__().execute(sql, params)
+            if "app_settings" in sql and "SELECT" in sql and not read_done.is_set():
+                # Fetch row before pausing so the reader holds the old token in local memory.
+                class _PausedCursor:
+                    def fetchone(self_inner) -> Any:
+                        row = res.fetchone()
+                        read_done.set()
+                        proceed.wait(timeout=2.0)
+                        return row
+
+                return _PausedCursor()
+            return res
+
+    monkeypatch.setattr(db_mod, "get_conn", lambda **kw: _PausedConn(orig_get_conn(**kw)))
+
+    reader_results: list[str | None] = []
+    t = threading.Thread(target=lambda: reader_results.append(auth._read_db_host_token()))
+    t.start()
+    assert read_done.wait(timeout=2.0)
+
+    monkeypatch.setattr(db_mod, "get_conn", orig_get_conn)
+    auth.revoke_host_api_token()
+    proceed.set()
+    t.join(timeout=2.0)
+
+    assert auth.get_configured_api_token() is None
+
+
+def test_update_app_settings_is_atomic_on_validation_error(api_client: TestClient) -> None:
+    from backend.system.schemas import AppSettingsUpdate
+    from backend.system.settings import get_app_settings, update_app_settings
+
+    with pytest.raises(ValueError):
+        update_app_settings(
+            AppSettingsUpdate(
+                hf_token="hf_validtoken1234",
+                hf_offline_first=False,
+                hardware_reports_api_url="ftp://bad.example",
+            )
+        )
+
+    settings = get_app_settings()
+    assert settings.hf_token_configured is False
+    assert settings.hf_offline_first is True

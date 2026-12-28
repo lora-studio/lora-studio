@@ -245,3 +245,25 @@ def test_auto_purge_expired_trashed_datasets(api_client: TestClient, tmp_path: P
 
     remaining = [item["id"] for item in api_client.get("/api/datasets/trash").json()["items"]]
     assert remaining == [fresh_id]
+
+
+def test_empty_trash_and_purge_do_not_delete_concurrently_restored_dataset(
+    api_client: TestClient, tmp_path: Path, monkeypatch
+) -> None:
+    import backend.dataset.service.trash as trash_mod
+
+    ds_id, _ = _create_dataset_with_upload(api_client, "Restore Race Project")
+    assert api_client.delete(f"/api/datasets/{ds_id}").status_code == 204
+
+    orig_perm_delete = trash_mod.permanently_delete_dataset
+
+    def _restore_then_delete(target_id: str, **kwargs: bool) -> tuple[bool, int]:
+        trash_mod.restore_dataset(target_id)
+        return orig_perm_delete(target_id, **kwargs)
+
+    monkeypatch.setattr(trash_mod, "permanently_delete_dataset", _restore_then_delete)
+
+    emptied = trash_mod.empty_trash()
+    assert emptied.purged_count == 0
+    assert api_client.get(f"/api/datasets/{ds_id}").status_code == 200
+    assert (tmp_path / "data" / "uploads" / ds_id).is_dir()
