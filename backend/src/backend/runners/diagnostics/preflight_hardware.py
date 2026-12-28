@@ -96,6 +96,42 @@ def append_gpu_checks(
     elif primary_gpu.vendor == "amd":
         arch = (primary_gpu.architecture or "").lower()
         is_windows = sys_info.environment.os_name.lower() == "windows"
+        if is_windows:
+            if arch.startswith(("gfx11", "gfx12")):
+                checks.append(
+                    TrainingPreflightCheck(
+                        id="gpu",
+                        status="blocker",
+                        title="Native Windows ROCm is unsupported — use WSL2 or Linux",
+                        detail=(
+                            f"Detected {primary_gpu.name} "
+                            f"({primary_gpu.architecture or 'RDNA 3/4'}). "
+                            "Native Windows ROCm nightly wheels are unstable. Run LoRA Studio "
+                            "Headless in WSL2 (Ubuntu + ROCm) and connect via Remote GPU "
+                            "(http://127.0.0.1:8420), or use native Linux."
+                        ),
+                        action="open_remote_settings",
+                        action_label="Configure Remote / WSL2",
+                    )
+                )
+            else:
+                checks.append(
+                    TrainingPreflightCheck(
+                        id="gpu",
+                        status="blocker",
+                        title="Native Windows ROCm is unsupported for this AMD GPU",
+                        detail=(
+                            f"Detected {primary_gpu.name} "
+                            f"({primary_gpu.architecture or 'RDNA 2 or older'}). "
+                            "AMD does not officially support RDNA 2 on native Windows ROCm "
+                            "or WSL2. Use native Linux (ROCm) for local training, or connect "
+                            "a Remote / Cloud GPU."
+                        ),
+                        action="open_remote_settings",
+                        action_label="Configure Remote GPU",
+                    )
+                )
+            return False, vram_gb, ram_gb
         if engine_health.torch_installed and not engine_health.torch_rocm_available:
             checks.append(
                 TrainingPreflightCheck(
@@ -109,34 +145,6 @@ def append_gpu_checks(
                     ),
                     action="install_engine",
                     action_label="Repair Dependencies",
-                )
-            )
-        elif is_windows and arch.startswith("gfx103"):
-            checks.append(
-                TrainingPreflightCheck(
-                    id="gpu",
-                    status="warning",
-                    title="Preview Windows ROCm support for RDNA 2",
-                    detail=(
-                        f"Detected {primary_gpu.name} "
-                        f"({primary_gpu.architecture or 'gfx103x'}). "
-                        "Windows ROCm on RDNA 2 uses AMD preview nightly wheels (gfx103X-dgpu) "
-                        "and requires fp16 precision; Linux or WSL2 ROCm is recommended."
-                    ),
-                )
-            )
-        elif is_windows and not arch.startswith(("gfx103", "gfx11", "gfx12")):
-            checks.append(
-                TrainingPreflightCheck(
-                    id="gpu",
-                    status="warning",
-                    title="Limited Windows ROCm support for this AMD GPU",
-                    detail=(
-                        f"Detected {primary_gpu.name} "
-                        f"({primary_gpu.architecture or 'unknown arch'}). "
-                        "Native Windows ROCm PyTorch wheels target RDNA 2/3/4 (RX 6000/7000/9000); "
-                        "Linux or WSL2 ROCm is recommended for older architectures."
-                    ),
                 )
             )
         elif config.dtype == "bf16" and not primary_gpu.supports_bf16:

@@ -88,7 +88,7 @@ function buildRuntimeEntries(
           detail: env.bitsandbytes_installed
             ? "4-bit quantization available"
             : isWindowsAmd
-              ? "Not available on Windows AMD (uses fp16/bf16)"
+              ? "Native Windows ROCm unsupported (use Linux / WSL2)"
               : "Needed for 4-bit VLM on 8-12GB",
         },
     isApple

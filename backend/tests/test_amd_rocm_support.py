@@ -315,26 +315,14 @@ def test_select_pytorch_rocm_and_unified_index(monkeypatch: pytest.MonkeyPatch) 
     assert default_rocm[0] is not None and default_rocm[0].endswith("/rocm6.3")
 
     assert select_pytorch_rocm_index(None, "gfx1100", "win32") == (
-        "https://rocm.nightlies.amd.com/v2/gfx110X-all/",
-        "ROCm Windows (RDNA 3)",
-        True,
+        None,
+        "CPU (Native Windows ROCm unsupported — use Linux or WSL2)",
+        False,
     )
-    assert select_pytorch_rocm_index(None, "gfx1201", "win32")[2] is True
-    assert select_pytorch_rocm_index(None, "gfx1031", "win32") == (
-        "https://rocm.nightlies.amd.com/v2-staging/gfx103X-dgpu/",
-        "ROCm Windows (RDNA 2 preview)",
-        True,
-    )
-    assert select_pytorch_rocm_index(None, "gfx1030", "win32") == (
-        "https://rocm.nightlies.amd.com/v2-staging/gfx103X-dgpu/",
-        "ROCm Windows (RDNA 2 preview)",
-        True,
-    )
-    assert select_pytorch_rocm_index(None, "gfx1151", "win32") == (
-        "https://rocm.nightlies.amd.com/v2/gfx1151/",
-        "ROCm Windows (Strix Halo)",
-        True,
-    )
+    assert select_pytorch_rocm_index(None, "gfx1201", "win32")[0] is None
+    assert select_pytorch_rocm_index(None, "gfx1031", "win32")[0] is None
+    assert select_pytorch_rocm_index(None, "gfx1030", "win32")[0] is None
+    assert select_pytorch_rocm_index(None, "gfx1151", "win32")[0] is None
     assert select_pytorch_rocm_index(None, "gfx1010", "win32")[0] is None
     assert select_pytorch_rocm_index("7.1", "gfx1100", "linux") == (
         "https://download.pytorch.org/whl/rocm7.1",
@@ -387,15 +375,18 @@ def test_hardware_capabilities_amd_linux_and_windows() -> None:
         ),
         hide_unsupported_options=True,
     )
+    assert caps_win.hardware.gpu_vendor == "amd"
+    assert caps_win.hardware.has_rocm is False
+    assert caps_win.hardware.has_cuda is False
     assert (
         _by_id(caps_win.dataset.autotag_quantizations)["4bit"].reason_code == "no_cuda_quantization"
     )
     assert _by_id(caps_win.training.optimizers)["adamw8bit"].reason_code == "no_cuda_quantization"
-    assert _by_id(caps_win.training.optimizers)["adamw"].support == "supported"
-    assert _by_id(caps_win.training.optimizers)["adamw"].recommended is True
+    assert _by_id(caps_win.training.vram_presets)["8gb"].reason_code == "no_gpu"
+    assert _by_id(caps_win.training.vram_presets)["16gb"].support == "unsupported"
     win_at = {p.tier: p for p in caps_win.dataset.autotag_profiles}
-    assert win_at["quality"].model == "qwen25vl3b"
-    assert win_at["quality"].quantization == "bf16"
+    assert win_at["quality"].model == "florence2"
+    assert win_at["quality"].quantization == "none"
 
 
 def test_preflight_and_engine_inspection_for_amd_rocm(
@@ -449,7 +440,7 @@ def test_preflight_and_engine_inspection_for_amd_rocm(
     assert gpu_warn["status"] == "warning"
     assert gpu_warn["action"] == "install_engine"
 
-    # RDNA2 on Windows -> warning
+    # RDNA 2 on Windows -> blocker directing to Linux / Remote GPU (no WSL2 official support)
     _create_fake_venv(engine_dir / ".venv", {"torch": "2.6.0+rocm6.3", **_BASE_PKGS})
     monkeypatch.setattr(
         diagnostics,
@@ -463,17 +454,47 @@ def test_preflight_and_engine_inspection_for_amd_rocm(
         json={"dataset_id": ds_id, "name": "win-rdna2", "base_model": "sdxl", "dtype": "fp16"},
     ).json()
     win_gpu = next(c for c in win_res["checks"] if c["id"] == "gpu")
-    assert win_gpu["status"] == "warning"
-    assert "RDNA 2" in win_gpu["detail"] and "WSL2" in win_gpu["detail"]
+    assert win_gpu["status"] == "blocker"
+    assert win_gpu["action"] == "open_remote_settings"
+    assert win_res["can_start"] is False
+    assert "RDNA 2" in win_gpu["detail"] and "native Linux" in win_gpu["detail"]
+
+    # RDNA 3/4 on Windows -> blocker directing to WSL2 Headless / Linux
+    monkeypatch.setattr(
+        diagnostics,
+        "collect_system_info",
+        lambda: _make_amd_sys_info(name="RX 7900 XTX", arch="gfx1100", os_name="Windows"),
+    )
+    win_rdna3_res = client.post(
+        "/api/training/preflight",
+        json={"dataset_id": ds_id, "name": "win-rdna3", "base_model": "sdxl"},
+    ).json()
+    win_rdna3_gpu = next(c for c in win_rdna3_res["checks"] if c["id"] == "gpu")
+    assert win_rdna3_gpu["status"] == "blocker"
+    assert win_rdna3_gpu["action"] == "open_remote_settings"
+    assert "WSL2" in win_rdna3_gpu["detail"] and "127.0.0.1:8420" in win_rdna3_gpu["detail"]
 
 
 def test_amd_rocm_failure_diagnosis_issue_label_and_env() -> None:
+    from backend.system.settings import build_hf_env
+
     d_oom = diagnose_training_failure("RuntimeError: HIP out of memory", [], base_model="flux-dev")
     assert d_oom is not None and d_oom.code == "cuda_oom"
 
     d_hip = diagnose_training_failure("AssertionError: Torch not compiled with HIP", [])
     assert d_hip is not None and d_hip.code == "missing_cuda"
     assert "ROCm" in d_hip.title
+    assert any("WSL2" in step for step in d_hip.steps)
+
+    for sample_err in (
+        "ModuleNotFoundError: No module named 'torch._C._distributed_c10d'",
+        "RuntimeError: miopenStatusUnknownError",
+        "HIP error: unspecified launch failure",
+        "MIOpen(HIP): Error [EvaluateInvokers] CK grouped conv library not found",
+    ):
+        diag = diagnose_training_failure(sample_err, [])
+        assert diag is not None and diag.code == "missing_cuda"
+        assert "ROCm" in diag.title
 
     label = format_issue_gpu_label(_make_amd_sys_info())
     assert "ROCm 6.3" in label and "Arch gfx1100" in label
@@ -481,6 +502,8 @@ def test_amd_rocm_failure_diagnosis_issue_label_and_env() -> None:
     key = "TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL"
     assert apply_rocm_runtime_env({}, is_amd_rocm=True)[key] == "1"
     assert apply_rocm_runtime_env({key: "0"}, is_amd_rocm=True)[key] == "0"
+
+    assert build_hf_env({})["HF_HUB_DISABLE_SYMLINKS_WARNING"] == "1"
 
 
 def test_mocked_engine_install_selects_rocm_wheel_index(
@@ -526,12 +549,12 @@ def test_mocked_engine_install_selects_rocm_wheel_index(
 
     assert final_res["install"]["status"] == "ready"
     assert final_res["health"]["torch_rocm_available"] is True
-    expected_url = (
-        "https://rocm.nightlies.amd.com/v2/gfx110X-all/"
-        if sys.platform.startswith("win")
-        else "https://download.pytorch.org/whl/rocm6.3"
-    )
-    assert any(expected_url in cmd for cmd in commands_seen)
+    if sys.platform.startswith("win"):
+        # Native Windows AMD does not auto-select nightly ROCm wheel indexes
+        assert not any("rocm.nightlies.amd.com" in part for cmd in commands_seen for part in cmd)
+        assert not any("--index-url" in cmd for cmd in commands_seen)
+    else:
+        assert any("https://download.pytorch.org/whl/rocm6.3" in cmd for cmd in commands_seen)
 
 
 def test_windows_amd_telemetry_parsers_and_merge() -> None:

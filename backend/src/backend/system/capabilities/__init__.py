@@ -47,17 +47,20 @@ def build_hardware_capabilities(
     primary_gpu = info.gpus[0] if info.gpus else None
     gpu_label = primary_gpu.name if primary_gpu else "GPU"
     gpu_vendor: GpuVendor = primary_gpu.vendor if primary_gpu else "cpu"
-    has_dataset_gpu = primary_gpu is not None and gpu_vendor in ("nvidia", "amd", "apple")
-    is_apple_mflux = gpu_vendor == "apple"
     is_linux = info.environment.os_name.lower() == "linux"
-    supports_bnb = (gpu_vendor == "nvidia") or (gpu_vendor == "amd" and is_linux)
+    is_linux_amd = gpu_vendor == "amd" and is_linux
+    has_dataset_gpu = primary_gpu is not None and (
+        gpu_vendor in ("nvidia", "apple") or is_linux_amd
+    )
+    is_apple_mflux = gpu_vendor == "apple"
+    supports_bnb = (gpu_vendor == "nvidia") or is_linux_amd
     supports_mlx = gpu_vendor == "apple"
     vram_total_mb = primary_gpu.vram_total_mb if primary_gpu else 0
     vram_gb = vram_total_mb / 1024.0
     ram_total_mb = info.memory.total_mb
     ram_gb = ram_total_mb / 1024.0
     has_training_gpu = primary_gpu is not None and (
-        gpu_vendor in ("nvidia", "amd") or (is_apple_mflux and ram_gb >= 24.0)
+        gpu_vendor == "nvidia" or is_linux_amd or (is_apple_mflux and ram_gb >= 24.0)
     )
     supports_bf16 = bool(primary_gpu and primary_gpu.supports_bf16)
     supports_fp8 = bool(primary_gpu and primary_gpu.supports_fp8)
@@ -70,7 +73,7 @@ def build_hardware_capabilities(
         ram_total_mb=ram_total_mb,
         recommended_vram_tier=tier,
         has_cuda=gpu_vendor == "nvidia",
-        has_rocm=gpu_vendor == "amd",
+        has_rocm=is_linux_amd,
         has_mps=gpu_vendor == "apple",
         has_mlx=supports_mlx,
         supports_bf16=supports_bf16,
