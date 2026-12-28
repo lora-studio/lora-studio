@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -141,7 +142,7 @@ def extract_all_mflux_checkpoints(output_dir: Path) -> list[Path]:
                     if not dest.resolve().is_relative_to(output_root):
                         continue
                     with zf.open(info, "r") as src, dest.open("wb") as dst:
-                        dst.write(src.read())
+                        shutil.copyfileobj(src, dst)
                     extracted_files.append(dest)
         except OSError, zipfile.BadZipFile, ValueError:
             continue

@@ -52,11 +52,21 @@ class MlRuntimeManager:
     def _emit(self, loop: asyncio.AbstractEventLoop | None, event: dict[str, Any]) -> None:
         if loop is None:
             return
+        status_payload = event.get("status")
+        is_terminal = event.get("type") in ("done", "error") or (
+            isinstance(status_payload, dict) and status_payload.get("status") in ("ready", "failed")
+        )
 
         def _deliver() -> None:
             for q in list(self._state.subscribers):
-                with contextlib.suppress(asyncio.QueueFull):
+                try:
                     q.put_nowait(event)
+                except asyncio.QueueFull:
+                    if is_terminal:
+                        with contextlib.suppress(asyncio.QueueEmpty):
+                            q.get_nowait()
+                        with contextlib.suppress(asyncio.QueueFull):
+                            q.put_nowait(event)
 
         with contextlib.suppress(RuntimeError):
             loop.call_soon_threadsafe(_deliver)

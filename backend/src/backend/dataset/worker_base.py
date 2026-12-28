@@ -65,9 +65,20 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
             return session.status.model_dump()
 
     def _broadcast(self, session: WorkerSession[StatusT], event: dict[str, Any]) -> None:
+        status_payload = event.get("status")
+        is_terminal = event.get("type") in ("done", "error") or (
+            isinstance(status_payload, dict)
+            and status_payload.get("status") in ("completed", "cancelled", "failed")
+        )
         for queue in list(session.subscribers):
-            with contextlib.suppress(asyncio.QueueFull):
+            try:
                 queue.put_nowait(event)
+            except asyncio.QueueFull:
+                if is_terminal:
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        queue.get_nowait()
+                    with contextlib.suppress(asyncio.QueueFull):
+                        queue.put_nowait(event)
 
     def _broadcast_threadsafe(
         self,

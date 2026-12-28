@@ -324,26 +324,25 @@ def stage_and_install_release(
     if stage_dir.exists():
         shutil.rmtree(stage_dir, ignore_errors=True)
 
-    with tempfile.TemporaryDirectory(prefix="lora_studio_update_") as tmp_dir:
-        tar_file = Path(tmp_dir) / "bundle.tar.gz"
-        if phase_cb is not None:
-            phase_cb("downloading", f"Downloading LoRA Studio {safe_tag}...")
-        download_archive_with_progress(download_url, tar_file, progress_cb)
-        verify_sha256(tar_file, expected_sha256)
-
-        if phase_cb is not None:
-            phase_cb("syncing", f"Extracting and syncing {safe_tag} environment...")
-        safe_extract_tar_gz(tar_file, stage_dir)
-
-    uv_bin = stage_dir / "bin" / "uv"
-    backend_dir = stage_dir / "backend"
-    if not uv_bin.is_file() or not (backend_dir / "pyproject.toml").is_file():
-        shutil.rmtree(stage_dir, ignore_errors=True)
-        raise RuntimeError(
-            "Downloaded headless bundle is missing bin/uv or backend/pyproject.toml."
-        )
-
     try:
+        with tempfile.TemporaryDirectory(prefix="lora_studio_update_") as tmp_dir:
+            tar_file = Path(tmp_dir) / "bundle.tar.gz"
+            if phase_cb is not None:
+                phase_cb("downloading", f"Downloading LoRA Studio {safe_tag}...")
+            download_archive_with_progress(download_url, tar_file, progress_cb)
+            verify_sha256(tar_file, expected_sha256)
+
+            if phase_cb is not None:
+                phase_cb("syncing", f"Extracting and syncing {safe_tag} environment...")
+            safe_extract_tar_gz(tar_file, stage_dir)
+
+        uv_bin = stage_dir / "bin" / "uv"
+        backend_dir = stage_dir / "backend"
+        if not uv_bin.is_file() or not (backend_dir / "pyproject.toml").is_file():
+            raise RuntimeError(
+                "Downloaded headless bundle is missing bin/uv or backend/pyproject.toml."
+            )
+
         run_uv_sync_for_release(uv_bin, backend_dir, log_cb)
         if final_dir.exists():
             shutil.rmtree(final_dir, ignore_errors=True)

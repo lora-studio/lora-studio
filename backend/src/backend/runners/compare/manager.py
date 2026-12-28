@@ -82,9 +82,19 @@ class TrainingComparisonManager:
     def _broadcast(self, active: _ActiveComparison, event: dict[str, Any]) -> None:
         with active.lock:
             subscribers = list(active.subscribers)
+        is_terminal = event.get("type") in ("done", "error") or (
+            event.get("type") == "status"
+            and event.get("status") in ("completed", "stopped", "failed")
+        )
         for queue in subscribers:
-            with contextlib.suppress(asyncio.QueueFull):
+            try:
                 queue.put_nowait(event)
+            except asyncio.QueueFull:
+                if is_terminal:
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        queue.get_nowait()
+                    with contextlib.suppress(asyncio.QueueFull):
+                        queue.put_nowait(event)
 
     def _broadcast_threadsafe(self, active: _ActiveComparison, event: dict[str, Any]) -> None:
         with active.lock:

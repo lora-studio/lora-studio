@@ -86,9 +86,19 @@ class TrainingManager:
             active = self._active.get(job_id)
         if active is None:
             return
+        is_terminal = event.get("type") in ("done", "error") or (
+            event.get("type") == "status"
+            and event.get("status") in ("completed", "stopped", "failed")
+        )
         for queue in list(active.subscribers):
-            with contextlib.suppress(asyncio.QueueFull):
+            try:
                 queue.put_nowait(event)
+            except asyncio.QueueFull:
+                if is_terminal:
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        queue.get_nowait()
+                    with contextlib.suppress(asyncio.QueueFull):
+                        queue.put_nowait(event)
 
     def _row_to_job(self, row: dict[str, Any], include_details: bool = True) -> TrainingJob:
         with self._guard:
@@ -251,7 +261,7 @@ class TrainingManager:
             },
         )
 
-    def _maybe_evict_active(self, job_id: str) -> None:
+    def _maybe_evict_active(self, job_id: str, *, task_finishing: bool = False) -> None:
         with self._guard:
             active = self._active.get(job_id)
         if active is None:
@@ -259,7 +269,7 @@ class TrainingManager:
         with active.lock:
             done = (
                 active.process is None
-                and (active.task is None or active.task.done())
+                and (task_finishing or active.task is None or active.task.done())
                 and not active.subscribers
             )
         if done:
@@ -295,6 +305,7 @@ class TrainingManager:
             )
         finally:
             await asyncio.to_thread(self._flush_logs)
+            self._maybe_evict_active(job_id, task_finishing=True)
 
     def _run_ai_toolkit_subprocess(
         self,

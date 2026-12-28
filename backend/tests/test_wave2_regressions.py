@@ -309,3 +309,214 @@ def test_upscale_preview_reads_image_outside_session_lock(
 
     asyncio.run(_run())
     assert lock_held_during_open == [False]
+
+
+def test_training_manager_evicts_active_job_without_subscribers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import backend.runners.ai_toolkit.manager as mgr_mod
+
+    mgr = TrainingManager()
+    cfg = TrainingConfig(dataset_id="ds1", name="evict", base_model="flux-dev", steps=10)
+
+    async def _fake_execute_job(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    monkeypatch.setattr(mgr_mod, "execute_job", _fake_execute_job)
+
+    async def _run() -> None:
+        active = _ActiveJob()
+        mgr._active["job_evict"] = active
+        task = asyncio.create_task(
+            mgr._execute_job("job_evict", cfg, tmp_path, tmp_path / "ds", tmp_path / "out", "")
+        )
+        active.task = task
+        await task
+
+    asyncio.run(_run())
+    assert "job_evict" not in mgr._active
+
+
+def test_sse_broadcast_evicts_oldest_on_queue_full_for_terminal_events(tmp_path: Path) -> None:
+    from backend.dataset.schemas import WorkerJobStatus
+    from backend.dataset.worker_base import WorkerSession
+    from backend.runners.compare.manager import TrainingComparisonManager, _ActiveComparison
+    from backend.runners.compare.schemas import TrainingComparisonState
+    from backend.runners.engine_installer.manager import TrainingEngineManager
+    from backend.system.ml_runtime.manager import MlRuntimeManager
+    from backend.system.updater.manager import HeadlessUpdateManager
+
+    async def _run() -> None:
+        loop = asyncio.get_running_loop()
+
+        # 1. TrainingManager
+        tm = TrainingManager()
+        q1: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1)
+        q1.put_nowait({"type": "log", "line": "old"})
+        active_job = _ActiveJob()
+        active_job.subscribers.add(q1)
+        tm._active["j1"] = active_job
+        tm._broadcast("j1", {"type": "status", "status": "completed"})
+        assert q1.get_nowait() == {"type": "status", "status": "completed"}
+
+        # 2. TrainingComparisonManager
+        cm = TrainingComparisonManager()
+        q2: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1)
+        q2.put_nowait({"type": "log", "line": "old"})
+        cmp_active = _ActiveComparison(
+            state=TrainingComparisonState(job_id="j1", status="running"),
+            work_dir=tmp_path,
+        )
+        cmp_active.subscribers.add(q2)
+        cm._broadcast(cmp_active, {"type": "status", "status": "failed", "error": "boom"})
+        assert q2.get_nowait()["status"] == "failed"
+
+        # 3. BaseDatasetWorkerManager
+        wm: BaseDatasetWorkerManager[WorkerJobStatus] = BaseDatasetWorkerManager()
+        q3: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1)
+        q3.put_nowait({"type": "progress", "processed": 1})
+        wsess = WorkerSession(status=WorkerJobStatus(dataset_id="ds1", status="completed"))
+        wsess.subscribers.add(q3)
+        wm._broadcast(wsess, {"type": "done", "status": wsess.status.model_dump()})
+        assert q3.get_nowait()["type"] == "done"
+
+        # 4. TrainingEngineManager
+        em = TrainingEngineManager()
+        q4: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1)
+        q4.put_nowait({"type": "log", "line": "old"})
+        em._state.subscribers.add(q4)
+        em._emit(loop, {"type": "done", "status": {"status": "ready"}})
+        await asyncio.sleep(0)
+        assert q4.get_nowait()["type"] == "done"
+
+        # 5. MlRuntimeManager
+        mm = MlRuntimeManager()
+        q5: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1)
+        q5.put_nowait({"type": "log", "line": "old"})
+        mm._state.subscribers.add(q5)
+        mm._emit(loop, {"type": "error", "error": "boom"})
+        await asyncio.sleep(0)
+        assert q5.get_nowait()["type"] == "error"
+
+        # 6. HeadlessUpdateManager
+        um = HeadlessUpdateManager()
+        q6: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1)
+        q6.put_nowait({"type": "log", "line": "old"})
+        um._state.subscribers.add(q6)
+        um._emit(loop, {"type": "done", "status": {"status": "ready-to-restart"}})
+        await asyncio.sleep(0)
+        assert q6.get_nowait()["type"] == "done"
+
+    asyncio.run(_run())
+
+
+def test_iter_remote_sse_raises_on_idle_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    import backend.runners.remote.client as remote_client
+
+    class _TimeoutFp:
+        def readline(self) -> bytes:
+            time.sleep(0.02)
+            raise TimeoutError("timed out")
+
+    class _FakeResp:
+        status = 200
+        fp = _TimeoutFp()
+
+    class _FakeConn:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def request(self, *_args: Any, **_kwargs: Any) -> None:
+            return None
+
+        def getresponse(self) -> _FakeResp:
+            return _FakeResp()
+
+        def close(self) -> None:
+            self.closed = True
+
+    fake_conn = _FakeConn()
+    monkeypatch.setattr(
+        remote_client, "_open_http_connection", lambda _url, timeout=20.0: (fake_conn, "")
+    )
+
+    with pytest.raises(remote_client.RemoteApiError, match="timed out"):
+        list(
+            remote_client.iter_remote_sse(
+                "http://127.0.0.1:8000",
+                None,
+                "/api/training/jobs/j1/stream",
+                lambda: False,
+                socket_timeout=0.05,
+                idle_timeout=0.05,
+            )
+        )
+    assert fake_conn.closed is True
+
+
+def test_mflux_checkpoint_extract_streams_via_copyfileobj(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+    import zipfile
+
+    from backend.runners.mflux.runner import extract_all_mflux_checkpoints
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    ckpt_zip = out_dir / "0000100_checkpoint.zip"
+    payload = b"safetensors-stream-test" * 16
+    with zipfile.ZipFile(ckpt_zip, "w") as zf:
+        zf.writestr("adapter.safetensors", payload)
+
+    copy_calls = 0
+    orig_copy = shutil.copyfileobj
+
+    def _spy_copy(fsrc: Any, fdst: Any, length: int = 0) -> None:
+        nonlocal copy_calls
+        copy_calls += 1
+        if length:
+            orig_copy(fsrc, fdst, length)
+        else:
+            orig_copy(fsrc, fdst)
+
+    monkeypatch.setattr(shutil, "copyfileobj", _spy_copy)
+    extracted = extract_all_mflux_checkpoints(out_dir)
+    assert len(extracted) == 1
+    assert extracted[0].read_bytes() == payload
+    assert copy_calls == 1
+
+
+def test_updater_cleans_stage_dir_when_extraction_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.system.updater import core as updater_core
+
+    install_dir = tmp_path / "install"
+    install_dir.mkdir()
+
+    monkeypatch.setattr(
+        updater_core,
+        "download_archive_with_progress",
+        lambda _url, dest, _cb=None: dest.write_bytes(b"fake"),
+    )
+    monkeypatch.setattr(updater_core, "verify_sha256", lambda _p, _sha: None)
+
+    def _failing_extract(_tar: Path, stage_dir: Path) -> None:
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        (stage_dir / "partial.txt").write_text("partial", encoding="utf-8")
+        raise RuntimeError("corrupt tar")
+
+    monkeypatch.setattr(updater_core, "safe_extract_tar_gz", _failing_extract)
+
+    with pytest.raises(RuntimeError, match="corrupt tar"):
+        updater_core.stage_and_install_release(
+            install_dir=install_dir,
+            tag="v1.2.3",
+            download_url="https://github.com/example/release.tar.gz",
+            expected_sha256="0" * 64,
+        )
+
+    assert not (install_dir / "releases" / "v1.2.3.tmp").exists()
