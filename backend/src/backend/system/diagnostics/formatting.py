@@ -57,7 +57,7 @@ def detect_issue_os_label() -> str:
         return "Windows 10"
 
     if system == "Linux":
-        from backend.system.gpu_amd import is_wsl_environment
+        from backend.system.gpu.amd import is_wsl_environment
 
         if is_wsl_environment():
             return "Linux (WSL2)"

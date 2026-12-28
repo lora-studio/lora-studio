@@ -6,7 +6,7 @@ import sys
 import threading
 from typing import Any
 
-from backend.system.gpu_amd_windows_parsers import (
+from backend.system.gpu.amd.windows_parsers import (
     AdlAdapterMetrics,
     extract_adl_pmlog_metrics,
 )

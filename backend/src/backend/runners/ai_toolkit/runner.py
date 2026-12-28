@@ -43,7 +43,7 @@ from backend.runners.mflux import (
     run_mflux_subprocess,
 )
 from backend.runners.schemas import TrainingConfig, TrainingEngineKind
-from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
+from backend.system.gpu.amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import format_exception
 from backend.system.settings import build_hf_env
 from backend.utils import utc_now_iso

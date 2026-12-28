@@ -874,6 +874,6 @@ def test_infer_nvidia_architecture(
     compute_capability: str | None,
     expected_arch: str | None,
 ) -> None:
-    from backend.system.profiler import infer_nvidia_architecture
+    from backend.system.gpu.nvidia import infer_nvidia_architecture
 
     assert infer_nvidia_architecture(compute_capability) == expected_arch

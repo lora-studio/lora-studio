@@ -79,8 +79,8 @@ def _by_id(items: list[OptionCapability]) -> dict[str, OptionCapability]:
 def test_parse_apple_silicon_info_and_collect_gpus(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import backend.system.gpu_apple as gpu_apple
-    from backend.system.gpu_apple import collect_apple_gpus, parse_apple_silicon_info
+    import backend.system.gpu.apple as gpu_apple
+    from backend.system.gpu.apple import collect_apple_gpus, parse_apple_silicon_info
 
     m1 = parse_apple_silicon_info(
         name="Apple M1",

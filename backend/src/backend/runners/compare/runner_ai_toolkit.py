@@ -23,7 +23,7 @@ from backend.runners.compare.schemas import ComparisonItem
 from backend.runners.compare.worker_ai_toolkit import EVENT_PREFIX
 from backend.runners.engine_installer import inspect_ai_toolkit_engine
 from backend.runners.schemas import TrainingJob
-from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
+from backend.system.gpu.amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.settings import build_hf_env
 
 _WORKER_SCRIPT = Path(__file__).with_name("worker_ai_toolkit.py").resolve()

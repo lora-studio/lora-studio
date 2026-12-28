@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from backend.system.gpu_amd_parsers import finalize_amd_gpus, infer_amd_gpu_capabilities
+from backend.system.gpu.amd.parsers import finalize_amd_gpus, infer_amd_gpu_capabilities
 from backend.system.schemas import GpuInfo
 
 _LUID_RE = re.compile(r"(luid_0x[0-9a-f]+_0x[0-9a-f]+)", re.IGNORECASE)

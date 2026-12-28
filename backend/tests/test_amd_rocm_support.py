@@ -22,7 +22,7 @@ from backend.runners.engine_installer import (
 )
 from backend.system.capabilities import build_hardware_capabilities
 from backend.system.diagnostics.formatting import format_issue_gpu_label
-from backend.system.gpu_amd import (
+from backend.system.gpu.amd import (
     apply_rocm_runtime_env,
     collect_amd_gpus_sysfs,
     infer_amd_gpu_capabilities,
@@ -559,7 +559,7 @@ def test_mocked_engine_install_selects_rocm_wheel_index(
 
 
 def test_windows_amd_telemetry_parsers_and_merge() -> None:
-    from backend.system.gpu_amd_windows import (
+    from backend.system.gpu.amd.windows import (
         AdlAdapterMetrics,
         WinAmdAdapter,
         extract_adl_pmlog_metrics,
@@ -636,7 +636,7 @@ def test_windows_amd_telemetry_parsers_and_merge() -> None:
 def test_detect_rocm_version_windows_program_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import backend.system.gpu_amd as gpu_amd_mod
+    import backend.system.gpu.amd.collector as gpu_amd_mod
 
     reset_amd_telemetry_cache()
     monkeypatch.delenv("ROCM_PATH", raising=False)
@@ -1208,7 +1208,7 @@ def test_rocm_proactive_pip_step4_fallback_and_unrelated_error(
 
 
 def test_parse_rocminfo_output_filters_cpu_and_igpu_and_handles_wsl() -> None:
-    from backend.system.gpu_amd import parse_rocminfo_output
+    from backend.system.gpu.amd import parse_rocminfo_output
 
     sample = """
 *******
@@ -1278,7 +1278,7 @@ Agent 3
 
 
 def test_is_wsl_environment_detection(tmp_path: Path) -> None:
-    from backend.system.gpu_amd import is_wsl_environment
+    from backend.system.gpu.amd import is_wsl_environment
 
     missing_proc = tmp_path / "missing_proc_version"
     missing_dxg = tmp_path / "missing_dxg"
@@ -1337,7 +1337,7 @@ def test_is_wsl_environment_detection(tmp_path: Path) -> None:
 
 
 def test_collect_amd_gpus_falls_back_to_rocminfo_on_wsl(monkeypatch: pytest.MonkeyPatch) -> None:
-    from backend.system import gpu_amd
+    from backend.system.gpu.amd import collector as gpu_amd
 
     reset_amd_telemetry_cache()
     monkeypatch.setattr(sys, "platform", "linux")
@@ -1387,7 +1387,7 @@ def test_collect_amd_gpus_falls_back_to_rocminfo_on_wsl(monkeypatch: pytest.Monk
 
 
 def test_linux_rocm_rdna2_gfx_override_and_env() -> None:
-    from backend.system.gpu_amd import resolve_linux_rocm_gfx_override
+    from backend.system.gpu.amd import resolve_linux_rocm_gfx_override
 
     assert resolve_linux_rocm_gfx_override("gfx1031") == "10.3.0"
     assert resolve_linux_rocm_gfx_override("GFX1032") == "10.3.0"

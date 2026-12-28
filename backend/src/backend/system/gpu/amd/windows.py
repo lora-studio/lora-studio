@@ -8,8 +8,8 @@ import threading
 import time
 from typing import Any
 
-from backend.system.gpu_amd_adl import Adl2TelemetryReader
-from backend.system.gpu_amd_windows_parsers import (
+from backend.system.gpu.amd.adl import Adl2TelemetryReader
+from backend.system.gpu.amd.windows_parsers import (
     AdlAdapterMetrics,
     WinAmdAdapter,
     extract_adl_pmlog_metrics,

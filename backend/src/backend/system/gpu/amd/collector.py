@@ -13,14 +13,14 @@ import time
 from pathlib import Path
 from typing import Any
 
-from backend.system.gpu_amd_env import (
+from backend.system.gpu.amd.env import (
     apply_rocm_runtime_env,
     is_wsl_environment,
     resolve_linux_rocm_gfx_override,
     resolve_rocm_tool,
     run_text_cli,
 )
-from backend.system.gpu_amd_parsers import (
+from backend.system.gpu.amd.parsers import (
     finalize_amd_gpus,
     infer_amd_gpu_capabilities,
     kfd_gfx_version_to_arch,
@@ -28,7 +28,7 @@ from backend.system.gpu_amd_parsers import (
     parse_rocm_smi_output,
     parse_rocminfo_output,
 )
-from backend.system.gpu_amd_windows import (
+from backend.system.gpu.amd.windows import (
     collect_amd_gpus_windows,
     reset_windows_amd_telemetry_cache,
 )

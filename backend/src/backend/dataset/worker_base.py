@@ -23,7 +23,7 @@ from backend.dataset.worker_progress import format_tqdm_status
 from backend.dataset.worker_runner import run_worker_subprocess
 from backend.process_utils import strip_inherited_python_env, terminate_process_tree
 from backend.sse import EventBroker, format_sse_data
-from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
+from backend.system.gpu.amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import inspect_ml_venv
 from backend.system.settings import build_hf_env
 
