@@ -10,12 +10,12 @@ from backend.config import get_uploads_dir
 from backend.dataset.analysis import analyze_image_file
 from backend.dataset.buckets import assign_bucket
 from backend.dataset.schemas import CropBox, DatasetItem, ImageTransformRequest
-from backend.dataset.service.common import _now_iso
 from backend.dataset.service.datasets import get_dataset
 from backend.dataset.service.items import get_item
 from backend.dataset.thumbnails import generate_thumbnail, get_thumb_path
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
+from backend.utils import utc_now_iso
 
 
 def prepare_managed_edit_target(dataset_id: str, item: DatasetItem) -> tuple[Path, Path]:
@@ -74,7 +74,7 @@ def commit_modified_item_image(
         if existing_item is not None:
             effective_crop = existing_item.crop
     bucket, _ = assign_bucket(new_w, new_h, ds.target_resolution, effective_crop)
-    now = _now_iso()
+    now = utc_now_iso()
 
     with get_conn() as conn:
         if clear_crop:

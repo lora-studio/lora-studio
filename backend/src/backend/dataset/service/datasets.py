@@ -8,9 +8,9 @@ from backend.dataset.schemas import DatasetCreate, DatasetSummary, DatasetUpdate
 from backend.dataset.service.common import (
     DatasetBusyError,
     DatasetNotFoundError,
-    _now_iso,
 )
 from backend.db import get_conn
+from backend.utils import utc_now_iso
 
 _SUMMARY_SELECT_SQL = """
     SELECT
@@ -89,7 +89,7 @@ def get_dataset(dataset_id: str, *, include_deleted: bool = False) -> DatasetSum
 
 def create_dataset(payload: DatasetCreate) -> DatasetSummary:
     dataset_id = uuid.uuid4().hex[:12]
-    now = _now_iso()
+    now = utc_now_iso()
     with get_conn() as conn:
         conn.execute(
             """
@@ -127,7 +127,7 @@ def update_dataset(dataset_id: str, payload: DatasetUpdate) -> DatasetSummary | 
             payload.target_resolution,
         )
     )
-    now = _now_iso()
+    now = utc_now_iso()
     next_updated_at = now if has_content_changes else existing.updated_at
 
     if payload.pinned is None:

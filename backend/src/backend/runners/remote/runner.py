@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Any
 
 from backend.dataset import service as dataset_service
 from backend.path_safety import safe_subpath, validate_safe_segment
-from backend.runners.ai_toolkit.storage import _now_iso
 from backend.runners.hw_reports import (
     REMOTE_HW_SNAPSHOT_FILENAME,
     schedule_auto_hardware_report,
@@ -28,6 +27,7 @@ from backend.runners.remote.client import (
 )
 from backend.runners.remote.config import get_remote_server_credentials
 from backend.runners.schemas import TrainingConfig, TrainingPhase
+from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
     from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
@@ -94,7 +94,7 @@ def _download_sample_if_new(
             "step": sample_obj.get("step"),
             "url": f"/api/training/jobs/{job_id}/samples/{safe_name}",
             "media_type": media_type,
-            "created_at": sample_obj.get("created_at") or _now_iso(),
+            "created_at": sample_obj.get("created_at") or utc_now_iso(),
         }
         with contextlib.suppress(RuntimeError):
             loop.call_soon_threadsafe(
@@ -266,7 +266,7 @@ async def _fail_remote_job(manager: TrainingManager, job_id: str, err: str) -> N
         job_id,
         status="failed",
         error_message=err,
-        finished_at=_now_iso(),
+        finished_at=utc_now_iso(),
     )
     schedule_auto_hardware_report(job_id)
     manager._broadcast(job_id, {"type": "status", "status": "failed", "error": err})
@@ -364,7 +364,7 @@ async def execute_remote_job(
     with active.lock:
         if active.cancelled:
             await asyncio.to_thread(
-                manager._update_job_fields, job_id, status="stopped", finished_at=_now_iso()
+                manager._update_job_fields, job_id, status="stopped", finished_at=utc_now_iso()
             )
             manager._broadcast(job_id, {"type": "status", "status": "stopped"})
             return
@@ -534,7 +534,7 @@ async def execute_remote_job(
             status="stopped",
             current_step=final_step,
             output_path=str(local_artifact) if local_artifact else None,
-            finished_at=_now_iso(),
+            finished_at=utc_now_iso(),
             **remote_peak_fields,
         )
         schedule_auto_hardware_report(job_id)
@@ -549,7 +549,7 @@ async def execute_remote_job(
             status="completed",
             current_step=completed_step,
             output_path=str(local_artifact) if local_artifact else None,
-            finished_at=_now_iso(),
+            finished_at=utc_now_iso(),
             **remote_peak_fields,
         )
         schedule_auto_hardware_report(job_id)

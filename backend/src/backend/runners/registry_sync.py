@@ -3,13 +3,10 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
-import os
 import re
 import urllib.error
 import urllib.request
-import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from backend.config import get_catalog_dir, get_custom_catalog_dir
@@ -34,6 +31,7 @@ from backend.runners.schemas import (
     CatalogSyncResponse,
 )
 from backend.system.settings import get_app_settings, validate_registry_url
+from backend.utils import atomic_write_json, utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -51,22 +49,6 @@ _RESERVED_WINDOWS_NAMES = frozenset(
 )
 
 
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
-
-
-def _atomic_write_text(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.parent / f".{path.name}.{uuid.uuid4().hex[:8]}.tmp"
-    try:
-        tmp_path.write_text(content, encoding="utf-8")
-        os.replace(tmp_path, path)
-    except OSError:
-        with contextlib.suppress(OSError):
-            tmp_path.unlink(missing_ok=True)
-        raise
-
-
 def _read_remote_meta() -> dict[str, Any]:
     meta_path = get_catalog_dir() / REMOTE_META_FILENAME
     if not meta_path.is_file():
@@ -80,7 +62,7 @@ def _read_remote_meta() -> dict[str, Any]:
 
 def _write_remote_meta(meta: dict[str, Any]) -> None:
     meta_path = get_catalog_dir() / REMOTE_META_FILENAME
-    _atomic_write_text(meta_path, json.dumps(meta, indent=2, ensure_ascii=False) + "\n")
+    atomic_write_json(meta_path, meta)
 
 
 def _list_custom_packs() -> list[CatalogCustomPackInfo]:
@@ -100,7 +82,7 @@ def _list_custom_packs() -> list[CatalogCustomPackInfo]:
         try:
             updated_at = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC).isoformat()
         except OSError:
-            updated_at = _now_iso()
+            updated_at = utc_now_iso()
         packs.append(
             CatalogCustomPackInfo(
                 filename=path.name,
@@ -154,7 +136,7 @@ def import_custom_catalog_pack(filename: str, content: str) -> CatalogCustomImpo
         )
 
     target_path = safe_subpath(get_custom_catalog_dir(), safe_name)
-    _atomic_write_text(target_path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    atomic_write_json(target_path, payload)
     invalidate_base_models_cache()
     merged_models = get_base_models(force_reload=True)
     merged_presets = get_community_presets(force_reload=True)
@@ -252,7 +234,7 @@ def sync_remote_catalog(
         headers["If-None-Match"] = cached_etag
 
     req = urllib.request.Request(target_url, headers=headers, method="GET")
-    now = _now_iso()
+    now = utc_now_iso()
 
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -359,7 +341,7 @@ def sync_remote_catalog(
 
     valid_models, skipped_models = _parse_models_payload(payload, target_url)
     valid_presets, skipped_presets = _parse_presets_payload(payload, target_url)
-    _atomic_write_text(remote_index_path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    atomic_write_json(remote_index_path, payload)
     _write_remote_meta(
         {
             "url": target_url,

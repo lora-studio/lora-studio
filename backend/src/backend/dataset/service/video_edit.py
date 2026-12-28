@@ -25,7 +25,7 @@ from backend.dataset.schemas import (
     KeyframePreviewResponse,
     VideoTrimApplyRequest,
 )
-from backend.dataset.service.common import DatasetNotFoundError, _now_iso
+from backend.dataset.service.common import DatasetNotFoundError
 from backend.dataset.service.datasets import create_dataset, get_dataset
 from backend.dataset.service.ingest import ingest_image_file
 from backend.dataset.service.items import get_item
@@ -40,6 +40,7 @@ from backend.dataset.video_media import (
 from backend.dataset.video_ops import extract_video_keyframes, trim_video_file
 from backend.db import get_conn
 from backend.path_safety import resolve_local_user_path, safe_subpath, validate_safe_segment
+from backend.utils import utc_now_iso
 
 _KEYFRAME_SESSION_TTL_SEC = 30 * 60
 _MAX_KEYFRAME_SESSIONS = 12
@@ -153,7 +154,7 @@ def commit_modified_video_item(
     file_size = new_source_path.stat().st_size if new_source_path.exists() else 0
     aspect_ratio = probe.width / max(probe.height, 1)
     bucket, _ = assign_bucket(probe.width, probe.height, ds.target_resolution, None)
-    now = _now_iso()
+    now = utc_now_iso()
 
     with get_conn() as conn:
         conn.execute(

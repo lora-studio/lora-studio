@@ -1,0 +1,159 @@
+"""Shared thread-safe Server-Sent Events (SSE) broker and response helpers."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import threading
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+from fastapi.responses import StreamingResponse
+
+SSE_HEADERS: dict[str, str] = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+}
+
+DEFAULT_SSE_KEEPALIVE_SEC = 15.0
+SSE_KEEPALIVE_CHUNK = ": keepalive\n\n"
+
+
+def format_sse_data(event: dict[str, Any], *, ensure_ascii: bool = False) -> str:
+    """Serialize a JSON-compatible event payload as a single SSE data frame."""
+    return f"data: {json.dumps(event, ensure_ascii=ensure_ascii)}\n\n"
+
+
+def sse_response(stream: AsyncIterator[str]) -> StreamingResponse:
+    """Wrap an async SSE frame iterator in a StreamingResponse with standard headers."""
+    return StreamingResponse(
+        stream,
+        media_type="text/event-stream",
+        headers=dict(SSE_HEADERS),
+    )
+
+
+class EventBroker:
+    """Thread-safe in-memory SSE pub-sub broker with terminal-event delivery guarantee."""
+
+    def __init__(
+        self,
+        *,
+        subscribers: set[asyncio.Queue[dict[str, Any]]] | None = None,
+        is_terminal: Callable[[dict[str, Any]], bool] | None = None,
+    ) -> None:
+        self._subscribers: set[asyncio.Queue[dict[str, Any]]] = (
+            subscribers if subscribers is not None else set()
+        )
+        self._lock = threading.Lock()
+        self._is_terminal = is_terminal
+
+    @property
+    def subscribers(self) -> set[asyncio.Queue[dict[str, Any]]]:
+        return self._subscribers
+
+    def has_subscribers(self) -> bool:
+        with self._lock:
+            return bool(self._subscribers)
+
+    def add_subscriber(self, queue: asyncio.Queue[dict[str, Any]]) -> None:
+        with self._lock:
+            self._subscribers.add(queue)
+
+    def remove_subscriber(self, queue: asyncio.Queue[dict[str, Any]]) -> None:
+        with self._lock:
+            self._subscribers.discard(queue)
+
+    def publish(self, event: dict[str, Any], terminal: bool | None = None) -> None:
+        """Deliver ``event`` to all subscribed queues on the owning event loop thread.
+
+        When a subscriber queue is full and the event is terminal, evicts the oldest
+        queued item so slow consumers never miss completion/error notifications.
+        """
+        evict_on_full = (
+            terminal
+            if terminal is not None
+            else (self._is_terminal(event) if self._is_terminal is not None else False)
+        )
+        with self._lock:
+            queues = list(self._subscribers)
+        for queue in queues:
+            try:
+                queue.put_nowait(event)
+            except asyncio.QueueFull:
+                if evict_on_full:
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        queue.get_nowait()
+                    with contextlib.suppress(asyncio.QueueFull):
+                        queue.put_nowait(event)
+
+    def publish_threadsafe(
+        self,
+        loop: asyncio.AbstractEventLoop | None,
+        event: dict[str, Any],
+        *,
+        terminal: bool | None = None,
+        fallback_direct: bool = False,
+    ) -> None:
+        """Safely deliver ``event`` onto ``loop`` from any thread."""
+        if loop is not None and not loop.is_closed():
+            try:
+                running = asyncio.get_running_loop()
+            except RuntimeError:
+                running = None
+            if running is loop:
+                self.publish(event, terminal)
+            else:
+                with contextlib.suppress(RuntimeError):
+                    loop.call_soon_threadsafe(self.publish, event, terminal)
+        elif fallback_direct:
+            self.publish(event, terminal)
+
+    async def stream(
+        self,
+        *,
+        initial_event: Callable[[], tuple[dict[str, Any], bool]] | dict[str, Any],
+        stop_on_event: Callable[[dict[str, Any]], bool] | None = None,
+        stop_when_empty: Callable[[], bool] | None = None,
+        maxsize: int = 256,
+        keepalive_sec: float = DEFAULT_SSE_KEEPALIVE_SEC,
+        on_close: Callable[[], None] | None = None,
+    ) -> AsyncIterator[str]:
+        """Subscribe and yield SSE frames with keepalives until a terminal condition."""
+        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=maxsize)
+        self.add_subscriber(queue)
+        stop_check = stop_on_event or self._is_terminal
+        try:
+            if callable(initial_event):
+                first_payload, should_stop = initial_event()
+            else:
+                first_payload, should_stop = initial_event, False
+            yield format_sse_data(first_payload)
+            if should_stop:
+                return
+            while True:
+                if stop_when_empty is not None and stop_when_empty() and queue.empty():
+                    break
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=keepalive_sec)
+                    yield format_sse_data(event)
+                    if stop_check is not None and stop_check(event):
+                        break
+                except TimeoutError:
+                    yield SSE_KEEPALIVE_CHUNK
+        finally:
+            self.remove_subscriber(queue)
+            if on_close is not None:
+                on_close()
+
+
+__all__ = [
+    "DEFAULT_SSE_KEEPALIVE_SEC",
+    "SSE_HEADERS",
+    "SSE_KEEPALIVE_CHUNK",
+    "EventBroker",
+    "format_sse_data",
+    "sse_response",
+]

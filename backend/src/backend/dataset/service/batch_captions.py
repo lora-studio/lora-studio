@@ -23,11 +23,11 @@ from backend.dataset.service.common import (
     _MAX_USER_REGEX_LENGTH,
     _CaptionUndoEntry,
     _CaptionUndoSnapshot,
-    _now_iso,
     parse_tags_from_caption,
 )
 from backend.dataset.service.items import list_items
 from backend.db import get_conn
+from backend.utils import utc_now_iso
 
 
 def _apply_caption_changes(
@@ -85,7 +85,7 @@ def _apply_caption_changes(
 
         if changes:
             conn.execute(
-                "UPDATE datasets SET updated_at = ? WHERE id = ?", (_now_iso(), dataset_id)
+                "UPDATE datasets SET updated_at = ? WHERE id = ?", (utc_now_iso(), dataset_id)
             )
             with _BATCH_UNDO_LOCK:
                 _BATCH_UNDO_STORE[dataset_id] = _CaptionUndoSnapshot(

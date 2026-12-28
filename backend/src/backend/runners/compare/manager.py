@@ -4,13 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import subprocess
 import threading
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -38,14 +36,18 @@ from backend.runners.compare.schemas import (
 )
 from backend.runners.compare.worker_mflux import run_mflux_comparison
 from backend.runners.schemas import TrainingJob
+from backend.sse import EventBroker, format_sse_data
 from backend.system.ml_runtime import format_exception
 from backend.system.storage import resolve_training_hf_repo, touch_model_usage
+from backend.utils import utc_now_iso
 
 _MEDIA_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".gif"})
 
 
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
+def _is_comparison_terminal_event(event: dict[str, Any]) -> bool:
+    return event.get("type") in ("done", "error") or (
+        event.get("type") == "status" and event.get("status") in ("completed", "stopped", "failed")
+    )
 
 
 @dataclass
@@ -61,6 +63,13 @@ class _ActiveComparison:
     logs: list[str] = field(default_factory=list)
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
     lock: threading.Lock = field(default_factory=threading.Lock)
+    broker: EventBroker = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.broker = EventBroker(
+            subscribers=self.subscribers,
+            is_terminal=_is_comparison_terminal_event,
+        )
 
 
 class TrainingComparisonManager:
@@ -80,37 +89,12 @@ class TrainingComparisonManager:
             return task_alive or proc_alive
 
     def _broadcast(self, active: _ActiveComparison, event: dict[str, Any]) -> None:
-        with active.lock:
-            subscribers = list(active.subscribers)
-        is_terminal = event.get("type") in ("done", "error") or (
-            event.get("type") == "status"
-            and event.get("status") in ("completed", "stopped", "failed")
-        )
-        for queue in subscribers:
-            try:
-                queue.put_nowait(event)
-            except asyncio.QueueFull:
-                if is_terminal:
-                    with contextlib.suppress(asyncio.QueueEmpty):
-                        queue.get_nowait()
-                    with contextlib.suppress(asyncio.QueueFull):
-                        queue.put_nowait(event)
+        active.broker.publish(event)
 
     def _broadcast_threadsafe(self, active: _ActiveComparison, event: dict[str, Any]) -> None:
         with active.lock:
             loop = active.loop
-        if loop is not None and not loop.is_closed():
-            try:
-                running = asyncio.get_running_loop()
-            except RuntimeError:
-                running = None
-            if running is loop:
-                self._broadcast(active, event)
-            else:
-                with contextlib.suppress(RuntimeError):
-                    loop.call_soon_threadsafe(self._broadcast, active, event)
-        else:
-            self._broadcast(active, event)
+        active.broker.publish_threadsafe(loop, event, fallback_direct=True)
 
     def _emit_log(self, active: _ActiveComparison, line: str) -> None:
         with active.lock:
@@ -147,7 +131,7 @@ class TrainingComparisonManager:
                     "total_items": total,
                     "progress": progress,
                     "message": message,
-                    "updated_at": _now_iso(),
+                    "updated_at": utc_now_iso(),
                 }
             )
             snap = active.state
@@ -198,7 +182,7 @@ class TrainingComparisonManager:
                     "progress": progress,
                     "message": message,
                     "error": error,
-                    "updated_at": _now_iso(),
+                    "updated_at": utc_now_iso(),
                 }
             )
             active.state = snap
@@ -256,7 +240,7 @@ class TrainingComparisonManager:
             run_id = uuid.uuid4().hex[:10]
             run_dir = safe_subpath(work_dir, "comparisons", run_id)
             state, defaults = build_initial_run_state(
-                job, req, run_id=run_id, updated_at=_now_iso()
+                job, req, run_id=run_id, updated_at=utc_now_iso()
             )
             active = _ActiveComparison(
                 state=state,
@@ -496,38 +480,25 @@ class TrainingComparisonManager:
     async def subscribe(self, job_id: str) -> AsyncIterator[str]:
         state = await asyncio.to_thread(self.get_state, job_id)
         if state is None:
-            yield f"data: {json.dumps({'type': 'error', 'error': 'Job not found'})}\n\n"
+            yield format_sse_data({"type": "error", "error": "Job not found"})
             return
 
         with self._guard:
             active = self._active.get(job_id)
 
         if state.status != "running" or active is None or not self._is_live(active):
-            snap = json.dumps({"type": "snapshot", "state": state.model_dump()})
-            yield f"data: {snap}\n\n"
+            yield format_sse_data({"type": "snapshot", "state": state.model_dump()})
             return
 
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
-        with active.lock:
-            active.subscribers.add(queue)
-        try:
-            snap = json.dumps({"type": "snapshot", "state": state.model_dump()})
-            yield f"data: {snap}\n\n"
-            while True:
-                try:
-                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
-                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-                    if event.get("type") == "status" and event.get("status") in (
-                        "completed",
-                        "stopped",
-                        "failed",
-                    ):
-                        break
-                except TimeoutError:
-                    yield ": keepalive\n\n"
-        finally:
-            with active.lock:
-                active.subscribers.discard(queue)
+        async for chunk in active.broker.stream(
+            initial_event={"type": "snapshot", "state": state.model_dump()},
+            stop_on_event=lambda event: (
+                event.get("type") == "status"
+                and event.get("status") in ("completed", "stopped", "failed")
+            ),
+            maxsize=256,
+        ):
+            yield chunk
 
 
 training_comparison_manager = TrainingComparisonManager()

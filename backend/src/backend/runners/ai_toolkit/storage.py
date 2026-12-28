@@ -25,6 +25,7 @@ from backend.runners.schemas import (
     TrainingMetricPoint,
     TrainingPhase,
 )
+from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
     from backend.runners.ai_toolkit.manager import _ActiveJob
@@ -54,10 +55,6 @@ _UPDATABLE_JOB_COLUMNS = frozenset(
         "finished_at",
     }
 )
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 _EXCLUDED_SCAN_DIRS = frozenset({"dataset", "comparisons"})
@@ -430,7 +427,7 @@ def record_metric(
     lr: float | None,
     steps_per_sec: float | None,
 ) -> TrainingMetricPoint:
-    ts = _now_iso()
+    ts = utc_now_iso()
     eta: int | None = None
     if steps_per_sec and steps_per_sec > 0 and total_steps > step:
         eta = int((total_steps - step) / steps_per_sec)

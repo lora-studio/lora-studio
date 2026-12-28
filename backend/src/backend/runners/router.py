@@ -47,6 +47,7 @@ from backend.runners.schemas import (
     TrainingPresetsResponse,
     YamlPreviewResponse,
 )
+from backend.sse import sse_response
 from backend.system.profiler import collect_system_info
 
 router = APIRouter(prefix="/api/training", tags=["training"])
@@ -155,15 +156,7 @@ async def stop_training_engine_install() -> TrainingEngineInstallStatus:
 
 @router.get("/engine/stream", include_in_schema=False)
 async def stream_training_engine_install() -> StreamingResponse:
-    return StreamingResponse(
-        training_engine_manager.subscribe(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
+    return sse_response(training_engine_manager.subscribe())
 
 
 @router.post(
@@ -245,15 +238,7 @@ def delete_training_job(job_id: str) -> None:
 
 @router.get("/jobs/{job_id}/stream", include_in_schema=False)
 async def stream_training_job(job_id: str) -> StreamingResponse:
-    return StreamingResponse(
-        training_manager.subscribe(job_id),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
+    return sse_response(training_manager.subscribe(job_id))
 
 
 @router.get("/jobs/{job_id}/samples/{filename}", include_in_schema=False)
@@ -377,15 +362,7 @@ async def stop_training_comparison(job_id: str) -> TrainingComparisonState:
 
 @router.get("/jobs/{job_id}/compare/stream", include_in_schema=False)
 async def stream_training_comparison(job_id: str) -> StreamingResponse:
-    return StreamingResponse(
-        training_comparison_manager.subscribe(job_id),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
+    return sse_response(training_comparison_manager.subscribe(job_id))
 
 
 @router.get("/jobs/{job_id}/compare/media/{run_id}/{filename}", include_in_schema=False)

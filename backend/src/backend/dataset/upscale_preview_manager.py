@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import shutil
 import subprocess
 import threading
@@ -28,9 +27,18 @@ from backend.dataset.schemas import (
 from backend.dataset.upscale_preview_runner import run_preview_model_subprocess
 from backend.path_safety import safe_subpath, validate_safe_segment
 from backend.process_utils import terminate_process_tree
+from backend.sse import EventBroker
 from backend.system.ml_runtime import format_exception
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
+
+
+def _is_preview_terminal_event(event: dict[str, Any]) -> bool:
+    status_payload = event.get("status")
+    return event.get("type") in ("done", "error") or (
+        isinstance(status_payload, dict)
+        and status_payload.get("status") in ("completed", "cancelled", "failed")
+    )
 
 
 @dataclass
@@ -44,6 +52,13 @@ class _PreviewSession:
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
     cancelled: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock)
+    broker: EventBroker = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.broker = EventBroker(
+            subscribers=self.subscribers,
+            is_terminal=_is_preview_terminal_event,
+        )
 
 
 class UpscalePreviewManager:
@@ -54,20 +69,7 @@ class UpscalePreviewManager:
         self._sessions_lock = threading.Lock()
 
     def _broadcast(self, session: _PreviewSession, event: dict[str, Any]) -> None:
-        status_payload = event.get("status")
-        is_terminal = event.get("type") in ("done", "error") or (
-            isinstance(status_payload, dict)
-            and status_payload.get("status") in ("completed", "cancelled", "failed")
-        )
-        for queue in list(session.subscribers):
-            try:
-                queue.put_nowait(event)
-            except asyncio.QueueFull:
-                if is_terminal:
-                    with contextlib.suppress(asyncio.QueueEmpty):
-                        queue.get_nowait()
-                    with contextlib.suppress(asyncio.QueueFull):
-                        queue.put_nowait(event)
+        session.broker.publish(event)
 
     def _broadcast_threadsafe(
         self,
@@ -75,8 +77,7 @@ class UpscalePreviewManager:
         session: _PreviewSession,
         event: dict[str, Any],
     ) -> None:
-        with contextlib.suppress(RuntimeError):
-            loop.call_soon_threadsafe(self._broadcast, session, event)
+        session.broker.publish_threadsafe(loop, event)
 
     def _status_dump(self, session: _PreviewSession) -> dict[str, Any]:
         with session.lock:
@@ -423,29 +424,18 @@ class UpscalePreviewManager:
 
     async def subscribe(self, dataset_id: str, item_id: str, session_id: str) -> AsyncIterator[str]:
         session = self._get_session(dataset_id, item_id, session_id)
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
-        session.subscribers.add(queue)
-        try:
-            initial_event = {"type": "status", "status": self._status_dump(session)}
-            yield f"data: {json.dumps(initial_event)}\n\n"
-            while True:
-                with session.lock:
-                    terminal = session.status.status in ("completed", "cancelled", "failed")
-                if terminal and queue.empty():
-                    break
-                try:
-                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
-                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-                    status_payload = event.get("status")
-                    if event.get("type") in ("done", "error") or (
-                        isinstance(status_payload, dict)
-                        and status_payload.get("status") in ("completed", "cancelled", "failed")
-                    ):
-                        break
-                except TimeoutError:
-                    yield ": keepalive\n\n"
-        finally:
-            session.subscribers.discard(queue)
+
+        def _is_done() -> bool:
+            with session.lock:
+                return session.status.status in ("completed", "cancelled", "failed")
+
+        async for chunk in session.broker.stream(
+            initial_event=lambda: ({"type": "status", "status": self._status_dump(session)}, False),
+            stop_on_event=_is_preview_terminal_event,
+            stop_when_empty=_is_done,
+            maxsize=256,
+        ):
+            yield chunk
 
     def list_active_sessions(self) -> list[UpscalePreviewSessionStatus]:
         with self._sessions_lock:

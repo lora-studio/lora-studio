@@ -17,7 +17,6 @@ from backend.dataset.buckets import assign_bucket
 from backend.dataset.schemas import DatasetItem, ImportResult, ProjectModality
 from backend.dataset.service.common import (
     DatasetNotFoundError,
-    _now_iso,
     parse_tags_from_caption,
 )
 from backend.dataset.service.datasets import get_dataset
@@ -37,6 +36,7 @@ from backend.dataset.video_media import (
 )
 from backend.db import get_conn
 from backend.path_safety import resolve_local_user_path, safe_subpath
+from backend.utils import utc_now_iso
 
 
 def ingest_image_file(
@@ -62,7 +62,7 @@ def ingest_image_file(
     file_size = image_path.stat().st_size if image_path.exists() else 0
     aspect_ratio = width / max(height, 1)
     status = "tagged" if caption else "ready"
-    now = _now_iso()
+    now = utc_now_iso()
 
     with get_conn() as conn:
         conn.execute(
@@ -127,7 +127,7 @@ def ingest_video_file(
     file_size = video_path.stat().st_size if video_path.exists() else 0
     aspect_ratio = probe.width / max(probe.height, 1)
     status = "tagged" if caption else "ready"
-    now = _now_iso()
+    now = utc_now_iso()
 
     with get_conn() as conn:
         conn.execute(

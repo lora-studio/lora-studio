@@ -15,13 +15,8 @@ from backend.runners.remote.schemas import (
     RemoteTokenRevealResponse,
 )
 from backend.system.auth import get_api_token_with_source
-from backend.system.settings import (
-    _delete_setting,
-    _mask_token,
-    _parse_bool,
-    _read_raw_settings,
-    _upsert_setting,
-)
+from backend.system.settings import _mask_token, _parse_bool
+from backend.system.settings_store import delete_setting, read_all_settings, upsert_setting
 
 _KEY_REMOTE_ENABLED = "remote_server_enabled"
 _KEY_REMOTE_URL = "remote_server_url"
@@ -54,7 +49,7 @@ def normalize_remote_url(raw: str) -> str:
 
 def get_remote_server_credentials() -> tuple[bool, str | None, str | None, str | None]:
     """Return internal `(enabled, url, raw_token, name)` tuple from app_settings."""
-    raw = _read_raw_settings()
+    raw = read_all_settings()
     enabled = _parse_bool(raw.get(_KEY_REMOTE_ENABLED), default=False)
     url = raw.get(_KEY_REMOTE_URL, "").strip() or None
     token = raw.get(_KEY_REMOTE_TOKEN, "").strip() or None
@@ -79,30 +74,30 @@ def update_remote_server_config(patch: RemoteServerConfigUpdate) -> RemoteServer
     if patch.url is not None:
         cleaned_url = patch.url.strip()
         if cleaned_url:
-            _upsert_setting(_KEY_REMOTE_URL, normalize_remote_url(cleaned_url))
+            upsert_setting(_KEY_REMOTE_URL, normalize_remote_url(cleaned_url))
         else:
-            _delete_setting(_KEY_REMOTE_URL)
+            delete_setting(_KEY_REMOTE_URL)
 
     if patch.name is not None:
         cleaned_name = patch.name.strip()
         if cleaned_name:
-            _upsert_setting(_KEY_REMOTE_NAME, cleaned_name[:80])
+            upsert_setting(_KEY_REMOTE_NAME, cleaned_name[:80])
         else:
-            _delete_setting(_KEY_REMOTE_NAME)
+            delete_setting(_KEY_REMOTE_NAME)
 
     if patch.clear_token:
-        _delete_setting(_KEY_REMOTE_TOKEN)
+        delete_setting(_KEY_REMOTE_TOKEN)
     elif patch.token is not None:
         cleaned_token = patch.token.strip()
         if cleaned_token:
             if any(ord(ch) < 32 for ch in cleaned_token):
                 raise ValueError("API token cannot contain control characters.")
-            _upsert_setting(_KEY_REMOTE_TOKEN, cleaned_token)
+            upsert_setting(_KEY_REMOTE_TOKEN, cleaned_token)
         else:
-            _delete_setting(_KEY_REMOTE_TOKEN)
+            delete_setting(_KEY_REMOTE_TOKEN)
 
     if patch.enabled is not None:
-        _upsert_setting(_KEY_REMOTE_ENABLED, "1" if patch.enabled else "0")
+        upsert_setting(_KEY_REMOTE_ENABLED, "1" if patch.enabled else "0")
 
     return get_remote_server_config()
 

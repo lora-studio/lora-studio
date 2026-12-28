@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from backend.dataset.worker_diagnosis import DatasetWorkerDiagnosis
 from backend.db import get_conn
+from backend.utils import utc_now_iso
 
 _MAX_RETAINED_RUNS = 100
 _MAX_STDERR_LINES = 150
@@ -23,10 +23,6 @@ _ALLOWED_UPDATE_COLUMNS = frozenset(
         "hw_report_dedupe_key",
     }
 )
-
-
-def _now_iso() -> str:
-    return datetime.now(UTC).isoformat()
 
 
 class DatasetWorkerRun(BaseModel):
@@ -110,7 +106,7 @@ def create_dataset_worker_run(
     started_at: str | None = None,
 ) -> None:
     """Insert a new running dataset worker run record and prune old rows."""
-    now = _now_iso()
+    now = utc_now_iso()
     safe_profile = {k: v for k, v in (profile or {}).items() if v is not None}
     with get_conn() as conn:
         conn.execute(
@@ -193,7 +189,7 @@ def finish_dataset_worker_run(
                 peak_vram_mb,
                 peak_ram_mb,
                 duration_sec,
-                finished_at or _now_iso(),
+                finished_at or utc_now_iso(),
                 run_id,
             ),
         )

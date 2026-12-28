@@ -10,11 +10,11 @@ from backend.dataset.service.common import (
     _BATCH_UNDO_STORE,
     _CaptionUndoEntry,
     _CaptionUndoSnapshot,
-    _now_iso,
     parse_tags_from_caption,
 )
 from backend.dataset.service.items import list_items
 from backend.db import get_conn
+from backend.utils import utc_now_iso
 
 
 def get_batch_undo_status(dataset_id: str) -> BatchUndoStatus:
@@ -49,7 +49,7 @@ def undo_last_batch_caption(dataset_id: str) -> BatchResult:
             restored += int(cursor.rowcount)
         if restored:
             conn.execute(
-                "UPDATE datasets SET updated_at = ? WHERE id = ?", (_now_iso(), dataset_id)
+                "UPDATE datasets SET updated_at = ? WHERE id = ?", (utc_now_iso(), dataset_id)
             )
     return BatchResult(updated_count=restored, matched_count=restored, can_undo=False)
 
@@ -138,7 +138,7 @@ def apply_trigger_word(dataset_id: str, req: BatchTriggerWordRequest) -> BatchRe
 
         if updated:
             conn.execute(
-                "UPDATE datasets SET updated_at = ? WHERE id = ?", (_now_iso(), dataset_id)
+                "UPDATE datasets SET updated_at = ? WHERE id = ?", (utc_now_iso(), dataset_id)
             )
             with _BATCH_UNDO_LOCK:
                 _BATCH_UNDO_STORE[dataset_id] = _CaptionUndoSnapshot(

@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from backend.config import get_data_dir
+from backend.system.settings_store import delete_setting, read_setting, upsert_setting
 
 API_TOKEN_ENV_VAR = "LORA_STUDIO_API_TOKEN"
 SESSION_COOKIE_NAME = "lora_studio_session"
@@ -47,17 +48,11 @@ def _read_db_host_token() -> str | None:
             return _db_token_cache[1]
         read_gen = _db_token_cache_gen
 
-    from backend.db import get_conn
-
     token: str | None = None
     try:
-        with get_conn() as conn:
-            row = conn.execute(
-                "SELECT value FROM app_settings WHERE key = ?",
-                (_KEY_HOST_API_TOKEN,),
-            ).fetchone()
-        if row and row["value"]:
-            token = str(row["value"]).strip() or None
+        raw_val = read_setting(_KEY_HOST_API_TOKEN)
+        if raw_val:
+            token = raw_val.strip() or None
     except sqlite3.OperationalError:
         return None
 
@@ -103,10 +98,8 @@ def generate_host_api_token() -> str:
         raise RuntimeError(
             f"Host API token is pinned via {API_TOKEN_ENV_VAR}; unset it to manage keys in UI."
         )
-    from backend.system.settings import _upsert_setting
-
     new_token = f"lsr_{secrets.token_urlsafe(24)}"
-    _upsert_setting(_KEY_HOST_API_TOKEN, new_token)
+    upsert_setting(_KEY_HOST_API_TOKEN, new_token)
     invalidate_host_api_token_cache()
     return new_token
 
@@ -117,9 +110,7 @@ def revoke_host_api_token() -> None:
         raise RuntimeError(
             f"Host API token is pinned via {API_TOKEN_ENV_VAR}; unset it to revoke in UI."
         )
-    from backend.system.settings import _delete_setting
-
-    _delete_setting(_KEY_HOST_API_TOKEN)
+    delete_setting(_KEY_HOST_API_TOKEN)
     invalidate_host_api_token_cache()
 
 

@@ -15,14 +15,9 @@ from backend.dataset.schemas import (
 from backend.dataset.video_caption_manager import video_caption_manager
 from backend.dataset.video_fps_manager import video_fps_manager
 from backend.dataset.video_split_manager import video_split_manager
+from backend.sse import sse_response
 
 router = APIRouter(prefix="/api/datasets")
-
-_SSE_HEADERS = {
-    "Cache-Control": "no-cache",
-    "Connection": "keep-alive",
-    "X-Accel-Buffering": "no",
-}
 
 
 @router.post(
@@ -63,11 +58,7 @@ async def stop_video_split(dataset_id: str) -> VideoSceneSplitJobStatus:
 
 @router.get("/{dataset_id}/video-split/stream", include_in_schema=False)
 async def stream_video_split(dataset_id: str) -> StreamingResponse:
-    return StreamingResponse(
-        video_split_manager.subscribe(dataset_id),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return sse_response(video_split_manager.subscribe(dataset_id))
 
 
 @router.post(
@@ -108,11 +99,7 @@ async def stop_video_fps(dataset_id: str) -> VideoResampleFpsJobStatus:
 
 @router.get("/{dataset_id}/video-fps/stream", include_in_schema=False)
 async def stream_video_fps(dataset_id: str) -> StreamingResponse:
-    return StreamingResponse(
-        video_fps_manager.subscribe(dataset_id),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return sse_response(video_fps_manager.subscribe(dataset_id))
 
 
 @router.post(
@@ -153,8 +140,4 @@ async def stop_video_caption(dataset_id: str) -> VideoCaptionJobStatus:
 
 @router.get("/{dataset_id}/video-caption/stream", include_in_schema=False)
 async def stream_video_caption(dataset_id: str) -> StreamingResponse:
-    return StreamingResponse(
-        video_caption_manager.subscribe(dataset_id),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return sse_response(video_caption_manager.subscribe(dataset_id))

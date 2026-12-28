@@ -15,7 +15,6 @@ from backend.path_safety import safe_subpath
 from backend.runners.ai_toolkit.storage import (
     _EXPORTED_MEDIA_EXTS,
     _find_latest_safetensors,
-    _now_iso,
 )
 from backend.runners.backends import get_training_backend, resolve_training_engine
 from backend.runners.diagnostics import validate_dataset_ready_for_training
@@ -23,6 +22,7 @@ from backend.runners.mflux.runner import find_latest_mflux_checkpoint_zip
 from backend.runners.schemas import TrainingConfig, TrainingEngineKind, TrainingJob
 from backend.system.profiler import collect_system_info
 from backend.system.storage import resolve_training_hf_repo, touch_model_usage
+from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
     from backend.runners.ai_toolkit.manager import TrainingManager
@@ -47,7 +47,7 @@ async def start_training_job(manager: TrainingManager, config: TrainingConfig) -
     preview = await asyncio.to_thread(
         backend.build_config_preview, config, str(dataset_dir), str(output_dir)
     )
-    now = _now_iso()
+    now = utc_now_iso()
 
     def _insert_job() -> None:
         with get_conn() as conn:
@@ -220,7 +220,7 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
     log_path = safe_subpath(work_dir, "train.log")
     if has_checkpoint:
         with contextlib.suppress(OSError), log_path.open("a", encoding="utf-8") as fh:
-            fh.write(f"\n[LoRA Studio] --- Resuming run at {_now_iso()} ---\n")
+            fh.write(f"\n[LoRA Studio] --- Resuming run at {utc_now_iso()} ---\n")
     else:
         with contextlib.suppress(OSError):
             log_path.write_text("", encoding="utf-8")
@@ -280,7 +280,7 @@ def terminate_orphaned_job_processes(job_ids: set[str]) -> int:
 
 def reconcile_orphaned_jobs(manager: TrainingManager) -> int:
     """Mark stale DB jobs left in active states from a prior process as stopped."""
-    now = _now_iso()
+    now = utc_now_iso()
     interrupted_msg = "Interrupted because the backend restarted before this run finished."
     with get_conn(immediate=True) as conn:
         rows = conn.execute(
