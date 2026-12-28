@@ -105,6 +105,20 @@ When run as `root` (common in cloud pods) or when `/usr/local/bin` is writable, 
   ssh -L 8420:127.0.0.1:8420 <user>@<host>
   ```
 
+### AMD ROCm on Windows (WSL2)
+
+AMD officially supports ROCm on WSL2 for **RDNA 3 (RX 7000)** and **RDNA 4 (RX 9000)** GPUs (RDNA 2 / RX 6000 requires native Linux):
+
+1. Install **AMD Software: Adrenalin Edition for WSL2** on Windows 11, then install ROCm inside Ubuntu WSL2 (`amdgpu-install --usecase=wsl,rocm --no-dkms`) and verify detection with `rocminfo`.
+2. Inside Ubuntu WSL2, install and start LoRA Studio Headless:
+
+   ```bash
+   curl -fsSL https://github.com/lora-studio/lora-studio/releases/latest/download/install.sh | bash
+   lora-studio --host 127.0.0.1 --port 8420
+   ```
+
+3. In the Windows LoRA Studio desktop app, open **Settings → Remote GPU** and connect to `http://127.0.0.1:8420` (datasets sync directly into WSL2 Linux storage for fast I/O).
+
 ### System Requirements
 
 - **OS:** Windows 10/11 (64-bit), Linux (`x86_64` / `aarch64` headless), or macOS 14+ (Apple Silicon M1–M4+)

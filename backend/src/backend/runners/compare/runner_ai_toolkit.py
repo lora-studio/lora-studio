@@ -23,7 +23,7 @@ from backend.runners.compare.schemas import ComparisonItem
 from backend.runners.compare.worker_ai_toolkit import EVENT_PREFIX
 from backend.runners.engine_installer import inspect_ai_toolkit_engine
 from backend.runners.schemas import TrainingJob
-from backend.system.gpu_amd import apply_rocm_runtime_env
+from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.settings import build_hf_env
 
 _WORKER_SCRIPT = Path(__file__).with_name("worker_ai_toolkit.py").resolve()
@@ -110,7 +110,14 @@ def run_ai_toolkit_comparison(
         if bin_dir.is_dir():
             existing = env.get("PATH", "")
             env["PATH"] = f"{bin_dir}{os.pathsep}{existing}" if existing else str(bin_dir)
-    env = apply_rocm_runtime_env(env, is_amd_rocm=health.torch_rocm_available)
+    amd_arch = (
+        get_primary_amd_architecture()
+        if health.torch_rocm_available and sys.platform.startswith("linux")
+        else None
+    )
+    env = apply_rocm_runtime_env(
+        env, is_amd_rocm=health.torch_rocm_available, gpu_architecture=amd_arch
+    )
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
 

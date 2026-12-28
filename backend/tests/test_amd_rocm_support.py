@@ -1174,3 +1174,257 @@ def test_rocm_proactive_pip_step4_fallback_and_unrelated_error(
 
     assert fail_statuses[-1].get("status") == "failed"
     assert not any(len(cmd) >= 4 and cmd[1:4] == ["-m", "pip", "install"] for cmd in seen_fail)
+
+
+def test_parse_rocminfo_output_filters_cpu_and_igpu_and_handles_wsl() -> None:
+    from backend.system.gpu_amd import parse_rocminfo_output
+
+    sample = """
+*******
+Agent 1
+*******
+  Name:                    AMD Ryzen 9 7950X 16-Core Processor
+  Device Type:             CPU
+  Pool Info:
+    Pool 1
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED
+      Size:                    65536000(0x3e80000) KB
+******* Agent 2 *******
+  Name:                    gfx1036
+  Marketing Name:          AMD Radeon(TM) Graphics
+  Device Type:             GPU
+  Pool Info:
+    Pool 1
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED
+      Size:                    524288(0x80000) KB
+*******
+Agent 3
+*******
+  Name:                    gfx1100
+  Marketing Name:          AMD Radeon RX 7900 XTX
+  Device Type:             GPU
+  Pool Info:
+    Pool 1
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED
+      Size:                    25165824(0x1800000) KB
+    Pool 2
+      Segment:                 GLOBAL; FLAGS: EXTENDED FINE GRAINED
+      Size:                    25165824(0x1800000) KB
+    Pool 3
+      Segment:                 GROUP
+      Size:                    64(0x40) KB
+  ISA Info:
+    ISA 1
+      Name:                    amdgcn-amd-amdhsa--gfx1100
+******* Agent 4 *******
+  Name:                    Navi32
+  Marketing Name:          AMD Radeon RX 7800 XT
+  Device Type:             GPU
+  Pool Info:
+    Pool 1
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED
+      Size:                    16777216(0x1000000) KB
+  ISA Info:
+    ISA 1
+      Name:                    amdgcn-amd-amdhsa--gfx1101
+"""
+    gpus = parse_rocminfo_output(sample, rocm_version="7.2.1", is_wsl=True)
+    assert len(gpus) == 2
+    assert gpus[0].index == 0
+    assert gpus[0].name == "AMD Radeon RX 7900 XTX"
+    assert gpus[0].architecture == "gfx1100"
+    assert gpus[0].vram_total_mb == 24576
+    assert gpus[0].vram_free_mb == 24576
+    assert gpus[0].rocm_version == "7.2.1"
+    assert gpus[0].driver_version == "WSL2 (dxg)"
+    assert gpus[0].supports_bf16 is True
+    assert gpus[0].supports_fp8 is False
+
+    assert gpus[1].index == 1
+    assert gpus[1].name == "AMD Radeon RX 7800 XT"
+    assert gpus[1].architecture == "gfx1101"
+    assert gpus[1].vram_total_mb == 16384
+
+
+def test_is_wsl_environment_detection(tmp_path: Path) -> None:
+    from backend.system.gpu_amd import is_wsl_environment
+
+    missing_proc = tmp_path / "missing_proc_version"
+    missing_dxg = tmp_path / "missing_dxg"
+    linux_proc = tmp_path / "linux_version"
+    linux_proc.write_text("Linux version 6.8.0-generic", encoding="utf-8")
+    wsl_proc = tmp_path / "wsl_version"
+    wsl_proc.write_text("Linux version 5.15.167.4-microsoft-standard-WSL2", encoding="utf-8")
+    fake_dxg = tmp_path / "dxg"
+    fake_dxg.write_text("", encoding="utf-8")
+
+    assert (
+        is_wsl_environment(
+            platform_name="win32",
+            env={"WSL_DISTRO_NAME": "Ubuntu"},
+            proc_version_path=wsl_proc,
+            dxg_path=fake_dxg,
+        )
+        is False
+    )
+    assert (
+        is_wsl_environment(
+            platform_name="linux",
+            env={},
+            proc_version_path=linux_proc,
+            dxg_path=missing_dxg,
+        )
+        is False
+    )
+    assert (
+        is_wsl_environment(
+            platform_name="linux",
+            env={"WSL_DISTRO_NAME": "Ubuntu-24.04"},
+            proc_version_path=missing_proc,
+            dxg_path=missing_dxg,
+        )
+        is True
+    )
+    assert (
+        is_wsl_environment(
+            platform_name="linux",
+            env={},
+            proc_version_path=missing_proc,
+            dxg_path=fake_dxg,
+        )
+        is True
+    )
+    assert (
+        is_wsl_environment(
+            platform_name="linux",
+            env={},
+            proc_version_path=wsl_proc,
+            dxg_path=missing_dxg,
+        )
+        is True
+    )
+
+
+def test_collect_amd_gpus_falls_back_to_rocminfo_on_wsl(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.system import gpu_amd
+
+    reset_amd_telemetry_cache()
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(gpu_amd, "detect_rocm_version", lambda: "7.2.1")
+    monkeypatch.setattr(gpu_amd, "is_wsl_environment", lambda: True)
+    monkeypatch.setattr(gpu_amd, "collect_amd_gpus_sysfs", lambda **_kw: [])
+    monkeypatch.setattr(
+        gpu_amd,
+        "resolve_rocm_tool",
+        lambda name: "/opt/rocm/bin/rocminfo" if name == "rocminfo" else None,
+    )
+
+    calls = 0
+
+    def _fake_run_text_cli(args: list[str], timeout: float = 3.0) -> str | None:
+        nonlocal calls
+        calls += 1
+        assert args == ["/opt/rocm/bin/rocminfo"]
+        return """
+******* Agent 2 *******
+  Name:                    gfx1100
+  Marketing Name:          AMD Radeon RX 7900 XTX
+  Device Type:             GPU
+  Pool Info:
+    Pool 1
+      Segment:                 GLOBAL; FLAGS: COARSE GRAINED
+      Size:                    25165824(0x1800000) KB
+"""
+
+    monkeypatch.setattr(gpu_amd, "run_text_cli", _fake_run_text_cli)
+    gpus, err = gpu_amd.collect_amd_gpus()
+    assert err is None
+    assert len(gpus) == 1
+    assert gpus[0].architecture == "gfx1100"
+    assert gpus[0].vram_total_mb == 24576
+    assert gpus[0].driver_version == "WSL2 (dxg)"
+    assert calls == 1
+
+    # Subsequent call hits cache
+    gpus2, err2 = gpu_amd.collect_amd_gpus()
+    assert err2 is None and len(gpus2) == 1
+    assert calls == 1
+
+    reset_amd_telemetry_cache()
+    gpu_amd.collect_amd_gpus()
+    assert calls == 2
+
+
+def test_linux_rocm_rdna2_gfx_override_and_env() -> None:
+    from backend.system.gpu_amd import resolve_linux_rocm_gfx_override
+
+    assert resolve_linux_rocm_gfx_override("gfx1031") == "10.3.0"
+    assert resolve_linux_rocm_gfx_override("GFX1032") == "10.3.0"
+    assert resolve_linux_rocm_gfx_override("gfx1030") is None
+    assert resolve_linux_rocm_gfx_override("gfx1100") is None
+    assert resolve_linux_rocm_gfx_override("gfx1201") is None
+    assert resolve_linux_rocm_gfx_override(None) is None
+
+    env_linux = apply_rocm_runtime_env(
+        {},
+        is_amd_rocm=True,
+        gpu_architecture="gfx1031",
+        platform_name="linux",
+        is_wsl=False,
+    )
+    assert env_linux["HSA_OVERRIDE_GFX_VERSION"] == "10.3.0"
+    assert env_linux["TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL"] == "1"
+
+    env_custom = apply_rocm_runtime_env(
+        {"HSA_OVERRIDE_GFX_VERSION": "10.3.1"},
+        is_amd_rocm=True,
+        gpu_architecture="gfx1031",
+        platform_name="linux",
+        is_wsl=False,
+    )
+    assert env_custom["HSA_OVERRIDE_GFX_VERSION"] == "10.3.1"
+
+    env_wsl = apply_rocm_runtime_env(
+        {},
+        is_amd_rocm=True,
+        gpu_architecture="gfx1031",
+        platform_name="linux",
+        is_wsl=True,
+    )
+    assert "HSA_OVERRIDE_GFX_VERSION" not in env_wsl
+
+    env_win = apply_rocm_runtime_env(
+        {},
+        is_amd_rocm=True,
+        gpu_architecture="gfx1031",
+        platform_name="win32",
+        is_wsl=False,
+    )
+    assert "HSA_OVERRIDE_GFX_VERSION" not in env_win
+
+    env_rdna3 = apply_rocm_runtime_env(
+        {},
+        is_amd_rocm=True,
+        gpu_architecture="gfx1100",
+        platform_name="linux",
+        is_wsl=False,
+    )
+    assert "HSA_OVERRIDE_GFX_VERSION" not in env_rdna3
+
+
+def test_host_discovery_prioritizes_localhost_on_wsl2(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.runners.remote import host_discovery
+
+    monkeypatch.delenv("LORA_STUDIO_PUBLIC_URL", raising=False)
+    monkeypatch.delenv("RUNPOD_POD_ID", raising=False)
+    monkeypatch.delenv("SPACE_HOST", raising=False)
+    monkeypatch.setattr(host_discovery, "_detect_vastai_url", lambda _port: None)
+    monkeypatch.setattr(host_discovery, "_detect_tailscale_endpoints", lambda _port: [])
+    monkeypatch.setattr(host_discovery, "_detect_lan_ipv4", lambda: "172.26.10.5")
+    monkeypatch.setattr(host_discovery, "is_wsl_environment", lambda: True)
+
+    urls = host_discovery.discover_host_urls(8420)
+    assert urls[0].url == "http://127.0.0.1:8420"
+    assert urls[0].source == "loopback"
+    assert urls[0].label == "WSL2 Localhost"
+    assert any(u.url == "http://172.26.10.5:8420" for u in urls[1:])

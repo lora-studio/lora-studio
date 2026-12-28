@@ -13,12 +13,20 @@ import time
 from pathlib import Path
 from typing import Any
 
+from backend.system.gpu_amd_env import (
+    apply_rocm_runtime_env,
+    is_wsl_environment,
+    resolve_linux_rocm_gfx_override,
+    resolve_rocm_tool,
+    run_text_cli,
+)
 from backend.system.gpu_amd_parsers import (
     finalize_amd_gpus,
     infer_amd_gpu_capabilities,
     kfd_gfx_version_to_arch,
     parse_amd_smi_output,
     parse_rocm_smi_output,
+    parse_rocminfo_output,
 )
 from backend.system.gpu_amd_windows import (
     collect_amd_gpus_windows,
@@ -29,6 +37,7 @@ from backend.system.schemas import GpuInfo
 _AMD_LOCK = threading.Lock()
 _ROCM_VER_CACHE: tuple[float, str | None] | None = None
 _AMD_STATIC_CACHE: tuple[float, Any] | None = None
+_ROCMINFO_CACHE: tuple[float, str | None] | None = None
 _CACHE_TTL_SECONDS = 60.0
 
 _SEMVER_RE = re.compile(r"(\d+\.\d+(?:\.\d+)?)")
@@ -36,10 +45,11 @@ _SEMVER_RE = re.compile(r"(\d+\.\d+(?:\.\d+)?)")
 
 def reset_amd_telemetry_cache() -> None:
     """Clear cached ROCm version and static GPU metadata (used in tests)."""
-    global _ROCM_VER_CACHE, _AMD_STATIC_CACHE
+    global _ROCM_VER_CACHE, _AMD_STATIC_CACHE, _ROCMINFO_CACHE
     with _AMD_LOCK:
         _ROCM_VER_CACHE = None
         _AMD_STATIC_CACHE = None
+        _ROCMINFO_CACHE = None
     reset_windows_amd_telemetry_cache()
 
 
@@ -344,12 +354,40 @@ def collect_amd_gpus_windows_registry() -> list[GpuInfo]:
     return [g.model_copy(update={"index": i}) for i, g in enumerate(gpus)]
 
 
+def collect_amd_gpus_rocminfo(
+    rocm_version: str | None = None,
+    *,
+    is_wsl: bool | None = None,
+) -> list[GpuInfo]:
+    """Collect AMD GPU metadata from ``rocminfo`` (fallback for WSL2 / systems without sysfs)."""
+    global _ROCMINFO_CACHE
+    tool = resolve_rocm_tool("rocminfo")
+    if not tool:
+        return []
+    now = time.monotonic()
+    with _AMD_LOCK:
+        cached = (
+            _ROCMINFO_CACHE[1]
+            if _ROCMINFO_CACHE is not None and (now - _ROCMINFO_CACHE[0]) < _CACHE_TTL_SECONDS
+            else None
+        )
+    if cached is None:
+        cached = run_text_cli([tool], timeout=3.0)
+        with _AMD_LOCK:
+            _ROCMINFO_CACHE = (now, cached)
+    if not cached:
+        return []
+    wsl = is_wsl_environment() if is_wsl is None else is_wsl
+    return parse_rocminfo_output(cached, rocm_version=rocm_version, is_wsl=wsl)
+
+
 def collect_amd_gpus() -> tuple[list[GpuInfo], str | None]:
-    """Collect AMD GPU telemetry via amd-smi, rocm-smi, Linux sysfs, or Windows registry."""
+    """Collect AMD GPU telemetry via amd-smi, rocm-smi, Linux sysfs/rocminfo, or Windows."""
     global _AMD_STATIC_CACHE
     rocm_ver = detect_rocm_version()
 
-    if shutil.which("amd-smi"):
+    amd_smi = resolve_rocm_tool("amd-smi")
+    if amd_smi:
         now = time.monotonic()
         with _AMD_LOCK:
             static_cached = (
@@ -359,20 +397,21 @@ def collect_amd_gpus() -> tuple[list[GpuInfo], str | None]:
                 else None
             )
         if static_cached is None:
-            static_cached = _run_json_cli(["amd-smi", "static", "--json"], timeout=3.0)
+            static_cached = _run_json_cli([amd_smi, "static", "--json"], timeout=3.0)
             if static_cached is not None:
                 with _AMD_LOCK:
                     _AMD_STATIC_CACHE = (now, static_cached)
-        metric_json = _run_json_cli(["amd-smi", "metric", "--json"], timeout=3.0)
+        metric_json = _run_json_cli([amd_smi, "metric", "--json"], timeout=3.0)
         if static_cached is not None or metric_json is not None:
             gpus = parse_amd_smi_output(static_cached, metric_json, rocm_version=rocm_ver)
             if gpus:
                 return gpus, None
 
-    if shutil.which("rocm-smi"):
+    rocm_smi = resolve_rocm_tool("rocm-smi")
+    if rocm_smi:
         rocm_json = _run_json_cli(
             [
-                "rocm-smi",
+                rocm_smi,
                 "--showproductname",
                 "--showdriverversion",
                 "--showmeminfo",
@@ -393,6 +432,9 @@ def collect_amd_gpus() -> tuple[list[GpuInfo], str | None]:
         gpus = collect_amd_gpus_sysfs(rocm_version=rocm_ver)
         if gpus:
             return gpus, None
+        gpus = collect_amd_gpus_rocminfo(rocm_version=rocm_ver)
+        if gpus:
+            return gpus, None
 
     if sys.platform == "win32":
         gpus = collect_amd_gpus_windows(rocm_version=rocm_ver)
@@ -402,22 +444,28 @@ def collect_amd_gpus() -> tuple[list[GpuInfo], str | None]:
     return [], "No AMD ROCm GPU detected"
 
 
-def apply_rocm_runtime_env(env: dict[str, str], *, is_amd_rocm: bool) -> dict[str, str]:
-    """Set safe AMD ROCm defaults for PyTorch SDPA/AOTriton without overriding user env."""
-    if is_amd_rocm:
-        env.setdefault("TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL", "1")
-    return env
+def get_primary_amd_architecture() -> str | None:
+    """Return normalized gfx arch for the primary AMD GPU on Linux (cached)."""
+    if not sys.platform.startswith("linux"):
+        return None
+    gpus, _ = collect_amd_gpus()
+    return gpus[0].architecture if gpus else None
 
 
 __all__ = [
     "apply_rocm_runtime_env",
     "collect_amd_gpus",
+    "collect_amd_gpus_rocminfo",
     "collect_amd_gpus_sysfs",
     "collect_amd_gpus_windows_registry",
     "detect_rocm_version",
+    "get_primary_amd_architecture",
     "infer_amd_gpu_capabilities",
+    "is_wsl_environment",
     "kfd_gfx_version_to_arch",
     "parse_amd_smi_output",
     "parse_rocm_smi_output",
+    "parse_rocminfo_output",
     "reset_amd_telemetry_cache",
+    "resolve_linux_rocm_gfx_override",
 ]

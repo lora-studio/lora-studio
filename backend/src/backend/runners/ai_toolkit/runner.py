@@ -44,7 +44,7 @@ from backend.runners.mflux import (
     run_mflux_subprocess,
 )
 from backend.runners.schemas import TrainingConfig, TrainingEngineKind
-from backend.system.gpu_amd import apply_rocm_runtime_env
+from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import format_exception
 from backend.system.settings import build_hf_env
 
@@ -95,8 +95,11 @@ def run_ai_toolkit_subprocess(
         if bin_dir.is_dir():
             existing_path = env.get("PATH", "")
             env["PATH"] = f"{bin_dir}{os.pathsep}{existing_path}" if existing_path else str(bin_dir)
+    amd_arch = (
+        get_primary_amd_architecture() if use_rocm and sys.platform.startswith("linux") else None
+    )
     env = apply_cuda_alloc_env(
-        apply_rocm_runtime_env(env, is_amd_rocm=use_rocm),
+        apply_rocm_runtime_env(env, is_amd_rocm=use_rocm, gpu_architecture=amd_arch),
         is_amd_rocm=use_rocm,
     )
     env["PYTHONUNBUFFERED"] = "1"

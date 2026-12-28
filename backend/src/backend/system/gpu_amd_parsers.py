@@ -310,3 +310,124 @@ def parse_rocm_smi_output(payload: Any, rocm_version: str | None = None) -> list
             )
         )
     return finalize_amd_gpus(gpus)
+
+
+_ROCMINFO_AGENT_RE = re.compile(r"^\s*\**\s*Agent\s+\d+\s*\**\s*$", re.IGNORECASE)
+_ROCMINFO_HEX_PAREN_RE = re.compile(r"\(0x[0-9a-fA-F]+\)")
+
+
+def _flush_rocminfo_agent(
+    agent: dict[str, Any] | None,
+    gpus: list[GpuInfo],
+    *,
+    rocm_version: str | None,
+    is_wsl: bool,
+) -> None:
+    if not agent or str(agent.get("device_type") or "").strip().upper() != "GPU":
+        return
+    vram_total_mb = int(agent.get("vram_total_mb") or 0)
+    if vram_total_mb <= 0:
+        return
+    name = str(agent.get("marketing_name") or "").strip() or "AMD Radeon GPU"
+    raw_arch = agent.get("arch") or agent.get("isa_arch")
+    supports_bf16, supports_fp8, norm_arch = infer_amd_gpu_capabilities(
+        name, str(raw_arch) if raw_arch else None
+    )
+    gpus.append(
+        GpuInfo(
+            index=len(gpus),
+            vendor="amd",
+            name=name,
+            vram_total_mb=vram_total_mb,
+            vram_used_mb=0,
+            vram_free_mb=vram_total_mb,
+            rocm_version=rocm_version,
+            architecture=norm_arch,
+            supports_bf16=supports_bf16,
+            supports_fp8=supports_fp8,
+            driver_version="WSL2 (dxg)" if is_wsl else None,
+        )
+    )
+
+
+def parse_rocminfo_output(
+    raw_text: str,
+    rocm_version: str | None = None,
+    *,
+    is_wsl: bool = False,
+) -> list[GpuInfo]:
+    """Parse ``rocminfo`` text output into AMD ``GpuInfo`` entries."""
+    if not raw_text.strip():
+        return []
+
+    gpus: list[GpuInfo] = []
+    agent: dict[str, Any] | None = None
+    section: str | None = None
+    in_global_pool = False
+
+    for line in raw_text.splitlines():
+        if _ROCMINFO_AGENT_RE.match(line):
+            _flush_rocminfo_agent(agent, gpus, rocm_version=rocm_version, is_wsl=is_wsl)
+            agent = {}
+            section = None
+            in_global_pool = False
+            continue
+        if agent is None:
+            continue
+
+        stripped = line.strip()
+        if not stripped:
+            continue
+
+        indent = len(line) - len(line.lstrip())
+        low = stripped.lower()
+
+        if low.startswith("pool info:"):
+            section = "pool"
+            in_global_pool = False
+            continue
+        if low.startswith("isa info:"):
+            section = "isa"
+            in_global_pool = False
+            continue
+        if indent <= 2 and ":" in stripped and not low.startswith(("pool ", "isa ")):
+            section = None
+            in_global_pool = False
+
+        if section == "pool":
+            if low.startswith("pool "):
+                in_global_pool = False
+            elif low.startswith("segment:"):
+                seg_val = stripped.split(":", 1)[1].strip().upper()
+                in_global_pool = "GLOBAL" in seg_val and "GROUP" not in seg_val
+            elif in_global_pool and low.startswith("size:"):
+                raw_size = stripped.split(":", 1)[1].strip()
+                cleaned_size = _ROCMINFO_HEX_PAREN_RE.sub("", raw_size).strip()
+                size_mb = _extract_mb(cleaned_size)
+                if size_mb > int(agent.get("vram_total_mb") or 0):
+                    agent["vram_total_mb"] = size_mb
+            continue
+
+        if section == "isa":
+            if low.startswith("name:") and not agent.get("isa_arch"):
+                isa_val = stripped.split(":", 1)[1].strip()
+                match = _GFX_RE.search(isa_val)
+                if match:
+                    agent["isa_arch"] = match.group(0).lower()
+            continue
+
+        if ":" not in stripped:
+            continue
+        key, val = (part.strip() for part in stripped.split(":", 1))
+        low_key = key.lower()
+        if low_key == "device type":
+            agent["device_type"] = val
+        elif low_key == "marketing name" and val:
+            agent["marketing_name"] = val
+        elif low_key == "name" and indent <= 2 and val:
+            match = _GFX_RE.search(val)
+            if match:
+                agent["arch"] = match.group(0).lower()
+
+    _flush_rocminfo_agent(agent, gpus, rocm_version=rocm_version, is_wsl=is_wsl)
+    return finalize_amd_gpus(gpus)

@@ -16,6 +16,7 @@ import psutil
 
 from backend.process_utils import apply_no_color_env
 from backend.runners.remote.schemas import DetectedHostUrl, HostUrlSource
+from backend.system.gpu_amd import is_wsl_environment
 
 _TAILSCALE_CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")
 _TAILSCALE_TIMEOUT_SEC = 1.5
@@ -192,6 +193,15 @@ def discover_host_urls(port: int) -> list[DetectedHostUrl]:
         candidates.append(hf_space)
 
     candidates.extend(_detect_tailscale_endpoints(port))
+
+    if is_wsl_environment():
+        candidates.append(
+            DetectedHostUrl(
+                url=f"http://127.0.0.1:{port}",
+                source="loopback",
+                label="WSL2 Localhost",
+            )
+        )
 
     lan_ip = _detect_lan_ipv4()
     if lan_ip:
