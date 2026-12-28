@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS datasets (
     modality TEXT NOT NULL DEFAULT 'image',
     pinned INTEGER NOT NULL DEFAULT 0,
     pinned_at TEXT,
+    deleted_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -135,6 +136,7 @@ _DATASET_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("modality", "TEXT NOT NULL DEFAULT 'image'"),
     ("pinned", "INTEGER NOT NULL DEFAULT 0"),
     ("pinned_at", "TEXT"),
+    ("deleted_at", "TEXT"),
 )
 
 
@@ -169,6 +171,7 @@ def _apply_migrations(conn: sqlite3.Connection) -> None:
     for col_name, col_type in _DATASET_MIGRATIONS:
         if col_name not in ds_cols:
             conn.execute(f"ALTER TABLE datasets ADD COLUMN {col_name} {col_type}")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_datasets_deleted_at ON datasets(deleted_at)")
 
     cols = {str(row[1]) for row in conn.execute("PRAGMA table_info(dataset_items)").fetchall()}
     for col_name, col_type in _DATASET_ITEM_MIGRATIONS:

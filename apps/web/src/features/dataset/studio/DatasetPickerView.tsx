@@ -7,6 +7,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -48,11 +49,13 @@ import {
 } from "@/features/project/projectFilterHelpers";
 import { ProjectsFilterBar } from "@/features/project/ProjectsFilterBar";
 import type { ProjectStep } from "@/features/project/ProjectStepper";
-import type { DatasetSummary } from "@/lib/api";
+import { ProjectTrashView } from "@/features/project/ProjectTrashView";
+import type { DatasetSummary, TrashListResponse } from "@/lib/api";
 import { readStoredString, UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
 
 interface DatasetPickerViewProps {
   datasets: DatasetSummary[];
+  trash: TrashListResponse | null;
   importing: boolean;
   pinningIds: ReadonlySet<string>;
   onTogglePinDataset: (ds: DatasetSummary) => void;
@@ -61,6 +64,10 @@ interface DatasetPickerViewProps {
   onDeleteDataset: (ds: DatasetSummary) => void;
   onOpenExportArchive: (datasetId: string) => void;
   onRefreshDatasets: () => void;
+  onRefreshTrash: () => void;
+  onRestoreDataset: (datasetId: string, name: string) => Promise<void>;
+  onPermanentDeleteDataset: (datasetId: string, name: string) => Promise<void>;
+  onEmptyTrash: () => Promise<void>;
   onCreateDataset: () => void;
   onImportCollectionArchive: () => void;
   onImportCollectionFolder: () => void;
@@ -68,6 +75,7 @@ interface DatasetPickerViewProps {
 
 export function DatasetPickerView({
   datasets,
+  trash,
   importing,
   pinningIds,
   onTogglePinDataset,
@@ -76,10 +84,15 @@ export function DatasetPickerView({
   onDeleteDataset,
   onOpenExportArchive,
   onRefreshDatasets,
+  onRefreshTrash,
+  onRestoreDataset,
+  onPermanentDeleteDataset,
+  onEmptyTrash,
   onCreateDataset,
   onImportCollectionArchive,
   onImportCollectionFolder,
 }: DatasetPickerViewProps) {
+  const [viewTrash, setViewTrash] = useState(false);
   const [search, setSearch] = useState("");
   const [modalityFilter, setModalityFilter] = useState<ModalityFilter>(
     () => readStoredString(UI_STORAGE_KEYS.projectsModalityFilter) ?? "all",
@@ -130,6 +143,10 @@ export function DatasetPickerView({
     setStatusFilter("all");
   };
 
+  const trashCount = trash?.total_count ?? 0;
+  const trashEnabled = trash?.trash_enabled ?? true;
+  const showTrashButton = trashCount > 0 || trashEnabled;
+
   const renderCard = (ds: DatasetSummary) => (
     <ProjectCard
       key={ds.id}
@@ -140,8 +157,22 @@ export function DatasetPickerView({
       onOpenExportArchive={onOpenExportArchive}
       onTogglePin={onTogglePinDataset}
       isPinPending={pinningIds.has(ds.id)}
+      trashEnabled={trashEnabled}
     />
   );
+
+  if (viewTrash) {
+    return (
+      <ProjectTrashView
+        trash={trash}
+        onBack={() => setViewTrash(false)}
+        onRefresh={onRefreshTrash}
+        onRestore={onRestoreDataset}
+        onDeleteForever={onPermanentDeleteDataset}
+        onEmptyTrash={onEmptyTrash}
+      />
+    );
+  }
 
   return (
     <ContextMenu>
@@ -186,6 +217,18 @@ export function DatasetPickerView({
                 Or drag &amp; drop a LoRA Studio export <code>.zip</code> or photo folder directly
                 here.
               </p>
+              {trashCount > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="mt-2 gap-1.5 text-xs text-muted-foreground"
+                  onClick={() => setViewTrash(true)}
+                >
+                  <Trash2 className="size-3.5" />
+                  View Trash ({trashCount})
+                </Button>
+              )}
             </EmptyContent>
           </Empty>
         ) : (
@@ -222,6 +265,26 @@ export function DatasetPickerView({
                     </TooltipTrigger>
                     <TooltipContent>Refresh projects</TooltipContent>
                   </Tooltip>
+                  {showTrashButton && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      onClick={() => setViewTrash(true)}
+                    >
+                      <Trash2 className="size-3.5" />
+                      <span>Trash</span>
+                      {trashCount > 0 && (
+                        <Badge
+                          variant="secondary"
+                          className="h-4.5 px-1.5 text-[10px] tabular-nums"
+                        >
+                          {trashCount}
+                        </Badge>
+                      )}
+                    </Button>
+                  )}
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       render={<Button size="sm" variant="outline" disabled={importing} />}

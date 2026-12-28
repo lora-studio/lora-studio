@@ -10,6 +10,7 @@ import {
   type DatasetSummary,
   type TagFrequency,
   type TagFrequencyMode,
+  type TrashListResponse,
 } from "@/lib/api";
 import { PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/jobs-events";
 import type { DatasetViewMode, StudioRoute } from "@/lib/router";
@@ -39,6 +40,7 @@ export function useDatasetData({
 }: UseDatasetDataParams) {
   const [datasets, setDatasets] = useState<DatasetSummary[]>([]);
   const [datasetsLoaded, setDatasetsLoaded] = useState(false);
+  const [trash, setTrash] = useState<TrashListResponse | null>(null);
 
   const [items, setItems] = useState<DatasetItem[]>([]);
   const [allItems, setAllItems] = useState<DatasetItem[]>([]);
@@ -132,6 +134,15 @@ export function useDatasetData({
       setDatasetsLoaded(true);
     } catch {
       // handled by global connection status
+    }
+  }, []);
+
+  const loadTrash = useCallback(async () => {
+    try {
+      const data = await api.listTrashedDatasets();
+      setTrash(data);
+    } catch {
+      // ignore transient error
     }
   }, []);
 
@@ -308,26 +319,29 @@ export function useDatasetData({
   useEffect(() => {
     const id = window.setTimeout(() => {
       void loadDatasets();
+      void loadTrash();
     }, 0);
     return () => window.clearTimeout(id);
-  }, [loadDatasets]);
+  }, [loadDatasets, loadTrash]);
 
   useEffect(() => {
     const handleProjectSummaryChanged = () => {
       void loadDatasets();
+      void loadTrash();
     };
     window.addEventListener(PROJECT_SUMMARY_CHANGED_EVENT, handleProjectSummaryChanged);
     return () => {
       window.removeEventListener(PROJECT_SUMMARY_CHANGED_EVENT, handleProjectSummaryChanged);
     };
-  }, [loadDatasets]);
+  }, [loadDatasets, loadTrash]);
 
   useEffect(() => {
     const wasActive = wasActiveTabRef.current;
     wasActiveTabRef.current = isActiveTab;
     if (!isActiveTab || wasActive) return;
     void loadDatasets();
-  }, [isActiveTab, loadDatasets]);
+    void loadTrash();
+  }, [isActiveTab, loadDatasets, loadTrash]);
 
   useEffect(() => {
     if (!routeDatasetId) return;
@@ -408,6 +422,7 @@ export function useDatasetData({
   return {
     datasets,
     datasetsLoaded,
+    trash,
     activeDataset,
     items,
     allItems,
@@ -438,6 +453,7 @@ export function useDatasetData({
     bumpImageRevision,
     replaceUpdatedItem,
     loadDatasets,
+    loadTrash,
     loadDatasetContents,
     applyLiveItemUpdate,
     resetFilters,

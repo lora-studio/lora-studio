@@ -47,6 +47,7 @@ interface ProjectCardProps {
   onOpenExportArchive: (projectId: string) => void;
   onTogglePin: (project: DatasetSummary) => void;
   isPinPending?: boolean;
+  trashEnabled?: boolean;
 }
 
 const MINI_STAGE_LABELS = ["Data", "Prepare", "Train", "Export"] as const;
@@ -59,6 +60,7 @@ export function ProjectCard({
   onOpenExportArchive,
   onTogglePin,
   isPinPending = false,
+  trashEnabled = true,
 }: ProjectCardProps) {
   const isPinned = Boolean(project.pinned);
   const activeItems = Math.max(0, project.item_count - project.excluded_count);
@@ -148,7 +150,7 @@ export function ProjectCard({
       <Separator />
       <Item variant="destructive" onClick={() => onDeleteProject(project)}>
         <Trash2 />
-        Delete Project...
+        {trashEnabled ? "Move to Trash..." : "Delete Project..."}
       </Item>
     </>
   );

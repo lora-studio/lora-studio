@@ -162,6 +162,8 @@ class AppSettingsResponse(BaseModel):
     model_registry_sync_enabled: bool = True
     hardware_reports_enabled: bool = False
     hardware_reports_api_url: str = DEFAULT_HARDWARE_REPORTS_API_URL
+    trash_enabled: bool = True
+    trash_retention_days: int = Field(default=30, ge=0, le=365)
 
 
 class HfTokenRevealResponse(BaseModel):
@@ -201,6 +203,8 @@ class AppSettingsUpdate(BaseModel):
     model_registry_sync_enabled: bool | None = None
     hardware_reports_enabled: bool | None = None
     hardware_reports_api_url: str | None = None
+    trash_enabled: bool | None = None
+    trash_retention_days: int | None = Field(default=None, ge=0, le=365)
 
 
 ActiveTaskKind = Literal[

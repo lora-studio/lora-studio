@@ -119,6 +119,26 @@ class DatasetSummary(BaseModel):
     updated_at: str
 
 
+class TrashedDatasetSummary(DatasetSummary):
+    deleted_at: str
+    expires_at: str | None = None
+    days_remaining: int | None = None
+    size_bytes: int = 0
+
+
+class TrashListResponse(BaseModel):
+    items: list[TrashedDatasetSummary] = Field(default_factory=list)
+    total_count: int = 0
+    total_size_bytes: int = 0
+    trash_enabled: bool = True
+    retention_days: int = 30
+
+
+class TrashPurgeResponse(BaseModel):
+    purged_count: int = 0
+    freed_bytes: int = 0
+
+
 class DatasetItem(BaseModel):
     id: str
     dataset_id: str

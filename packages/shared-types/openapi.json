@@ -1296,6 +1296,48 @@
         }
       }
     },
+    "/api/datasets/trash": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "List Trashed Datasets",
+        "operationId": "listTrashedDatasets",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/trash/empty": {
+      "post": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Empty Dataset Trash",
+        "operationId": "emptyDatasetTrash",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashPurgeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/datasets/{dataset_id}": {
       "get": {
         "tags": [
@@ -1402,11 +1444,105 @@
               "type": "string",
               "title": "Dataset Id"
             }
+          },
+          {
+            "name": "permanent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Permanent"
+            }
           }
         ],
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{dataset_id}/restore": {
+      "post": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Restore Dataset",
+        "operationId": "restoreDataset",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{dataset_id}/permanent": {
+      "delete": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Permanently Delete Dataset",
+        "operationId": "permanentlyDeleteDataset",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashPurgeResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -5169,6 +5305,18 @@
             "type": "string",
             "title": "Hardware Reports Api Url",
             "default": "https://api.lora-studio.rodio.sh"
+          },
+          "trash_enabled": {
+            "type": "boolean",
+            "title": "Trash Enabled",
+            "default": true
+          },
+          "trash_retention_days": {
+            "type": "integer",
+            "maximum": 365,
+            "minimum": 0,
+            "title": "Trash Retention Days",
+            "default": 30
           }
         },
         "type": "object",
@@ -5268,6 +5416,30 @@
               }
             ],
             "title": "Hardware Reports Api Url"
+          },
+          "trash_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trash Enabled"
+          },
+          "trash_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trash Retention Days"
           }
         },
         "type": "object",
@@ -13661,6 +13833,185 @@
           "cache_text_embeddings"
         ],
         "title": "TrainingProfilePreset"
+      },
+      "TrashListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrashedDatasetSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count",
+            "default": 0
+          },
+          "total_size_bytes": {
+            "type": "integer",
+            "title": "Total Size Bytes",
+            "default": 0
+          },
+          "trash_enabled": {
+            "type": "boolean",
+            "title": "Trash Enabled",
+            "default": true
+          },
+          "retention_days": {
+            "type": "integer",
+            "title": "Retention Days",
+            "default": 30
+          }
+        },
+        "type": "object",
+        "title": "TrashListResponse"
+      },
+      "TrashPurgeResponse": {
+        "properties": {
+          "purged_count": {
+            "type": "integer",
+            "title": "Purged Count",
+            "default": 0
+          },
+          "freed_bytes": {
+            "type": "integer",
+            "title": "Freed Bytes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "TrashPurgeResponse"
+      },
+      "TrashedDatasetSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "trigger_word": {
+            "type": "string",
+            "title": "Trigger Word"
+          },
+          "target_resolution": {
+            "type": "integer",
+            "title": "Target Resolution"
+          },
+          "modality": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Modality",
+            "default": "image"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "tagged_count": {
+            "type": "integer",
+            "title": "Tagged Count"
+          },
+          "excluded_count": {
+            "type": "integer",
+            "title": "Excluded Count"
+          },
+          "run_count": {
+            "type": "integer",
+            "title": "Run Count",
+            "default": 0
+          },
+          "artifact_count": {
+            "type": "integer",
+            "title": "Artifact Count",
+            "default": 0
+          },
+          "active_run_count": {
+            "type": "integer",
+            "title": "Active Run Count",
+            "default": 0
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned",
+            "default": false
+          },
+          "pinned_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned At"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "deleted_at": {
+            "type": "string",
+            "title": "Deleted At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Remaining"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "trigger_word",
+          "target_resolution",
+          "item_count",
+          "tagged_count",
+          "excluded_count",
+          "created_at",
+          "updated_at",
+          "deleted_at"
+        ],
+        "title": "TrashedDatasetSummary"
       },
       "UpscaleJobStatus": {
         "properties": {

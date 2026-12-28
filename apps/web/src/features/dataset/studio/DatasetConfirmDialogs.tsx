@@ -68,6 +68,8 @@ interface DatasetConfirmDialogsProps {
   ) => Promise<void>;
   onDiscardImportSetup: (datasetId: string) => Promise<void>;
   deleteDatasetTarget: DatasetSummary | null;
+  trashEnabled?: boolean;
+  trashRetentionDays?: number;
   deleteItemTargets: string[] | null;
   fileInputRef: RefObject<HTMLInputElement | null>;
   folderInputRef: RefObject<HTMLInputElement | null>;
@@ -96,6 +98,8 @@ export function DatasetConfirmDialogs({
   onCompleteImportSetup,
   onDiscardImportSetup,
   deleteDatasetTarget,
+  trashEnabled = true,
+  trashRetentionDays = 30,
   deleteItemTargets,
   fileInputRef,
   folderInputRef,
@@ -144,10 +148,15 @@ export function DatasetConfirmDialogs({
       >
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete project?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {trashEnabled ? "Move project to Trash?" : "Delete project permanently?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently remove &ldquo;{deleteDatasetTarget?.name}&rdquo; and its curated
-              items from LoRA Studio.
+              {trashEnabled
+                ? trashRetentionDays > 0
+                  ? `"${deleteDatasetTarget?.name}" will be moved to Trash and kept for ${trashRetentionDays} days before permanent removal.`
+                  : `"${deleteDatasetTarget?.name}" will be moved to Trash until you restore or delete it forever.`
+                : `This will permanently remove "${deleteDatasetTarget?.name}" and its managed files from LoRA Studio. External folders on disk will not be touched.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -157,7 +166,7 @@ export function DatasetConfirmDialogs({
               size="sm"
               onClick={() => void onConfirmDeleteDataset()}
             >
-              Delete Project
+              {trashEnabled ? "Move to Trash" : "Delete Permanently"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

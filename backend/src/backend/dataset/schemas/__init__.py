@@ -47,6 +47,9 @@ from backend.dataset.schemas.core import (
     ItemStatus,
     MediaType,
     ProjectModality,
+    TrashedDatasetSummary,
+    TrashListResponse,
+    TrashPurgeResponse,
 )
 from backend.dataset.schemas.jobs import (
     AutoCropAspect,
@@ -164,6 +167,9 @@ __all__ = [
     "ResolutionHealthStats",
     "TagFrequency",
     "TagFrequencyMode",
+    "TrashListResponse",
+    "TrashPurgeResponse",
+    "TrashedDatasetSummary",
     "TriggerWordAction",
     "UpscaleJobStatus",
     "UpscaleModel",

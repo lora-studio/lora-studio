@@ -624,6 +624,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Trashed Datasets */
+        get: operations["listTrashedDatasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/trash/empty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Empty Dataset Trash */
+        post: operations["emptyDatasetTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{dataset_id}": {
         parameters: {
             query?: never;
@@ -641,6 +675,40 @@ export interface paths {
         head?: never;
         /** Update Dataset */
         patch: operations["updateDataset"];
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Dataset */
+        post: operations["restoreDataset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/permanent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Permanently Delete Dataset */
+        delete: operations["permanentlyDeleteDataset"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/datasets/{dataset_id}/items": {
@@ -1901,6 +1969,16 @@ export interface components {
              * @default https://api.lora-studio.rodio.sh
              */
             hardware_reports_api_url: string;
+            /**
+             * Trash Enabled
+             * @default true
+             */
+            trash_enabled: boolean;
+            /**
+             * Trash Retention Days
+             * @default 30
+             */
+            trash_retention_days: number;
         };
         /** AppSettingsUpdate */
         AppSettingsUpdate: {
@@ -1925,6 +2003,10 @@ export interface components {
             hardware_reports_enabled?: boolean | null;
             /** Hardware Reports Api Url */
             hardware_reports_api_url?: string | null;
+            /** Trash Enabled */
+            trash_enabled?: boolean | null;
+            /** Trash Retention Days */
+            trash_retention_days?: number | null;
         };
         /** AuthSessionLoginRequest */
         AuthSessionLoginRequest: {
@@ -5314,6 +5396,106 @@ export interface components {
              */
             preview_mode: "during" | "post_training" | "off";
         };
+        /** TrashListResponse */
+        TrashListResponse: {
+            /** Items */
+            items?: components["schemas"]["TrashedDatasetSummary"][];
+            /**
+             * Total Count
+             * @default 0
+             */
+            total_count: number;
+            /**
+             * Total Size Bytes
+             * @default 0
+             */
+            total_size_bytes: number;
+            /**
+             * Trash Enabled
+             * @default true
+             */
+            trash_enabled: boolean;
+            /**
+             * Retention Days
+             * @default 30
+             */
+            retention_days: number;
+        };
+        /** TrashPurgeResponse */
+        TrashPurgeResponse: {
+            /**
+             * Purged Count
+             * @default 0
+             */
+            purged_count: number;
+            /**
+             * Freed Bytes
+             * @default 0
+             */
+            freed_bytes: number;
+        };
+        /** TrashedDatasetSummary */
+        TrashedDatasetSummary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Trigger Word */
+            trigger_word: string;
+            /** Target Resolution */
+            target_resolution: number;
+            /**
+             * Modality
+             * @default image
+             * @enum {string}
+             */
+            modality: "image" | "video";
+            /** Item Count */
+            item_count: number;
+            /** Tagged Count */
+            tagged_count: number;
+            /** Excluded Count */
+            excluded_count: number;
+            /**
+             * Run Count
+             * @default 0
+             */
+            run_count: number;
+            /**
+             * Artifact Count
+             * @default 0
+             */
+            artifact_count: number;
+            /**
+             * Active Run Count
+             * @default 0
+             */
+            active_run_count: number;
+            /**
+             * Pinned
+             * @default false
+             */
+            pinned: boolean;
+            /** Pinned At */
+            pinned_at?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Deleted At */
+            deleted_at: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Days Remaining */
+            days_remaining?: number | null;
+            /**
+             * Size Bytes
+             * @default 0
+             */
+            size_bytes: number;
+        };
         /** UpscaleJobStatus */
         UpscaleJobStatus: {
             /** Job Id */
@@ -6888,6 +7070,46 @@ export interface operations {
             };
         };
     };
+    listTrashedDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashListResponse"];
+                };
+            };
+        };
+    };
+    emptyDatasetTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashPurgeResponse"];
+                };
+            };
+        };
+    };
     getDataset: {
         parameters: {
             query?: never;
@@ -6921,7 +7143,9 @@ export interface operations {
     };
     deleteDataset: {
         parameters: {
-            query?: never;
+            query?: {
+                permanent?: boolean;
+            };
             header?: never;
             path: {
                 dataset_id: string;
@@ -6970,6 +7194,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    permanentlyDeleteDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashPurgeResponse"];
                 };
             };
             /** @description Validation Error */

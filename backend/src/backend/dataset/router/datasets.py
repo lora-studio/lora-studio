@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 
 from backend.dataset import collection_importer, service
 from backend.dataset.analysis import DEFAULT_VLM_BLACKLIST
@@ -11,6 +11,8 @@ from backend.dataset.schemas import (
     DatasetCreate,
     DatasetSummary,
     DatasetUpdate,
+    TrashListResponse,
+    TrashPurgeResponse,
 )
 
 router = APIRouter(prefix="/api/datasets")
@@ -74,6 +76,24 @@ def import_dataset_collection_paths(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get(
+    "/trash",
+    response_model=TrashListResponse,
+    operation_id="listTrashedDatasets",
+)
+def list_trashed_datasets() -> TrashListResponse:
+    return service.list_trashed_datasets()
+
+
+@router.post(
+    "/trash/empty",
+    response_model=TrashPurgeResponse,
+    operation_id="emptyDatasetTrash",
+)
+def empty_dataset_trash() -> TrashPurgeResponse:
+    return service.empty_trash()
+
+
 @router.get("/{dataset_id}", response_model=DatasetSummary, operation_id="getDataset")
 def get_dataset(dataset_id: str) -> DatasetSummary:
     ds = service.get_dataset(dataset_id)
@@ -90,9 +110,41 @@ def update_dataset(dataset_id: str, payload: DatasetUpdate) -> DatasetSummary:
     return ds
 
 
-@router.delete("/{dataset_id}", status_code=204, operation_id="deleteDataset")
-async def delete_dataset(dataset_id: str) -> None:
+@router.post(
+    "/{dataset_id}/restore",
+    response_model=DatasetSummary,
+    operation_id="restoreDataset",
+)
+def restore_dataset(dataset_id: str) -> DatasetSummary:
+    ds = service.restore_dataset(dataset_id)
+    if ds is None:
+        raise HTTPException(status_code=404, detail="Trashed dataset not found")
+    return ds
+
+
+@router.delete(
+    "/{dataset_id}/permanent",
+    response_model=TrashPurgeResponse,
+    operation_id="permanentlyDeleteDataset",
+)
+async def permanently_delete_dataset(dataset_id: str) -> TrashPurgeResponse:
     try:
-        await service.delete_dataset_with_workers(dataset_id)
+        freed_bytes = await service.delete_dataset_with_workers(dataset_id, permanent=True)
     except service.DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except service.DatasetBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return TrashPurgeResponse(purged_count=1, freed_bytes=freed_bytes)
+
+
+@router.delete("/{dataset_id}", status_code=204, operation_id="deleteDataset")
+async def delete_dataset(
+    dataset_id: str,
+    permanent: bool = Query(default=False),
+) -> None:
+    try:
+        await service.delete_dataset_with_workers(dataset_id, permanent=permanent)
+    except service.DatasetNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except service.DatasetBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
