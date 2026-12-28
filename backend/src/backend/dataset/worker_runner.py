@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
+import logging
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
 
 _REPORTABLE_DATASET_TASKS = frozenset({"autotag", "autocrop", "upscale", "video_caption"})
 _MAX_STDERR_LINES = 150
+logger = logging.getLogger(__name__)
 
 
 def _drain_stderr_stream[StatusT: WorkerJobStatus](
@@ -52,8 +54,8 @@ def _drain_stderr_stream[StatusT: WorkerJobStatus](
                     manager._broadcast_threadsafe(
                         loop, session, {"type": "status", "status": snap_inner}
                     )
-    except Exception:
-        pass
+    except (OSError, ValueError) as exc:
+        logger.warning("Failed draining worker stderr stream: %s", exc)
 
 
 def _handle_worker_event[StatusT: WorkerJobStatus](
@@ -152,7 +154,7 @@ def _finalize_worker_run[StatusT: WorkerJobStatus](
                 session.status.diagnosis_title = diagnosis.title
 
     if manager.task_kind and run_id:
-        with contextlib.suppress(Exception):
+        try:
             finish_dataset_worker_run(
                 run_id=run_id,
                 status=status_val,
@@ -165,6 +167,8 @@ def _finalize_worker_run[StatusT: WorkerJobStatus](
                 peak_ram_mb=peak_ram_mb,
                 duration_sec=duration_sec,
             )
+        except (sqlite3.Error, OSError) as exc:
+            logger.warning("Failed to persist finished dataset worker run %s: %s", run_id, exc)
         if manager.task_kind in _REPORTABLE_DATASET_TASKS and status_val in {
             "completed",
             "failed",
@@ -172,8 +176,12 @@ def _finalize_worker_run[StatusT: WorkerJobStatus](
         }:
             from backend.runners.hw_reports import schedule_auto_dataset_hardware_report
 
-            with contextlib.suppress(RuntimeError, Exception):
+            try:
                 loop.call_soon_threadsafe(schedule_auto_dataset_hardware_report, run_id)
+            except RuntimeError as exc:
+                logger.warning(
+                    "Failed to schedule dataset hardware report for run %s: %s", run_id, exc
+                )
 
     with session.lock:
         return session.status.model_dump()
@@ -326,21 +334,29 @@ def run_worker_subprocess[StatusT: WorkerJobStatus](
         manager._broadcast_threadsafe(loop, session, {"type": event_type, "status": snap})
     finally:
         if tracker is not None:
-            with contextlib.suppress(Exception):
+            try:
                 tracker.stop()
+            except (OSError, RuntimeError) as exc:
+                logger.warning("Failed stopping worker peak memory tracker: %s", exc)
         if proc is not None:
             if proc.poll() is None:
                 terminate_process_tree(proc)
             if proc.stdout is not None:
-                with contextlib.suppress(Exception):
+                try:
                     proc.stdout.close()
+                except (OSError, ValueError) as exc:
+                    logger.warning("Failed closing worker stdout pipe: %s", exc)
             if proc.stderr is not None:
-                with contextlib.suppress(Exception):
+                try:
                     proc.stderr.close()
+                except (OSError, ValueError) as exc:
+                    logger.warning("Failed closing worker stderr pipe: %s", exc)
         if err_thread is not None and err_thread.is_alive():
             err_thread.join(timeout=1.0)
-        with contextlib.suppress(Exception):
+        try:
             manager._cleanup_context(context)
+        except (sqlite3.Error, OSError) as exc:
+            logger.warning("Failed cleaning up worker context: %s", exc)
         with session.lock:
             session.process = None
         manifest_file.unlink(missing_ok=True)

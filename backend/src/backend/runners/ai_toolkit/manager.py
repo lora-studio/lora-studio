@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import subprocess
 import threading
 from collections.abc import AsyncIterator
@@ -42,6 +43,8 @@ from backend.runners.schemas import (
     TrainingMetricPoint,
     TrainingPhase,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -378,6 +381,7 @@ class TrainingManager:
         with self._guard:
             active = self._active.get(job_id)
         remote_target: tuple[str, str | None, str] | None = None
+        remote_stop_warning: str | None = None
         if active is not None:
             with active.lock:
                 active.cancelled = True
@@ -387,10 +391,21 @@ class TrainingManager:
             if proc is not None and proc.poll() is None:
                 await asyncio.to_thread(terminate_process_tree, proc, 5.0)
             if remote_target is not None:
-                from backend.runners.remote.client import stop_remote_training_job
+                from backend.runners.remote.client import RemoteApiError, stop_remote_training_job
 
-                with contextlib.suppress(Exception):
+                try:
                     await asyncio.to_thread(stop_remote_training_job, *remote_target)
+                except (RemoteApiError, OSError, RuntimeError) as exc:
+                    logger.warning(
+                        "Failed to confirm stop of remote training job %s (%s): %s",
+                        job_id,
+                        remote_target[2],
+                        exc,
+                    )
+                    remote_stop_warning = (
+                        f"Local job stopped, but remote stop could not be confirmed ({exc})."
+                    )
+                    self._emit_log(job_id, f"[Warning] {remote_stop_warning}")
         job = await asyncio.to_thread(self.get_job, job_id)
         if job is None:
             return None
@@ -404,6 +419,8 @@ class TrainingManager:
                         )
                     if active.peak_ram_mb is not None:
                         peak_fields["peak_ram_mb"] = max(job.peak_ram_mb or 0, active.peak_ram_mb)
+            if remote_stop_warning is not None:
+                peak_fields["error_message"] = remote_stop_warning
             await asyncio.to_thread(
                 self._update_job_fields,
                 job_id,
@@ -412,7 +429,10 @@ class TrainingManager:
                 **peak_fields,
             )
             schedule_auto_hardware_report(job_id)
-            self._broadcast(job_id, {"type": "status", "status": "stopped"})
+            stop_event: dict[str, Any] = {"type": "status", "status": "stopped"}
+            if remote_stop_warning is not None:
+                stop_event["warning"] = remote_stop_warning
+            self._broadcast(job_id, stop_event)
         return await asyncio.to_thread(self.get_job, job_id)
 
     def clear_active_for_tests(self) -> None:

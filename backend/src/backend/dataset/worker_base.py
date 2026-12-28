@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -24,6 +26,8 @@ from backend.process_utils import strip_inherited_python_env, terminate_process_
 from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import inspect_ml_venv
 from backend.system.settings import build_hf_env
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -176,7 +180,7 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
         if self.task_kind:
             from backend.dataset.worker_runs import create_dataset_worker_run
 
-            with contextlib.suppress(Exception):
+            try:
                 await asyncio.to_thread(
                     create_dataset_worker_run,
                     run_id=job_id,
@@ -186,6 +190,8 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
                     total=total,
                     profile=profile,
                 )
+            except (sqlite3.Error, OSError) as exc:
+                logger.warning("Failed to record dataset worker run %s: %s", job_id, exc)
 
         loop = asyncio.get_running_loop()
         thread = threading.Thread(

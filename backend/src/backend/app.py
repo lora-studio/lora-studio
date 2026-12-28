@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
+import sqlite3
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -38,6 +40,7 @@ from backend.system.router import router as system_router
 
 _LOCAL_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$|^tauri://localhost$|^https?://tauri\.localhost$"
 _TRASH_SWEEP_INTERVAL_SECONDS = 6 * 3600
+logger = logging.getLogger(__name__)
 
 
 async def _trash_sweep_loop(stop_event: asyncio.Event) -> None:
@@ -46,8 +49,10 @@ async def _trash_sweep_loop(stop_event: asyncio.Event) -> None:
             await asyncio.wait_for(stop_event.wait(), timeout=_TRASH_SWEEP_INTERVAL_SECONDS)
             break
         except TimeoutError:
-            with contextlib.suppress(Exception):
+            try:
                 await asyncio.to_thread(purge_expired_trashed_datasets)
+            except (sqlite3.Error, OSError) as exc:
+                logger.warning("Scheduled trash sweep failed: %s", exc)
 
 
 def _extra_cors_origins() -> list[str]:
@@ -60,8 +65,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     upscale_preview_manager.cleanup_orphaned_previews()
     training_manager.reconcile_orphaned_jobs()
-    with contextlib.suppress(Exception):
+    try:
         await asyncio.to_thread(purge_expired_trashed_datasets)
+    except (sqlite3.Error, OSError) as exc:
+        logger.warning("Startup trash sweep failed: %s", exc)
     trash_sweep_stop = asyncio.Event()
     trash_sweep_task = asyncio.create_task(_trash_sweep_loop(trash_sweep_stop))
     discovery_cancel = threading.Event()
