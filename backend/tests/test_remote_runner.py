@@ -430,7 +430,7 @@ def test_remote_stop_job_propagates(
         while not stop_check():
             time.sleep(0.05)
 
-    monkeypatch.setattr("backend.runners.remote.runner.iter_remote_sse", _fake_iter_sse)
+    monkeypatch.setattr("backend.runners.remote.relay.iter_remote_sse", _fake_iter_sse)
     monkeypatch.setattr(
         "backend.runners.remote.client.stop_remote_training_job",
         lambda _u, _t, jid: stopped_remote_ids.append(jid),
@@ -830,13 +830,13 @@ def test_download_sample_if_new_includes_media_type(
 ) -> None:
     import asyncio
 
-    import backend.runners.remote.runner as remote_runner
+    import backend.runners.remote.relay as remote_relay
     from backend.runners.jobs.manager import TrainingManager
 
     broadcasted: list[dict[str, object]] = []
 
     monkeypatch.setattr(
-        remote_runner,
+        remote_relay,
         "download_remote_file",
         lambda _url, _tok, _path, dest, **_kw: Path(dest).write_bytes(b"data"),
     )
@@ -849,7 +849,7 @@ def test_download_sample_if_new_includes_media_type(
     loop = _FakeLoop()
     seen: set[str] = set()
 
-    remote_runner._download_sample_if_new(
+    remote_relay.download_sample_if_new(
         mgr,
         loop,
         "job-1",
@@ -860,7 +860,7 @@ def test_download_sample_if_new_includes_media_type(
         {"filename": "s1.mp4", "step": 10},
         seen,
     )
-    remote_runner._download_sample_if_new(
+    remote_relay.download_sample_if_new(
         mgr,
         loop,
         "job-1",
@@ -871,7 +871,7 @@ def test_download_sample_if_new_includes_media_type(
         {"filename": "s2.mp4", "step": 20, "media_type": "video"},
         seen,
     )
-    remote_runner._download_sample_if_new(
+    remote_relay.download_sample_if_new(
         mgr,
         loop,
         "job-1",

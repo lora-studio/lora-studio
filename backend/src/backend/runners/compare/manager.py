@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from backend.path_safety import safe_subpath, validate_safe_segment
+from backend.path_safety import safe_subpath
 from backend.process_utils import terminate_process_tree
 from backend.runners.compare.defaults import (
     build_idle_state,
@@ -20,6 +20,7 @@ from backend.runners.compare.defaults import (
     cleanup_old_runs,
     load_manifest,
     persist_manifest,
+    resolve_comparison_media_path,
 )
 from backend.runners.compare.dry_run import run_dry_run_comparison
 from backend.runners.compare.remote_proxy import (
@@ -40,8 +41,6 @@ from backend.sse import EventBroker, format_sse_data
 from backend.system.ml_runtime import format_exception
 from backend.system.storage import resolve_training_hf_repo, touch_model_usage
 from backend.utils import utc_now_iso
-
-_MEDIA_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".gif"})
 
 
 def _is_comparison_terminal_event(event: dict[str, Any]) -> bool:
@@ -457,25 +456,10 @@ class TrainingComparisonManager:
         return len(active_ids)
 
     def get_media_path(self, job_id: str, run_id: str, filename: str) -> Path | None:
-        try:
-            safe_run = validate_safe_segment(run_id, label="comparison run id")
-            safe_name = validate_safe_segment(filename, label="comparison filename")
-        except ValueError:
-            return None
-        if Path(safe_name).suffix.lower() not in _MEDIA_EXTS:
-            return None
         job = training_manager.get_job(job_id)
         if job is None or not job.work_dir:
             return None
-        try:
-            work_dir = Path(job.work_dir).resolve()
-            comp_root = safe_subpath(work_dir, "comparisons")
-            target = safe_subpath(comp_root, safe_run, safe_name)
-        except ValueError:
-            return None
-        if not target.is_file() or not target.resolve().is_relative_to(comp_root.resolve()):
-            return None
-        return target
+        return resolve_comparison_media_path(Path(job.work_dir), run_id, filename)
 
     async def subscribe(self, job_id: str) -> AsyncIterator[str]:
         state = await asyncio.to_thread(self.get_state, job_id)
