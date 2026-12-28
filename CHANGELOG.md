@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.1](https://github.com/lora-studio/lora-studio/compare/v1.11.0...v1.11.1) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **rocm:** stabilize Windows ROCm training and upscaler runtime ([#147](https://github.com/lora-studio/lora-studio/issues/147)) ([6236ff9](https://github.com/lora-studio/lora-studio/commit/6236ff91a29e0515d304eaac90c6c744622eb08d))
+
 ## [1.11.0](https://github.com/lora-studio/lora-studio/compare/v1.10.0...v1.11.0) (2026-12-28)
 
 
