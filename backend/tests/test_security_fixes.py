@@ -10,7 +10,12 @@ from PIL import Image
 
 from backend.dataset import service as dataset_service
 from backend.dataset.analysis import collapse_repeated_commas
-from backend.path_safety import resolve_local_user_path, safe_relpath, safe_subpath
+from backend.path_safety import (
+    resolve_local_user_path,
+    safe_relpath,
+    safe_subpath,
+    validate_safe_segment,
+)
 
 
 @pytest.mark.parametrize(
@@ -74,6 +79,58 @@ def test_resolve_local_user_path_validation(tmp_path: Path) -> None:
     for bad in ("", "   ", f"{target}/../escape", "~otheruser/docs", "bad\x00path", "bad\npath"):
         with pytest.raises(ValueError):
             resolve_local_user_path(bad)
+
+
+def test_path_safety_rejects_windows_reserved_ads_and_drive_relative(tmp_path: Path) -> None:
+    base = tmp_path / "base"
+    base.mkdir()
+
+    # Windows reserved device names (with extensions / mixed case) and trailing dots/spaces
+    for bad_seg in (
+        "CON",
+        "con",
+        "PRN",
+        "AUX",
+        "NUL",
+        "NUL.txt",
+        "com1",
+        "COM9.log",
+        "lpt1",
+        "LPT9.tar.gz",
+        "trailing.",
+        "trailing ",
+        "   ",
+    ):
+        with pytest.raises(ValueError, match="Invalid"):
+            validate_safe_segment(bad_seg)
+        with pytest.raises(ValueError):
+            safe_subpath(base, bad_seg)
+
+    # Legitimate names containing reserved substrings remain allowed
+    assert validate_safe_segment("console.png") == "console.png"
+    assert validate_safe_segment("null_value.txt") == "null_value.txt"
+    assert validate_safe_segment("com10.json") == "com10.json"
+
+    # safe_relpath rejects NTFS ADS, drive-relative paths, absolute paths, and reserved segments
+    for bad_rel in (
+        "foo:bar.txt",
+        "nested/foo:stream",
+        "C:foo",
+        "C:nested/file.png",
+        "sub/CON",
+        "sub/NUL.txt",
+        "sub/trailing.",
+        "sub/trailing ",
+        "/etc/passwd",
+        r"\Windows\System32",
+    ):
+        with pytest.raises(ValueError):
+            safe_relpath(base, bad_rel)
+
+    # resolve_local_user_path explicitly rejects drive-relative paths
+    for bad_drive_rel in ("C:", "C:foo", "c:nested/folder", r"D:relative\dir"):
+        with pytest.raises(ValueError):
+            resolve_local_user_path(bad_drive_rel)
 
 
 def test_api_rejects_traversal_and_redos_regex(
