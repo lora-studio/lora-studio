@@ -129,6 +129,13 @@ CREATE TABLE IF NOT EXISTS indexed_models (
 
 CREATE INDEX IF NOT EXISTS idx_indexed_models_source_path_id
     ON indexed_models(source_path_id);
+
+CREATE TABLE IF NOT EXISTS model_usage (
+    repo_id TEXT PRIMARY KEY,
+    last_used_at TEXT NOT NULL,
+    use_count INTEGER NOT NULL DEFAULT 1,
+    last_context TEXT NOT NULL DEFAULT ''
+);
 """
 
 

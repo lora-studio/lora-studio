@@ -11,6 +11,7 @@ from backend.dataset.buckets import assign_bucket, bucket_low_res_threshold, low
 from backend.dataset.schemas import DatasetItem, UpscaleJobStatus, UpscaleStartRequest
 from backend.dataset.worker_base import BaseDatasetWorkerManager
 from backend.system.settings import get_app_settings
+from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
 
 class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
@@ -98,6 +99,11 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
             "items": manifest_items,
         }
 
+        await asyncio.to_thread(
+            touch_model_usage,
+            resolve_worker_hf_repo("upscale", req.model),
+            "upscale",
+        )
         return self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,

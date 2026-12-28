@@ -21,6 +21,7 @@ from backend.runners.backends import get_training_backend, resolve_training_engi
 from backend.runners.diagnostics import validate_dataset_ready_for_training
 from backend.runners.schemas import TrainingConfig, TrainingEngineKind, TrainingJob
 from backend.system.profiler import collect_system_info
+from backend.system.storage import resolve_training_hf_repo, touch_model_usage
 
 if TYPE_CHECKING:
     from backend.runners.ai_toolkit.manager import TrainingManager
@@ -73,6 +74,11 @@ async def start_training_job(manager: TrainingManager, config: TrainingConfig) -
             )
 
     await asyncio.to_thread(_insert_job)
+    await asyncio.to_thread(
+        touch_model_usage,
+        resolve_training_hf_repo(config.base_model, config.custom_model_path),
+        "training",
+    )
 
     log_path = safe_subpath(work_dir, "train.log")
     with contextlib.suppress(OSError):
@@ -189,6 +195,11 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
                 )
 
     await asyncio.to_thread(_reset_job_for_resume)
+    await asyncio.to_thread(
+        touch_model_usage,
+        resolve_training_hf_repo(job.base_model, job.config.custom_model_path),
+        "training",
+    )
 
     log_path = safe_subpath(work_dir, "train.log")
     if has_checkpoint:

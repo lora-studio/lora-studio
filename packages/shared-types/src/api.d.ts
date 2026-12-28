@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+    "/api/system/storage/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Storage Overview */
+        get: operations["getStorageOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/storage/clean-caches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Clean Storage Caches */
+        post: operations["cleanStorageCaches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/storage/clean-job-artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Clean Job Artifacts */
+        post: operations["cleanJobArtifacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/storage/models/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Delete Cached Models */
+        post: operations["deleteCachedModels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -2524,6 +2592,50 @@ export interface components {
             /** Avg Crop Loss Pct */
             avg_crop_loss_pct: number;
         };
+        /** CachedHfModelInfo */
+        CachedHfModelInfo: {
+            /** Repo Id */
+            repo_id: string;
+            /** Cache Dir Name */
+            cache_dir_name: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "image_models" | "video_models" | "helper_models";
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Incomplete Bytes
+             * @default 0
+             */
+            incomplete_bytes: number;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /** Last Modified At */
+            last_modified_at: string;
+            /** Effective Last Used At */
+            effective_last_used_at: string;
+            /** Days Since Used */
+            days_since_used: number;
+            /**
+             * Use Count
+             * @default 0
+             */
+            use_count: number;
+            /** Last Context */
+            last_context?: string | null;
+            /**
+             * In Use
+             * @default false
+             */
+            in_use: boolean;
+            /**
+             * Referenced By Jobs
+             * @default 0
+             */
+            referenced_by_jobs: number;
+        };
         /** CaptionHealthStats */
         CaptionHealthStats: {
             /** Captioned Count */
@@ -2702,6 +2814,72 @@ export interface components {
         CheckpointExportZipRequest: {
             /** Filenames */
             filenames: string[];
+        };
+        /** CleanCachesRequest */
+        CleanCachesRequest: {
+            /** Targets */
+            targets?: ("uv_cache" | "pip_cache" | "upscale_previews" | "hf_incomplete" | "orphaned_jobs")[];
+        };
+        /** CleanJobArtifactsRequest */
+        CleanJobArtifactsRequest: {
+            /**
+             * Include Dataset Exports
+             * @default false
+             */
+            include_dataset_exports: boolean;
+            /**
+             * Include Intermediate Checkpoints
+             * @default false
+             */
+            include_intermediate_checkpoints: boolean;
+            /** Job Ids */
+            job_ids?: string[] | null;
+        };
+        /** CleanableCacheItem */
+        CleanableCacheItem: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "uv_cache" | "pip_cache" | "upscale_previews" | "hf_incomplete" | "orphaned_jobs";
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Bytes */
+            bytes: number;
+            /** Item Count */
+            item_count: number;
+            /** Blocked Reason */
+            blocked_reason?: string | null;
+        };
+        /** CleanableJobArtifactItem */
+        CleanableJobArtifactItem: {
+            /** Job Id */
+            job_id: string;
+            /** Job Name */
+            job_name: string;
+            /** Dataset Name */
+            dataset_name: string;
+            /** Base Model */
+            base_model: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /**
+             * Export Bytes
+             * @default 0
+             */
+            export_bytes: number;
+            /**
+             * Intermediate Checkpoint Bytes
+             * @default 0
+             */
+            intermediate_checkpoint_bytes: number;
+            /**
+             * Intermediate Checkpoint Count
+             * @default 0
+             */
+            intermediate_checkpoint_count: number;
         };
         /** CollectionImportPathsRequest */
         CollectionImportPathsRequest: {
@@ -3304,6 +3482,11 @@ export interface components {
             target_resolution?: number | null;
             /** Pinned */
             pinned?: boolean | null;
+        };
+        /** DeleteCachedModelsRequest */
+        DeleteCachedModelsRequest: {
+            /** Repo Ids */
+            repo_ids: string[];
         };
         /** DeleteItemsRequest */
         DeleteItemsRequest: {
@@ -4638,6 +4821,107 @@ export interface components {
              * @default true
              */
             is_app: boolean;
+        };
+        /** StorageCleanupResult */
+        StorageCleanupResult: {
+            /**
+             * Freed Bytes
+             * @default 0
+             */
+            freed_bytes: number;
+            /**
+             * Deleted Count
+             * @default 0
+             */
+            deleted_count: number;
+            /** Deleted Items */
+            deleted_items?: string[];
+            /** Skipped Items */
+            skipped_items?: string[];
+        };
+        /** StorageOverviewResponse */
+        StorageOverviewResponse: {
+            /** Data Dir */
+            data_dir: string;
+            /** Effective Hf Home */
+            effective_hf_home: string;
+            /** Drives */
+            drives?: components["schemas"]["DiskUsageInfo"][];
+            summary: components["schemas"]["StorageOverviewSummary"];
+            /** Cleanable Caches */
+            cleanable_caches?: components["schemas"]["CleanableCacheItem"][];
+            /** Cleanable Jobs */
+            cleanable_jobs?: components["schemas"]["CleanableJobArtifactItem"][];
+            /** Cached Models */
+            cached_models?: components["schemas"]["CachedHfModelInfo"][];
+        };
+        /** StorageOverviewSummary */
+        StorageOverviewSummary: {
+            /**
+             * Models Cache Bytes
+             * @default 0
+             */
+            models_cache_bytes: number;
+            /**
+             * Models Count
+             * @default 0
+             */
+            models_count: number;
+            /**
+             * Projects Active Bytes
+             * @default 0
+             */
+            projects_active_bytes: number;
+            /**
+             * Projects Active Count
+             * @default 0
+             */
+            projects_active_count: number;
+            /**
+             * Projects Trash Bytes
+             * @default 0
+             */
+            projects_trash_bytes: number;
+            /**
+             * Projects Trash Count
+             * @default 0
+             */
+            projects_trash_count: number;
+            /**
+             * Engines Runtimes Bytes
+             * @default 0
+             */
+            engines_runtimes_bytes: number;
+            /**
+             * Reclaimable Caches Bytes
+             * @default 0
+             */
+            reclaimable_caches_bytes: number;
+            /**
+             * Reclaimable Job Exports Bytes
+             * @default 0
+             */
+            reclaimable_job_exports_bytes: number;
+            /**
+             * Reclaimable Job Exports Count
+             * @default 0
+             */
+            reclaimable_job_exports_count: number;
+            /**
+             * Reclaimable Intermediate Checkpoints Bytes
+             * @default 0
+             */
+            reclaimable_intermediate_checkpoints_bytes: number;
+            /**
+             * Reclaimable Intermediate Checkpoints Count
+             * @default 0
+             */
+            reclaimable_intermediate_checkpoints_count: number;
+            /**
+             * Total Reclaimable Bytes
+             * @default 0
+             */
+            total_reclaimable_bytes: number;
         };
         /** SystemInfoResponse */
         SystemInfoResponse: {
@@ -5983,6 +6267,125 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getStorageOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageOverviewResponse"];
+                };
+            };
+        };
+    };
+    cleanStorageCaches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanCachesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageCleanupResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cleanJobArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanJobArtifactsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageCleanupResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteCachedModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteCachedModelsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageCleanupResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;

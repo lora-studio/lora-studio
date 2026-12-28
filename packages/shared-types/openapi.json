@@ -6,6 +6,154 @@
     "version": "1.10.0"
   },
   "paths": {
+    "/api/system/storage/overview": {
+      "get": {
+        "tags": [
+          "system",
+          "system"
+        ],
+        "summary": "Read Storage Overview",
+        "operationId": "getStorageOverview",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/storage/clean-caches": {
+      "post": {
+        "tags": [
+          "system",
+          "system"
+        ],
+        "summary": "Post Clean Storage Caches",
+        "operationId": "cleanStorageCaches",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleanCachesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageCleanupResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/storage/clean-job-artifacts": {
+      "post": {
+        "tags": [
+          "system",
+          "system"
+        ],
+        "summary": "Post Clean Job Artifacts",
+        "operationId": "cleanJobArtifacts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleanJobArtifactsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageCleanupResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/storage/models/delete": {
+      "post": {
+        "tags": [
+          "system",
+          "system"
+        ],
+        "summary": "Post Delete Cached Models",
+        "operationId": "deleteCachedModels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteCachedModelsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageCleanupResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -6505,6 +6653,96 @@
         ],
         "title": "BucketStat"
       },
+      "CachedHfModelInfo": {
+        "properties": {
+          "repo_id": {
+            "type": "string",
+            "title": "Repo Id"
+          },
+          "cache_dir_name": {
+            "type": "string",
+            "title": "Cache Dir Name"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "image_models",
+              "video_models",
+              "helper_models"
+            ],
+            "title": "Category"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "incomplete_bytes": {
+            "type": "integer",
+            "title": "Incomplete Bytes",
+            "default": 0
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "last_modified_at": {
+            "type": "string",
+            "title": "Last Modified At"
+          },
+          "effective_last_used_at": {
+            "type": "string",
+            "title": "Effective Last Used At"
+          },
+          "days_since_used": {
+            "type": "integer",
+            "title": "Days Since Used"
+          },
+          "use_count": {
+            "type": "integer",
+            "title": "Use Count",
+            "default": 0
+          },
+          "last_context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Context"
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use",
+            "default": false
+          },
+          "referenced_by_jobs": {
+            "type": "integer",
+            "title": "Referenced By Jobs",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "repo_id",
+          "cache_dir_name",
+          "category",
+          "size_bytes",
+          "last_modified_at",
+          "effective_last_used_at",
+          "days_since_used"
+        ],
+        "title": "CachedHfModelInfo"
+      },
       "CaptionHealthStats": {
         "properties": {
           "captioned_count": {
@@ -6869,6 +7107,161 @@
           "filenames"
         ],
         "title": "CheckpointExportZipRequest"
+      },
+      "CleanCachesRequest": {
+        "properties": {
+          "targets": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "uv_cache",
+                "pip_cache",
+                "upscale_previews",
+                "hf_incomplete",
+                "orphaned_jobs"
+              ]
+            },
+            "type": "array",
+            "title": "Targets"
+          }
+        },
+        "type": "object",
+        "title": "CleanCachesRequest"
+      },
+      "CleanJobArtifactsRequest": {
+        "properties": {
+          "include_dataset_exports": {
+            "type": "boolean",
+            "title": "Include Dataset Exports",
+            "default": false
+          },
+          "include_intermediate_checkpoints": {
+            "type": "boolean",
+            "title": "Include Intermediate Checkpoints",
+            "default": false
+          },
+          "job_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Ids"
+          }
+        },
+        "type": "object",
+        "title": "CleanJobArtifactsRequest"
+      },
+      "CleanableCacheItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "uv_cache",
+              "pip_cache",
+              "upscale_previews",
+              "hf_incomplete",
+              "orphaned_jobs"
+            ],
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "description",
+          "bytes",
+          "item_count"
+        ],
+        "title": "CleanableCacheItem"
+      },
+      "CleanableJobArtifactItem": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "job_name": {
+            "type": "string",
+            "title": "Job Name"
+          },
+          "dataset_name": {
+            "type": "string",
+            "title": "Dataset Name"
+          },
+          "base_model": {
+            "type": "string",
+            "title": "Base Model"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "export_bytes": {
+            "type": "integer",
+            "title": "Export Bytes",
+            "default": 0
+          },
+          "intermediate_checkpoint_bytes": {
+            "type": "integer",
+            "title": "Intermediate Checkpoint Bytes",
+            "default": 0
+          },
+          "intermediate_checkpoint_count": {
+            "type": "integer",
+            "title": "Intermediate Checkpoint Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "job_name",
+          "dataset_name",
+          "base_model"
+        ],
+        "title": "CleanableJobArtifactItem"
       },
       "CollectionImportPathsRequest": {
         "properties": {
@@ -8494,6 +8887,23 @@
         },
         "type": "object",
         "title": "DatasetUpdate"
+      },
+      "DeleteCachedModelsRequest": {
+        "properties": {
+          "repo_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Repo Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "repo_ids"
+        ],
+        "title": "DeleteCachedModelsRequest"
       },
       "DeleteItemsRequest": {
         "properties": {
@@ -11976,6 +12386,157 @@
           "bytes"
         ],
         "title": "StorageBreakdownItem"
+      },
+      "StorageCleanupResult": {
+        "properties": {
+          "freed_bytes": {
+            "type": "integer",
+            "title": "Freed Bytes",
+            "default": 0
+          },
+          "deleted_count": {
+            "type": "integer",
+            "title": "Deleted Count",
+            "default": 0
+          },
+          "deleted_items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Deleted Items"
+          },
+          "skipped_items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped Items"
+          }
+        },
+        "type": "object",
+        "title": "StorageCleanupResult"
+      },
+      "StorageOverviewResponse": {
+        "properties": {
+          "data_dir": {
+            "type": "string",
+            "title": "Data Dir"
+          },
+          "effective_hf_home": {
+            "type": "string",
+            "title": "Effective Hf Home"
+          },
+          "drives": {
+            "items": {
+              "$ref": "#/components/schemas/DiskUsageInfo"
+            },
+            "type": "array",
+            "title": "Drives"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/StorageOverviewSummary"
+          },
+          "cleanable_caches": {
+            "items": {
+              "$ref": "#/components/schemas/CleanableCacheItem"
+            },
+            "type": "array",
+            "title": "Cleanable Caches"
+          },
+          "cleanable_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/CleanableJobArtifactItem"
+            },
+            "type": "array",
+            "title": "Cleanable Jobs"
+          },
+          "cached_models": {
+            "items": {
+              "$ref": "#/components/schemas/CachedHfModelInfo"
+            },
+            "type": "array",
+            "title": "Cached Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_dir",
+          "effective_hf_home",
+          "summary"
+        ],
+        "title": "StorageOverviewResponse"
+      },
+      "StorageOverviewSummary": {
+        "properties": {
+          "models_cache_bytes": {
+            "type": "integer",
+            "title": "Models Cache Bytes",
+            "default": 0
+          },
+          "models_count": {
+            "type": "integer",
+            "title": "Models Count",
+            "default": 0
+          },
+          "projects_active_bytes": {
+            "type": "integer",
+            "title": "Projects Active Bytes",
+            "default": 0
+          },
+          "projects_active_count": {
+            "type": "integer",
+            "title": "Projects Active Count",
+            "default": 0
+          },
+          "projects_trash_bytes": {
+            "type": "integer",
+            "title": "Projects Trash Bytes",
+            "default": 0
+          },
+          "projects_trash_count": {
+            "type": "integer",
+            "title": "Projects Trash Count",
+            "default": 0
+          },
+          "engines_runtimes_bytes": {
+            "type": "integer",
+            "title": "Engines Runtimes Bytes",
+            "default": 0
+          },
+          "reclaimable_caches_bytes": {
+            "type": "integer",
+            "title": "Reclaimable Caches Bytes",
+            "default": 0
+          },
+          "reclaimable_job_exports_bytes": {
+            "type": "integer",
+            "title": "Reclaimable Job Exports Bytes",
+            "default": 0
+          },
+          "reclaimable_job_exports_count": {
+            "type": "integer",
+            "title": "Reclaimable Job Exports Count",
+            "default": 0
+          },
+          "reclaimable_intermediate_checkpoints_bytes": {
+            "type": "integer",
+            "title": "Reclaimable Intermediate Checkpoints Bytes",
+            "default": 0
+          },
+          "reclaimable_intermediate_checkpoints_count": {
+            "type": "integer",
+            "title": "Reclaimable Intermediate Checkpoints Count",
+            "default": 0
+          },
+          "total_reclaimable_bytes": {
+            "type": "integer",
+            "title": "Total Reclaimable Bytes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "StorageOverviewSummary"
       },
       "SystemInfoResponse": {
         "properties": {

@@ -39,6 +39,7 @@ from backend.runners.compare.schemas import (
 from backend.runners.compare.worker_mflux import run_mflux_comparison
 from backend.runners.schemas import TrainingJob
 from backend.system.ml_runtime import format_exception
+from backend.system.storage import resolve_training_hf_repo, touch_model_usage
 
 _MEDIA_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".gif"})
 
@@ -225,6 +226,11 @@ class TrainingComparisonManager:
             self._active[job_id] = active
 
         await asyncio.to_thread(persist_manifest, work_dir, state)
+        await asyncio.to_thread(
+            touch_model_usage,
+            resolve_training_hf_repo(job.base_model, job.config.custom_model_path),
+            "comparison",
+        )
         active.task = asyncio.create_task(
             self._execute(
                 active,

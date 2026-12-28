@@ -18,6 +18,7 @@ from backend.dataset.schemas import (
 from backend.dataset.video_media import resolve_ffmpeg_binaries
 from backend.dataset.worker_base import BaseDatasetWorkerManager
 from backend.system.settings import get_app_settings
+from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
 
 class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
@@ -110,6 +111,11 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             "ffmpeg_exe": ffmpeg_exe,
             "items": manifest_items,
         }
+        await asyncio.to_thread(
+            touch_model_usage,
+            resolve_worker_hf_repo("video_caption", req.model),
+            "video_caption",
+        )
         return self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,
