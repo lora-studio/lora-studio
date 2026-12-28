@@ -26,6 +26,8 @@ _KEY_MODEL_REGISTRY_URL = "model_registry_url"
 _KEY_MODEL_REGISTRY_SYNC_ENABLED = "model_registry_sync_enabled"
 _KEY_HARDWARE_REPORTS_ENABLED = "hardware_reports_enabled"
 _KEY_HARDWARE_REPORTS_API_URL = "hardware_reports_api_url"
+_KEY_TRASH_ENABLED = "trash_enabled"
+_KEY_TRASH_RETENTION_DAYS = "trash_retention_days"
 _LEGACY_MODEL_REGISTRY_URLS = frozenset(
     {"https://lora-studio.github.io/lora-studio-registry/index.json"}
 )
@@ -77,6 +79,29 @@ def _parse_bool(raw: str | None, default: bool) -> bool:
     if raw is None:
         return default
     return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_int(raw: str | None, default: int, *, min_value: int, max_value: int) -> int:
+    if raw is None:
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError:
+        return default
+    return max(min_value, min(max_value, value))
+
+
+def get_trash_settings() -> tuple[bool, int]:
+    """Return (trash_enabled, trash_retention_days) from app_settings."""
+    raw = _read_raw_settings()
+    enabled = _parse_bool(raw.get(_KEY_TRASH_ENABLED), default=True)
+    retention_days = _parse_int(
+        raw.get(_KEY_TRASH_RETENTION_DAYS),
+        default=30,
+        min_value=0,
+        max_value=365,
+    )
+    return enabled, retention_days
 
 
 def _mask_token(token: str) -> str:
@@ -151,6 +176,13 @@ def get_app_settings() -> AppSettingsResponse:
         hardware_reports_enabled=_parse_bool(raw.get(_KEY_HARDWARE_REPORTS_ENABLED), default=False),
         hardware_reports_api_url=(
             stored_hw_api_url or env_hw_api_url or DEFAULT_HARDWARE_REPORTS_API_URL
+        ),
+        trash_enabled=_parse_bool(raw.get(_KEY_TRASH_ENABLED), default=True),
+        trash_retention_days=_parse_int(
+            raw.get(_KEY_TRASH_RETENTION_DAYS),
+            default=30,
+            min_value=0,
+            max_value=365,
         ),
     )
 
@@ -308,6 +340,12 @@ def update_app_settings(patch: AppSettingsUpdate) -> AppSettingsResponse:
             _delete_setting(_KEY_HARDWARE_REPORTS_API_URL)
         else:
             _upsert_setting(_KEY_HARDWARE_REPORTS_API_URL, cleaned_hw_url)
+
+    if patch.trash_enabled is not None:
+        _upsert_setting(_KEY_TRASH_ENABLED, "1" if patch.trash_enabled else "0")
+
+    if patch.trash_retention_days is not None:
+        _upsert_setting(_KEY_TRASH_RETENTION_DAYS, str(int(patch.trash_retention_days)))
 
     return get_app_settings()
 

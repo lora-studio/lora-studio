@@ -1,20 +1,16 @@
 from __future__ import annotations
 
 import asyncio
-import shutil
 import sqlite3
 import uuid
 
-from backend.config import get_thumbs_dir, get_uploads_dir
 from backend.dataset.schemas import DatasetCreate, DatasetSummary, DatasetUpdate
 from backend.dataset.service.common import (
-    _BATCH_UNDO_LOCK,
-    _BATCH_UNDO_STORE,
+    DatasetBusyError,
     DatasetNotFoundError,
     _now_iso,
 )
 from backend.db import get_conn
-from backend.path_safety import safe_subpath
 
 _SUMMARY_SELECT_SQL = """
     SELECT
@@ -75,15 +71,17 @@ def list_datasets() -> list[DatasetSummary]:
     with get_conn() as conn:
         rows = conn.execute(
             f"{_SUMMARY_SELECT_SQL} "
+            "WHERE d.deleted_at IS NULL "
             "ORDER BY d.pinned DESC, COALESCE(d.pinned_at, '') DESC, d.updated_at DESC"
         ).fetchall()
 
     return [_row_to_summary(row) for row in rows]
 
 
-def get_dataset(dataset_id: str) -> DatasetSummary | None:
+def get_dataset(dataset_id: str, *, include_deleted: bool = False) -> DatasetSummary | None:
+    clause = "WHERE d.id = ?" if include_deleted else "WHERE d.id = ? AND d.deleted_at IS NULL"
     with get_conn() as conn:
-        row = conn.execute(f"{_SUMMARY_SELECT_SQL} WHERE d.id = ?", (dataset_id,)).fetchone()
+        row = conn.execute(f"{_SUMMARY_SELECT_SQL} {clause}", (dataset_id,)).fetchone()
     if row is None:
         return None
     return _row_to_summary(row)
@@ -177,23 +175,13 @@ def update_dataset(dataset_id: str, payload: DatasetUpdate) -> DatasetSummary | 
 
 
 def delete_dataset(dataset_id: str) -> bool:
-    with _BATCH_UNDO_LOCK:
-        _BATCH_UNDO_STORE.pop(dataset_id, None)
-    with get_conn(immediate=True) as conn:
-        cursor = conn.execute("DELETE FROM datasets WHERE id = ?", (dataset_id,))
-        deleted = cursor.rowcount > 0
-    if deleted:
-        for base in (get_uploads_dir(), get_thumbs_dir()):
-            try:
-                target_dir = safe_subpath(base, dataset_id)
-            except ValueError:
-                continue
-            shutil.rmtree(target_dir, ignore_errors=True)
+    from backend.dataset.service.trash import permanently_delete_dataset
+
+    deleted, _ = permanently_delete_dataset(dataset_id)
     return deleted
 
 
-async def delete_dataset_with_workers(dataset_id: str) -> None:
-    """Stop any running worker jobs for the dataset and remove it from DB and disk."""
+async def _stop_dataset_workers(dataset_id: str) -> None:
     from backend.dataset.autocrop_manager import autocrop_manager
     from backend.dataset.autotag_manager import autotag_manager
     from backend.dataset.upscale_manager import upscale_manager
@@ -202,8 +190,6 @@ async def delete_dataset_with_workers(dataset_id: str) -> None:
     from backend.dataset.video_fps_manager import video_fps_manager
     from backend.dataset.video_split_manager import video_split_manager
 
-    if await asyncio.to_thread(get_dataset, dataset_id) is None:
-        raise DatasetNotFoundError("Dataset not found")
     await asyncio.gather(
         autotag_manager.stop_and_clear(dataset_id),
         autocrop_manager.stop_and_clear(dataset_id),
@@ -214,5 +200,31 @@ async def delete_dataset_with_workers(dataset_id: str) -> None:
         video_caption_manager.stop_and_clear(dataset_id),
         return_exceptions=True,
     )
-    if not await asyncio.to_thread(delete_dataset, dataset_id):
+
+
+async def delete_dataset_with_workers(
+    dataset_id: str,
+    *,
+    permanent: bool = False,
+) -> int:
+    """Stop dataset workers and either move the dataset to Trash or permanently delete it."""
+    from backend.dataset.service.trash import permanently_delete_dataset, trash_dataset
+    from backend.runners.ai_toolkit import training_manager
+    from backend.system.settings import get_trash_settings
+
+    if await asyncio.to_thread(get_dataset, dataset_id, include_deleted=permanent) is None:
         raise DatasetNotFoundError("Dataset not found")
+    if await asyncio.to_thread(training_manager.has_active_job_for_dataset, dataset_id):
+        raise DatasetBusyError(
+            "Cannot delete a project while a training run is active. Stop training first."
+        )
+    await _stop_dataset_workers(dataset_id)
+    trash_enabled, _ = await asyncio.to_thread(get_trash_settings)
+    if permanent or not trash_enabled:
+        deleted, freed_bytes = await asyncio.to_thread(permanently_delete_dataset, dataset_id)
+        if not deleted:
+            raise DatasetNotFoundError("Dataset not found")
+        return freed_bytes
+    if not await asyncio.to_thread(trash_dataset, dataset_id):
+        raise DatasetNotFoundError("Dataset not found")
+    return 0

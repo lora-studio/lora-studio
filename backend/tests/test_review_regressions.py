@@ -98,6 +98,12 @@ def test_delete_dataset_removes_uploads_and_thumbs_from_disk(
 
     del_resp = api_client.delete(f"/api/datasets/{ds_id}")
     assert del_resp.status_code == 204
+    # Soft delete keeps managed files on disk until permanent deletion
+    assert uploads_dir.is_dir()
+    assert thumbs_dir.is_dir()
+
+    perm_resp = api_client.delete(f"/api/datasets/{ds_id}?permanent=true")
+    assert perm_resp.status_code == 204
     assert not uploads_dir.exists()
     assert not thumbs_dir.exists()
 

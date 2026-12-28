@@ -18,9 +18,13 @@ CREATE TABLE IF NOT EXISTS datasets (
     modality TEXT NOT NULL DEFAULT 'image',
     pinned INTEGER NOT NULL DEFAULT 0,
     pinned_at TEXT,
+    deleted_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_datasets_deleted_at
+    ON datasets(deleted_at);
 
 CREATE TABLE IF NOT EXISTS dataset_items (
     id TEXT PRIMARY KEY,
@@ -135,6 +139,7 @@ _DATASET_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("modality", "TEXT NOT NULL DEFAULT 'image'"),
     ("pinned", "INTEGER NOT NULL DEFAULT 0"),
     ("pinned_at", "TEXT"),
+    ("deleted_at", "TEXT"),
 )
 
 

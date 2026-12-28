@@ -36,6 +36,10 @@ class DatasetNotFoundError(ValueError):
     """Raised when an operation references a non-existent dataset."""
 
 
+class DatasetBusyError(RuntimeError):
+    """Raised when an operation cannot proceed because a training run is active."""
+
+
 # Per-dataset single-step undo snapshot for batch text edits
 _BATCH_UNDO_STORE: dict[str, _CaptionUndoSnapshot] = {}
 _BATCH_UNDO_LOCK = threading.Lock()

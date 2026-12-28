@@ -81,15 +81,50 @@ class TrainingManager:
 
     def list_jobs(self) -> list[TrainingJob]:
         with get_conn() as conn:
-            rows = conn.execute("SELECT * FROM training_jobs ORDER BY created_at DESC").fetchall()
+            rows = conn.execute(
+                """
+                SELECT j.*
+                FROM training_jobs j
+                INNER JOIN datasets d ON d.id = j.dataset_id
+                WHERE d.deleted_at IS NULL
+                ORDER BY j.created_at DESC
+                """
+            ).fetchall()
         return [self._row_to_job(dict(r), include_details=True) for r in rows]
 
     def get_job(self, job_id: str) -> TrainingJob | None:
         with get_conn() as conn:
-            row = conn.execute("SELECT * FROM training_jobs WHERE id = ?", (job_id,)).fetchone()
+            row = conn.execute(
+                """
+                SELECT j.*
+                FROM training_jobs j
+                INNER JOIN datasets d ON d.id = j.dataset_id
+                WHERE j.id = ? AND d.deleted_at IS NULL
+                """,
+                (job_id,),
+            ).fetchone()
         if row is None:
             return None
         return self._row_to_job(dict(row), include_details=True)
+
+    def has_active_job_for_dataset(self, dataset_id: str) -> bool:
+        """Return True if the dataset has a pending/exporting/running training job."""
+        with get_conn() as conn:
+            rows = conn.execute(
+                "SELECT id, status FROM training_jobs WHERE dataset_id = ?",
+                (dataset_id,),
+            ).fetchall()
+        for row in rows:
+            if row["status"] in ("pending", "exporting", "running"):
+                return True
+            active = self._active.get(str(row["id"]))
+            if active is not None:
+                with active.lock:
+                    proc_running = active.process is not None and active.process.poll() is None
+                    task_running = active.task is not None and not active.task.done()
+                if proc_running or task_running:
+                    return True
+        return False
 
     def get_sample_path(self, job_id: str, filename: str) -> Path | None:
         return get_sample_path(self.get_job(job_id), filename)

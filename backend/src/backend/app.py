@@ -17,6 +17,7 @@ from backend.config import APP_NAME, APP_VERSION
 from backend.dataset.autocrop_manager import autocrop_manager
 from backend.dataset.autotag_manager import autotag_manager
 from backend.dataset.router import router as dataset_router
+from backend.dataset.service.trash import purge_expired_trashed_datasets
 from backend.dataset.service.video_edit import shutdown_keyframe_sessions
 from backend.dataset.thumbnails import shutdown_thumbnail_executor
 from backend.dataset.upscale_manager import upscale_manager
@@ -36,6 +37,17 @@ from backend.system.models import ensure_initial_model_discovery
 from backend.system.router import router as system_router
 
 _LOCAL_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$|^tauri://localhost$|^https?://tauri\.localhost$"
+_TRASH_SWEEP_INTERVAL_SECONDS = 6 * 3600
+
+
+async def _trash_sweep_loop(stop_event: asyncio.Event) -> None:
+    while not stop_event.is_set():
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=_TRASH_SWEEP_INTERVAL_SECONDS)
+            break
+        except TimeoutError:
+            with contextlib.suppress(Exception):
+                await asyncio.to_thread(purge_expired_trashed_datasets)
 
 
 def _extra_cors_origins() -> list[str]:
@@ -48,6 +60,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
     upscale_preview_manager.cleanup_orphaned_previews()
     training_manager.reconcile_orphaned_jobs()
+    with contextlib.suppress(Exception):
+        await asyncio.to_thread(purge_expired_trashed_datasets)
+    trash_sweep_stop = asyncio.Event()
+    trash_sweep_task = asyncio.create_task(_trash_sweep_loop(trash_sweep_stop))
     discovery_cancel = threading.Event()
     discovery_task: asyncio.Task[None] | None = None
     if os.environ.get("LORA_STUDIO_DISABLE_AUTO_DISCOVERY") != "1":
@@ -57,6 +73,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        trash_sweep_stop.set()
+        trash_sweep_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await asyncio.wait_for(trash_sweep_task, timeout=3.0)
         discovery_cancel.set()
         if discovery_task is not None:
             discovery_task.cancel()
