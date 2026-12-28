@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.2](https://github.com/lora-studio/lora-studio/compare/v1.11.1...v1.11.2) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **rocm:** stub c10d-dependent torch.distributed submodules and ops on Windows ROCm ([#149](https://github.com/lora-studio/lora-studio/issues/149)) ([e9350f6](https://github.com/lora-studio/lora-studio/commit/e9350f65ff5d5406dba5064b02d0de8aea641004))
+
 ## [1.11.1](https://github.com/lora-studio/lora-studio/compare/v1.11.0...v1.11.1) (2026-12-28)
 
 
