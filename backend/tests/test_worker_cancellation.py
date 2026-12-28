@@ -141,7 +141,7 @@ def test_upscale_stages_output_and_preserves_original_on_cancel(
     ds_id, item = _seed_dataset_with_image(tmp_path, monkeypatch)
     captured: dict[str, Any] = {}
 
-    def _fake_launch_worker(
+    async def _fake_launch_worker(
         *,
         dataset_id: str,
         job_id: str,
@@ -192,7 +192,7 @@ def test_upscale_commit_promotes_staging_file_atomically(
     ds_id, item = _seed_dataset_with_image(tmp_path, monkeypatch)
     captured: dict[str, Any] = {}
 
-    def _fake_launch_worker(
+    async def _fake_launch_worker(
         *,
         dataset_id: str,
         job_id: str,

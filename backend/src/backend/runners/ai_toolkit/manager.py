@@ -6,6 +6,7 @@ import json
 import subprocess
 import threading
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -68,6 +69,17 @@ class TrainingManager:
     def __init__(self) -> None:
         self._active: dict[str, _ActiveJob] = {}
         self._guard = threading.Lock()
+        self._log_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="train-log")
+
+    @staticmethod
+    def _append_log_file(log_path: Path, line: str) -> None:
+        with contextlib.suppress(OSError), log_path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    def _flush_logs(self) -> None:
+        """Wait for all queued background train.log writes to hit disk."""
+        with contextlib.suppress(RuntimeError):
+            self._log_executor.submit(lambda: None).result(timeout=5.0)
 
     def _broadcast(self, job_id: str, event: dict[str, Any]) -> None:
         with self._guard:
@@ -141,6 +153,7 @@ class TrainingManager:
         return get_artifact_path(job_id)
 
     def get_log_path(self, job_id: str) -> tuple[Path, str] | None:
+        self._flush_logs()
         return get_log_path(job_id)
 
     def delete_job(self, job_id: str) -> bool:
@@ -176,25 +189,26 @@ class TrainingManager:
         with self._guard:
             active = self._active.get(job_id)
         replaced = False
+        log_path: Path | None = None
         if active is not None:
-            bucket = _progress_line_bucket(line)
-            if (
-                bucket is not None
-                and active.logs
-                and _progress_line_bucket(active.logs[-1]) == bucket
-            ):
-                active.logs[-1] = line
-                replaced = True
-            else:
-                active.logs.append(line)
-                if len(active.logs) > 500:
-                    active.logs = active.logs[-500:]
-            if not replaced and active.log_path is not None:
-                with (
-                    contextlib.suppress(OSError),
-                    active.log_path.open("a", encoding="utf-8") as fh,
+            with active.lock:
+                bucket = _progress_line_bucket(line)
+                if (
+                    bucket is not None
+                    and active.logs
+                    and _progress_line_bucket(active.logs[-1]) == bucket
                 ):
-                    fh.write(line + "\n")
+                    active.logs[-1] = line
+                    replaced = True
+                else:
+                    active.logs.append(line)
+                    if len(active.logs) > 500:
+                        active.logs = active.logs[-500:]
+                if not replaced:
+                    log_path = active.log_path
+            if log_path is not None:
+                with contextlib.suppress(RuntimeError):
+                    self._log_executor.submit(self._append_log_file, log_path, line)
         self._broadcast(job_id, {"type": "log", "line": line, "replace_last": replaced})
 
     def _set_phase(
@@ -266,18 +280,21 @@ class TrainingManager:
         resuming: bool = False,
         engine_kind: TrainingEngineKind = "ai-toolkit",
     ) -> None:
-        await execute_job(
-            self,
-            job_id,
-            config,
-            work_dir,
-            dataset_dir,
-            output_dir,
-            yaml_content,
-            reuse_existing_export=reuse_existing_export,
-            resuming=resuming,
-            engine_kind=engine_kind,
-        )
+        try:
+            await execute_job(
+                self,
+                job_id,
+                config,
+                work_dir,
+                dataset_dir,
+                output_dir,
+                yaml_content,
+                reuse_existing_export=reuse_existing_export,
+                resuming=resuming,
+                engine_kind=engine_kind,
+            )
+        finally:
+            await asyncio.to_thread(self._flush_logs)
 
     def _run_ai_toolkit_subprocess(
         self,

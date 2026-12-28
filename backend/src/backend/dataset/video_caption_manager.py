@@ -41,7 +41,7 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
         if ds.modality != "video":
             raise ValueError("Video Captioning is only supported for Video LoRA projects.")
 
-        ffmpeg_exe, _, _ = resolve_ffmpeg_binaries()
+        ffmpeg_exe, _, _ = await asyncio.to_thread(resolve_ffmpeg_binaries)
         if not ffmpeg_exe:
             raise RuntimeError("FFmpeg is not available to sample video frames.")
 
@@ -117,7 +117,7 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             resolve_worker_hf_repo("video_caption", req.model),
             "video_caption",
         )
-        return self._launch_worker(
+        return await self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,
             model_name=req.model,

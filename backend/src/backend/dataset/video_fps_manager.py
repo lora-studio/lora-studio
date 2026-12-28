@@ -40,7 +40,7 @@ class VideoFpsManager(BaseDatasetWorkerManager[VideoResampleFpsJobStatus]):
         if ds.modality != "video":
             raise ValueError("Resample FPS is only supported for Video LoRA projects.")
 
-        ffmpeg_exe, _, _ = resolve_ffmpeg_binaries()
+        ffmpeg_exe, _, _ = await asyncio.to_thread(resolve_ffmpeg_binaries)
         if not ffmpeg_exe:
             raise RuntimeError("FFmpeg is not available to resample video clips.")
 
@@ -104,7 +104,7 @@ class VideoFpsManager(BaseDatasetWorkerManager[VideoResampleFpsJobStatus]):
             "ffmpeg_exe": ffmpeg_exe,
             "items": manifest_items,
         }
-        return self._launch_worker(
+        return await self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,
             model_name="ffmpeg_fps",

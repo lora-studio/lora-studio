@@ -134,22 +134,27 @@ class UpscalePreviewManager:
         if item is None:
             raise LookupError("Dataset item not found")
         source_path = Path(item.source_path)
-        if not source_path.is_file():
+        if not await asyncio.to_thread(source_path.is_file):
             raise FileNotFoundError(f"Source image missing: {source_path}")
 
         await self._discard_existing_for_item(dataset_id, item_id)
 
         session_id = uuid.uuid4().hex[:12]
         validate_safe_segment(session_id, "session_id")
-        session_dir = safe_subpath(get_upscale_previews_dir(), session_id)
-        session_dir.mkdir(parents=True, exist_ok=True)
-        suffix = source_path.suffix or ".png"
-
-        candidate_paths: dict[str, Path] = {}
-        candidates: list[UpscalePreviewCandidate] = []
         for model in req.models:
             validate_safe_segment(model, "model")
-            candidate_paths[model] = safe_subpath(session_dir, f"{model}{suffix}")
+        suffix = source_path.suffix or ".png"
+
+        def _prepare_session_paths() -> tuple[Path, dict[str, Path]]:
+            s_dir = safe_subpath(get_upscale_previews_dir(), session_id)
+            s_dir.mkdir(parents=True, exist_ok=True)
+            c_paths = {model: safe_subpath(s_dir, f"{model}{suffix}") for model in req.models}
+            return s_dir, c_paths
+
+        session_dir, candidate_paths = await asyncio.to_thread(_prepare_session_paths)
+
+        candidates: list[UpscalePreviewCandidate] = []
+        for model in req.models:
             candidates.append(UpscalePreviewCandidate(model=model, status="queued"))
             await asyncio.to_thread(
                 touch_model_usage,
@@ -192,7 +197,7 @@ class UpscalePreviewManager:
         except Exception:
             with self._sessions_lock:
                 self._sessions.pop(session_id, None)
-            shutil.rmtree(session_dir, ignore_errors=True)
+            await asyncio.to_thread(shutil.rmtree, session_dir, True)
             raise
         return status.model_copy(deep=True)
 
@@ -218,19 +223,28 @@ class UpscalePreviewManager:
                 ok, err_msg = self._run_single_model(loop, session, idx, model_name, target_path)
                 elapsed_ms = max(1, int(round((time.monotonic() - t0) * 1000)))
 
+                out_meta: tuple[int, int, int] | None = None
+                if ok:
+                    with session.lock:
+                        cancelled_now = session.cancelled
+                    if not cancelled_now and target_path.is_file():
+                        with Image.open(target_path) as out_img:
+                            out_w, out_h = out_img.size
+                        out_meta = (out_w, out_h, target_path.stat().st_size)
+
+                should_unlink = False
                 with session.lock:
                     cand = session.status.candidates[idx]
                     if session.cancelled:
                         cand.status = "cancelled"
                         cand.message = "Cancelled"
-                        target_path.unlink(missing_ok=True)
-                    elif ok and target_path.is_file():
-                        with Image.open(target_path) as out_img:
-                            out_w, out_h = out_img.size
+                        should_unlink = True
+                    elif ok and out_meta is not None:
+                        out_w, out_h, out_size = out_meta
                         cand.status = "completed"
                         cand.width = out_w
                         cand.height = out_h
-                        cand.file_size = target_path.stat().st_size
+                        cand.file_size = out_size
                         cand.elapsed_ms = elapsed_ms
                         cand.preview_url = (
                             f"/api/datasets/{session.status.dataset_id}"
@@ -240,11 +254,13 @@ class UpscalePreviewManager:
                         cand.message = f"{out_w}×{out_h}"
                         cand.error = None
                     else:
-                        target_path.unlink(missing_ok=True)
+                        should_unlink = True
                         cand.status = "failed"
                         cand.error = err_msg or f"{model_name} failed to produce preview"
                         cand.message = cand.error
                     snap = session.status.model_dump()
+                if should_unlink:
+                    target_path.unlink(missing_ok=True)
                 self._broadcast_threadsafe(loop, session, {"type": "status", "status": snap})
 
             with session.lock:

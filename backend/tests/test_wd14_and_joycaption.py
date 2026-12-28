@@ -269,7 +269,7 @@ def test_autotag_manager_manifest_wd14_skips_vlm_blacklist(
         mgr = AutotagManager()
         captured: dict[str, Any] = {}
 
-        def _fake_launch(**kwargs: Any) -> Any:
+        async def _fake_launch(**kwargs: Any) -> Any:
             captured.update(kwargs)
             return mgr._complete_empty(ds_id, kwargs["model_name"], "mocked")
 
