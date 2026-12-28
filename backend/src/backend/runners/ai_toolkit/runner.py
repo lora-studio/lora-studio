@@ -87,12 +87,7 @@ def run_ai_toolkit_subprocess(
             return 0
         use_rocm = is_rocm or active.is_rocm
 
-    env = apply_cuda_alloc_env(
-        apply_rocm_runtime_env(apply_no_color_env(build_hf_env()), is_amd_rocm=use_rocm),
-        is_amd_rocm=use_rocm,
-    )
-    env["PYTHONUNBUFFERED"] = "1"
-    env["PYTHONIOENCODING"] = "utf-8"
+    env = apply_no_color_env(build_hf_env())
     if venv_dir is not None:
         strip_inherited_python_env(env)
         env["VIRTUAL_ENV"] = str(venv_dir)
@@ -100,6 +95,12 @@ def run_ai_toolkit_subprocess(
         if bin_dir.is_dir():
             existing_path = env.get("PATH", "")
             env["PATH"] = f"{bin_dir}{os.pathsep}{existing_path}" if existing_path else str(bin_dir)
+    env = apply_cuda_alloc_env(
+        apply_rocm_runtime_env(env, is_amd_rocm=use_rocm),
+        is_amd_rocm=use_rocm,
+    )
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
 
     creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     proc: subprocess.Popen[str] | None = None
