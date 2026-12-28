@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,12 @@ from backend.config import get_cache_dir, get_data_dir, get_pip_cache_dir, get_u
 from backend.process_utils import apply_package_cache_env
 from backend.runners.engine_installer.manager import TrainingEngineManager
 from backend.system.ml_runtime.manager import MlRuntimeManager
+from backend.system.models.disk import invalidate_disk_usage_cache
+
+
+@pytest.fixture(autouse=True)
+def _clear_disk_cache() -> None:
+    invalidate_disk_usage_cache()
 
 
 class _FakeStdout:
@@ -154,3 +161,69 @@ def test_probe_disk_usage_existing_and_missing_child(
 def test_probe_disk_usage_rejects_invalid_paths(api_client: TestClient, bad_path: str) -> None:
     resp = api_client.post("/api/system/storage/probe-disk", json={"path": bad_path})
     assert resp.status_code == 422
+
+
+def test_probe_disk_usage_categorized_breakdown(api_client: TestClient, tmp_path: Path) -> None:
+    data_dir = get_data_dir()
+    uploads_file = data_dir / "uploads" / "img.bin"
+    uploads_file.parent.mkdir(parents=True, exist_ok=True)
+    uploads_file.write_bytes(b"a" * 4096)
+
+    engine_file = data_dir / "engines" / "ai-toolkit" / "weight.bin"
+    engine_file.parent.mkdir(parents=True, exist_ok=True)
+    engine_file.write_bytes(b"b" * 2048)
+
+    cache_file = data_dir / "cache" / "uv" / "wheel.bin"
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    cache_file.write_bytes(b"c" * 1024)
+
+    hf_home = tmp_path / "hf_cache"
+    img_blob = hf_home / "hub" / "models--black-forest-labs--FLUX.1-dev" / "blobs" / "flux.bin"
+    img_blob.parent.mkdir(parents=True, exist_ok=True)
+    img_blob.write_bytes(b"i" * 8192)
+
+    vid_blob = hf_home / "hub" / "models--Wan-AI--Wan2.1-T2V-14B" / "blobs" / "wan.bin"
+    vid_blob.parent.mkdir(parents=True, exist_ok=True)
+    vid_blob.write_bytes(b"v" * 6144)
+
+    helper_blob = (
+        hf_home / "hub" / "models--SmilingWolf--wd-eva02-large-tagger-v3" / "blobs" / "wd.bin"
+    )
+    helper_blob.parent.mkdir(parents=True, exist_ok=True)
+    helper_blob.write_bytes(b"h" * 3072)
+
+    # Attempt symlink in snapshots/ to confirm symlinks are never double-counted
+    snap_link = (
+        hf_home
+        / "hub"
+        / "models--black-forest-labs--FLUX.1-dev"
+        / "snapshots"
+        / "rev1"
+        / "flux.bin"
+    )
+    snap_link.parent.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        snap_link.symlink_to(img_blob)
+
+    patch_resp = api_client.patch(
+        "/api/system/models/storage", json={"managed_models_dir": str(hf_home)}
+    )
+    assert patch_resp.status_code == 200
+    invalidate_disk_usage_cache()
+
+    resp = api_client.post("/api/system/storage/probe-disk", json={"path": str(hf_home)})
+    assert resp.status_code == 200
+    info = resp.json()
+    assert info["drive_label"]
+
+    by_cat = {item["category"]: item for item in info["breakdown"]}
+    assert by_cat["image_models"]["bytes"] == 8192
+    assert by_cat["video_models"]["bytes"] == 6144
+    assert by_cat["helper_models"]["bytes"] == 3072
+    assert by_cat["datasets_and_jobs"]["bytes"] >= 4096
+    assert by_cat["backend_and_engines"]["bytes"] >= 2048
+    assert by_cat["caches"]["bytes"] >= 1024
+    assert by_cat["other"]["is_app"] is False
+
+    app_sum = sum(item["bytes"] for item in info["breakdown"] if item["is_app"])
+    assert info["lora_studio_bytes"] == app_sum

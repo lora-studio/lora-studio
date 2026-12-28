@@ -3254,6 +3254,11 @@ export interface components {
             path: string;
             /** Probe Path */
             probe_path: string;
+            /**
+             * Drive Label
+             * @default
+             */
+            drive_label: string;
             /** Total Bytes */
             total_bytes: number;
             /** Used Bytes */
@@ -3267,6 +3272,13 @@ export interface components {
              * @default false
              */
             low_space: boolean;
+            /**
+             * Lora Studio Bytes
+             * @default 0
+             */
+            lora_studio_bytes: number;
+            /** Breakdown */
+            breakdown?: components["schemas"]["StorageBreakdownItem"][];
         };
         /** DuplicateGroup */
         DuplicateGroup: {
@@ -4474,6 +4486,23 @@ export interface components {
             media_type: "image" | "video";
             /** Created At */
             created_at: string;
+        };
+        /** StorageBreakdownItem */
+        StorageBreakdownItem: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "image_models" | "video_models" | "helper_models" | "datasets_and_jobs" | "backend_and_engines" | "caches" | "other";
+            /** Label */
+            label: string;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Is App
+             * @default true
+             */
+            is_app: boolean;
         };
         /** SystemInfoResponse */
         SystemInfoResponse: {

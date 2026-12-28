@@ -9,7 +9,7 @@ from pathlib import Path
 from backend.db import get_conn
 from backend.path_safety import resolve_local_user_path
 from backend.system.models.discovery import discover_candidate_paths
-from backend.system.models.disk import get_disk_usage_safe
+from backend.system.models.disk import get_disk_usage_safe, invalidate_disk_usage_cache
 from backend.system.models.scanner import _scan_single_path
 from backend.system.models.settings import (
     _KEY_MANAGED_MODELS_DIR,
@@ -111,6 +111,7 @@ def set_managed_models_dir(raw_path: str | None) -> ModelStorageResponse:
     cleaned = (raw_path or "").strip()
     if not cleaned:
         _delete_setting(_KEY_MANAGED_MODELS_DIR)
+        invalidate_disk_usage_cache()
         return get_model_storage()
 
     resolved = resolve_local_user_path(cleaned)
@@ -118,6 +119,7 @@ def set_managed_models_dir(raw_path: str | None) -> ModelStorageResponse:
         raise ValueError("Managed models path must be a directory, not a file.")
     resolved.mkdir(parents=True, exist_ok=True)
     _upsert_setting(_KEY_MANAGED_MODELS_DIR, str(resolved))
+    invalidate_disk_usage_cache()
     return get_model_storage()
 
 

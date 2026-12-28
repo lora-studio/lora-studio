@@ -284,14 +284,35 @@ class IndexedModelInfo(BaseModel):
     indexed_at: str
 
 
+StorageCategoryId = Literal[
+    "image_models",
+    "video_models",
+    "helper_models",
+    "datasets_and_jobs",
+    "backend_and_engines",
+    "caches",
+    "other",
+]
+
+
+class StorageBreakdownItem(BaseModel):
+    category: StorageCategoryId
+    label: str
+    bytes: int
+    is_app: bool = True
+
+
 class DiskUsageInfo(BaseModel):
     path: str
     probe_path: str
+    drive_label: str = ""
     total_bytes: int
     used_bytes: int
     free_bytes: int
     percent_used: float
     low_space: bool = False
+    lora_studio_bytes: int = 0
+    breakdown: list[StorageBreakdownItem] = Field(default_factory=list)
 
 
 class DiskProbeRequest(BaseModel):

@@ -8479,6 +8479,11 @@
             "type": "string",
             "title": "Probe Path"
           },
+          "drive_label": {
+            "type": "string",
+            "title": "Drive Label",
+            "default": ""
+          },
           "total_bytes": {
             "type": "integer",
             "title": "Total Bytes"
@@ -8499,6 +8504,18 @@
             "type": "boolean",
             "title": "Low Space",
             "default": false
+          },
+          "lora_studio_bytes": {
+            "type": "integer",
+            "title": "Lora Studio Bytes",
+            "default": 0
+          },
+          "breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/StorageBreakdownItem"
+            },
+            "type": "array",
+            "title": "Breakdown"
           }
         },
         "type": "object",
@@ -11668,6 +11685,43 @@
           "created_at"
         ],
         "title": "SampleImage"
+      },
+      "StorageBreakdownItem": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "image_models",
+              "video_models",
+              "helper_models",
+              "datasets_and_jobs",
+              "backend_and_engines",
+              "caches",
+              "other"
+            ],
+            "title": "Category"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "is_app": {
+            "type": "boolean",
+            "title": "Is App",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "label",
+          "bytes"
+        ],
+        "title": "StorageBreakdownItem"
       },
       "SystemInfoResponse": {
         "properties": {
