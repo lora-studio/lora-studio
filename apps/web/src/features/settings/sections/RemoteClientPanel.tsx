@@ -43,14 +43,22 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { TelegramSpoiler } from "@/components/ui/telegram-spoiler";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { SystemInfoResponse } from "@/lib/api";
 import { RemoteProbeResultCard } from "./RemoteProbeResultCard";
 import { useRemoteClientSettings } from "./useRemoteClientSettings";
+import {
+  isWindowsSystem,
+  normalizeRemoteEndpoint,
+  WSL2_LOCAL_URL,
+  Wsl2LocalServerCard,
+} from "./Wsl2LocalServerCard";
 
 interface RemoteClientPanelProps {
   backendReady: boolean;
+  systemInfo: SystemInfoResponse | null;
 }
 
-export function RemoteClientPanel({ backendReady }: RemoteClientPanelProps) {
+export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const client = useRemoteClientSettings(backendReady);
 
@@ -72,6 +80,33 @@ export function RemoteClientPanel({ backendReady }: RemoteClientPanelProps) {
           <Alert variant="destructive">
             <AlertDescription className="text-xs">{client.error}</AlertDescription>
           </Alert>
+        )}
+
+        {isWindowsSystem(systemInfo) && (
+          <>
+            <Wsl2LocalServerCard
+              systemInfo={systemInfo}
+              currentUrl={client.urlInput}
+              currentName={client.nameInput}
+              probe={client.probe}
+              disabled={!backendReady}
+              busy={client.saving || client.probing}
+              onApplyPreset={({ url, name }) => {
+                const switchingServer = Boolean(
+                  client.config?.url &&
+                  normalizeRemoteEndpoint(client.config.url) !== WSL2_LOCAL_URL,
+                );
+                void client.saveAndProbe({
+                  enabled: true,
+                  url,
+                  name,
+                  clear_token: switchingServer,
+                });
+              }}
+              onTestConnection={() => void client.handleTestConnection()}
+            />
+            <FieldSeparator />
+          </>
         )}
 
         <Field>
