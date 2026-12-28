@@ -408,6 +408,7 @@ export function AutoCropModal({
           {jobStatus && jobStatus.status !== "idle" && !(isEmptyJobStatus && noMatchingTargets) && (
             <WorkerJobProgressCard
               jobStatus={jobStatus}
+              taskKind="autocrop"
               runningIndicatorClass={imageTheme.progressIndicatorClass}
             />
           )}

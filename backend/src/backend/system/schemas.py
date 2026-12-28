@@ -62,6 +62,7 @@ class EnvironmentInfo(BaseModel):
     os_name: str
     os_version: str
     python_version: str
+    is_wsl: bool = False
     torch_installed: bool = False
     torch_version: str | None = None
     torch_cuda_available: bool = False
@@ -367,9 +368,11 @@ class ModelDiscoveryResponse(BaseModel):
 
 class DiagnosticReportRequest(BaseModel):
     job_id: str | None = None
+    dataset_run_id: str | None = None
     title: str | None = None
     description: str | None = None
     include_job_logs: bool = True
+    include_dataset_logs: bool = True
 
 
 class DiagnosticReportResponse(BaseModel):
@@ -383,6 +386,8 @@ class DiagnosticReportResponse(BaseModel):
     url_logs_truncated: bool = False
     included_job_id: str | None = None
     included_job_name: str | None = None
+    included_dataset_run_id: str | None = None
+    included_dataset_task: str | None = None
     bundle_files: list[str] = Field(default_factory=list)
     redacted_items: list[str] = Field(default_factory=list)
 

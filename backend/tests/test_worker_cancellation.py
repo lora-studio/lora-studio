@@ -150,6 +150,7 @@ def test_upscale_stages_output_and_preserves_original_on_cancel(
         start_message: str,
         manifest: dict[str, Any],
         context: Any = None,
+        profile: dict[str, Any] | None = None,
     ) -> UpscaleJobStatus:
         captured["manifest"] = manifest
         captured["context"] = context
@@ -200,6 +201,7 @@ def test_upscale_commit_promotes_staging_file_atomically(
         start_message: str,
         manifest: dict[str, Any],
         context: Any = None,
+        profile: dict[str, Any] | None = None,
     ) -> UpscaleJobStatus:
         captured["manifest"] = manifest
         captured["context"] = context

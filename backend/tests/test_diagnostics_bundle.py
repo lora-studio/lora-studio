@@ -241,3 +241,80 @@ def test_diagnostic_bundle_zip_contents_and_redaction(
             assert "203.0.113.55" not in content
             assert "secret_person_trigger" not in content
             assert "in berlin" not in content
+
+
+def test_detect_issue_os_label_wsl2(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.system.diagnostics.formatting import detect_issue_os_label
+
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    monkeypatch.setattr("backend.system.gpu_amd.is_wsl_environment", lambda: True)
+    assert detect_issue_os_label() == "Linux (WSL2)"
+
+
+def test_diagnostic_report_and_bundle_include_dataset_worker_run(
+    client: TestClient,
+    tmp_path: Path,
+) -> None:
+    from backend.dataset.worker_diagnosis import diagnose_dataset_worker_failure
+    from backend.dataset.worker_runs import create_dataset_worker_run, finish_dataset_worker_run
+
+    client.patch(
+        "/api/system/settings",
+        json={"hf_token": "hf_VerySecretDatasetDiagToken12345"},
+    )
+    create_dataset_worker_run(
+        run_id="ds_fail_99",
+        dataset_id="ds_test",
+        task="autocrop",
+        model="yolo_face",
+        total=12,
+        profile={"aspect": "1:1", "framing_preset": "headshot"},
+    )
+    stderr_lines = [
+        r"Loading from C:\Users\secretuser\cache\model.onnx",
+        "RuntimeError: requires onnxruntime in ml-venv",
+        "Token hf_VerySecretDatasetDiagToken12345 failed",
+    ]
+    diag = diagnose_dataset_worker_failure(
+        "autocrop", "yolo_face", "requires onnxruntime in ml-venv", stderr_lines
+    )
+    assert diag is not None and diag.code == "missing_dependency"
+    finish_dataset_worker_run(
+        run_id="ds_fail_99",
+        status="failed",
+        processed=0,
+        total=12,
+        error_message="requires onnxruntime in ml-venv",
+        diagnosis=diag,
+        stderr_lines=stderr_lines,
+        duration_sec=3,
+    )
+
+    rep_res = client.post(
+        "/api/system/diagnostics/report",
+        json={"dataset_run_id": "ds_fail_99", "include_dataset_logs": True},
+    )
+    assert rep_res.status_code == 200
+    body = rep_res.json()
+    assert body["included_dataset_run_id"] == "ds_fail_99"
+    assert body["included_dataset_task"] == "autocrop"
+    assert "autocrop/yolo_face" in body["suggested_title"]
+    assert "Dataset Studio Task:" in body["summary_markdown"]
+    assert "logs/dataset_autocrop_ds_fail_99.log" in body["bundle_files"]
+    assert "hf_VerySecretDatasetDiagToken12345" not in body["summary_markdown"]
+    assert "secretuser" not in body["summary_markdown"]
+
+    bundle_res = client.post(
+        "/api/system/diagnostics/bundle",
+        json={"dataset_run_id": "ds_fail_99", "include_dataset_logs": True},
+    )
+    assert bundle_res.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(bundle_res.content), "r") as zf:
+        names = set(zf.namelist())
+        assert "logs/dataset_autocrop_ds_fail_99.log" in names
+        report_json = json.loads(zf.read("report.json").decode("utf-8"))
+        assert report_json["selected_dataset_run"]["id"] == "ds_fail_99"
+        assert "is_wsl" in report_json["os"]
+        log_text = zf.read("logs/dataset_autocrop_ds_fail_99.log").decode("utf-8")
+        assert "hf_VerySecretDatasetDiagToken12345" not in log_text
+        assert "secretuser" not in log_text

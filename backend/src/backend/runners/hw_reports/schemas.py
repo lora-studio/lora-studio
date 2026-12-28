@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from backend.runners.schemas import HardwareReportJobStatus
 
 GpuVendorV1 = Literal["nvidia", "amd", "apple", "intel", "cpu"]
-OsFamilyV1 = Literal["windows", "linux", "macos"]
+OsFamilyV1 = Literal["windows", "linux", "wsl2", "macos"]
 AccelBackendV1 = Literal["cuda", "rocm", "mps", "mlx", "cpu"]
 EngineV1 = Literal["ai-toolkit", "mflux"]
 ModalityV1 = Literal["image", "video"]
@@ -123,6 +123,12 @@ class HardwareReportV1(BaseModel):
     def _validate_contract(self) -> HardwareReportV1:
         if self.model_id.lower() == "custom":
             raise ValueError("Reports for custom models are not accepted.")
+
+        if self.system.os_family == "windows" and self.system.accel_backend == "rocm":
+            raise ValueError(
+                "Native Windows AMD ROCm is unsupported; use WSL2 (os_family='wsl2') "
+                "or native Linux."
+            )
 
         outcome = self.result.outcome
         failure_code = self.result.failure_code

@@ -8,16 +8,23 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from backend.dataset.schemas import WorkerJobStatus
+from backend.dataset.worker_diagnosis import diagnose_dataset_worker_failure
 from backend.dataset.worker_progress import _PROGRESS_KEYWORDS, format_tqdm_status
+from backend.dataset.worker_runs import finish_dataset_worker_run
 from backend.process_utils import terminate_process_tree
+from backend.runners.hardware_monitor import PeakMemoryTracker
 from backend.system.ml_runtime import format_exception
 
 if TYPE_CHECKING:
     from backend.dataset.worker_base import BaseDatasetWorkerManager, WorkerSession
+
+_REPORTABLE_DATASET_TASKS = frozenset({"autotag", "autocrop", "upscale", "video_caption"})
+_MAX_STDERR_LINES = 150
 
 
 def _drain_stderr_stream[StatusT: WorkerJobStatus](
@@ -34,8 +41,8 @@ def _drain_stderr_stream[StatusT: WorkerJobStatus](
             parts = [p.strip() for p in raw_err.replace("\r", "\n").splitlines() if p.strip()]
             for part in parts:
                 stderr_lines.append(part)
-                if len(stderr_lines) > 60:
-                    del stderr_lines[:-60]
+                if len(stderr_lines) > _MAX_STDERR_LINES:
+                    del stderr_lines[:-_MAX_STDERR_LINES]
                 if any(kw in part for kw in _PROGRESS_KEYWORDS):
                     with session.lock:
                         if session.cancelled or session.status.status != "running":
@@ -113,6 +120,65 @@ def _handle_worker_event[StatusT: WorkerJobStatus](
             manager._broadcast_threadsafe(loop, session, {"type": "done", "status": snap})
 
 
+def _finalize_worker_run[StatusT: WorkerJobStatus](
+    manager: BaseDatasetWorkerManager[StatusT],
+    loop: asyncio.AbstractEventLoop,
+    session: WorkerSession[StatusT],
+    model_name: str,
+    stderr_lines: list[str],
+    started_mono: float,
+    peak_vram_mb: int | None,
+    peak_ram_mb: int | None,
+) -> dict[str, Any]:
+    duration_sec = max(0, min(604_800, int(round(time.monotonic() - started_mono))))
+    with session.lock:
+        run_id = session.status.job_id
+        status_val = session.status.status
+        processed = session.status.processed
+        total = session.status.total
+        err_msg = session.status.error
+
+    diagnosis = None
+    if manager.task_kind and status_val == "failed":
+        diagnosis = diagnose_dataset_worker_failure(
+            manager.task_kind,
+            model_name,
+            err_msg,
+            stderr_lines,
+        )
+        if diagnosis is not None:
+            with session.lock:
+                session.status.diagnosis_code = diagnosis.code
+                session.status.diagnosis_title = diagnosis.title
+
+    if manager.task_kind and run_id:
+        with contextlib.suppress(Exception):
+            finish_dataset_worker_run(
+                run_id=run_id,
+                status=status_val,
+                processed=processed,
+                total=total,
+                error_message=err_msg,
+                diagnosis=diagnosis,
+                stderr_lines=stderr_lines,
+                peak_vram_mb=peak_vram_mb,
+                peak_ram_mb=peak_ram_mb,
+                duration_sec=duration_sec,
+            )
+        if manager.task_kind in _REPORTABLE_DATASET_TASKS and status_val in {
+            "completed",
+            "failed",
+            "cancelled",
+        }:
+            from backend.runners.hw_reports import schedule_auto_dataset_hardware_report
+
+            with contextlib.suppress(RuntimeError, Exception):
+                loop.call_soon_threadsafe(schedule_auto_dataset_hardware_report, run_id)
+
+    with session.lock:
+        return session.status.model_dump()
+
+
 def run_worker_subprocess[StatusT: WorkerJobStatus](
     manager: BaseDatasetWorkerManager[StatusT],
     loop: asyncio.AbstractEventLoop,
@@ -125,12 +191,19 @@ def run_worker_subprocess[StatusT: WorkerJobStatus](
     """Spawn a worker subprocess, stream its stdout/stderr, and finalize session status."""
     proc: subprocess.Popen[str] | None = None
     err_thread: threading.Thread | None = None
+    tracker: PeakMemoryTracker | None = None
+    stderr_lines: list[str] = []
+    started_mono = time.monotonic()
+    peak_vram_mb: int | None = None
+    peak_ram_mb: int | None = None
     try:
         with session.lock:
             if session.cancelled:
                 session.status.status = "cancelled"
                 session.status.message = manager.cancelled_message
-                snap = session.status.model_dump()
+                snap = _finalize_worker_run(
+                    manager, loop, session, model_name, stderr_lines, started_mono, None, None
+                )
                 manager._broadcast_threadsafe(loop, session, {"type": "status", "status": snap})
                 return
 
@@ -160,11 +233,20 @@ def run_worker_subprocess[StatusT: WorkerJobStatus](
             with session.lock:
                 session.status.status = "cancelled"
                 session.status.message = manager.cancelled_message
-                snap = session.status.model_dump()
+            snap = _finalize_worker_run(
+                manager, loop, session, model_name, stderr_lines, started_mono, None, None
+            )
             manager._broadcast_threadsafe(loop, session, {"type": "status", "status": snap})
             return
 
-        stderr_lines: list[str] = []
+        if manager.task_kind and model_name not in manager.offline_models:
+            active_proc = proc
+            tracker = PeakMemoryTracker(
+                interval_sec=1.5,
+                pid_getter=lambda: active_proc.pid if active_proc.poll() is None else None,
+            )
+            tracker.start()
+
         err_thread = threading.Thread(
             target=_drain_stderr_stream,
             args=(manager, loop, session, proc, stderr_lines),
@@ -188,6 +270,9 @@ def run_worker_subprocess[StatusT: WorkerJobStatus](
         err_thread.join(timeout=2.0)
         stderr_text = "\n".join(stderr_lines).strip()
         rc = proc.wait()
+        if tracker is not None:
+            peak_vram_mb, peak_ram_mb = tracker.stop()
+            tracker = None
         with session.lock:
             if session.cancelled:
                 session.status.status = "cancelled"
@@ -199,11 +284,23 @@ def run_worker_subprocess[StatusT: WorkerJobStatus](
             elif session.status.status == "running":
                 session.status.status = "completed"
                 session.status.message = manager.finished_message
-            snap = session.status.model_dump()
 
+        snap = _finalize_worker_run(
+            manager,
+            loop,
+            session,
+            model_name,
+            stderr_lines,
+            started_mono,
+            peak_vram_mb,
+            peak_ram_mb,
+        )
         manager._broadcast_threadsafe(loop, session, {"type": "status", "status": snap})
     except Exception as exc:
         err = format_exception(exc)
+        if tracker is not None:
+            peak_vram_mb, peak_ram_mb = tracker.stop()
+            tracker = None
         with session.lock:
             if session.cancelled:
                 session.status.status = "cancelled"
@@ -214,9 +311,21 @@ def run_worker_subprocess[StatusT: WorkerJobStatus](
                 session.status.error = err
                 session.status.message = err
                 event_type = "error"
-            snap = session.status.model_dump()
+        snap = _finalize_worker_run(
+            manager,
+            loop,
+            session,
+            model_name,
+            stderr_lines,
+            started_mono,
+            peak_vram_mb,
+            peak_ram_mb,
+        )
         manager._broadcast_threadsafe(loop, session, {"type": event_type, "status": snap})
     finally:
+        if tracker is not None:
+            with contextlib.suppress(Exception):
+                tracker.stop()
         if proc is not None:
             if proc.poll() is None:
                 terminate_process_tree(proc)

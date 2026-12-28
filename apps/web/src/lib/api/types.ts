@@ -154,6 +154,9 @@ export type TrainingJob = components["schemas"]["TrainingJob"];
 export type HardwareReportV1 = components["schemas"]["HardwareReportV1"];
 export type HardwareReportPreviewResponse = components["schemas"]["HardwareReportPreviewResponse"];
 export type HardwareReportSubmitResponse = components["schemas"]["HardwareReportSubmitResponse"];
+export type DatasetHardwareReportPreviewResponse =
+  components["schemas"]["DatasetHardwareReportPreviewResponse"];
+export type DatasetHardwareReportV1 = components["schemas"]["DatasetHardwareReportV1"];
 export type HardwareReportJobStatus = NonNullable<TrainingJob["hw_report_status"]>;
 export type TrainingMetricPoint = components["schemas"]["TrainingMetricPoint"];
 export type SampleImage = components["schemas"]["SampleImage"];

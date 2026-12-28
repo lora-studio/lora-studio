@@ -102,20 +102,29 @@ def _normalize_cpu_arch(raw_machine: Any) -> CpuArchV1:
     return "other"
 
 
-def _normalize_os_family(os_name: str | None) -> OsFamilyV1:
+def _normalize_os_family(os_name: str | None, *, is_wsl: bool = False) -> OsFamilyV1:
     lower = (os_name or platform.system()).strip().lower()
     if lower.startswith("win"):
         return "windows"
     if lower.startswith("darwin") or lower.startswith("mac"):
         return "macos"
-    return "linux"
+    return "wsl2" if is_wsl else "linux"
 
 
-def _format_remote_os_label(os_name: str | None, os_version: str | None) -> str:
+def _format_remote_os_label(
+    os_name: str | None,
+    os_version: str | None,
+    *,
+    is_wsl: bool = False,
+) -> str:
+    if is_wsl and _normalize_os_family(os_name, is_wsl=True) == "wsl2":
+        return "Linux (WSL2)"
     label = f"{(os_name or '').strip()} {(os_version or '').strip()}".strip()
     if not label:
         family = _normalize_os_family(os_name)
-        label = {"windows": "Windows", "macos": "macOS", "linux": "Linux"}[family]
+        label = {"windows": "Windows", "macos": "macOS", "linux": "Linux", "wsl2": "Linux (WSL2)"}[
+            family
+        ]
     return label[:64]
 
 
@@ -337,8 +346,12 @@ def build_hardware_report_preview(job: TrainingJob) -> HardwareReportPreviewResp
         mem_data = sys_data.get("memory") if isinstance(sys_data.get("memory"), dict) else {}
         os_name = _clean_opt_str(env_data.get("os_name"), 64)
         os_version = _clean_opt_str(env_data.get("os_version"), 64)
-        os_family = _normalize_os_family(os_name)
-        os_label = _format_remote_os_label(os_name, os_version)
+        os_ver_lower = (os_version or "").lower()
+        remote_is_wsl = (
+            bool(env_data.get("is_wsl")) or "microsoft" in os_ver_lower or "wsl" in os_ver_lower
+        )
+        os_family = _normalize_os_family(os_name, is_wsl=remote_is_wsl)
+        os_label = _format_remote_os_label(os_name, os_version, is_wsl=remote_is_wsl)
         python_minor = _extract_python_minor(env_data.get("python_version"))
         ram_total_mb = int(mem_data.get("total_mb") or 1024)
         raw_torch = eng_health_data.get("torch_version") or env_data.get("torch_version")
@@ -358,7 +371,9 @@ def build_hardware_report_preview(job: TrainingJob) -> HardwareReportPreviewResp
         sys_info = collect_system_info()
         gpus = [g.model_dump() for g in sys_info.gpus]
         env_data = sys_info.environment.model_dump()
-        os_family = _normalize_os_family(sys_info.environment.os_name)
+        os_family = _normalize_os_family(
+            sys_info.environment.os_name, is_wsl=bool(sys_info.environment.is_wsl)
+        )
         os_label = detect_issue_os_label()[:64]
         python_minor = _extract_python_minor(sys_info.environment.python_version)
         ram_total_mb = int(sys_info.memory.total_mb)
@@ -426,6 +441,12 @@ def build_hardware_report_preview(job: TrainingJob) -> HardwareReportPreviewResp
         has_rocm=has_rocm,
         has_mps=has_mps,
     )
+    if os_family == "windows" and accel_backend == "rocm":
+        return _ineligible(
+            job,
+            api_url,
+            "Native Windows AMD ROCm is unsupported; run via WSL2 or native Linux.",
+        )
 
     is_video = is_video_training_config(job.config)
     steps_total = int(job.total_steps or job.config.steps)

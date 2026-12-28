@@ -470,6 +470,7 @@ export function AutotagModal({
           {jobStatus && jobStatus.status !== "idle" && !(isEmptyJobStatus && noMatchingTargets) && (
             <WorkerJobProgressCard
               jobStatus={jobStatus}
+              taskKind="autotag"
               runningIndicatorClass={imageTheme.progressIndicatorClass}
               onOpenSettings={onOpenSettings ? () => onOpenSettings("huggingface") : undefined}
             />

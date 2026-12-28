@@ -5,7 +5,9 @@ import type {
   AutoCropStartRequest,
   AutotagJobStatus,
   AutotagStartRequest,
+  DatasetHardwareReportPreviewResponse,
   DatasetItem,
+  HardwareReportSubmitResponse,
   UpscaleJobStatus,
   UpscalePreviewApplyRequest,
   UpscalePreviewSessionStatus,
@@ -208,4 +210,15 @@ export const datasetWorkersApi = {
     notifyActiveJobsChanged();
     return res;
   },
+
+  // Dataset Studio hardware compatibility reports
+  previewDatasetHardwareReport: (runId: string) =>
+    request<DatasetHardwareReportPreviewResponse>(
+      `/api/datasets/worker-runs/${encodeURIComponent(runId)}/hardware-report`,
+    ),
+  submitDatasetHardwareReport: (runId: string) =>
+    request<HardwareReportSubmitResponse>(
+      `/api/datasets/worker-runs/${encodeURIComponent(runId)}/hardware-report`,
+      { method: "POST" },
+    ),
 };

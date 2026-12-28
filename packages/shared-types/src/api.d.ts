@@ -1375,6 +1375,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/worker-runs/{run_id}/hardware-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Dataset Hardware Report */
+        get: operations["previewDatasetHardwareReport"];
+        put?: never;
+        /** Post Dataset Hardware Report */
+        post: operations["submitDatasetHardwareReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{dataset_id}/video-split/start": {
         parameters: {
             query?: never;
@@ -2130,6 +2148,10 @@ export interface components {
             message: string;
             /** Error */
             error?: string | null;
+            /** Diagnosis Code */
+            diagnosis_code?: string | null;
+            /** Diagnosis Title */
+            diagnosis_title?: string | null;
         };
         /** AutoCropStartRequest */
         AutoCropStartRequest: {
@@ -2219,6 +2241,10 @@ export interface components {
             message: string;
             /** Error */
             error?: string | null;
+            /** Diagnosis Code */
+            diagnosis_code?: string | null;
+            /** Diagnosis Title */
+            diagnosis_title?: string | null;
         };
         /** AutotagProfilePreset */
         AutotagProfilePreset: {
@@ -3279,6 +3305,132 @@ export interface components {
             /** Total Bytes */
             total_bytes: number;
         };
+        /** DatasetHardwareReportPreviewResponse */
+        DatasetHardwareReportPreviewResponse: {
+            /** Eligible */
+            eligible: boolean;
+            /** Ineligible Reason */
+            ineligible_reason?: string | null;
+            /**
+             * Already Submitted
+             * @default false
+             */
+            already_submitted: boolean;
+            /** Report Status */
+            report_status?: string | null;
+            /** Report Id */
+            report_id?: string | null;
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Api Url */
+            api_url: string;
+            payload?: components["schemas"]["DatasetHardwareReportV1"] | null;
+        };
+        /** DatasetHardwareReportProfile */
+        DatasetHardwareReportProfile: {
+            /** Quantization */
+            quantization?: ("4bit" | "bf16" | "fp16" | "none") | null;
+            /** Prompt Style */
+            prompt_style?: ("detailed" | "booru_tags" | "concise") | null;
+            /** Aspect */
+            aspect?: string | null;
+            /** Framing Preset */
+            framing_preset?: ("auto" | "headshot" | "upper_body" | "full_body") | null;
+            /** Scale */
+            scale?: number | null;
+            /** Tile Size */
+            tile_size?: number | null;
+            /** Frame Count */
+            frame_count?: number | null;
+            /** Sampling Strategy */
+            sampling_strategy?: ("uniform" | "scene") | null;
+        };
+        /** DatasetHardwareReportResult */
+        DatasetHardwareReportResult: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "completed" | "failed" | "stopped";
+            /** Failure Code */
+            failure_code?: ("cuda_oom" | "system_ram_oom" | "missing_cuda" | "missing_dependency" | "unknown") | null;
+            /** Items Processed */
+            items_processed: number;
+            /** Items Total */
+            items_total: number;
+            /** Avg Items Per Sec */
+            avg_items_per_sec?: number | null;
+            /** Peak Vram Mb */
+            peak_vram_mb?: number | null;
+            /** Peak Ram Mb */
+            peak_ram_mb?: number | null;
+            /** Duration Sec */
+            duration_sec?: number | null;
+        };
+        /** DatasetHardwareReportSystem */
+        DatasetHardwareReportSystem: {
+            /**
+             * Os Family
+             * @enum {string}
+             */
+            os_family: "windows" | "linux" | "wsl2" | "macos";
+            /** Os Label */
+            os_label: string;
+            /**
+             * Accel Backend
+             * @enum {string}
+             */
+            accel_backend: "cuda" | "rocm" | "mps" | "mlx" | "coreml" | "cpu";
+            /** Cuda Version */
+            cuda_version?: string | null;
+            /** Rocm Version */
+            rocm_version?: string | null;
+            /** Driver Version */
+            driver_version?: string | null;
+            /** Torch Version */
+            torch_version?: string | null;
+            /** Python Minor */
+            python_minor?: string | null;
+        };
+        /** DatasetHardwareReportV1 */
+        DatasetHardwareReportV1: {
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Dedupe Key */
+            dedupe_key: string;
+            /** App Version */
+            app_version: string;
+            /**
+             * Run Mode
+             * @enum {string}
+             */
+            run_mode: "desktop" | "headless" | "remote";
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "autotag" | "autocrop" | "upscale" | "video_caption";
+            /** Model Id */
+            model_id: string;
+            /**
+             * Modality
+             * @enum {string}
+             */
+            modality: "image" | "video";
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "transformers" | "mlx-vlm" | "timm" | "onnxruntime" | "spandrel";
+            hardware: components["schemas"]["HardwareReportHardware"];
+            system: components["schemas"]["DatasetHardwareReportSystem"];
+            profile: components["schemas"]["DatasetHardwareReportProfile"];
+            result: components["schemas"]["DatasetHardwareReportResult"];
+        };
         /** DatasetItem */
         DatasetItem: {
             /** Id */
@@ -3521,6 +3673,8 @@ export interface components {
         DiagnosticReportRequest: {
             /** Job Id */
             job_id?: string | null;
+            /** Dataset Run Id */
+            dataset_run_id?: string | null;
             /** Title */
             title?: string | null;
             /** Description */
@@ -3530,6 +3684,11 @@ export interface components {
              * @default true
              */
             include_job_logs: boolean;
+            /**
+             * Include Dataset Logs
+             * @default true
+             */
+            include_dataset_logs: boolean;
         };
         /** DiagnosticReportResponse */
         DiagnosticReportResponse: {
@@ -3556,6 +3715,10 @@ export interface components {
             included_job_id?: string | null;
             /** Included Job Name */
             included_job_name?: string | null;
+            /** Included Dataset Run Id */
+            included_dataset_run_id?: string | null;
+            /** Included Dataset Task */
+            included_dataset_task?: string | null;
             /** Bundle Files */
             bundle_files?: string[];
             /** Redacted Items */
@@ -3663,6 +3826,11 @@ export interface components {
             os_version: string;
             /** Python Version */
             python_version: string;
+            /**
+             * Is Wsl
+             * @default false
+             */
+            is_wsl: boolean;
             /**
              * Torch Installed
              * @default false
@@ -4045,7 +4213,7 @@ export interface components {
              * Os Family
              * @enum {string}
              */
-            os_family: "windows" | "linux" | "macos";
+            os_family: "windows" | "linux" | "wsl2" | "macos";
             /** Os Label */
             os_label: string;
             /**
@@ -5811,6 +5979,10 @@ export interface components {
             message: string;
             /** Error */
             error?: string | null;
+            /** Diagnosis Code */
+            diagnosis_code?: string | null;
+            /** Diagnosis Title */
+            diagnosis_title?: string | null;
         };
         /** UpscalePreviewApplyRequest */
         UpscalePreviewApplyRequest: {
@@ -5976,6 +6148,10 @@ export interface components {
             message: string;
             /** Error */
             error?: string | null;
+            /** Diagnosis Code */
+            diagnosis_code?: string | null;
+            /** Diagnosis Title */
+            diagnosis_title?: string | null;
         };
         /** VideoCaptionStartRequest */
         VideoCaptionStartRequest: {
@@ -6099,6 +6275,10 @@ export interface components {
             message: string;
             /** Error */
             error?: string | null;
+            /** Diagnosis Code */
+            diagnosis_code?: string | null;
+            /** Diagnosis Title */
+            diagnosis_title?: string | null;
         };
         /** VideoResampleFpsStartRequest */
         VideoResampleFpsStartRequest: {
@@ -6151,6 +6331,10 @@ export interface components {
             message: string;
             /** Error */
             error?: string | null;
+            /** Diagnosis Code */
+            diagnosis_code?: string | null;
+            /** Diagnosis Title */
+            diagnosis_title?: string | null;
         };
         /** VideoSceneSplitStartRequest */
         VideoSceneSplitStartRequest: {
@@ -8876,6 +9060,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpscaleJobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewDatasetHardwareReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetHardwareReportPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submitDatasetHardwareReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareReportSubmitResponse"];
                 };
             };
             /** @description Validation Error */

@@ -81,6 +81,8 @@ class WorkerJobStatus(BaseModel):
     total: int = 0
     message: str = ""
     error: str | None = None
+    diagnosis_code: str | None = None
+    diagnosis_title: str | None = None
 
 
 class AutotagJobStatus(WorkerJobStatus):

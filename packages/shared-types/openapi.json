@@ -3617,6 +3617,88 @@
         }
       }
     },
+    "/api/datasets/worker-runs/{run_id}/hardware-report": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Preview Dataset Hardware Report",
+        "operationId": "previewDatasetHardwareReport",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetHardwareReportPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Post Dataset Hardware Report",
+        "operationId": "submitDatasetHardwareReport",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HardwareReportSubmitResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/datasets/{dataset_id}/video-split/start": {
       "post": {
         "tags": [
@@ -5696,6 +5778,28 @@
               }
             ],
             "title": "Error"
+          },
+          "diagnosis_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Code"
+          },
+          "diagnosis_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Title"
           }
         },
         "type": "object",
@@ -5888,6 +5992,28 @@
               }
             ],
             "title": "Error"
+          },
+          "diagnosis_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Code"
+          },
+          "diagnosis_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Title"
           }
         },
         "type": "object",
@@ -8323,6 +8449,505 @@
         ],
         "title": "DatasetExportResult"
       },
+      "DatasetHardwareReportPreviewResponse": {
+        "properties": {
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible"
+          },
+          "ineligible_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ineligible Reason"
+          },
+          "already_submitted": {
+            "type": "boolean",
+            "title": "Already Submitted",
+            "default": false
+          },
+          "report_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Status"
+          },
+          "report_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Id"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "api_url": {
+            "type": "string",
+            "title": "Api Url"
+          },
+          "payload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetHardwareReportV1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "eligible",
+          "api_url"
+        ],
+        "title": "DatasetHardwareReportPreviewResponse"
+      },
+      "DatasetHardwareReportProfile": {
+        "properties": {
+          "quantization": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "4bit",
+                  "bf16",
+                  "fp16",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantization"
+          },
+          "prompt_style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "detailed",
+                  "booru_tags",
+                  "concise"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Style"
+          },
+          "aspect": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspect"
+          },
+          "framing_preset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "headshot",
+                  "upper_body",
+                  "full_body"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framing Preset"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 8,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
+          },
+          "tile_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2048,
+                "minimum": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tile Size"
+          },
+          "frame_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 64,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Count"
+          },
+          "sampling_strategy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "uniform",
+                  "scene"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampling Strategy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DatasetHardwareReportProfile"
+      },
+      "DatasetHardwareReportResult": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "failed",
+              "stopped"
+            ],
+            "title": "Outcome"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cuda_oom",
+                  "system_ram_oom",
+                  "missing_cuda",
+                  "missing_dependency",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "items_processed": {
+            "type": "integer",
+            "maximum": 100000,
+            "minimum": 0,
+            "title": "Items Processed"
+          },
+          "items_total": {
+            "type": "integer",
+            "maximum": 100000,
+            "minimum": 1,
+            "title": "Items Total"
+          },
+          "avg_items_per_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Items Per Sec"
+          },
+          "peak_vram_mb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2097152,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Vram Mb"
+          },
+          "peak_ram_mb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4194304,
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Ram Mb"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 604800,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outcome",
+          "items_processed",
+          "items_total"
+        ],
+        "title": "DatasetHardwareReportResult"
+      },
+      "DatasetHardwareReportSystem": {
+        "properties": {
+          "os_family": {
+            "type": "string",
+            "enum": [
+              "windows",
+              "linux",
+              "wsl2",
+              "macos"
+            ],
+            "title": "Os Family"
+          },
+          "os_label": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Os Label"
+          },
+          "accel_backend": {
+            "type": "string",
+            "enum": [
+              "cuda",
+              "rocm",
+              "mps",
+              "mlx",
+              "coreml",
+              "cpu"
+            ],
+            "title": "Accel Backend"
+          },
+          "cuda_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuda Version"
+          },
+          "rocm_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rocm Version"
+          },
+          "driver_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Version"
+          },
+          "torch_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 48,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Torch Version"
+          },
+          "python_minor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{1,2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Python Minor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "os_family",
+          "os_label",
+          "accel_backend"
+        ],
+        "title": "DatasetHardwareReportSystem"
+      },
+      "DatasetHardwareReportV1": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "dedupe_key": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32,64}$",
+            "title": "Dedupe Key"
+          },
+          "app_version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._+-]{1,40}$",
+            "title": "App Version"
+          },
+          "run_mode": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "headless",
+              "remote"
+            ],
+            "title": "Run Mode"
+          },
+          "task": {
+            "type": "string",
+            "enum": [
+              "autotag",
+              "autocrop",
+              "upscale",
+              "video_caption"
+            ],
+            "title": "Task"
+          },
+          "model_id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
+            "title": "Model Id"
+          },
+          "modality": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Modality"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "transformers",
+              "mlx-vlm",
+              "timm",
+              "onnxruntime",
+              "spandrel"
+            ],
+            "title": "Engine"
+          },
+          "hardware": {
+            "$ref": "#/components/schemas/HardwareReportHardware"
+          },
+          "system": {
+            "$ref": "#/components/schemas/DatasetHardwareReportSystem"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/DatasetHardwareReportProfile"
+          },
+          "result": {
+            "$ref": "#/components/schemas/DatasetHardwareReportResult"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dedupe_key",
+          "app_version",
+          "run_mode",
+          "task",
+          "model_id",
+          "modality",
+          "engine",
+          "hardware",
+          "system",
+          "profile",
+          "result"
+        ],
+        "title": "DatasetHardwareReportV1"
+      },
       "DatasetItem": {
         "properties": {
           "id": {
@@ -9005,6 +9630,17 @@
             ],
             "title": "Job Id"
           },
+          "dataset_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Run Id"
+          },
           "title": {
             "anyOf": [
               {
@@ -9030,6 +9666,11 @@
           "include_job_logs": {
             "type": "boolean",
             "title": "Include Job Logs",
+            "default": true
+          },
+          "include_dataset_logs": {
+            "type": "boolean",
+            "title": "Include Dataset Logs",
             "default": true
           }
         },
@@ -9092,6 +9733,28 @@
               }
             ],
             "title": "Included Job Name"
+          },
+          "included_dataset_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Included Dataset Run Id"
+          },
+          "included_dataset_task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Included Dataset Task"
           },
           "bundle_files": {
             "items": {
@@ -9341,6 +10004,11 @@
           "python_version": {
             "type": "string",
             "title": "Python Version"
+          },
+          "is_wsl": {
+            "type": "boolean",
+            "title": "Is Wsl",
+            "default": false
           },
           "torch_installed": {
             "type": "boolean",
@@ -10362,6 +11030,7 @@
             "enum": [
               "windows",
               "linux",
+              "wsl2",
               "macos"
             ],
             "title": "Os Family"
@@ -14639,6 +15308,28 @@
               }
             ],
             "title": "Error"
+          },
+          "diagnosis_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Code"
+          },
+          "diagnosis_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Title"
           }
         },
         "type": "object",
@@ -15100,6 +15791,28 @@
               }
             ],
             "title": "Error"
+          },
+          "diagnosis_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Code"
+          },
+          "diagnosis_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Title"
           }
         },
         "type": "object",
@@ -15390,6 +16103,28 @@
               }
             ],
             "title": "Error"
+          },
+          "diagnosis_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Code"
+          },
+          "diagnosis_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Title"
           }
         },
         "type": "object",
@@ -15500,6 +16235,28 @@
               }
             ],
             "title": "Error"
+          },
+          "diagnosis_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Code"
+          },
+          "diagnosis_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis Title"
           }
         },
         "type": "object",

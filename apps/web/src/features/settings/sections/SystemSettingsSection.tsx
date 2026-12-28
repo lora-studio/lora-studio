@@ -94,7 +94,10 @@ export function SystemSettingsSection({
   const handleExportDiagnosticBundle = async () => {
     setExportingDiagnostics(true);
     try {
-      const { filename, size } = await api.downloadDiagnosticBundle({ include_job_logs: true });
+      const { filename, size } = await api.downloadDiagnosticBundle({
+        include_job_logs: true,
+        include_dataset_logs: true,
+      });
       toast.success(`Saved ${filename} (${formatFileSize(size)})`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to export diagnostic bundle");

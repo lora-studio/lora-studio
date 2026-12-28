@@ -41,6 +41,7 @@ interface DiagnosticReportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   jobId?: string | null;
+  datasetRunId?: string | null;
   initialTitle?: string;
   initialDescription?: string;
 }
@@ -49,7 +50,7 @@ export function DiagnosticReportDialog(props: DiagnosticReportDialogProps) {
   if (!props.open) return null;
   return (
     <DiagnosticReportDialogContent
-      key={`${props.jobId ?? "system"}:${props.initialTitle ?? ""}`}
+      key={`${props.jobId ?? "nojob"}:${props.datasetRunId ?? "nods"}:${props.initialTitle ?? ""}`}
       {...props}
     />
   );
@@ -59,6 +60,7 @@ function DiagnosticReportDialogContent({
   open,
   onOpenChange,
   jobId,
+  datasetRunId,
   initialTitle,
   initialDescription,
 }: DiagnosticReportDialogProps) {
@@ -68,7 +70,7 @@ function DiagnosticReportDialogContent({
   const [title, setTitle] = useState(initialTitle ?? "");
   const [description, setDescription] = useState(initialDescription ?? "");
   const [includeJobLogs, setIncludeJobLogs] = useState(true);
-  const [downloadZipWithIssue, setDownloadZipWithIssue] = useState(Boolean(jobId));
+  const [downloadZipWithIssue, setDownloadZipWithIssue] = useState(Boolean(jobId || datasetRunId));
   const [showPreview, setShowPreview] = useState(false);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -79,9 +81,11 @@ function DiagnosticReportDialogContent({
     void api
       .generateDiagnosticReport({
         job_id: jobId ?? null,
+        dataset_run_id: datasetRunId ?? null,
         title: initialTitle || null,
         description: initialDescription || null,
         include_job_logs: includeJobLogs,
+        include_dataset_logs: includeJobLogs,
       })
       .then((res) => {
         if (!active) return;
@@ -103,13 +107,15 @@ function DiagnosticReportDialogContent({
     return () => {
       active = false;
     };
-  }, [includeJobLogs, initialDescription, initialTitle, jobId]);
+  }, [datasetRunId, includeJobLogs, initialDescription, initialTitle, jobId]);
 
   const buildRequest = () => ({
     job_id: jobId ?? report?.included_job_id ?? null,
+    dataset_run_id: datasetRunId ?? report?.included_dataset_run_id ?? null,
     title: title.trim() || null,
     description: description.trim() || null,
     include_job_logs: includeJobLogs,
+    include_dataset_logs: includeJobLogs,
   });
 
   const handleCopyMarkdown = async () => {
@@ -254,12 +260,14 @@ function DiagnosticReportDialogContent({
                   <Field orientation="horizontal" className="items-center justify-between gap-3">
                     <FieldContent>
                       <FieldLabel htmlFor="diag-include-logs" className="text-xs font-medium">
-                        Include sanitized training logs &amp; YAML
+                        Include sanitized task / training logs
                       </FieldLabel>
                       <FieldDescription className="text-[11px]">
-                        {report.included_job_name
-                          ? `Attached run: "${report.included_job_name}" (${report.included_job_id})`
-                          : "Includes recent failed/latest training run logs when available."}
+                        {report.included_dataset_run_id && !report.included_job_id
+                          ? `Attached Dataset Studio task: ${report.included_dataset_task ?? "worker"} (${report.included_dataset_run_id})`
+                          : report.included_job_name
+                            ? `Attached run: "${report.included_job_name}" (${report.included_job_id})`
+                            : "Includes recent failed/latest training and Dataset Studio logs when available."}
                       </FieldDescription>
                     </FieldContent>
                     <Switch

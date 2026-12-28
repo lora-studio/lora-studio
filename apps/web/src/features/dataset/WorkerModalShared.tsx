@@ -1,6 +1,8 @@
 import {
   AlertTriangle,
   Ban,
+  BarChart3,
+  Bug,
   CheckCircle2,
   Download,
   Info,
@@ -8,7 +10,8 @@ import {
   RotateCcw,
   Square,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { DiagnosticReportDialog } from "@/components/DiagnosticReportDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,8 +19,25 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { DatasetHardwareReportDialog } from "@/features/dataset/DatasetHardwareReportDialog";
 import type { WorkerJobStatus } from "@/hooks/useDatasetWorkerJob";
 import type { RuntimeInstallStatus } from "@/lib/api";
+
+export type DatasetWorkerTaskKind =
+  | "autotag"
+  | "autocrop"
+  | "upscale"
+  | "video_caption"
+  | "video_split"
+  | "video_fps";
+
+const REPORTABLE_TASK_KINDS = new Set<DatasetWorkerTaskKind>([
+  "autotag",
+  "autocrop",
+  "upscale",
+  "video_caption",
+]);
+const NON_REPORTABLE_MODELS = new Set(["heuristic", "lanczos", "custom"]);
 
 interface WorkerRuntimeInstallAlertProps {
   title: string;
@@ -108,19 +128,32 @@ export function WorkerEmptyTargetsNotice({
 
 interface WorkerJobProgressCardProps {
   jobStatus: WorkerJobStatus;
+  taskKind?: DatasetWorkerTaskKind;
   runningIndicatorClass?: string;
   onOpenSettings?: () => void;
 }
 
 export function WorkerJobProgressCard({
   jobStatus,
+  taskKind,
   runningIndicatorClass = "[&_[data-slot=progress-indicator]]:bg-primary",
   onOpenSettings,
 }: WorkerJobProgressCardProps) {
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [hwReportOpen, setHwReportOpen] = useState(false);
   const isCompleted = jobStatus.status === "completed";
   const isEmptyResult = isCompleted && jobStatus.total === 0;
   const isCancelled = jobStatus.status === "cancelled";
   const isFailed = jobStatus.status === "failed";
+  const canReportIssue = isFailed && Boolean(jobStatus.job_id);
+  const canShareHwReport = Boolean(
+    jobStatus.job_id &&
+    taskKind &&
+    REPORTABLE_TASK_KINDS.has(taskKind) &&
+    jobStatus.model &&
+    !NON_REPORTABLE_MODELS.has(jobStatus.model.toLowerCase()) &&
+    (isFailed || (isCompleted && jobStatus.total > 0) || (isCancelled && jobStatus.processed > 0)),
+  );
   const pct = jobStatus.total > 0 ? Math.round((jobStatus.processed / jobStatus.total) * 100) : 0;
   const stagePctMatch =
     jobStatus.status === "running" && jobStatus.processed === 0 && jobStatus.message
@@ -205,19 +238,54 @@ export function WorkerJobProgressCard({
         {jobStatus.error && jobStatus.error !== jobStatus.message && (
           <p className="text-xs break-words text-destructive">{jobStatus.error}</p>
         )}
-        {jobStatus.status === "failed" &&
-          onOpenSettings &&
-          /hf_token|hugging face|rate limit|429|401|403/i.test(
-            `${jobStatus.message ?? ""} ${jobStatus.error ?? ""}`,
-          ) && (
-            <div className="pt-1">
-              <Button type="button" size="xs" variant="outline" onClick={onOpenSettings}>
-                <KeyRound className="size-3.5" />
-                Open Settings (HF_TOKEN)
+        {(canReportIssue || canShareHwReport || (isFailed && onOpenSettings)) && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {isFailed &&
+              onOpenSettings &&
+              /hf_token|hugging face|rate limit|429|401|403/i.test(
+                `${jobStatus.message ?? ""} ${jobStatus.error ?? ""}`,
+              ) && (
+                <Button type="button" size="xs" variant="outline" onClick={onOpenSettings}>
+                  <KeyRound className="size-3.5" />
+                  Open Settings (HF_TOKEN)
+                </Button>
+              )}
+            {canReportIssue && (
+              <Button type="button" size="xs" variant="outline" onClick={() => setDiagOpen(true)}>
+                <Bug className="size-3.5" />
+                Report Issue
               </Button>
-            </div>
-          )}
+            )}
+            {canShareHwReport && (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setHwReportOpen(true)}
+              >
+                <BarChart3 className="size-3.5" />
+                Share HW Report
+              </Button>
+            )}
+          </div>
+        )}
       </CardContent>
+      {canReportIssue && jobStatus.job_id && (
+        <DiagnosticReportDialog
+          open={diagOpen}
+          onOpenChange={setDiagOpen}
+          datasetRunId={jobStatus.job_id}
+          initialTitle={`bug: ${taskKind ?? "dataset"} failed${jobStatus.model ? ` (${jobStatus.model})` : ""}`}
+          initialDescription={jobStatus.error || jobStatus.message || undefined}
+        />
+      )}
+      {canShareHwReport && jobStatus.job_id && (
+        <DatasetHardwareReportDialog
+          open={hwReportOpen}
+          onOpenChange={setHwReportOpen}
+          runId={jobStatus.job_id}
+        />
+      )}
     </Card>
   );
 }
