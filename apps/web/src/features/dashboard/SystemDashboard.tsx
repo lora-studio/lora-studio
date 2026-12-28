@@ -18,7 +18,7 @@ interface SystemDashboardProps {
   onRefresh: () => void;
   onNavigate?: (tab: "datasets" | "training") => void;
   onOpenRemoteSettings?: () => void;
-  onOpenSystemSettings?: () => void;
+  onOpenStorageLocations?: () => void;
   onClose?: () => void;
 }
 
@@ -29,7 +29,7 @@ export function SystemDashboard({
   onRefresh,
   onNavigate,
   onOpenRemoteSettings,
-  onOpenSystemSettings,
+  onOpenStorageLocations,
   onClose,
 }: SystemDashboardProps) {
   const [diagnosticDialogOpen, setDiagnosticDialogOpen] = useState(false);
@@ -138,7 +138,7 @@ export function SystemDashboard({
               onStopEngineInstall={() => void handleStopTrainingEngineInstall()}
               onDismissVlmStatus={dismissVlmStatus}
               onDismissEngineStatus={dismissEngineStatus}
-              onOpenSystemSettings={onOpenSystemSettings}
+              onOpenStorageLocations={onOpenStorageLocations}
             />
           )}
         </div>

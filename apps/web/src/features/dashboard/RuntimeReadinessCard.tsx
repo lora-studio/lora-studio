@@ -189,7 +189,7 @@ interface RuntimeReadinessCardProps {
   onStopEngineInstall: () => void;
   onDismissVlmStatus: () => void;
   onDismissEngineStatus: () => void;
-  onOpenSystemSettings?: () => void;
+  onOpenStorageLocations?: () => void;
 }
 
 export function RuntimeReadinessCard({
@@ -202,7 +202,7 @@ export function RuntimeReadinessCard({
   onStopEngineInstall,
   onDismissVlmStatus,
   onDismissEngineStatus,
-  onOpenSystemSettings,
+  onOpenStorageLocations,
 }: RuntimeReadinessCardProps) {
   const env = systemInfo.environment;
   const primaryGpuVendor = systemInfo.gpus?.[0]?.vendor;
@@ -309,8 +309,8 @@ export function RuntimeReadinessCard({
                 {formatFileSize(lowDisk.free_bytes)} free). Move Data Directory to another drive
                 before installing ML runtimes.
               </span>
-              {onOpenSystemSettings && (
-                <Button type="button" size="xs" variant="outline" onClick={onOpenSystemSettings}>
+              {onOpenStorageLocations && (
+                <Button type="button" size="xs" variant="outline" onClick={onOpenStorageLocations}>
                   <FolderSync className="size-3" />
                   Move Data Folder
                 </Button>

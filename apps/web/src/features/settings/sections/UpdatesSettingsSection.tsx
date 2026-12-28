@@ -20,13 +20,19 @@ import {
   FieldGroup,
   FieldLabel,
   FieldSeparator,
+  FieldTitle,
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { type ActiveTaskInfo, api } from "@/lib/api";
 import type { AppUpdaterState } from "@/lib/updater";
 import { getReleaseTagUrl } from "./release-notes";
-import { formatLastChecked, GITHUB_RELEASES_URL } from "./settings-helpers";
+import {
+  formatLastChecked,
+  GITHUB_ISSUES_URL,
+  GITHUB_RELEASES_URL,
+  GITHUB_REPO_URL,
+} from "./settings-helpers";
 import { UpdateReleaseCard } from "./UpdateReleaseCard";
 
 interface UpdatesSettingsSectionProps {
@@ -227,6 +233,44 @@ export function UpdatesSettingsSection({ updater }: UpdatesSettingsSectionProps)
             checked={updater.autoCheckUpdates}
             onCheckedChange={(checked) => updater.setAutoCheckUpdates(checked)}
           />
+        </Field>
+
+        <FieldSeparator />
+
+        <Field>
+          <FieldTitle className="text-xs">About LoRA Studio</FieldTitle>
+          <FieldDescription className="text-xs">
+            Local-first Photo LoRA dataset and training studio.
+          </FieldDescription>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              GitHub
+              <ExternalLink className="size-3" />
+            </a>
+            <a
+              href={GITHUB_RELEASES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Changelog
+              <ExternalLink className="size-3" />
+            </a>
+            <a
+              href={GITHUB_ISSUES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Report Issue
+              <ExternalLink className="size-3" />
+            </a>
+          </div>
         </Field>
       </FieldGroup>
 

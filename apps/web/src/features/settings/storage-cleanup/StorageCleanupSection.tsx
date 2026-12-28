@@ -23,9 +23,13 @@ import { useStorageOverview } from "./useStorageOverview";
 
 interface StorageCleanupSectionProps {
   backendReady: boolean;
+  storageOverview: ReturnType<typeof useStorageOverview>;
 }
 
-export function StorageCleanupSection({ backendReady }: StorageCleanupSectionProps) {
+export function StorageCleanupSection({
+  backendReady,
+  storageOverview,
+}: StorageCleanupSectionProps) {
   const {
     overview,
     loading,
@@ -37,7 +41,7 @@ export function StorageCleanupSection({ backendReady }: StorageCleanupSectionPro
     cleanJobArtifacts,
     deleteModels,
     emptyTrash,
-  } = useStorageOverview(backendReady);
+  } = storageOverview;
   const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
 
   if (!backendReady) {

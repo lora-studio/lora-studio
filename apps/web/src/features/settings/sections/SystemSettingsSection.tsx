@@ -1,8 +1,8 @@
-import { Bug, Check, Copy, Download, ExternalLink, FolderOpen, RefreshCw } from "lucide-react";
+import { Bug, Check, Copy, Cpu, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DiagnosticReportDialog } from "@/components/DiagnosticReportDialog";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldContent,
@@ -12,20 +12,15 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  type AppSettingsResponse,
-  api,
-  type HealthResponse,
-  type SystemInfoResponse,
-} from "@/lib/api";
+import { type AppSettingsResponse, api, type SystemInfoResponse } from "@/lib/api";
 import { type BackendLifecycleStatus, isTauriRuntime } from "@/lib/backend-lifecycle";
 import { formatFileSize } from "@/lib/format";
-import { ChangeDataDirDialog } from "./ChangeDataDirDialog";
-import { DataDirCard } from "./DataDirCard";
-import { GITHUB_ISSUES_URL, GITHUB_RELEASES_URL, GITHUB_REPO_URL } from "./settings-helpers";
-import { TrashSettingsField } from "./TrashSettingsField";
-import { useDataDirSettings } from "./useDataDirSettings";
+import type { AppUpdaterState } from "@/lib/updater";
+import { PrivacySettingsSection } from "./PrivacySettingsSection";
+import type { SystemSettingsTab } from "./settings-helpers";
+import { UpdatesSettingsSection } from "./UpdatesSettingsSection";
 
 function PathCopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -71,29 +66,30 @@ function PathCopyRow({ label, value }: { label: string; value: string }) {
 }
 
 interface SystemSettingsSectionProps {
-  health: HealthResponse | null;
   systemInfo: SystemInfoResponse | null;
   backendStatus: BackendLifecycleStatus;
-  appVersion: string;
+  updater: AppUpdaterState;
   settings: AppSettingsResponse | null;
   onSettingsChange: (updated: AppSettingsResponse) => void;
   onRestartBackend: () => Promise<void>;
+  initialTab?: SystemSettingsTab;
 }
 
 export function SystemSettingsSection({
-  health,
   systemInfo,
   backendStatus,
-  appVersion,
+  updater,
   settings,
   onSettingsChange,
   onRestartBackend,
+  initialTab = "engine",
 }: SystemSettingsSectionProps) {
+  const [activeTab, setActiveTab] = useState<SystemSettingsTab>(initialTab);
   const [diagnosticDialogOpen, setDiagnosticDialogOpen] = useState(false);
   const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
   const [restartingBackend, setRestartingBackend] = useState(false);
   const backendReady = backendStatus.state === "ready";
-  const dataDir = useDataDirSettings({ health, backendReady });
+  const hasUpdateBadge = updater.status === "available" || updater.status === "ready-to-restart";
 
   const handleExportDiagnosticBundle = async () => {
     setExportingDiagnostics(true);
@@ -117,183 +113,149 @@ export function SystemSettingsSection({
     }
   };
 
+  const hasRuntimePaths = Boolean(
+    systemInfo?.environment.ml_venv_path || systemInfo?.environment.ai_toolkit_path,
+  );
+
   return (
     <>
-      <FieldGroup>
-        <Field>
-          <FieldTitle className="flex items-center gap-1.5 text-xs">
-            <FolderOpen className="size-3.5 text-muted-foreground" />
-            Storage &amp; Paths
-          </FieldTitle>
-          <div className="mt-1 space-y-2">
-            {dataDir.activeDataDir && (
-              <DataDirCard
-                dataDir={dataDir.activeDataDir}
-                dataDirInfo={dataDir.dataDirInfo}
-                diskUsage={dataDir.diskUsage}
-                loadingDisk={dataDir.loadingDisk}
-                isDesktop={dataDir.isDesktop}
-                backendReady={backendReady}
-                cleaningUp={dataDir.cleaningUp}
-                dismissing={dataDir.dismissing}
-                onOpenChangeDialog={() => void dataDir.openChangeDialog()}
-                onCleanupPrevious={() => void dataDir.handleCleanupPrevious()}
-                onDismissPrevious={() => void dataDir.handleDismissPrevious()}
+      <Tabs
+        value={activeTab}
+        onValueChange={(next) => {
+          if (next === "engine" || next === "updates" || next === "privacy") {
+            setActiveTab(next);
+          }
+        }}
+        className="space-y-4"
+      >
+        <TabsList aria-label="System sections" className="grid w-full grid-cols-3">
+          <TabsTrigger value="engine" className="gap-1.5 text-xs">
+            <Cpu className="size-3.5" aria-hidden="true" />
+            Engine
+          </TabsTrigger>
+          <TabsTrigger value="updates" className="gap-1.5 text-xs">
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            Updates
+            {hasUpdateBadge && (
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-primary"
+                aria-label="Update available"
               />
             )}
-            {systemInfo?.environment.ml_venv_path && (
-              <PathCopyRow
-                label="ML Runtime Environment"
-                value={systemInfo.environment.ml_venv_path}
-              />
-            )}
-            {systemInfo?.environment.ai_toolkit_path && (
-              <PathCopyRow
-                label="AI-Toolkit Engine"
-                value={systemInfo.environment.ai_toolkit_path}
-              />
-            )}
-            {!dataDir.activeDataDir &&
-              !systemInfo?.environment.ml_venv_path &&
-              !systemInfo?.environment.ai_toolkit_path && (
-                <p className="text-xs text-muted-foreground">
-                  Path details will appear once the backend is connected.
-                </p>
+          </TabsTrigger>
+          <TabsTrigger value="privacy" className="gap-1.5 text-xs">
+            <ShieldCheck className="size-3.5" aria-hidden="true" />
+            Privacy
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="engine" className="mt-0">
+          <FieldGroup>
+            <Field>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <FieldContent>
+                  <FieldTitle className="text-xs">Local Python Engine</FieldTitle>
+                  <FieldDescription className="text-xs">
+                    Mode: <span className="font-medium">{backendStatus.mode.toUpperCase()}</span>
+                    {systemInfo?.environment.python_version
+                      ? ` · Python ${systemInfo.environment.python_version}`
+                      : ""}
+                    {systemInfo?.environment.torch_version
+                      ? ` · PyTorch ${systemInfo.environment.torch_version}`
+                      : ""}
+                  </FieldDescription>
+                </FieldContent>
+                {isTauriRuntime() && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={restartingBackend}
+                    onClick={() => void handleRestartBackend()}
+                  >
+                    {restartingBackend ? (
+                      <Spinner className="size-3.5" />
+                    ) : (
+                      <RefreshCw className="size-3.5" />
+                    )}
+                    Restart Engine
+                  </Button>
+                )}
+              </div>
+
+              {hasRuntimePaths && (
+                <div className="mt-2.5 space-y-2">
+                  {systemInfo?.environment.ml_venv_path && (
+                    <PathCopyRow
+                      label="ML Runtime Environment"
+                      value={systemInfo.environment.ml_venv_path}
+                    />
+                  )}
+                  {systemInfo?.environment.ai_toolkit_path && (
+                    <PathCopyRow
+                      label="AI-Toolkit Engine"
+                      value={systemInfo.environment.ai_toolkit_path}
+                    />
+                  )}
+                </div>
               )}
-          </div>
-        </Field>
+            </Field>
 
-        <FieldSeparator />
+            <FieldSeparator />
 
-        <TrashSettingsField
-          backendReady={backendReady}
-          settings={settings}
-          onSettingsChange={onSettingsChange}
-        />
+            <Field>
+              <FieldTitle className="flex items-center gap-1.5 text-xs">
+                <Bug className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                Diagnostics &amp; Bug Reporting
+              </FieldTitle>
+              <FieldDescription className="text-xs">
+                Generate an anonymized diagnostic archive (.zip) or open a pre-filled GitHub Issue
+                with your hardware profile and sanitized logs. Tokens, usernames, and prompts are
+                stripped automatically.
+              </FieldDescription>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!backendReady}
+                  onClick={() => setDiagnosticDialogOpen(true)}
+                >
+                  <Bug className="size-3.5" />
+                  Report Issue / Diagnostics
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!backendReady || exportingDiagnostics}
+                  onClick={() => void handleExportDiagnosticBundle()}
+                >
+                  {exportingDiagnostics ? (
+                    <Spinner className="size-3.5" />
+                  ) : (
+                    <Download className="size-3.5" />
+                  )}
+                  Export Report (.zip)
+                </Button>
+              </div>
+            </Field>
+          </FieldGroup>
+        </TabsContent>
 
-        <FieldSeparator />
+        <TabsContent value="updates" className="mt-0">
+          <UpdatesSettingsSection updater={updater} />
+        </TabsContent>
 
-        <Field orientation="horizontal" className="items-center justify-between gap-4">
-          <FieldContent>
-            <FieldTitle className="text-xs">Local Python Engine</FieldTitle>
-            <FieldDescription className="text-xs">
-              Mode: <span className="font-medium">{backendStatus.mode.toUpperCase()}</span>
-              {systemInfo?.environment.python_version
-                ? ` · Python ${systemInfo.environment.python_version}`
-                : ""}
-              {systemInfo?.environment.torch_version
-                ? ` · PyTorch ${systemInfo.environment.torch_version}`
-                : ""}
-            </FieldDescription>
-          </FieldContent>
-          {isTauriRuntime() && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={restartingBackend}
-              onClick={() => void handleRestartBackend()}
-            >
-              {restartingBackend ? (
-                <Spinner className="size-3.5" />
-              ) : (
-                <RefreshCw className="size-3.5" />
-              )}
-              Restart Engine
-            </Button>
-          )}
-        </Field>
-
-        <FieldSeparator />
-
-        <Field>
-          <FieldTitle className="flex items-center gap-1.5 text-xs">
-            <Bug className="size-3.5 text-muted-foreground" />
-            Diagnostics &amp; Bug Reporting
-          </FieldTitle>
-          <FieldDescription className="text-xs">
-            Generate an anonymized diagnostic archive (.zip) or open a pre-filled GitHub Issue with
-            your hardware profile and sanitized logs. Tokens, usernames, and prompts are stripped
-            automatically.
-          </FieldDescription>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={backendStatus.state !== "ready"}
-              onClick={() => setDiagnosticDialogOpen(true)}
-            >
-              <Bug className="size-3.5" />
-              Report Issue / Diagnostics
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={backendStatus.state !== "ready" || exportingDiagnostics}
-              onClick={() => void handleExportDiagnosticBundle()}
-            >
-              {exportingDiagnostics ? (
-                <Spinner className="size-3.5" />
-              ) : (
-                <Download className="size-3.5" />
-              )}
-              Export Report (.zip)
-            </Button>
-          </div>
-        </Field>
-
-        <FieldSeparator />
-
-        <Field>
-          <FieldTitle className="text-xs">About LoRA Studio</FieldTitle>
-          <FieldDescription className="text-xs">
-            Version v{appVersion} · Local-first Photo LoRA dataset and training studio.
-          </FieldDescription>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              GitHub
-              <ExternalLink className="size-3" />
-            </a>
-            <a
-              href={GITHUB_RELEASES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Changelog
-              <ExternalLink className="size-3" />
-            </a>
-            <a
-              href={GITHUB_ISSUES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Report Issue
-              <ExternalLink className="size-3" />
-            </a>
-          </div>
-        </Field>
-      </FieldGroup>
+        <TabsContent value="privacy" className="mt-0">
+          <PrivacySettingsSection
+            backendReady={backendReady}
+            settings={settings}
+            onSettingsChange={onSettingsChange}
+          />
+        </TabsContent>
+      </Tabs>
 
       <DiagnosticReportDialog open={diagnosticDialogOpen} onOpenChange={setDiagnosticDialogOpen} />
-      <ChangeDataDirDialog
-        open={dataDir.dialogOpen}
-        onOpenChange={dataDir.setDialogOpen}
-        dataDirInfo={dataDir.dataDirInfo}
-        prep={dataDir.prep}
-        preparing={dataDir.preparing}
-        migrating={dataDir.migrating}
-        progress={dataDir.progress}
-        error={dataDir.migrationError}
-        onConfirm={dataDir.runMigration}
-      />
     </>
   );
 }

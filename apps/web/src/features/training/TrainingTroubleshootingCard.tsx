@@ -89,7 +89,7 @@ export function TrainingTroubleshootingCard({
         onOpenSettings?.("huggingface");
         break;
       case "open_models_settings":
-        onOpenSettings?.("models");
+        onOpenSettings?.("storage");
         break;
       case "apply_lower_vram":
         onApplyQuickFix?.(job, "lower_vram");
