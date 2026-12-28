@@ -27,6 +27,43 @@ _PRESERVED_MODULE_ATTRS = frozenset(
     }
 )
 
+_C10D_DEPENDENT_PREFIXES: tuple[str, ...] = (
+    "torch.distributed.distributed_c10d",
+    "torch.distributed._functional_collectives",
+    "torch.distributed._functional_collectives_impl",
+    "torch.distributed.c10d_logger",
+    "torch.distributed.device_mesh",
+    "torch.distributed.tensor",
+    "torch.distributed._tensor",
+    "torch.distributed.fsdp",
+    "torch.distributed._composable",
+    "torch.distributed.pipelining",
+    "torch.distributed.checkpoint",
+    "torch.distributed.algorithms",
+    "torch.distributed.rpc",
+    "torch.distributed.autograd",
+    "torch.distributed.optim",
+    "torch.distributed.elastic",
+    "torch.distributed.nn",
+    "torch.distributed.collective_utils",
+)
+
+_MISSING_C10D_ERROR_TOKENS: tuple[str, ...] = (
+    "_distributed_c10d",
+    "_c10d_functional",
+    "c10d::",
+    "'c10d'",
+    "_c10d_init",
+    "_distributed_rpc",
+    "_distributed_autograd",
+)
+
+_UNAVAILABLE_OPS_NAMESPACES: tuple[str, ...] = (
+    "_c10d_functional",
+    "c10d_functional",
+    "c10d",
+)
+
 
 def _is_dunder(name: str) -> bool:
     return name.startswith("__") and name.endswith("__")
@@ -44,12 +81,97 @@ class _StubMeta(type):
 
 
 def _make_stub_class(name: str) -> type:
-    """Create a real Python class so ``isinstance(...)`` returns ``False`` cleanly."""
+    """Create a real Python class so ``isinstance(...)`` and decorators work cleanly."""
 
     def _class_getitem(cls: type, _item: Any) -> type:
         return cls
 
-    return _StubMeta(name, (), {"__class_getitem__": classmethod(_class_getitem)})
+    def _new(cls: type, *args: Any, **kwargs: Any) -> Any:
+        if (
+            cls.__bases__ == (object,)
+            and len(args) == 1
+            and not kwargs
+            and isinstance(args[0], types.FunctionType)
+        ):
+            return args[0]
+        return object.__new__(cls)
+
+    def _init(self: Any, *_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    def _call(self: Any, *args: Any, **kwargs: Any) -> Any:
+        if len(args) == 1 and not kwargs and callable(args[0]):
+            return args[0]
+        return self
+
+    return _StubMeta(
+        name,
+        (),
+        {
+            "__class_getitem__": classmethod(_class_getitem),
+            "__new__": _new,
+            "__init__": _init,
+            "__call__": _call,
+        },
+    )
+
+
+class _UnavailableOpOverload:
+    """Hashable placeholder for missing C++ ``torch.ops`` distributed overloads."""
+
+    def __init__(self, qualname: str) -> None:
+        self._qualname = qualname
+
+    def __getattr__(self, name: str) -> _UnavailableOpOverload:
+        if _is_dunder(name):
+            raise AttributeError(name)
+        nested = _UnavailableOpOverload(f"{self._qualname}.{name}")
+        self.__dict__[name] = nested
+        return nested
+
+    def __call__(self, *_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError(
+            f"PyTorch was built without torch.distributed ({self._qualname} is unavailable)."
+        )
+
+    def __hash__(self) -> int:
+        return hash(self._qualname)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _UnavailableOpOverload) and self._qualname == other._qualname
+
+    def __repr__(self) -> str:
+        return f"<UnavailableOp {self._qualname}>"
+
+
+class _UnavailableOpNamespace:
+    """Placeholder ``torch.ops`` namespace for missing distributed C++ ops."""
+
+    def __init__(self, name: str) -> None:
+        self._name = name
+
+    def __getattr__(self, name: str) -> _UnavailableOpOverload:
+        if _is_dunder(name):
+            raise AttributeError(name)
+        overload = _UnavailableOpOverload(f"{self._name}.{name}")
+        self.__dict__[name] = overload
+        return overload
+
+    def __repr__(self) -> str:
+        return f"<UnavailableOpNamespace {self._name}>"
+
+
+def _install_unavailable_c10d_ops(torch_mod: Any) -> bool:
+    """Install placeholder distributed op namespaces when ``_distributed_c10d`` is absent."""
+    torch_c = getattr(torch_mod, "_C", None)
+    if torch_c is None or hasattr(torch_c, "_distributed_c10d"):
+        return False
+    ops = getattr(torch_mod, "ops", None)
+    if ops is None or not hasattr(ops, "__dict__"):
+        return False
+    for ns_name in _UNAVAILABLE_OPS_NAMESPACES:
+        ops.__dict__[ns_name] = _UnavailableOpNamespace(ns_name)
+    return True
 
 
 def _configure_rocm_torch(torch_mod: Any) -> bool:
@@ -79,15 +201,27 @@ def _torch_missing_distributed_c10d() -> bool:
     return not hasattr(c_mod, "_distributed_c10d")
 
 
+def _is_c10d_dependent_module(fullname: str) -> bool:
+    """Return True when ``fullname`` is in a known c10d-dependent distributed subtree."""
+    for prefix in _C10D_DEPENDENT_PREFIXES:
+        if fullname == prefix or fullname.startswith(prefix + "."):
+            return True
+    return False
+
+
 def _is_missing_c10d_error(exc: BaseException) -> bool:
-    """Walk exception chain to detect missing ``torch._C._distributed_c10d`` errors."""
+    """Walk exception chain to detect missing ``torch._C._distributed_c10d`` / op errors."""
     cur: BaseException | None = exc
     for _ in range(16):
         if cur is None:
             return False
-        if getattr(cur, "name", None) == "torch._C._distributed_c10d":
+        err_name = getattr(cur, "name", None)
+        if isinstance(err_name, str) and any(
+            token in err_name for token in _MISSING_C10D_ERROR_TOKENS
+        ):
             return True
-        if "_distributed_c10d" in str(cur):
+        msg = str(cur)
+        if any(token in msg for token in _MISSING_C10D_ERROR_TOKENS):
             return True
         cur = cur.__cause__ if cur.__cause__ is not None else cur.__context__
     return False
@@ -160,6 +294,7 @@ class _TorchPostImportLoader(importlib.abc.Loader):
 
     def exec_module(self, module: types.ModuleType) -> None:
         self._real_loader.exec_module(module)
+        _install_unavailable_c10d_ops(module)
         _configure_rocm_torch(module)
 
 
@@ -177,8 +312,12 @@ class _DistributedFallbackLoader(importlib.abc.Loader):
         self._finder._dist_depth += 1
         try:
             self._real_loader.exec_module(module)
-        except ImportError as exc:
-            if self._finder._dist_depth == 1 and _is_missing_c10d_error(exc):
+        except Exception as exc:
+            if (
+                self._finder._dist_depth == 1
+                and isinstance(exc, (ImportError, AttributeError, RuntimeError))
+                and _is_missing_c10d_error(exc)
+            ):
                 _convert_module_to_distributed_stub(module)
                 return
             raise
@@ -231,7 +370,7 @@ class _RocmWinCompatFinder(importlib.abc.MetaPathFinder):
             and fullname not in self._active
             and _torch_missing_distributed_c10d()
         ):
-            if _has_stubbed_ancestor(fullname):
+            if _is_c10d_dependent_module(fullname) or _has_stubbed_ancestor(fullname):
                 return importlib.machinery.ModuleSpec(
                     fullname,
                     _StubDistributedLoader(),

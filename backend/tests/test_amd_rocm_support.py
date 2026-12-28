@@ -1169,12 +1169,31 @@ def _create_fake_rocm_torch_tree(
         if with_c10d
         else "types.SimpleNamespace()"
     )
+    ops_class = (
+        "class _FakeC10dFunctional:\n"
+        "    def __getattr__(self, name):\n"
+        "        return lambda *a, **kw: 'real_op'\n"
+        "class _FakeOps:\n"
+        "    _c10d_functional = _FakeC10dFunctional()\n"
+        "    c10d_functional = _FakeC10dFunctional()\n"
+        if with_c10d
+        else "class _FakeC10dFunctional:\n"
+        "    def __getattr__(self, name):\n"
+        "        raise AttributeError(\n"
+        "            \"'_OpNamespace' '_c10d_functional' object has no attribute \" + repr(name)\n"
+        "        )\n"
+        "class _FakeOps:\n"
+        "    _c10d_functional = _FakeC10dFunctional()\n"
+        "    c10d_functional = _FakeC10dFunctional()\n"
+    )
     (torch_dir / "__init__.py").write_text(
         "import types\n"
         f"version = types.SimpleNamespace(hip={hip_version!r})\n"
         "backends = types.SimpleNamespace(\n"
         "    cudnn=types.SimpleNamespace(enabled=True, benchmark=True)\n"
         ")\n"
+        f"{ops_class}"
+        "ops = _FakeOps()\n"
         f"_C = {c_init}\n",
         encoding="utf-8",
     )
@@ -1203,7 +1222,16 @@ def _create_fake_rocm_torch_tree(
             encoding="utf-8",
         )
         (dist_dir / "_functional_collectives.py").write_text(
-            "import torch.distributed.distributed_c10d as c10d\nassert c10d.ReduceOp.SUM\n",
+            "import torch\n"
+            "import torch.distributed.distributed_c10d as c10d\n"
+            "_ = getattr(torch.ops._c10d_functional, 'wait_tensor')\n"
+            "assert c10d.ReduceOp.SUM\n",
+            encoding="utf-8",
+        )
+        (dist_dir / "_custom_c10d_mod.py").write_text(
+            "raise AttributeError(\n"
+            "    \"'_OpNamespace' '_c10d_functional' object has no attribute 'wait_tensor'\"\n"
+            ")\n",
             encoding="utf-8",
         )
     (tensor_dir / "__init__.py").write_text(
@@ -1212,15 +1240,36 @@ def _create_fake_rocm_torch_tree(
     )
     (root / "fake_torchao.py").write_text(
         "import torch\n"
+        "import torch.distributed.distributed_c10d\n"
         "import torch.distributed._functional_collectives as funcol\n"
+        "import torch.distributed._custom_c10d_mod as custom_c10d\n"
         "from torch.distributed.tensor import DTensor\n"
         "from torch.distributed.tensor.placement_types import Shard\n"
+        "from torch.distributed.tensor._ops.utils import register_prop_rule\n"
         "assert isinstance(object(), funcol.AsyncCollectiveTensor) is False\n"
         "assert isinstance(object(), DTensor) is False\n"
         "assert isinstance(object(), Shard) is False\n"
+        "assert isinstance(Shard(0), Shard) is True\n"
         "assert funcol.is_available() is False\n"
         "assert funcol.is_initialized() is False\n"
-        "assert hasattr(funcol, '__wrapped__') is False\n",
+        "assert custom_c10d.is_available() is False\n"
+        "assert hasattr(funcol, '__wrapped__') is False\n"
+        "@register_prop_rule('op')\n"
+        "def _fn():\n"
+        "    return 42\n"
+        "assert _fn() == 42\n"
+        "op_a = torch.ops._c10d_functional.all_gather_into_tensor.default\n"
+        "op_b = torch.ops._c10d_functional.all_gather_into_tensor.default\n"
+        "op_w = torch.ops.c10d_functional.wait_tensor.default\n"
+        "assert op_a is op_b\n"
+        "assert isinstance(hash(op_a), int)\n"
+        "assert isinstance(hash(op_w), int)\n"
+        "try:\n"
+        "    op_a()\n"
+        "except RuntimeError as _exc:\n"
+        "    assert 'torch.distributed' in str(_exc)\n"
+        "else:\n"
+        "    raise AssertionError('Expected RuntimeError calling unavailable distributed op')\n",
         encoding="utf-8",
     )
     return root
@@ -1310,6 +1359,7 @@ def test_rocm_win_shim_subprocess_compat(tmp_path: Path) -> None:
         "import torch; "
         "import torch.distributed._functional_collectives as funcol; "
         "assert torch.backends.cudnn.enabled is True; "
+        "assert torch.ops._c10d_functional.wait_tensor() == 'real_op'; "
         "assert funcol.REAL_FUNCOL is True",
         {"LORA_STUDIO_ROCM_WIN_SHIM": "1", "LORA_STUDIO_ROCM_DISABLE_MIOPEN": "1"},
     )
@@ -1492,6 +1542,15 @@ def test_diagnose_windows_rocm_c10d_and_miopen_errors() -> None:
     assert d_c10d.code == "missing_cuda"
     assert "torch.distributed" in d_c10d.title
     assert d_c10d.matched_line and "_distributed_c10d" in d_c10d.matched_line
+
+    d_c10d_fn = diagnose_training_failure(
+        "RuntimeError: Failed to import diffusers.models.autoencoders.autoencoder_tiny",
+        ["AttributeError: '_OpNamespace' '_c10d_functional' object has no attribute 'wait_tensor'"],
+    )
+    assert d_c10d_fn is not None
+    assert d_c10d_fn.code == "missing_cuda"
+    assert "torch.distributed" in d_c10d_fn.title
+    assert d_c10d_fn.matched_line and "_c10d_functional" in d_c10d_fn.matched_line
 
     d_miopen = diagnose_training_failure(
         "MIOpen(HIP): Error [EvaluateInvokers] handlehip.cpp:142: "
