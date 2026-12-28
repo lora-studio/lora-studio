@@ -10,8 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { ModelsStorageSection } from "@/features/settings/ModelsStorageSection";
-import { StorageCleanupSection } from "@/features/settings/storage-cleanup/StorageCleanupSection";
+import { ModelsSection } from "@/features/settings/ModelsSection";
+import { StorageSettingsSection } from "@/features/settings/storage/StorageSettingsSection";
 import {
   type AppSettingsResponse,
   api,
@@ -23,18 +23,23 @@ import type { ResolvedTheme, ThemeMode } from "@/lib/theme";
 import type { AppUpdaterState } from "@/lib/updater";
 import { GeneralSettingsSection } from "./sections/GeneralSettingsSection";
 import { HuggingFaceSettingsSection } from "./sections/HuggingFaceSettingsSection";
-import { PrivacySettingsSection } from "./sections/PrivacySettingsSection";
 import { RemoteServerSettingsSection } from "./sections/RemoteServerSettingsSection";
-import { SETTINGS_SCOPES, type SettingsScope } from "./sections/settings-helpers";
+import {
+  SETTINGS_SCOPES,
+  type SettingsScope,
+  type StorageSettingsTab,
+  type SystemSettingsTab,
+} from "./sections/settings-helpers";
 import { SystemSettingsSection } from "./sections/SystemSettingsSection";
-import { UpdatesSettingsSection } from "./sections/UpdatesSettingsSection";
 import { useHuggingFaceSettings } from "./sections/useHuggingFaceSettings";
 
-export type { SettingsScope };
+export type { SettingsScope, StorageSettingsTab, SystemSettingsTab };
 
 interface SettingsModalProps {
   open: boolean;
   initialScope?: SettingsScope;
+  initialStorageTab?: StorageSettingsTab;
+  initialSystemTab?: SystemSettingsTab;
   onClose: () => void;
   theme: ThemeMode;
   systemTheme: ResolvedTheme;
@@ -47,12 +52,15 @@ interface SettingsModalProps {
 
 export function SettingsModal(props: SettingsModalProps) {
   if (!props.open) return null;
-  return <SettingsModalContent key={props.initialScope ?? "general"} {...props} />;
+  const modalKey = `${props.initialScope ?? "general"}:${props.initialStorageTab ?? ""}:${props.initialSystemTab ?? ""}`;
+  return <SettingsModalContent key={modalKey} {...props} />;
 }
 
 function SettingsModalContent({
   open,
   initialScope = "general",
+  initialStorageTab,
+  initialSystemTab,
   onClose,
   theme,
   systemTheme,
@@ -116,19 +124,19 @@ function SettingsModalContent({
         {/* Top Header */}
         <DialogHeader className="shrink-0 border-b px-5 py-4 pr-11">
           <DialogTitle className="flex items-center gap-2 text-sm">
-            <Settings2 className="size-4 text-primary" />
+            <Settings2 className="size-4 text-primary" aria-hidden="true" />
             Studio Settings
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Configure appearance, Hugging Face credentials, updates, and local engine paths.
+            Manage appearance, models, storage, Hugging Face, remote GPU, and system settings.
           </DialogDescription>
         </DialogHeader>
 
         {/* Split Body: Left Scopes Navigation + Right Content */}
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
           <nav
-            aria-label="Settings sections"
-            className="flex shrink-0 gap-1 overflow-x-auto border-b bg-muted/20 p-2 sm:w-48 sm:flex-col sm:overflow-x-visible sm:border-r sm:border-b-0"
+            aria-label="Settings"
+            className="flex shrink-0 gap-1 overflow-x-auto border-b bg-muted/20 p-2 sm:w-44 sm:flex-col sm:overflow-x-visible sm:border-r sm:border-b-0"
           >
             {SETTINGS_SCOPES.map((scope) => {
               const Icon = scope.icon;
@@ -140,15 +148,15 @@ function SettingsModalContent({
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveScope(scope.id)}
                   className={cn(
-                    "flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
-                      ? "bg-accent text-accent-foreground shadow-2xs"
-                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      ? "border-border/60 bg-accent text-accent-foreground shadow-2xs"
+                      : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-3.5 shrink-0" />
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{scopeLabel(scope)}</span>
-                  {scope.id === "updates" && hasUpdateBadge && (
+                  {scope.id === "system" && hasUpdateBadge && (
                     <span
                       className="ml-auto size-2 shrink-0 rounded-full bg-primary"
                       aria-label="Update available"
@@ -184,6 +192,18 @@ function SettingsModalContent({
                 />
               )}
 
+              {activeScope === "models" && <ModelsSection backendReady={backendReady} />}
+
+              {activeScope === "storage" && (
+                <StorageSettingsSection
+                  backendReady={backendReady}
+                  health={health}
+                  settings={settings}
+                  onSettingsChange={setSettings}
+                  initialTab={initialStorageTab}
+                />
+              )}
+
               {activeScope === "huggingface" && (
                 <HuggingFaceSettingsSection
                   backendReady={backendReady}
@@ -194,33 +214,19 @@ function SettingsModalContent({
                 />
               )}
 
-              {activeScope === "models" && <ModelsStorageSection backendReady={backendReady} />}
-
-              {activeScope === "storage" && <StorageCleanupSection backendReady={backendReady} />}
-
               {activeScope === "remote" && (
                 <RemoteServerSettingsSection backendReady={backendReady} systemInfo={systemInfo} />
               )}
 
-              {activeScope === "updates" && <UpdatesSettingsSection updater={updater} />}
-
-              {activeScope === "privacy" && (
-                <PrivacySettingsSection
-                  backendReady={backendReady}
-                  settings={settings}
-                  onSettingsChange={setSettings}
-                />
-              )}
-
               {activeScope === "system" && (
                 <SystemSettingsSection
-                  health={health}
                   systemInfo={systemInfo}
                   backendStatus={backendStatus}
-                  appVersion={updater.appVersion}
+                  updater={updater}
                   settings={settings}
                   onSettingsChange={setSettings}
                   onRestartBackend={onRestartBackend}
+                  initialTab={initialSystemTab}
                 />
               )}
             </div>

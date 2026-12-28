@@ -16,7 +16,7 @@ interface SystemDiagnosticsDrawerProps {
   remoteStatus?: RemoteServerStatusState;
   onRefresh: () => void;
   onOpenRemoteSettings: () => void;
-  onOpenSystemSettings?: () => void;
+  onOpenStorageLocations?: () => void;
 }
 
 export function SystemDiagnosticsDrawer({
@@ -26,7 +26,7 @@ export function SystemDiagnosticsDrawer({
   remoteStatus,
   onRefresh,
   onOpenRemoteSettings,
-  onOpenSystemSettings,
+  onOpenStorageLocations,
 }: SystemDiagnosticsDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -52,11 +52,11 @@ export function SystemDiagnosticsDrawer({
               onOpenChange(false);
               onOpenRemoteSettings();
             }}
-            onOpenSystemSettings={
-              onOpenSystemSettings
+            onOpenStorageLocations={
+              onOpenStorageLocations
                 ? () => {
                     onOpenChange(false);
-                    onOpenSystemSettings();
+                    onOpenStorageLocations();
                   }
                 : undefined
             }

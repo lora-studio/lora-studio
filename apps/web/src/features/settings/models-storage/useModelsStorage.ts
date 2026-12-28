@@ -1,20 +1,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, type DiskUsageInfo, type ModelStorageResponse } from "@/lib/api";
+import { api, type ModelStorageResponse } from "@/lib/api";
 import { pickNativeFolder } from "@/lib/folder-picker";
 
 export function useModelsStorage(backendReady: boolean) {
   const [storage, setStorage] = useState<ModelStorageResponse | null>(null);
   const [loading, setLoading] = useState(backendReady);
   const [error, setError] = useState<string | null>(null);
-
-  const [managedInput, setManagedInput] = useState("");
-  const [savingManaged, setSavingManaged] = useState(false);
-  const [probedResult, setProbedResult] = useState<{
-    path: string;
-    info: DiskUsageInfo | null;
-  } | null>(null);
-  const [probingPath, setProbingPath] = useState<string | null>(null);
 
   const [newPathInput, setNewPathInput] = useState("");
   const [addingPath, setAddingPath] = useState(false);
@@ -30,12 +22,11 @@ export function useModelsStorage(backendReady: boolean) {
       .then((data) => {
         if (!active) return;
         setStorage(data);
-        setManagedInput(data.managed_models_dir ?? "");
         setError(null);
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load model storage settings");
+        setError(err instanceof Error ? err.message : "Failed to load model registry");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -45,54 +36,6 @@ export function useModelsStorage(backendReady: boolean) {
       active = false;
     };
   }, [backendReady]);
-
-  const managedDirty =
-    storage !== null && managedInput.trim() !== (storage.managed_models_dir ?? "").trim();
-  const trimmedManaged = managedInput.trim();
-  const probedDisk =
-    managedDirty && probedResult?.path === trimmedManaged ? probedResult.info : null;
-  const probingDisk = managedDirty && Boolean(trimmedManaged) && probingPath === trimmedManaged;
-
-  useEffect(() => {
-    if (!backendReady || !managedDirty || !trimmedManaged) {
-      return;
-    }
-
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      setProbingPath(trimmedManaged);
-      api
-        .probeDiskUsage({ path: trimmedManaged })
-        .then((info) => {
-          if (!cancelled) setProbedResult({ path: trimmedManaged, info });
-        })
-        .catch(() => {
-          if (!cancelled) setProbedResult({ path: trimmedManaged, info: null });
-        })
-        .finally(() => {
-          if (!cancelled) setProbingPath(null);
-        });
-    }, 350);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [backendReady, managedDirty, trimmedManaged]);
-
-  const handleBrowseManagedDir = async () => {
-    try {
-      const selected = await pickNativeFolder({
-        title: "Select Managed Models Folder",
-        defaultPath: managedInput.trim() || storage?.effective_hf_home,
-      });
-      if (selected) {
-        setManagedInput(selected);
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to open folder picker");
-    }
-  };
 
   const handleBrowseExternalPath = async () => {
     try {
@@ -105,45 +48,6 @@ export function useModelsStorage(backendReady: boolean) {
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to open folder picker");
-    }
-  };
-
-  const handleSaveManagedDir = async () => {
-    setSavingManaged(true);
-    setError(null);
-    try {
-      const updated = await api.updateModelStorage({
-        managed_models_dir: managedInput.trim() || null,
-      });
-      setStorage(updated);
-      setManagedInput(updated.managed_models_dir ?? "");
-      toast.success(
-        updated.managed_models_dir
-          ? "Managed model storage updated"
-          : "Managed model storage reset to system HF cache",
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to update managed storage";
-      setError(msg);
-      toast.error(msg);
-    } finally {
-      setSavingManaged(false);
-    }
-  };
-
-  const handleResetManagedDir = async () => {
-    setSavingManaged(true);
-    setError(null);
-    try {
-      const updated = await api.updateModelStorage({ managed_models_dir: null });
-      setStorage(updated);
-      setManagedInput("");
-      toast.success("Using system Hugging Face cache");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to reset managed storage";
-      setError(msg);
-    } finally {
-      setSavingManaged(false);
     }
   };
 
@@ -233,22 +137,13 @@ export function useModelsStorage(backendReady: boolean) {
     storage,
     loading,
     error,
-    managedInput,
-    setManagedInput,
-    savingManaged,
-    managedDirty,
-    probedDisk,
-    probingDisk,
     newPathInput,
     setNewPathInput,
     addingPath,
     discovering,
     scanning,
     busyPathId,
-    handleBrowseManagedDir,
     handleBrowseExternalPath,
-    handleSaveManagedDir,
-    handleResetManagedDir,
     handleAddPath,
     handleDiscover,
     handleRescan,

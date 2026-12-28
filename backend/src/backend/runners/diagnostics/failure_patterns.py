@@ -220,11 +220,9 @@ def match_auth_or_resource_failure(
                     "Free up space on the drive storing Hugging Face cache and "
                     "LoRA Studio job outputs."
                 ),
-                "Or move Managed Models Folder to a larger drive in Settings → Models & Storage.",
+                "Or move Managed Model Cache (HF_HOME) to a larger drive in Settings → Storage.",
             ],
-            actions=[
-                DiagnosisAction(kind="open_models_settings", label="Models & Storage Settings")
-            ],
+            actions=[DiagnosisAction(kind="open_models_settings", label="Storage Settings")],
             matched_line=_find_matching_line(combined_lines, _DISK_TOKENS),
         )
 

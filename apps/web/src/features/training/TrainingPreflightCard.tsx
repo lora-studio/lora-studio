@@ -154,7 +154,7 @@ export function TrainingPreflightCard({
       return;
     }
     if (check.action === "open_models_settings") {
-      onOpenSettings?.("models");
+      onOpenSettings?.("storage");
       return;
     }
     if (check.action === "open_remote_settings") {

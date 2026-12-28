@@ -23,7 +23,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProjectHeaderBreadcrumb } from "@/features/project/ProjectHeaderBreadcrumb";
 import { ProjectStepper } from "@/features/project/ProjectStepper";
-import type { SettingsScope } from "@/features/settings/SettingsModal";
+import type {
+  SettingsScope,
+  StorageSettingsTab,
+  SystemSettingsTab,
+} from "@/features/settings/SettingsModal";
 import { useRemoteServerStatus } from "@/hooks/useRemoteServerStatus";
 import {
   api,
@@ -84,7 +88,11 @@ export default function App() {
   const [systemInfo, setSystemInfo] = useState<SystemInfoResponse | null>(null);
   const { theme, setTheme, resolvedTheme, systemTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsScope, setSettingsScope] = useState<SettingsScope>("general");
+  const [settingsTarget, setSettingsTarget] = useState<{
+    scope: SettingsScope;
+    storageTab?: StorageSettingsTab;
+    systemTab?: SystemSettingsTab;
+  }>({ scope: "general" });
   const [settingsVersion, setSettingsVersion] = useState(0);
   const [systemDrawerOpen, setSystemDrawerOpen] = useState<boolean>(() =>
     hadInitialLegacySystemRoute(),
@@ -202,14 +210,24 @@ export default function App() {
     setDatasetTaskAction(null);
   }, []);
 
-  const openSettings = useCallback((scope: SettingsScope = "general") => {
-    setSettingsScope(scope);
-    setSettingsOpen(true);
-  }, []);
+  const openSettings = useCallback(
+    (
+      scope: SettingsScope = "general",
+      options?: { storageTab?: StorageSettingsTab; systemTab?: SystemSettingsTab },
+    ) => {
+      setSettingsTarget({
+        scope,
+        storageTab: options?.storageTab,
+        systemTab: options?.systemTab,
+      });
+      setSettingsOpen(true);
+    },
+    [],
+  );
 
   const updater = useAppUpdater({
     backendReady: backendStatus.state === "ready",
-    onOpenUpdatesSettings: () => openSettings("updates"),
+    onOpenUpdatesSettings: () => openSettings("system", { systemTab: "updates" }),
   });
   const headlessWeb = isHeadlessWebRuntime();
   const remoteStatus = useRemoteServerStatus(
@@ -454,7 +472,12 @@ export default function App() {
                     size="icon-sm"
                     className="relative"
                     aria-label="Open Studio Settings"
-                    onClick={() => openSettings(hasUpdateAvailable ? "updates" : "general")}
+                    onClick={() =>
+                      openSettings(
+                        hasUpdateAvailable ? "system" : "general",
+                        hasUpdateAvailable ? { systemTab: "updates" } : undefined,
+                      )
+                    }
                   />
                 }
               >
@@ -598,14 +621,16 @@ export default function App() {
             void remoteStatus.refresh();
           }}
           onOpenRemoteSettings={() => openSettings("remote")}
-          onOpenSystemSettings={() => openSettings("system")}
+          onOpenStorageLocations={() => openSettings("storage", { storageTab: "locations" })}
         />
       </Suspense>
       {settingsOpen && (
         <Suspense fallback={null}>
           <SettingsModal
             open={settingsOpen}
-            initialScope={settingsScope}
+            initialScope={settingsTarget.scope}
+            initialStorageTab={settingsTarget.storageTab}
+            initialSystemTab={settingsTarget.systemTab}
             onClose={() => {
               setSettingsOpen(false);
               setSettingsVersion((v) => v + 1);

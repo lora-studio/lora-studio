@@ -1,23 +1,9 @@
-import {
-  Boxes,
-  Eraser,
-  HardDrive,
-  KeyRound,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Boxes, Cpu, HardDrive, KeyRound, Server, SlidersHorizontal } from "lucide-react";
 
-export type SettingsScope =
-  | "general"
-  | "huggingface"
-  | "models"
-  | "storage"
-  | "remote"
-  | "updates"
-  | "privacy"
-  | "system";
+export type SettingsScope = "general" | "models" | "storage" | "huggingface" | "remote" | "system";
+
+export type StorageSettingsTab = "cleanup" | "locations";
+export type SystemSettingsTab = "engine" | "updates" | "privacy";
 
 export const AUTO_HIDE_REVEALED_MS = 10_000;
 export const AUTO_HIDE_AFTER_COPY_MS = 4_000;
@@ -37,26 +23,26 @@ export const SETTINGS_SCOPES: readonly ScopeNavItem[] = [
   {
     id: "general",
     label: "General",
-    description: "Appearance, layout, and shortcuts",
+    description: "Appearance, hardware filter, layout, and shortcuts",
     icon: SlidersHorizontal,
   },
   {
-    id: "huggingface",
-    label: "Hugging Face",
-    description: "Hub authentication and model caching",
-    icon: KeyRound,
-  },
-  {
     id: "models",
-    label: "Models & Storage",
-    description: "Managed HF cache, ComfyUI/WebUI paths, and local model index",
+    label: "Models",
+    description: "Model catalog, external ComfyUI/WebUI folders, and local index",
     icon: Boxes,
   },
   {
     id: "storage",
-    label: "Storage Cleanup",
-    description: "Disk breakdown, quick clean, and unused model weights",
-    icon: Eraser,
+    label: "Storage",
+    description: "Disk usage, cleanup tools, storage folders, and project trash",
+    icon: HardDrive,
+  },
+  {
+    id: "huggingface",
+    label: "Hugging Face",
+    description: "Hub token, cache-first loading, and Hub kernels",
+    icon: KeyRound,
   },
   {
     id: "remote",
@@ -65,22 +51,10 @@ export const SETTINGS_SCOPES: readonly ScopeNavItem[] = [
     icon: Server,
   },
   {
-    id: "updates",
-    label: "Updates",
-    description: "Auto-updates and manual version checks",
-    icon: RefreshCw,
-  },
-  {
-    id: "privacy",
-    label: "Privacy",
-    description: "Hardware compatibility reports and local-first telemetry guarantees",
-    icon: ShieldCheck,
-  },
-  {
     id: "system",
-    label: "System & Data",
-    description: "Storage paths, local engine, and about",
-    icon: HardDrive,
+    label: "System",
+    description: "Local engine, diagnostics, updates, and privacy",
+    icon: Cpu,
   },
 ] as const;
 
