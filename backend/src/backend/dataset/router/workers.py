@@ -24,14 +24,9 @@ from backend.runners.hw_reports import (
     build_dataset_hardware_report_preview,
     submit_dataset_hardware_report,
 )
+from backend.sse import sse_response
 
 router = APIRouter(prefix="/api/datasets")
-
-_SSE_HEADERS = {
-    "Cache-Control": "no-cache",
-    "Connection": "keep-alive",
-    "X-Accel-Buffering": "no",
-}
 
 
 @router.post(
@@ -71,11 +66,7 @@ async def stop_autotag(dataset_id: str) -> AutotagJobStatus:
     include_in_schema=False,
 )
 async def stream_autotag(dataset_id: str) -> StreamingResponse:
-    return StreamingResponse(
-        autotag_manager.subscribe(dataset_id),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return sse_response(autotag_manager.subscribe(dataset_id))
 
 
 @router.post(
@@ -115,11 +106,7 @@ async def stop_autocrop(dataset_id: str) -> AutoCropJobStatus:
     include_in_schema=False,
 )
 async def stream_autocrop(dataset_id: str) -> StreamingResponse:
-    return StreamingResponse(
-        autocrop_manager.subscribe(dataset_id),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return sse_response(autocrop_manager.subscribe(dataset_id))
 
 
 @router.post(
@@ -159,11 +146,7 @@ async def stop_upscale(dataset_id: str) -> UpscaleJobStatus:
     include_in_schema=False,
 )
 async def stream_upscale(dataset_id: str) -> StreamingResponse:
-    return StreamingResponse(
-        upscale_manager.subscribe(dataset_id),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return sse_response(upscale_manager.subscribe(dataset_id))
 
 
 @router.get(

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import logging
 import subprocess
 import threading
@@ -42,9 +41,16 @@ from backend.runners.schemas import (
     TrainingMetricPoint,
     TrainingPhase,
 )
+from backend.sse import EventBroker, format_sse_data
 from backend.utils import utc_now_iso
 
 logger = logging.getLogger(__name__)
+
+
+def _is_job_terminal_event(event: dict[str, Any]) -> bool:
+    return event.get("type") in ("done", "error") or (
+        event.get("type") == "status" and event.get("status") in ("completed", "stopped", "failed")
+    )
 
 
 @dataclass
@@ -66,6 +72,13 @@ class _ActiveJob:
     logs: list[str] = field(default_factory=list)
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
     lock: threading.Lock = field(default_factory=threading.Lock)
+    broker: EventBroker = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.broker = EventBroker(
+            subscribers=self.subscribers,
+            is_terminal=_is_job_terminal_event,
+        )
 
 
 class TrainingManager:
@@ -89,19 +102,7 @@ class TrainingManager:
             active = self._active.get(job_id)
         if active is None:
             return
-        is_terminal = event.get("type") in ("done", "error") or (
-            event.get("type") == "status"
-            and event.get("status") in ("completed", "stopped", "failed")
-        )
-        for queue in list(active.subscribers):
-            try:
-                queue.put_nowait(event)
-            except asyncio.QueueFull:
-                if is_terminal:
-                    with contextlib.suppress(asyncio.QueueEmpty):
-                        queue.get_nowait()
-                    with contextlib.suppress(asyncio.QueueFull):
-                        queue.put_nowait(event)
+        active.broker.publish(event)
 
     def _row_to_job(self, row: dict[str, Any], include_details: bool = True) -> TrainingJob:
         with self._guard:
@@ -273,7 +274,7 @@ class TrainingManager:
             done = (
                 active.process is None
                 and (task_finishing or active.task is None or active.task.done())
-                and not active.subscribers
+                and not active.broker.has_subscribers()
             )
         if done:
             with self._guard:
@@ -437,7 +438,7 @@ class TrainingManager:
     async def subscribe(self, job_id: str) -> AsyncIterator[str]:
         job = await asyncio.to_thread(self.get_job, job_id)
         if job is None:
-            yield f"data: {json.dumps({'type': 'error', 'error': 'Job not found'})}\n\n"
+            yield format_sse_data({"type": "error", "error": "Job not found"})
             return
 
         with self._guard:
@@ -467,32 +468,24 @@ class TrainingManager:
                     if log_path is not None
                     else []
                 )
-            snap = json.dumps({"type": "snapshot", "job": job.model_dump(), "logs": logs_snap})
-            yield f"data: {snap}\n\n"
+            yield format_sse_data({"type": "snapshot", "job": job.model_dump(), "logs": logs_snap})
             return
 
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=512)
-        active.subscribers.add(queue)
-        try:
-            snap = json.dumps(
-                {"type": "snapshot", "job": job.model_dump(), "logs": active.logs[-300:]}
-            )
-            yield f"data: {snap}\n\n"
-            while True:
-                try:
-                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
-                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-                    if event.get("type") == "status" and event.get("status") in (
-                        "completed",
-                        "stopped",
-                        "failed",
-                    ):
-                        break
-                except TimeoutError:
-                    yield ": keepalive\n\n"
-        finally:
-            active.subscribers.discard(queue)
-            self._maybe_evict_active(job_id)
+        def _build_initial() -> tuple[dict[str, Any], bool]:
+            with active.lock:
+                logs_tail = list(active.logs[-300:])
+            return {"type": "snapshot", "job": job.model_dump(), "logs": logs_tail}, False
+
+        async for chunk in active.broker.stream(
+            initial_event=_build_initial,
+            stop_on_event=lambda event: (
+                event.get("type") == "status"
+                and event.get("status") in ("completed", "stopped", "failed")
+            ),
+            maxsize=512,
+            on_close=lambda: self._maybe_evict_active(job_id),
+        ):
+            yield chunk
 
 
 training_manager = TrainingManager()

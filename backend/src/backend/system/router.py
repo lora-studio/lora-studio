@@ -36,6 +36,7 @@ from backend.runners.remote import (
     trigger_remote_server_update,
     update_remote_server_config,
 )
+from backend.sse import sse_response
 from backend.system.auth import (
     SESSION_COOKIE_NAME,
     compute_session_cookie_value,
@@ -397,15 +398,7 @@ async def stop_vlm_runtime_install() -> RuntimeInstallStatus:
 
 @router.get("/api/system/runtime/stream", include_in_schema=False)
 async def stream_ml_runtime() -> StreamingResponse:
-    return StreamingResponse(
-        ml_runtime_manager.subscribe(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
+    return sse_response(ml_runtime_manager.subscribe())
 
 
 @router.get(
@@ -458,15 +451,7 @@ async def install_headless_update() -> HeadlessUpdateStatus:
 
 @router.get("/api/system/update/stream", include_in_schema=False)
 async def stream_headless_update() -> StreamingResponse:
-    return StreamingResponse(
-        headless_update_manager.subscribe(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
+    return sse_response(headless_update_manager.subscribe())
 
 
 @router.post(

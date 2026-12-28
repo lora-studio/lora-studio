@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
 import logging
 import os
@@ -23,11 +22,20 @@ from backend.dataset.schemas import DatasetItem, WorkerJobStatus
 from backend.dataset.worker_progress import format_tqdm_status
 from backend.dataset.worker_runner import run_worker_subprocess
 from backend.process_utils import strip_inherited_python_env, terminate_process_tree
+from backend.sse import EventBroker, format_sse_data
 from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import inspect_ml_venv
 from backend.system.settings import build_hf_env
 
 logger = logging.getLogger(__name__)
+
+
+def _is_worker_terminal_event(event: dict[str, Any]) -> bool:
+    status_payload = event.get("status")
+    return event.get("type") in ("done", "error") or (
+        isinstance(status_payload, dict)
+        and status_payload.get("status") in ("completed", "cancelled", "failed")
+    )
 
 
 @dataclass
@@ -37,6 +45,13 @@ class WorkerSession[StatusT: WorkerJobStatus]:
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
     cancelled: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock)
+    broker: EventBroker = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.broker = EventBroker(
+            subscribers=self.subscribers,
+            is_terminal=_is_worker_terminal_event,
+        )
 
 
 class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
@@ -69,20 +84,7 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
             return session.status.model_dump()
 
     def _broadcast(self, session: WorkerSession[StatusT], event: dict[str, Any]) -> None:
-        status_payload = event.get("status")
-        is_terminal = event.get("type") in ("done", "error") or (
-            isinstance(status_payload, dict)
-            and status_payload.get("status") in ("completed", "cancelled", "failed")
-        )
-        for queue in list(session.subscribers):
-            try:
-                queue.put_nowait(event)
-            except asyncio.QueueFull:
-                if is_terminal:
-                    with contextlib.suppress(asyncio.QueueEmpty):
-                        queue.get_nowait()
-                    with contextlib.suppress(asyncio.QueueFull):
-                        queue.put_nowait(event)
+        session.broker.publish(event)
 
     def _broadcast_threadsafe(
         self,
@@ -90,8 +92,7 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
         session: WorkerSession[StatusT],
         event: dict[str, Any],
     ) -> None:
-        with contextlib.suppress(RuntimeError):
-            loop.call_soon_threadsafe(self._broadcast, session, event)
+        session.broker.publish_threadsafe(loop, event)
 
     def _select_worker_python(self, model_name: str) -> tuple[str, dict[str, str]]:
         env = build_hf_env(os.environ.copy())
@@ -290,28 +291,20 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
             session = self._sessions.get(dataset_id)
         if session is None:
             idle = self.status_cls(dataset_id=dataset_id, status="idle")
-            yield f"data: {json.dumps({'type': 'status', 'status': idle.model_dump()})}\n\n"
+            yield format_sse_data({"type": "status", "status": idle.model_dump()})
             return
 
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
-        session.subscribers.add(queue)
-        try:
-            initial_event = {"type": "status", "status": self._status_dump(session)}
-            yield f"data: {json.dumps(initial_event)}\n\n"
-            while True:
-                with session.lock:
-                    terminal = session.status.status in ("completed", "cancelled", "failed")
-                if terminal and queue.empty():
-                    break
-                try:
-                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
-                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-                    if event.get("type") in ("done", "error"):
-                        break
-                except TimeoutError:
-                    yield ": keepalive\n\n"
-        finally:
-            session.subscribers.discard(queue)
+        def _is_done() -> bool:
+            with session.lock:
+                return session.status.status in ("completed", "cancelled", "failed")
+
+        async for chunk in session.broker.stream(
+            initial_event=lambda: ({"type": "status", "status": self._status_dump(session)}, False),
+            stop_on_event=lambda event: event.get("type") in ("done", "error"),
+            stop_when_empty=_is_done,
+            maxsize=256,
+        ):
+            yield chunk
 
 
 __all__ = ["BaseDatasetWorkerManager", "WorkerSession", "format_tqdm_status"]

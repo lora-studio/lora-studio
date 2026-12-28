@@ -11,14 +11,9 @@ from backend.dataset.schemas import (
     UpscalePreviewStartRequest,
 )
 from backend.dataset.upscale_preview_manager import upscale_preview_manager
+from backend.sse import sse_response
 
 router = APIRouter(prefix="/api/datasets")
-
-_SSE_HEADERS = {
-    "Cache-Control": "no-cache",
-    "Connection": "keep-alive",
-    "X-Accel-Buffering": "no",
-}
 
 
 @router.post(
@@ -88,7 +83,7 @@ async def stream_upscale_preview(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return StreamingResponse(stream, media_type="text/event-stream", headers=_SSE_HEADERS)
+    return sse_response(stream)
 
 
 @router.get(

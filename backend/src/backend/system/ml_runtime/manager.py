@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import os
 import subprocess
 import sys
@@ -18,8 +17,16 @@ from backend.process_utils import (
     strip_inherited_python_env,
     terminate_process_tree,
 )
+from backend.sse import EventBroker
 from backend.system.ml_runtime.installer import _InstallCancelledError, run_vlm_install_steps
 from backend.system.schemas import GpuVendor, RuntimeInstallStatus
+
+
+def _is_runtime_install_terminal(event: dict[str, Any]) -> bool:
+    status_payload = event.get("status")
+    return event.get("type") in ("done", "error") or (
+        isinstance(status_payload, dict) and status_payload.get("status") in ("ready", "failed")
+    )
 
 
 @dataclass
@@ -33,6 +40,13 @@ class _InstallState:
     cancelled: bool = False
     cancel_reason: str = "Installation cancelled."
     lock: threading.Lock = field(default_factory=threading.Lock)
+    broker: EventBroker = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.broker = EventBroker(
+            subscribers=self.subscribers,
+            is_terminal=_is_runtime_install_terminal,
+        )
 
 
 class MlRuntimeManager:
@@ -50,26 +64,7 @@ class MlRuntimeManager:
             return list(self._state.logs[-limit:])
 
     def _emit(self, loop: asyncio.AbstractEventLoop | None, event: dict[str, Any]) -> None:
-        if loop is None:
-            return
-        status_payload = event.get("status")
-        is_terminal = event.get("type") in ("done", "error") or (
-            isinstance(status_payload, dict) and status_payload.get("status") in ("ready", "failed")
-        )
-
-        def _deliver() -> None:
-            for q in list(self._state.subscribers):
-                try:
-                    q.put_nowait(event)
-                except asyncio.QueueFull:
-                    if is_terminal:
-                        with contextlib.suppress(asyncio.QueueEmpty):
-                            q.get_nowait()
-                        with contextlib.suppress(asyncio.QueueFull):
-                            q.put_nowait(event)
-
-        with contextlib.suppress(RuntimeError):
-            loop.call_soon_threadsafe(_deliver)
+        self._state.broker.publish_threadsafe(loop, event)
 
     def _append_log(self, loop: asyncio.AbstractEventLoop, line: str) -> None:
         with self._state.lock:
@@ -281,31 +276,20 @@ class MlRuntimeManager:
             self._state.process = None
 
     async def subscribe(self) -> AsyncIterator[str]:
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=256)
-        self._state.subscribers.add(queue)
-        try:
+        def _build_initial() -> tuple[dict[str, Any], bool]:
             with self._state.lock:
                 status_snap = self._state.status.model_dump()
                 logs_snap = list(self._state.logs[-80:])
                 current_status = self._state.status.status
-            snap = {
-                "type": "snapshot",
-                "status": status_snap,
-                "logs": logs_snap,
-            }
-            yield f"data: {json.dumps(snap, ensure_ascii=False)}\n\n"
-            if current_status in ("idle", "ready", "failed"):
-                return
-            while True:
-                try:
-                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
-                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-                    if event.get("type") in ("done", "error"):
-                        break
-                except TimeoutError:
-                    yield ": keepalive\n\n"
-        finally:
-            self._state.subscribers.discard(queue)
+            snap = {"type": "snapshot", "status": status_snap, "logs": logs_snap}
+            return snap, current_status in ("idle", "ready", "failed")
+
+        async for chunk in self._state.broker.stream(
+            initial_event=_build_initial,
+            stop_on_event=lambda event: event.get("type") in ("done", "error"),
+            maxsize=256,
+        ):
+            yield chunk
 
 
 ml_runtime_manager = MlRuntimeManager()

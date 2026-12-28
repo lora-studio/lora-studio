@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import os
 import signal
 import threading
@@ -13,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from backend.config import APP_VERSION
+from backend.sse import EventBroker
 from backend.system.schemas import (
     HeadlessRestartResponse,
     HeadlessUpdatePhase,
@@ -44,6 +44,15 @@ def reset_restart_requested_for_tests() -> None:
         _RESTART_REQUESTED = False
 
 
+def _is_update_terminal_event(event: dict[str, Any]) -> bool:
+    status_payload = event.get("status")
+    return event.get("type") in ("done", "error") or (
+        isinstance(status_payload, dict)
+        and status_payload.get("status")
+        in ("ready-to-restart", "error", "up-to-date", "unsupported")
+    )
+
+
 @dataclass
 class _UpdateState:
     status: HeadlessUpdateStatus
@@ -54,6 +63,13 @@ class _UpdateState:
     pending_url: str | None = None
     pending_sha256: str | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
+    broker: EventBroker = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.broker = EventBroker(
+            subscribers=self.subscribers,
+            is_terminal=_is_update_terminal_event,
+        )
 
 
 @dataclass(frozen=True)
@@ -93,28 +109,7 @@ class HeadlessUpdateManager:
             return self._state.status.model_copy()
 
     def _emit(self, loop: asyncio.AbstractEventLoop | None, event: dict[str, Any]) -> None:
-        if loop is None:
-            return
-        status_payload = event.get("status")
-        is_terminal = event.get("type") in ("done", "error") or (
-            isinstance(status_payload, dict)
-            and status_payload.get("status")
-            in ("ready-to-restart", "error", "up-to-date", "unsupported")
-        )
-
-        def _deliver() -> None:
-            for q in list(self._state.subscribers):
-                try:
-                    q.put_nowait(event)
-                except asyncio.QueueFull:
-                    if is_terminal:
-                        with contextlib.suppress(asyncio.QueueEmpty):
-                            q.get_nowait()
-                        with contextlib.suppress(asyncio.QueueFull):
-                            q.put_nowait(event)
-
-        with contextlib.suppress(RuntimeError):
-            loop.call_soon_threadsafe(_deliver)
+        self._state.broker.publish_threadsafe(loop, event)
 
     def _update_status(
         self,
@@ -337,24 +332,23 @@ class HeadlessUpdateManager:
         )
 
     async def subscribe(self) -> AsyncIterator[str]:
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=128)
-        self._state.subscribers.add(queue)
-        try:
+        def _build_initial() -> tuple[dict[str, Any], bool]:
             snap = self.get_status().model_dump()
-            payload = json.dumps({"type": "snapshot", "status": snap}, ensure_ascii=False)
-            yield f"data: {payload}\n\n"
-            if snap["status"] in ("idle", "unsupported", "up-to-date", "ready-to-restart", "error"):
-                return
-            while True:
-                try:
-                    event = await asyncio.wait_for(queue.get(), timeout=15.0)
-                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-                    if event.get("type") in ("done", "error"):
-                        break
-                except TimeoutError:
-                    yield ": keepalive\n\n"
-        finally:
-            self._state.subscribers.discard(queue)
+            is_terminal = snap["status"] in (
+                "idle",
+                "unsupported",
+                "up-to-date",
+                "ready-to-restart",
+                "error",
+            )
+            return {"type": "snapshot", "status": snap}, is_terminal
+
+        async for chunk in self._state.broker.stream(
+            initial_event=_build_initial,
+            stop_on_event=lambda event: event.get("type") in ("done", "error"),
+            maxsize=128,
+        ):
+            yield chunk
 
     def reset_for_tests(self) -> None:
         with self._state.lock:
