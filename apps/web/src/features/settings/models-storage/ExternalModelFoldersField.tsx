@@ -1,4 +1,4 @@
-import { AlertTriangle, FolderPlus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, FolderOpen, FolderPlus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldTitle } from "@/components/ui/field";
@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ModelSearchPath } from "@/lib/api";
+import { canPickNativeFolder } from "@/lib/folder-picker";
 import { SOURCE_LABELS } from "./models-storage-helpers";
 
 interface ExternalModelFoldersFieldProps {
@@ -20,6 +21,7 @@ interface ExternalModelFoldersFieldProps {
   onDiscover: () => void;
   onRescan: () => void;
   onAddPath: () => void;
+  onBrowsePath?: () => void;
   onTogglePath: (pathId: string, enabled: boolean) => void;
   onRemovePath: (pathId: string) => void;
 }
@@ -35,9 +37,11 @@ export function ExternalModelFoldersField({
   onDiscover,
   onRescan,
   onAddPath,
+  onBrowsePath,
   onTogglePath,
   onRemovePath,
 }: ExternalModelFoldersFieldProps) {
+  const showBrowse = canPickNativeFolder() && onBrowsePath !== undefined;
   return (
     <Field>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,6 +91,18 @@ export function ExternalModelFoldersField({
           className="flex-1 font-mono text-xs"
           spellCheck={false}
         />
+        {showBrowse && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={addingPath}
+            onClick={onBrowsePath}
+          >
+            <FolderOpen className="size-3.5" />
+            Browse
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"

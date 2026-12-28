@@ -604,6 +604,12 @@ impl BackendManager {
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
 
+        if std::env::var_os("UV_CACHE_DIR").is_none() {
+            let uv_cache_dir = data_dir.join("cache").join("uv");
+            let _ = std::fs::create_dir_all(&uv_cache_dir);
+            cmd.env("UV_CACHE_DIR", &uv_cache_dir);
+        }
+
         configure_spawn_isolation(&mut cmd);
 
         let mut child = cmd.spawn().map_err(|err| {

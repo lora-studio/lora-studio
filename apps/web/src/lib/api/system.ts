@@ -7,6 +7,8 @@ import type {
   AuthSessionResponse,
   DiagnosticReportRequest,
   DiagnosticReportResponse,
+  DiskProbeRequest,
+  DiskUsageInfo,
   HardwareCapabilitiesResponse,
   HeadlessRestartResponse,
   HeadlessUpdateStatus,
@@ -77,6 +79,11 @@ export const systemApi = {
       body: JSON.stringify(body),
     }),
   getModelStorage: () => request<ModelStorageResponse>("/api/system/models/storage"),
+  probeDiskUsage: (body: DiskProbeRequest) =>
+    request<DiskUsageInfo>("/api/system/storage/probe-disk", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   updateModelStorage: (body: ModelStorageUpdateRequest) =>
     request<ModelStorageResponse>("/api/system/models/storage", {
       method: "PATCH",
