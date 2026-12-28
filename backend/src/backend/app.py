@@ -32,6 +32,7 @@ from backend.db import init_db
 from backend.runners.ai_toolkit import training_manager
 from backend.runners.compare.manager import training_comparison_manager
 from backend.runners.engine_installer import training_engine_manager
+from backend.runners.remote.router import router as remote_router
 from backend.runners.router import router as training_router
 from backend.system.auth import ApiTokenAuthMiddleware
 from backend.system.ml_runtime import ml_runtime_manager
@@ -129,6 +130,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(system_router)
+    app.include_router(remote_router)
     app.include_router(dataset_router)
     app.include_router(training_router)
 
