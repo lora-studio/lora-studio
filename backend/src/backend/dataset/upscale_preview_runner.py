@@ -17,7 +17,7 @@ from backend.config import get_backend_src_dir, get_ml_python
 from backend.dataset.worker_progress import _PROGRESS_KEYWORDS, format_tqdm_status
 from backend.path_safety import safe_subpath
 from backend.process_utils import apply_no_color_env, clean_subprocess_line, terminate_process_tree
-from backend.system.gpu_amd import apply_rocm_runtime_env
+from backend.system.gpu_amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import format_exception, inspect_ml_venv
 from backend.system.settings import build_hf_env
 
@@ -40,7 +40,12 @@ def select_preview_worker_python(model_name: str) -> tuple[str, dict[str, str]]:
             env.pop("PYTHONHOME", None)
             env.pop("VIRTUAL_ENV", None)
             is_rocm = bool(inspect_ml_venv().get("torch_rocm_available"))
-            apply_rocm_runtime_env(env, is_amd_rocm=is_rocm)
+            amd_arch = (
+                get_primary_amd_architecture()
+                if is_rocm and sys.platform.startswith("linux")
+                else None
+            )
+            apply_rocm_runtime_env(env, is_amd_rocm=is_rocm, gpu_architecture=amd_arch)
             return str(ml_py), env
     return sys.executable, env
 
