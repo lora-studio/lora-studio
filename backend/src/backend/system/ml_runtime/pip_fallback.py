@@ -5,9 +5,9 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from urllib.parse import urlparse
 
 _UV_VERSION_RE = re.compile(r"\buv\s+(\d+)\.(\d+)\.(\d+)")
-_AMD_ROCM_SDK_INDEX_HOSTS: tuple[str, ...] = ("rocm.nightlies.amd.com", "repo.amd.com/rocm")
 _UV_STRICT_ENTRY_POINT_MIN_VERSION = (0, 14, 0)
 _UV_ENTRY_POINT_ERROR_TOKEN = "invalid entry point name in"
 
@@ -55,6 +55,21 @@ def detect_uv_version(uv_bin: str) -> tuple[int, int, int] | None:
     return parse_uv_version(res.stdout or res.stderr)
 
 
+def _is_amd_rocm_sdk_index(torch_index: str) -> bool:
+    """Return True when ``torch_index`` points to an AMD ROCm SDK wheel index."""
+    try:
+        parsed = urlparse(torch_index.strip())
+    except ValueError:
+        return False
+    if parsed.scheme.lower() not in {"http", "https"}:
+        return False
+    hostname = (parsed.hostname or "").lower()
+    if hostname == "rocm.nightlies.amd.com":
+        return True
+    path = parsed.path.lower()
+    return hostname == "repo.amd.com" and (path == "/rocm" or path.startswith("/rocm/"))
+
+
 def should_prefer_pip_for_torch_install(uv_bin: str, torch_index: str | None) -> bool:
     """Avoid downloading multi-GB AMD ROCm wheels twice on uv >= 0.14.0.
 
@@ -63,8 +78,7 @@ def should_prefer_pip_for_torch_install(uv_bin: str, torch_index: str | None) ->
     """
     if not torch_index:
         return False
-    lower_index = torch_index.lower()
-    if not any(host in lower_index for host in _AMD_ROCM_SDK_INDEX_HOSTS):
+    if not _is_amd_rocm_sdk_index(torch_index):
         return False
     version = detect_uv_version(uv_bin)
     return version is not None and version >= _UV_STRICT_ENTRY_POINT_MIN_VERSION

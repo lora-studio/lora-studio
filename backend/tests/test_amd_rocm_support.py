@@ -550,9 +550,10 @@ def test_mocked_engine_install_selects_rocm_wheel_index(
     assert final_res["install"]["status"] == "ready"
     assert final_res["health"]["torch_rocm_available"] is True
     if sys.platform.startswith("win"):
-        # Native Windows AMD does not auto-select nightly ROCm wheel indexes
-        assert not any("rocm.nightlies.amd.com" in part for cmd in commands_seen for part in cmd)
-        assert not any("--index-url" in cmd for cmd in commands_seen)
+        # Native Windows AMD falls back to default CPU PyTorch without a custom wheel index
+        assert not any(
+            flag in cmd for cmd in commands_seen for flag in ("--index-url", "--extra-index-url")
+        )
     else:
         assert any("https://download.pytorch.org/whl/rocm6.3" in cmd for cmd in commands_seen)
 
@@ -985,6 +986,36 @@ def test_pip_fallback_helpers_and_rocm_constraints(
     assert pip_fallback.should_prefer_pip_for_torch_install("/fake/uv", repo_idx) is True
     assert pip_fallback.should_prefer_pip_for_torch_install("/fake/uv", cuda_idx) is False
     assert pip_fallback.should_prefer_pip_for_torch_install("/fake/uv", None) is False
+    assert (
+        pip_fallback.should_prefer_pip_for_torch_install(
+            "/fake/uv", "https://evil.example/rocm.nightlies.amd.com"
+        )
+        is False
+    )
+    assert (
+        pip_fallback.should_prefer_pip_for_torch_install(
+            "/fake/uv", "https://evil-rocm.nightlies.amd.com/v2/"
+        )
+        is False
+    )
+    assert (
+        pip_fallback.should_prefer_pip_for_torch_install(
+            "/fake/uv", "https://evil.example/repo.amd.com/rocm/whl/"
+        )
+        is False
+    )
+    assert (
+        pip_fallback.should_prefer_pip_for_torch_install(
+            "/fake/uv", "https://repo.amd.com/rocm-other/"
+        )
+        is False
+    )
+    assert (
+        pip_fallback.should_prefer_pip_for_torch_install(
+            "/fake/uv", "file:///rocm.nightlies.amd.com"
+        )
+        is False
+    )
 
     monkeypatch.setattr(pip_fallback, "detect_uv_version", lambda _uv: (0, 13, 17))
     assert pip_fallback.should_prefer_pip_for_torch_install("/fake/uv", rocm_idx) is False
