@@ -402,10 +402,36 @@ def collect_amd_gpus() -> tuple[list[GpuInfo], str | None]:
     return [], "No AMD ROCm GPU detected"
 
 
-def apply_rocm_runtime_env(env: dict[str, str], *, is_amd_rocm: bool) -> dict[str, str]:
-    """Set safe AMD ROCm defaults for PyTorch SDPA/AOTriton without overriding user env."""
-    if is_amd_rocm:
-        env.setdefault("TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL", "1")
+def get_rocm_win_shim_dir() -> Path:
+    """Return the directory containing the Windows ROCm ``sitecustomize.py`` shim."""
+    from backend.config import get_backend_src_dir
+
+    return get_backend_src_dir() / "backend" / "workers" / "_rocm_shim"
+
+
+def apply_rocm_runtime_env(
+    env: dict[str, str],
+    *,
+    is_amd_rocm: bool,
+    platform_name: str | None = None,
+) -> dict[str, str]:
+    """Set safe AMD ROCm defaults for PyTorch without overriding explicit user env."""
+    if not is_amd_rocm:
+        return env
+    env.setdefault("TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL", "1")
+    plat = (platform_name if platform_name is not None else sys.platform).lower()
+    if plat == "win32":
+        env.setdefault("MIOPEN_FIND_MODE", "2")
+        env.setdefault("LORA_STUDIO_ROCM_WIN_SHIM", "1")
+        env.setdefault("LORA_STUDIO_ROCM_DISABLE_MIOPEN", "1")
+        if env.get("LORA_STUDIO_ROCM_WIN_SHIM") != "0":
+            shim_dir = get_rocm_win_shim_dir()
+            if shim_dir.is_dir():
+                shim_str = str(shim_dir)
+                existing = env.get("PYTHONPATH", "")
+                entries = [p for p in existing.split(os.pathsep) if p] if existing else []
+                if shim_str not in entries:
+                    env["PYTHONPATH"] = os.pathsep.join([shim_str, *entries])
     return env
 
 
@@ -415,6 +441,7 @@ __all__ = [
     "collect_amd_gpus_sysfs",
     "collect_amd_gpus_windows_registry",
     "detect_rocm_version",
+    "get_rocm_win_shim_dir",
     "infer_amd_gpu_capabilities",
     "kfd_gfx_version_to_arch",
     "parse_amd_smi_output",

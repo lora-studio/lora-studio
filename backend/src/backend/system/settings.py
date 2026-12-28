@@ -356,6 +356,7 @@ def build_hf_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
     raw = _read_raw_settings()
 
     env.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+    env.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
     disable_hub_kernels = _parse_bool(raw.get(_KEY_HF_DISABLE_HUB_KERNELS), default=True)
     if disable_hub_kernels:
