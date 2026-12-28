@@ -43,6 +43,15 @@ def apply_no_color_env(env: dict[str, str]) -> dict[str, str]:
     return env
 
 
+def apply_package_cache_env(env: dict[str, str]) -> dict[str, str]:
+    """Default uv/pip caches to the managed data dir while honoring explicit overrides."""
+    from backend.config import get_pip_cache_dir, get_uv_cache_dir
+
+    env.setdefault("UV_CACHE_DIR", str(get_uv_cache_dir()))
+    env.setdefault("PIP_CACHE_DIR", str(get_pip_cache_dir()))
+    return env
+
+
 def clean_subprocess_line(raw_line: str) -> str:
     """Strip ANSI escape codes, cursor moves, and carriage-return overwrites from a log line."""
     # Handle tqdm / progress bars that overwrite via '\r' within a single line

@@ -54,6 +54,7 @@ from backend.system.models import (
     add_model_path,
     discover_and_scan_model_paths,
     get_model_storage,
+    probe_disk_usage,
     remove_model_path,
     scan_all_model_paths,
     set_managed_models_dir,
@@ -68,6 +69,8 @@ from backend.system.schemas import (
     AuthSessionResponse,
     DiagnosticReportRequest,
     DiagnosticReportResponse,
+    DiskProbeRequest,
+    DiskUsageInfo,
     HardwareCapabilitiesResponse,
     HeadlessRestartResponse,
     HeadlessUpdateStatus,
@@ -262,6 +265,18 @@ async def post_validate_hf_token(body: HfTokenValidationRequest) -> HfTokenValid
 )
 def read_model_storage() -> ModelStorageResponse:
     return get_model_storage()
+
+
+@router.post(
+    "/api/system/storage/probe-disk",
+    response_model=DiskUsageInfo,
+    operation_id="probeDiskUsage",
+)
+def post_probe_disk_usage(body: DiskProbeRequest) -> DiskUsageInfo:
+    try:
+        return probe_disk_usage(body.path)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.patch(

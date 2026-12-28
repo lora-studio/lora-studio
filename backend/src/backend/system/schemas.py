@@ -284,9 +284,24 @@ class IndexedModelInfo(BaseModel):
     indexed_at: str
 
 
+class DiskUsageInfo(BaseModel):
+    path: str
+    probe_path: str
+    total_bytes: int
+    used_bytes: int
+    free_bytes: int
+    percent_used: float
+    low_space: bool = False
+
+
+class DiskProbeRequest(BaseModel):
+    path: str
+
+
 class ModelStorageResponse(BaseModel):
     managed_models_dir: str | None = None
     effective_hf_home: str
+    disk_usage: DiskUsageInfo | None = None
     paths: list[ModelSearchPath] = Field(default_factory=list)
     models: list[IndexedModelInfo] = Field(default_factory=list)
     total_models: int = 0

@@ -9,6 +9,7 @@ from pathlib import Path
 from backend.db import get_conn
 from backend.path_safety import resolve_local_user_path
 from backend.system.models.discovery import discover_candidate_paths
+from backend.system.models.disk import get_disk_usage_safe
 from backend.system.models.scanner import _scan_single_path
 from backend.system.models.settings import (
     _KEY_MANAGED_MODELS_DIR,
@@ -94,9 +95,11 @@ def get_model_storage() -> ModelStorageResponse:
         for row in model_rows
     ]
 
+    effective_hf_home = get_effective_hf_home()
     return ModelStorageResponse(
         managed_models_dir=get_managed_models_dir(),
-        effective_hf_home=get_effective_hf_home(),
+        effective_hf_home=effective_hf_home,
+        disk_usage=get_disk_usage_safe(effective_hf_home),
         paths=paths,
         models=models,
         total_models=len(models),
