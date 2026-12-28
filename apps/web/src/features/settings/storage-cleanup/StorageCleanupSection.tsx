@@ -106,54 +106,61 @@ export function StorageCleanupSection({ backendReady }: StorageCleanupSectionPro
         </div>
 
         {/* Summary KPI tiles */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-lg border bg-muted/20 px-3 py-2">
-            <div className="text-[10px] text-muted-foreground">Models Cache</div>
-            <div className="text-sm font-semibold tabular-nums">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="rounded-lg border bg-muted/20 px-3 py-2.5">
+            <div className="text-[11px] leading-tight text-muted-foreground">Models Cache</div>
+            <div className="mt-0.5 text-sm font-semibold tabular-nums">
               {formatFileSize(summary.models_cache_bytes)}
             </div>
-            <div className="text-[10px] text-muted-foreground">{summary.models_count} repos</div>
+            <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground">
+              {summary.models_count} {summary.models_count === 1 ? "repo" : "repos"}
+            </div>
           </div>
 
-          <div className="rounded-lg border bg-muted/20 px-3 py-2">
-            <div className="text-[10px] text-muted-foreground">Active Projects</div>
-            <div className="text-sm font-semibold tabular-nums">
+          <div className="rounded-lg border bg-muted/20 px-3 py-2.5">
+            <div className="text-[11px] leading-tight text-muted-foreground">Active Projects</div>
+            <div className="mt-0.5 text-sm font-semibold tabular-nums">
               {formatFileSize(summary.projects_active_bytes)}
             </div>
-            <div className="text-[10px] text-muted-foreground">
-              {summary.projects_active_count} projects
+            <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground">
+              {summary.projects_active_count}{" "}
+              {summary.projects_active_count === 1 ? "project" : "projects"}
             </div>
           </div>
 
-          <div className="rounded-lg border bg-muted/20 px-3 py-2">
-            <div className="flex items-center justify-between gap-1 text-[10px] text-muted-foreground">
-              <span>Project Trash</span>
-              {summary.projects_trash_count > 0 && (
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() => setConfirmTrashOpen(true)}
-                  className="inline-flex cursor-pointer items-center gap-0.5 font-medium text-destructive hover:underline disabled:opacity-50"
-                >
-                  <Trash2 className="size-2.5" />
-                  Empty
-                </button>
-              )}
+          <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2.5">
+            <div className="min-w-0">
+              <div className="text-[11px] leading-tight text-muted-foreground">Project Trash</div>
+              <div className="mt-0.5 text-sm font-semibold tabular-nums">
+                {formatFileSize(summary.projects_trash_bytes)}
+              </div>
+              <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground">
+                {summary.projects_trash_count} trashed
+              </div>
             </div>
-            <div className="text-sm font-semibold tabular-nums">
-              {formatFileSize(summary.projects_trash_bytes)}
-            </div>
-            <div className="text-[10px] text-muted-foreground">
-              {summary.projects_trash_count} trashed
-            </div>
+            {summary.projects_trash_count > 0 && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="xs"
+                disabled={busyAction !== null}
+                onClick={() => setConfirmTrashOpen(true)}
+                className="shrink-0"
+              >
+                <Trash2 />
+                Empty
+              </Button>
+            )}
           </div>
 
-          <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
-            <div className="text-[10px] text-muted-foreground">Quick Reclaimable</div>
-            <div className="text-sm font-semibold text-primary tabular-nums">
+          <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2.5">
+            <div className="text-[11px] leading-tight text-muted-foreground">Quick Reclaimable</div>
+            <div className="mt-0.5 text-sm font-semibold text-primary tabular-nums">
               {formatFileSize(summary.total_reclaimable_bytes)}
             </div>
-            <div className="text-[10px] text-muted-foreground">Caches, runs &amp; trash</div>
+            <div className="mt-0.5 text-[11px] leading-tight text-muted-foreground">
+              Caches, runs &amp; trash
+            </div>
           </div>
         </div>
 
