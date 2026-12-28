@@ -52,12 +52,17 @@ _CUDA_TOKENS = (
     "cudaerrornodevice",
     "nvidia driver on your system is too old",
 )
+_ROCM_DIST_TOKENS = ("torch._c._distributed_c10d",)
 _ROCM_TOKENS = (
     "torch not compiled with hip",
     "hiperrornodevice",
     "no hip gpus are available",
     "hip error: invalid device function",
+    "hip error: unspecified launch failure",
+    "error setting device 0: unspecified launch failure",
     "rocblas_status_",
+    "miopen(hip): error",
+    "miopenstatus",
     "miopenstatusunknownerror",
     "hsa_status_error",
     "rocm driver",

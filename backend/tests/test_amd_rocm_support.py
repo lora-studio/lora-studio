@@ -1151,3 +1151,346 @@ def test_rocm_proactive_pip_step4_fallback_and_unrelated_error(
 
     assert fail_statuses[-1].get("status") == "failed"
     assert not any(len(cmd) >= 4 and cmd[1:4] == ["-m", "pip", "install"] for cmd in seen_fail)
+
+
+def _create_fake_rocm_torch_tree(
+    root: Path,
+    *,
+    hip_version: str | None = "7.13.0",
+    with_c10d: bool = False,
+) -> Path:
+    torch_dir = root / "torch"
+    dist_dir = torch_dir / "distributed"
+    tensor_dir = dist_dir / "tensor"
+    tensor_dir.mkdir(parents=True, exist_ok=True)
+
+    c_init = (
+        "types.SimpleNamespace(_distributed_c10d=object())"
+        if with_c10d
+        else "types.SimpleNamespace()"
+    )
+    (torch_dir / "__init__.py").write_text(
+        "import types\n"
+        f"version = types.SimpleNamespace(hip={hip_version!r})\n"
+        "backends = types.SimpleNamespace(\n"
+        "    cudnn=types.SimpleNamespace(enabled=True, benchmark=True)\n"
+        ")\n"
+        f"_C = {c_init}\n",
+        encoding="utf-8",
+    )
+    (dist_dir / "__init__.py").write_text(
+        f"def is_available() -> bool:\n    return {with_c10d!r}\n",
+        encoding="utf-8",
+    )
+    if with_c10d:
+        (dist_dir / "distributed_c10d.py").write_text(
+            "class ReduceOp:\n    SUM = 1\n",
+            encoding="utf-8",
+        )
+        (dist_dir / "_functional_collectives.py").write_text(
+            "import torch.distributed.distributed_c10d as c10d\n"
+            "assert c10d.ReduceOp.SUM == 1\n"
+            "class AsyncCollectiveTensor:\n    pass\n"
+            "REAL_FUNCOL = True\n",
+            encoding="utf-8",
+        )
+    else:
+        (dist_dir / "distributed_c10d.py").write_text(
+            "raise ModuleNotFoundError(\n"
+            "    \"No module named 'torch._C._distributed_c10d'; 'torch._C' is not a package\",\n"
+            "    name='torch._C._distributed_c10d',\n"
+            ")\n",
+            encoding="utf-8",
+        )
+        (dist_dir / "_functional_collectives.py").write_text(
+            "import torch.distributed.distributed_c10d as c10d\nassert c10d.ReduceOp.SUM\n",
+            encoding="utf-8",
+        )
+    (tensor_dir / "__init__.py").write_text(
+        "import torch.distributed.distributed_c10d as _c10d\nclass DTensor:\n    pass\n",
+        encoding="utf-8",
+    )
+    (root / "fake_torchao.py").write_text(
+        "import torch\n"
+        "import torch.distributed._functional_collectives as funcol\n"
+        "from torch.distributed.tensor import DTensor\n"
+        "from torch.distributed.tensor.placement_types import Shard\n"
+        "assert isinstance(object(), funcol.AsyncCollectiveTensor) is False\n"
+        "assert isinstance(object(), DTensor) is False\n"
+        "assert isinstance(object(), Shard) is False\n"
+        "assert funcol.is_available() is False\n"
+        "assert funcol.is_initialized() is False\n"
+        "assert hasattr(funcol, '__wrapped__') is False\n",
+        encoding="utf-8",
+    )
+    return root
+
+
+def test_rocm_win_shim_sitecustomize_py312_syntax() -> None:
+    import ast
+
+    shim_path = (
+        Path(__file__).resolve().parents[1]
+        / "src"
+        / "backend"
+        / "workers"
+        / "_rocm_shim"
+        / "sitecustomize.py"
+    )
+    source = shim_path.read_text(encoding="utf-8")
+    ast.parse(source, filename=str(shim_path), feature_version=(3, 12))
+
+
+def test_rocm_win_shim_subprocess_compat(tmp_path: Path) -> None:
+    import os
+    import subprocess
+
+    shim_dir = Path(__file__).resolve().parents[1] / "src" / "backend" / "workers" / "_rocm_shim"
+    fake_rocm = _create_fake_rocm_torch_tree(tmp_path / "rocm_pkgs")
+    fake_cuda = _create_fake_rocm_torch_tree(
+        tmp_path / "cuda_pkgs", hip_version=None, with_c10d=True
+    )
+
+    def _run_py(pythonpath_entries: list[Path], code: str, extra_env: dict[str, str]) -> Any:
+        env = os.environ.copy()
+        env.pop("PYTHONHOME", None)
+        env["PYTHONPATH"] = os.pathsep.join(str(p) for p in pythonpath_entries)
+        env.update(extra_env)
+        return subprocess.run(
+            [sys.executable, "-c", code],
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=15,
+            check=False,
+        )
+
+    # 1. Without shim (disabled), importing fake_torchao fails on missing _distributed_c10d
+    fail_res = _run_py(
+        [fake_rocm],
+        "import fake_torchao",
+        {"LORA_STUDIO_ROCM_WIN_SHIM": "0"},
+    )
+    assert fail_res.returncode != 0
+    assert "torch._C._distributed_c10d" in fail_res.stderr
+
+    # 2. With shim active, fake_torchao succeeds and MIOpen (cudnn) is disabled
+    shim_bootstrap = (
+        "import sitecustomize; sitecustomize.install_rocm_win_compat_finder(force=True); "
+        if sys.platform != "win32"
+        else ""
+    )
+    ok_res = _run_py(
+        [shim_dir, fake_rocm],
+        f"{shim_bootstrap}"
+        "import torch, fake_torchao; "
+        "assert torch.backends.cudnn.enabled is False; "
+        "assert torch.backends.cudnn.benchmark is False",
+        {"LORA_STUDIO_ROCM_WIN_SHIM": "1", "LORA_STUDIO_ROCM_DISABLE_MIOPEN": "1"},
+    )
+    assert ok_res.returncode == 0, ok_res.stderr
+
+    # 3. Respect explicit LORA_STUDIO_ROCM_DISABLE_MIOPEN=0
+    keep_miopen_res = _run_py(
+        [shim_dir, fake_rocm],
+        f"{shim_bootstrap}"
+        "import torch, fake_torchao; "
+        "assert torch.backends.cudnn.enabled is True; "
+        "assert torch.backends.cudnn.benchmark is True",
+        {"LORA_STUDIO_ROCM_WIN_SHIM": "1", "LORA_STUDIO_ROCM_DISABLE_MIOPEN": "0"},
+    )
+    assert keep_miopen_res.returncode == 0, keep_miopen_res.stderr
+
+    # 4. CUDA torch with real c10d is untouched
+    cuda_res = _run_py(
+        [shim_dir, fake_cuda],
+        f"{shim_bootstrap}"
+        "import torch; "
+        "import torch.distributed._functional_collectives as funcol; "
+        "assert torch.backends.cudnn.enabled is True; "
+        "assert funcol.REAL_FUNCOL is True",
+        {"LORA_STUDIO_ROCM_WIN_SHIM": "1", "LORA_STUDIO_ROCM_DISABLE_MIOPEN": "1"},
+    )
+    assert cuda_res.returncode == 0, cuda_res.stderr
+
+
+def test_apply_rocm_runtime_env_windows_and_linux() -> None:
+    import os
+
+    from backend.system.gpu_amd import get_rocm_win_shim_dir
+
+    shim_dir = str(get_rocm_win_shim_dir())
+
+    win_env = apply_rocm_runtime_env({}, is_amd_rocm=True, platform_name="win32")
+    assert win_env["TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL"] == "1"
+    assert win_env["MIOPEN_FIND_MODE"] == "2"
+    assert win_env["LORA_STUDIO_ROCM_WIN_SHIM"] == "1"
+    assert win_env["LORA_STUDIO_ROCM_DISABLE_MIOPEN"] == "1"
+    assert win_env["PYTHONPATH"].split(os.pathsep)[0] == shim_dir
+
+    override_env = apply_rocm_runtime_env(
+        {"MIOPEN_FIND_MODE": "1", "LORA_STUDIO_ROCM_WIN_SHIM": "0"},
+        is_amd_rocm=True,
+        platform_name="win32",
+    )
+    assert override_env["MIOPEN_FIND_MODE"] == "1"
+    assert override_env["LORA_STUDIO_ROCM_WIN_SHIM"] == "0"
+    assert "PYTHONPATH" not in override_env
+
+    linux_env = apply_rocm_runtime_env({}, is_amd_rocm=True, platform_name="linux")
+    assert linux_env["TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL"] == "1"
+    assert "MIOPEN_FIND_MODE" not in linux_env
+    assert "PYTHONPATH" not in linux_env
+
+
+def test_ai_toolkit_runners_preserve_rocm_shim_pythonpath(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import os
+
+    from backend.runners import ai_toolkit as ai_toolkit_pkg
+    from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
+    from backend.runners.ai_toolkit.runner import run_ai_toolkit_subprocess
+    from backend.runners.compare import runner_ai_toolkit as compare_runner
+    from backend.runners.schemas import TrainingConfig, TrainingJob
+    from backend.system.gpu_amd import get_rocm_win_shim_dir
+
+    shim_dir = str(get_rocm_win_shim_dir())
+    monkeypatch.setenv("PYTHONPATH", "/host/py314")
+    monkeypatch.setattr("backend.system.gpu_amd.sys.platform", "win32")
+
+    captured_envs: list[dict[str, str]] = []
+
+    class _FakeProc:
+        pid = 12345
+        stdout: list[str] = []
+
+        def poll(self) -> int:
+            return 0
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+    def _fake_popen(*_args: Any, **kwargs: Any) -> _FakeProc:
+        captured_envs.append(dict(kwargs["env"]))
+        return _FakeProc()
+
+    monkeypatch.setattr("backend.runners.ai_toolkit.runner.subprocess.Popen", _fake_popen)
+    monkeypatch.setattr("backend.runners.compare.runner_ai_toolkit.subprocess.Popen", _fake_popen)
+
+    venv_dir = tmp_path / "venv"
+    venv_dir.mkdir()
+    run_py = tmp_path / "run.py"
+    run_py.write_text("", encoding="utf-8")
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text("config:\n  process:\n    - {}\n", encoding="utf-8")
+
+    # 1. Training runner
+    mgr = TrainingManager()
+    active = _ActiveJob(is_rocm=True)
+    loop = asyncio.new_event_loop()
+    try:
+        rc = run_ai_toolkit_subprocess(
+            mgr,
+            loop,
+            "job1",
+            active,
+            "python.exe",
+            venv_dir,
+            run_py,
+            cfg_file,
+            tmp_path,
+            is_rocm=True,
+        )
+    finally:
+        loop.close()
+    assert rc == 0
+
+    # 2. Compare runner
+    monkeypatch.setattr(compare_runner, "_resolve_ai_toolkit_run_py", lambda _p: run_py)
+    monkeypatch.setattr(
+        compare_runner,
+        "inspect_ai_toolkit_engine",
+        lambda _p: type("H", (), {"ready": True, "torch_rocm_available": True})(),
+    )
+    monkeypatch.setattr(
+        ai_toolkit_pkg,
+        "resolve_ai_toolkit_python",
+        lambda _d: (venv_dir / "python.exe", True, venv_dir),
+    )
+    fake_job = TrainingJob(
+        id="job1",
+        dataset_id="ds1",
+        name="t",
+        base_model="sdxl",
+        status="completed",
+        config=TrainingConfig(dataset_id="ds1", name="t"),
+        yaml_config="",
+        work_dir=str(tmp_path),
+        created_at="2026-12-28T00:00:00Z",
+    )
+    ok, err = compare_runner.run_ai_toolkit_comparison(
+        job=fake_job,
+        work_dir=tmp_path,
+        run_id="cmp1",
+        run_dir=tmp_path / "cmp",
+        items=[],
+        ckpt_paths={},
+        defaults={
+            "is_video": False,
+            "sampler": "euler_a",
+        },
+        width=512,
+        height=512,
+        sample_steps=10,
+        guidance_scale=7.0,
+        num_frames=None,
+        fps=None,
+        is_cancelled=lambda: False,
+        set_process=lambda _p: None,
+        on_item_update=lambda _it: None,
+        on_log=lambda _msg: None,
+    )
+    assert ok is True, err
+
+    assert len(captured_envs) == 2
+    for env in captured_envs:
+        py_parts = env.get("PYTHONPATH", "").split(os.pathsep)
+        assert "/host/py314" not in py_parts
+        assert shim_dir in py_parts
+
+
+def test_build_hf_env_disables_symlinks_warning(client: TestClient) -> None:
+    from backend.system.settings import build_hf_env
+
+    assert build_hf_env({})["HF_HUB_DISABLE_SYMLINKS_WARNING"] == "1"
+    assert (
+        build_hf_env({"HF_HUB_DISABLE_SYMLINKS_WARNING": "0"})["HF_HUB_DISABLE_SYMLINKS_WARNING"]
+        == "0"
+    )
+
+
+def test_diagnose_windows_rocm_c10d_and_miopen_errors() -> None:
+    d_c10d = diagnose_training_failure(
+        "RuntimeError: Failed to import diffusers.models.autoencoders.autoencoder_tiny",
+        [
+            "ModuleNotFoundError: No module named 'torch._C._distributed_c10d'; "
+            "'torch._C' is not a package"
+        ],
+    )
+    assert d_c10d is not None
+    assert d_c10d.code == "missing_cuda"
+    assert "torch.distributed" in d_c10d.title
+    assert d_c10d.matched_line and "_distributed_c10d" in d_c10d.matched_line
+
+    d_miopen = diagnose_training_failure(
+        "MIOpen(HIP): Error [EvaluateInvokers] handlehip.cpp:142: "
+        "Error setting device 0: unspecified launch failure",
+        [],
+    )
+    assert d_miopen is not None
+    assert d_miopen.code == "missing_cuda"
+    assert "ROCm" in d_miopen.title
