@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { ModelsStorageSection } from "@/features/settings/ModelsStorageSection";
+import { StorageCleanupSection } from "@/features/settings/storage-cleanup/StorageCleanupSection";
 import {
   type AppSettingsResponse,
   api,
@@ -194,6 +195,8 @@ function SettingsModalContent({
               )}
 
               {activeScope === "models" && <ModelsStorageSection backendReady={backendReady} />}
+
+              {activeScope === "storage" && <StorageCleanupSection backendReady={backendReady} />}
 
               {activeScope === "remote" && (
                 <RemoteServerSettingsSection backendReady={backendReady} systemInfo={systemInfo} />

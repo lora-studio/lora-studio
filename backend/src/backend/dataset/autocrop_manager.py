@@ -15,6 +15,7 @@ from backend.dataset.schemas import (
 )
 from backend.dataset.worker_base import BaseDatasetWorkerManager
 from backend.system.settings import get_app_settings
+from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
 
 class AutoCropManager(BaseDatasetWorkerManager[AutoCropJobStatus]):
@@ -75,6 +76,11 @@ class AutoCropManager(BaseDatasetWorkerManager[AutoCropJobStatus]):
             ],
         }
 
+        await asyncio.to_thread(
+            touch_model_usage,
+            resolve_worker_hf_repo("autocrop", req.model),
+            "autocrop",
+        )
         return self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,

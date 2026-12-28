@@ -30,6 +30,7 @@ from backend.path_safety import safe_subpath, validate_safe_segment
 from backend.process_utils import terminate_process_tree
 from backend.system.ml_runtime import format_exception
 from backend.system.settings import get_app_settings
+from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
 
 @dataclass
@@ -150,6 +151,11 @@ class UpscalePreviewManager:
             validate_safe_segment(model, "model")
             candidate_paths[model] = safe_subpath(session_dir, f"{model}{suffix}")
             candidates.append(UpscalePreviewCandidate(model=model, status="queued"))
+            await asyncio.to_thread(
+                touch_model_usage,
+                resolve_worker_hf_repo("upscale", model),
+                "upscale",
+            )
 
         settings = await asyncio.to_thread(get_app_settings)
         status = UpscalePreviewSessionStatus(

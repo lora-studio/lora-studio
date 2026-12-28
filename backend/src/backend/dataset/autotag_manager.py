@@ -20,6 +20,7 @@ from backend.dataset.worker_base import (
     format_tqdm_status as _format_tqdm_status,
 )
 from backend.system.settings import get_app_settings
+from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
 _WD14_MODELS = frozenset({"wd14_swinv2", "wd14_eva02"})
 
@@ -98,6 +99,11 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
             ],
         }
 
+        await asyncio.to_thread(
+            touch_model_usage,
+            resolve_worker_hf_repo("autotag", req.model),
+            "autotag",
+        )
         return self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,

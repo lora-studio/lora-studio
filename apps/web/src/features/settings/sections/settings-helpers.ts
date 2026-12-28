@@ -1,5 +1,6 @@
 import {
   Boxes,
+  Eraser,
   HardDrive,
   KeyRound,
   RefreshCw,
@@ -12,6 +13,7 @@ export type SettingsScope =
   | "general"
   | "huggingface"
   | "models"
+  | "storage"
   | "remote"
   | "updates"
   | "privacy"
@@ -49,6 +51,12 @@ export const SETTINGS_SCOPES: readonly ScopeNavItem[] = [
     label: "Models & Storage",
     description: "Managed HF cache, ComfyUI/WebUI paths, and local model index",
     icon: Boxes,
+  },
+  {
+    id: "storage",
+    label: "Storage Cleanup",
+    description: "Disk breakdown, quick clean, and unused model weights",
+    icon: Eraser,
   },
   {
     id: "remote",

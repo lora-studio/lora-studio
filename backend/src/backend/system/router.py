@@ -94,11 +94,13 @@ from backend.system.settings import (
     update_app_settings,
     validate_hf_token,
 )
+from backend.system.storage import storage_router
 from backend.system.storage_migration import prepare_data_dir_migration
 from backend.system.tasks import collect_active_tasks, stop_all_active_tasks
 from backend.system.updater import fetch_release_info, headless_update_manager
 
 router = APIRouter(tags=["system"])
+router.include_router(storage_router)
 
 _START_TIME = time.monotonic()
 

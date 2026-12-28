@@ -32,6 +32,18 @@ export type DiskProbeRequest = components["schemas"]["DiskProbeRequest"];
 export type DataDirMigrationPrepResponse = components["schemas"]["DataDirMigrationPrepResponse"];
 export type ModelStorageResponse = components["schemas"]["ModelStorageResponse"];
 export type ModelStorageUpdateRequest = components["schemas"]["ModelStorageUpdateRequest"];
+export type CacheCleanupTarget = NonNullable<
+  components["schemas"]["CleanCachesRequest"]["targets"]
+>[number];
+export type CachedHfModelInfo = components["schemas"]["CachedHfModelInfo"];
+export type CleanableCacheItem = components["schemas"]["CleanableCacheItem"];
+export type CleanableJobArtifactItem = components["schemas"]["CleanableJobArtifactItem"];
+export type StorageOverviewSummary = components["schemas"]["StorageOverviewSummary"];
+export type StorageOverviewResponse = components["schemas"]["StorageOverviewResponse"];
+export type CleanCachesRequest = components["schemas"]["CleanCachesRequest"];
+export type CleanJobArtifactsRequest = components["schemas"]["CleanJobArtifactsRequest"];
+export type DeleteCachedModelsRequest = components["schemas"]["DeleteCachedModelsRequest"];
+export type StorageCleanupResult = components["schemas"]["StorageCleanupResult"];
 export type ModelPathCreateRequest = components["schemas"]["ModelPathCreateRequest"];
 export type ModelPathToggleRequest = components["schemas"]["ModelPathToggleRequest"];
 export type ModelDiscoveryResponse = components["schemas"]["ModelDiscoveryResponse"];
