@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, type ModelStorageResponse } from "@/lib/api";
+import { api, type DiskUsageInfo, type ModelStorageResponse } from "@/lib/api";
+import { pickNativeFolder } from "@/lib/folder-picker";
 
 export function useModelsStorage(backendReady: boolean) {
   const [storage, setStorage] = useState<ModelStorageResponse | null>(null);
@@ -9,6 +10,11 @@ export function useModelsStorage(backendReady: boolean) {
 
   const [managedInput, setManagedInput] = useState("");
   const [savingManaged, setSavingManaged] = useState(false);
+  const [probedResult, setProbedResult] = useState<{
+    path: string;
+    info: DiskUsageInfo | null;
+  } | null>(null);
+  const [probingPath, setProbingPath] = useState<string | null>(null);
 
   const [newPathInput, setNewPathInput] = useState("");
   const [addingPath, setAddingPath] = useState(false);
@@ -42,6 +48,65 @@ export function useModelsStorage(backendReady: boolean) {
 
   const managedDirty =
     storage !== null && managedInput.trim() !== (storage.managed_models_dir ?? "").trim();
+  const trimmedManaged = managedInput.trim();
+  const probedDisk =
+    managedDirty && probedResult?.path === trimmedManaged ? probedResult.info : null;
+  const probingDisk = managedDirty && Boolean(trimmedManaged) && probingPath === trimmedManaged;
+
+  useEffect(() => {
+    if (!backendReady || !managedDirty || !trimmedManaged) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setProbingPath(trimmedManaged);
+      api
+        .probeDiskUsage({ path: trimmedManaged })
+        .then((info) => {
+          if (!cancelled) setProbedResult({ path: trimmedManaged, info });
+        })
+        .catch(() => {
+          if (!cancelled) setProbedResult({ path: trimmedManaged, info: null });
+        })
+        .finally(() => {
+          if (!cancelled) setProbingPath(null);
+        });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [backendReady, managedDirty, trimmedManaged]);
+
+  const handleBrowseManagedDir = async () => {
+    try {
+      const selected = await pickNativeFolder({
+        title: "Select Managed Models Folder",
+        defaultPath: managedInput.trim() || storage?.effective_hf_home,
+      });
+      if (selected) {
+        setManagedInput(selected);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to open folder picker");
+    }
+  };
+
+  const handleBrowseExternalPath = async () => {
+    try {
+      const selected = await pickNativeFolder({
+        title: "Select External Model Folder",
+        defaultPath: newPathInput.trim() || undefined,
+      });
+      if (selected) {
+        setNewPathInput(selected);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to open folder picker");
+    }
+  };
 
   const handleSaveManagedDir = async () => {
     setSavingManaged(true);
@@ -172,12 +237,16 @@ export function useModelsStorage(backendReady: boolean) {
     setManagedInput,
     savingManaged,
     managedDirty,
+    probedDisk,
+    probingDisk,
     newPathInput,
     setNewPathInput,
     addingPath,
     discovering,
     scanning,
     busyPathId,
+    handleBrowseManagedDir,
+    handleBrowseExternalPath,
     handleSaveManagedDir,
     handleResetManagedDir,
     handleAddPath,

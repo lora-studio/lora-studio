@@ -65,6 +65,24 @@ def get_jobs_dir() -> Path:
     return path
 
 
+def get_cache_dir() -> Path:
+    path = get_data_dir() / "cache"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_uv_cache_dir() -> Path:
+    path = get_cache_dir() / "uv"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_pip_cache_dir() -> Path:
+    path = get_cache_dir() / "pip"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def get_catalog_dir() -> Path:
     path = get_data_dir() / "catalog"
     path.mkdir(parents=True, exist_ok=True)

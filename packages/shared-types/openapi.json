@@ -385,6 +385,47 @@
         }
       }
     },
+    "/api/system/storage/probe-disk": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Post Probe Disk Usage",
+        "operationId": "probeDiskUsage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiskProbeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiskUsageInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/system/models/paths": {
       "post": {
         "tags": [
@@ -8415,6 +8456,79 @@
         ],
         "title": "DiagnosticReportResponse"
       },
+      "DiskProbeRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "DiskProbeRequest"
+      },
+      "DiskUsageInfo": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "probe_path": {
+            "type": "string",
+            "title": "Probe Path"
+          },
+          "drive_label": {
+            "type": "string",
+            "title": "Drive Label",
+            "default": ""
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          },
+          "used_bytes": {
+            "type": "integer",
+            "title": "Used Bytes"
+          },
+          "free_bytes": {
+            "type": "integer",
+            "title": "Free Bytes"
+          },
+          "percent_used": {
+            "type": "number",
+            "title": "Percent Used"
+          },
+          "low_space": {
+            "type": "boolean",
+            "title": "Low Space",
+            "default": false
+          },
+          "lora_studio_bytes": {
+            "type": "integer",
+            "title": "Lora Studio Bytes",
+            "default": 0
+          },
+          "breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/StorageBreakdownItem"
+            },
+            "type": "array",
+            "title": "Breakdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "probe_path",
+          "total_bytes",
+          "used_bytes",
+          "free_bytes",
+          "percent_used"
+        ],
+        "title": "DiskUsageInfo"
+      },
       "DuplicateGroup": {
         "properties": {
           "group_id": {
@@ -10909,6 +11023,16 @@
             "type": "string",
             "title": "Effective Hf Home"
           },
+          "disk_usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiskUsageInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "paths": {
             "items": {
               "$ref": "#/components/schemas/ModelSearchPath"
@@ -11561,6 +11685,43 @@
           "created_at"
         ],
         "title": "SampleImage"
+      },
+      "StorageBreakdownItem": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "image_models",
+              "video_models",
+              "helper_models",
+              "datasets_and_jobs",
+              "backend_and_engines",
+              "caches",
+              "other"
+            ],
+            "title": "Category"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "is_app": {
+            "type": "boolean",
+            "title": "Is App",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "label",
+          "bytes"
+        ],
+        "title": "StorageBreakdownItem"
       },
       "SystemInfoResponse": {
         "properties": {

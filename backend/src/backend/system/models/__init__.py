@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from backend.system.models.discovery import discover_candidate_paths
+from backend.system.models.disk import probe_disk_usage
 from backend.system.models.inspectors import inspect_safetensors_file
 from backend.system.models.settings import get_effective_hf_home, get_managed_models_dir
 from backend.system.models.storage import (
@@ -24,6 +25,7 @@ __all__ = [
     "get_managed_models_dir",
     "get_model_storage",
     "inspect_safetensors_file",
+    "probe_disk_usage",
     "remove_model_path",
     "resolve_local_model_path",
     "scan_all_model_paths",

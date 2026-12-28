@@ -1,4 +1,4 @@
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, FolderOpen } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { canPickNativeFolder } from "@/lib/folder-picker";
+import { DiskSpaceBadge } from "./models-storage/DiskSpaceBadge";
 import { ExternalModelFoldersField } from "./models-storage/ExternalModelFoldersField";
 import { IndexedModelsListField } from "./models-storage/IndexedModelsListField";
 import { ModelCatalogField } from "./models-storage/ModelCatalogField";
@@ -28,12 +30,16 @@ export function ModelsStorageSection({ backendReady }: ModelsStorageSectionProps
     setManagedInput,
     savingManaged,
     managedDirty,
+    probedDisk,
+    probingDisk,
     newPathInput,
     setNewPathInput,
     addingPath,
     discovering,
     scanning,
     busyPathId,
+    handleBrowseManagedDir,
+    handleBrowseExternalPath,
     handleSaveManagedDir,
     handleResetManagedDir,
     handleAddPath,
@@ -63,6 +69,9 @@ export function ModelsStorageSection({ backendReady }: ModelsStorageSectionProps
     );
   }
 
+  const showBrowse = canPickNativeFolder();
+  const isProbingSelected = managedDirty && Boolean(managedInput.trim());
+
   return (
     <FieldGroup>
       {/* 0. Declarative Model Catalog & Community Registry */}
@@ -84,6 +93,18 @@ export function ModelsStorageSection({ backendReady }: ModelsStorageSectionProps
             className="flex-1 font-mono text-xs"
             spellCheck={false}
           />
+          {showBrowse && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={savingManaged}
+              onClick={() => void handleBrowseManagedDir()}
+            >
+              <FolderOpen className="size-3.5" />
+              Browse
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
@@ -106,6 +127,11 @@ export function ModelsStorageSection({ backendReady }: ModelsStorageSectionProps
             </Button>
           )}
         </div>
+        <DiskSpaceBadge
+          disk={isProbingSelected ? probedDisk : storage?.disk_usage}
+          label={isProbingSelected ? "Selected drive" : "Active drive"}
+          loading={isProbingSelected && probingDisk}
+        />
         <FieldDescription className="text-xs leading-relaxed">
           Active cache:{" "}
           <code className="break-all">{storage?.effective_hf_home ?? "~/.cache/huggingface"}</code>.
@@ -128,6 +154,7 @@ export function ModelsStorageSection({ backendReady }: ModelsStorageSectionProps
         onDiscover={() => void handleDiscover()}
         onRescan={() => void handleRescan()}
         onAddPath={() => void handleAddPath()}
+        onBrowsePath={() => void handleBrowseExternalPath()}
         onTogglePath={(pathId, enabled) => void handleTogglePath(pathId, enabled)}
         onRemovePath={(pathId) => void handleRemovePath(pathId)}
       />

@@ -161,6 +161,23 @@ export interface paths {
         patch: operations["updateModelStorage"];
         trace?: never;
     };
+    "/api/system/storage/probe-disk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Probe Disk Usage */
+        post: operations["probeDiskUsage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/models/paths": {
         parameters: {
             query?: never;
@@ -3226,6 +3243,43 @@ export interface components {
             /** Redacted Items */
             redacted_items?: string[];
         };
+        /** DiskProbeRequest */
+        DiskProbeRequest: {
+            /** Path */
+            path: string;
+        };
+        /** DiskUsageInfo */
+        DiskUsageInfo: {
+            /** Path */
+            path: string;
+            /** Probe Path */
+            probe_path: string;
+            /**
+             * Drive Label
+             * @default
+             */
+            drive_label: string;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Used Bytes */
+            used_bytes: number;
+            /** Free Bytes */
+            free_bytes: number;
+            /** Percent Used */
+            percent_used: number;
+            /**
+             * Low Space
+             * @default false
+             */
+            low_space: boolean;
+            /**
+             * Lora Studio Bytes
+             * @default 0
+             */
+            lora_studio_bytes: number;
+            /** Breakdown */
+            breakdown?: components["schemas"]["StorageBreakdownItem"][];
+        };
         /** DuplicateGroup */
         DuplicateGroup: {
             /** Group Id */
@@ -4187,6 +4241,7 @@ export interface components {
             managed_models_dir?: string | null;
             /** Effective Hf Home */
             effective_hf_home: string;
+            disk_usage?: components["schemas"]["DiskUsageInfo"] | null;
             /** Paths */
             paths?: components["schemas"]["ModelSearchPath"][];
             /** Models */
@@ -4431,6 +4486,23 @@ export interface components {
             media_type: "image" | "video";
             /** Created At */
             created_at: string;
+        };
+        /** StorageBreakdownItem */
+        StorageBreakdownItem: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "image_models" | "video_models" | "helper_models" | "datasets_and_jobs" | "backend_and_engines" | "caches" | "other";
+            /** Label */
+            label: string;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Is App
+             * @default true
+             */
+            is_app: boolean;
         };
         /** SystemInfoResponse */
         SystemInfoResponse: {
@@ -5988,6 +6060,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelStorageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    probeDiskUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiskProbeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskUsageInfo"];
                 };
             };
             /** @description Validation Error */
