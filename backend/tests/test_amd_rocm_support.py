@@ -1360,7 +1360,14 @@ def test_ai_toolkit_runners_preserve_rocm_shim_pythonpath(
 
     shim_dir = str(get_rocm_win_shim_dir())
     monkeypatch.setenv("PYTHONPATH", "/host/py314")
-    monkeypatch.setattr("backend.system.gpu_amd.sys.platform", "win32")
+
+    def _win32_rocm_env(env: dict[str, str], *, is_amd_rocm: bool) -> dict[str, str]:
+        return apply_rocm_runtime_env(env, is_amd_rocm=is_amd_rocm, platform_name="win32")
+
+    monkeypatch.setattr("backend.runners.ai_toolkit.runner.apply_rocm_runtime_env", _win32_rocm_env)
+    monkeypatch.setattr(
+        "backend.runners.compare.runner_ai_toolkit.apply_rocm_runtime_env", _win32_rocm_env
+    )
 
     captured_envs: list[dict[str, str]] = []
 
