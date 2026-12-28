@@ -100,7 +100,7 @@ def resolve_training_hf_repo(
     if base_model == "custom":
         cleaned = (custom_model_path or "").strip()
         return cleaned if is_valid_hf_repo_id(cleaned) else None
-    from backend.runners.registry import get_base_models
+    from backend.runners.catalog.registry import get_base_models
 
     opt = get_base_models().get(base_model)
     if opt is None or not is_valid_hf_repo_id(opt.hf_repo):
@@ -132,7 +132,7 @@ def get_model_usage_map() -> dict[str, tuple[str, int, str]]:
 
 def collect_active_hf_repos() -> set[str]:
     """Return lowercase Hugging Face repo IDs referenced by currently active tasks."""
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
     from backend.system.tasks import collect_active_tasks
 
     active_repos: set[str] = set()

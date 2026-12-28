@@ -28,7 +28,7 @@ from backend.runners.schemas import (
 from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
-    from backend.runners.ai_toolkit.manager import _ActiveJob
+    from backend.runners.jobs.manager import _ActiveJob
 
 _SAMPLE_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 _SAMPLE_VIDEO_EXTS = {".mp4", ".webm"}

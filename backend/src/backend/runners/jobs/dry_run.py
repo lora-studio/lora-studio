@@ -17,7 +17,7 @@ from backend.runners.schemas import SampleImage, TrainingConfig
 from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
-    from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
+    from backend.runners.jobs.manager import TrainingManager, _ActiveJob
 
 
 def create_dry_run_sample(path: Path, name: str, step: int, loss: float) -> None:

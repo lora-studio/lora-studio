@@ -11,12 +11,12 @@ import yaml
 
 from backend.path_safety import safe_subpath
 from backend.runners.ai_toolkit.config_builder import is_video_training_config
+from backend.runners.catalog.registry import get_base_models
 from backend.runners.compare.schemas import (
     ComparisonItem,
     TrainingComparisonStartRequest,
     TrainingComparisonState,
 )
-from backend.runners.registry import get_base_models
 from backend.runners.schemas import TrainingJob
 from backend.utils import atomic_write_text
 

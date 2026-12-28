@@ -5,7 +5,7 @@ import re
 import shutil
 from pathlib import Path
 
-from backend.runners.registry import get_base_models
+from backend.runners.catalog.registry import get_base_models
 from backend.runners.schemas import BaseModelOption
 from backend.system.models import get_effective_hf_home, resolve_local_model_path
 

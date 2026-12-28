@@ -10,9 +10,15 @@ from fastapi.responses import FileResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
 from backend.dataset.video_media import guess_video_mime_type
-from backend.runners.ai_toolkit import training_manager
 from backend.runners.ai_toolkit.config_builder import _slugify
 from backend.runners.backends import get_training_backend, resolve_training_engine
+from backend.runners.catalog.presets import build_training_presets
+from backend.runners.catalog.registry_sync import (
+    delete_custom_catalog_pack,
+    get_catalog_status,
+    import_custom_catalog_pack,
+    sync_remote_catalog,
+)
 from backend.runners.compare.manager import training_comparison_manager
 from backend.runners.diagnostics import run_training_preflight
 from backend.runners.engine_installer import training_engine_manager
@@ -22,13 +28,7 @@ from backend.runners.hw_reports import (
     build_hardware_report_preview,
     submit_hardware_report,
 )
-from backend.runners.presets import build_training_presets
-from backend.runners.registry_sync import (
-    delete_custom_catalog_pack,
-    get_catalog_status,
-    import_custom_catalog_pack,
-    sync_remote_catalog,
-)
+from backend.runners.jobs import training_manager
 from backend.runners.schemas import (
     CatalogCustomImportRequest,
     CatalogCustomImportResponse,

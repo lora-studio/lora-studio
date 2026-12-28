@@ -441,7 +441,7 @@ def test_orphaned_running_job_reconciled_on_startup_and_stream(
     client: TestClient,
 ) -> None:
     from backend.db import get_conn
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
     from backend.runners.schemas import TrainingConfig
 
     ds_id = client.post(

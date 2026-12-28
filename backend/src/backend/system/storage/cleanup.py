@@ -12,7 +12,7 @@ from backend.config import (
     get_uv_cache_dir,
 )
 from backend.db import get_conn
-from backend.runners.ai_toolkit.storage import _scan_checkpoints
+from backend.runners.jobs.storage import _scan_checkpoints
 from backend.system.models.disk import _dir_size_bytes, invalidate_disk_usage_cache
 from backend.system.models.settings import get_effective_hf_home
 from backend.system.storage.overview import (

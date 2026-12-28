@@ -13,6 +13,7 @@ from typing import Any
 
 from backend.config import APP_VERSION
 from backend.runners.ai_toolkit.config_builder import is_video_training_config
+from backend.runners.catalog.registry import get_base_models
 from backend.runners.engine_installer import inspect_ai_toolkit_engine
 from backend.runners.hw_reports.common import (
     ARCH_RE,
@@ -43,7 +44,6 @@ from backend.runners.hw_reports.schemas import (
     OutcomeV1,
 )
 from backend.runners.mflux import inspect_mflux_engine
-from backend.runners.registry import get_base_models
 from backend.runners.schemas import TrainingJob
 from backend.system.profiler import collect_system_info
 from backend.system.settings import get_app_settings

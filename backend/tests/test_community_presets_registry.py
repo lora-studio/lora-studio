@@ -10,12 +10,12 @@ from fastapi.testclient import TestClient
 
 from backend.app import create_app
 from backend.db import get_conn, init_db
-from backend.runners.registry import (
+from backend.runners.catalog.registry import (
     get_base_models,
     get_community_presets,
     invalidate_base_models_cache,
 )
-from backend.runners.registry_sync import (
+from backend.runners.catalog.registry_sync import (
     delete_custom_catalog_pack,
     get_catalog_status,
     import_custom_catalog_pack,
@@ -157,7 +157,9 @@ def test_remote_sync_loads_models_and_community_presets(
     def fake_urlopen(req: object, timeout: float = 10.0) -> _FakeHttpResponse:
         return _FakeHttpResponse(json.dumps(payload).encode("utf-8"), etag='"etag-v1"')
 
-    monkeypatch.setattr("backend.runners.registry_sync.urllib.request.urlopen", fake_urlopen)
+    monkeypatch.setattr(
+        "backend.runners.catalog.registry_sync.urllib.request.urlopen", fake_urlopen
+    )
 
     res = sync_remote_catalog()
     assert res.status == "updated"

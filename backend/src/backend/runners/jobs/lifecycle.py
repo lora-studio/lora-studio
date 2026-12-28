@@ -12,12 +12,12 @@ import psutil
 from backend.config import get_jobs_dir
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
-from backend.runners.ai_toolkit.storage import (
+from backend.runners.backends import get_training_backend, resolve_training_engine
+from backend.runners.diagnostics import validate_dataset_ready_for_training
+from backend.runners.jobs.storage import (
     _EXPORTED_MEDIA_EXTS,
     _find_latest_safetensors,
 )
-from backend.runners.backends import get_training_backend, resolve_training_engine
-from backend.runners.diagnostics import validate_dataset_ready_for_training
 from backend.runners.mflux.runner import find_latest_mflux_checkpoint_zip
 from backend.runners.schemas import TrainingConfig, TrainingEngineKind, TrainingJob
 from backend.system.profiler import collect_system_info
@@ -25,11 +25,11 @@ from backend.system.storage import resolve_training_hf_repo, touch_model_usage
 from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
-    from backend.runners.ai_toolkit.manager import TrainingManager
+    from backend.runners.jobs.manager import TrainingManager
 
 
 async def start_training_job(manager: TrainingManager, config: TrainingConfig) -> TrainingJob:
-    from backend.runners.ai_toolkit.manager import _ActiveJob
+    from backend.runners.jobs.manager import _ActiveJob
 
     await asyncio.to_thread(validate_dataset_ready_for_training, config.dataset_id)
 
@@ -108,7 +108,7 @@ async def start_training_job(manager: TrainingManager, config: TrainingConfig) -
 
 async def resume_training_job(manager: TrainingManager, job_id: str) -> TrainingJob | None:
     """Resume a stopped/failed job from its latest checkpoint, or re-run it cleanly in-place."""
-    from backend.runners.ai_toolkit.manager import _ActiveJob
+    from backend.runners.jobs.manager import _ActiveJob
 
     job = await asyncio.to_thread(manager.get_job, job_id)
     if job is None:

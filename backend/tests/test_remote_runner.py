@@ -831,7 +831,7 @@ def test_download_sample_if_new_includes_media_type(
     import asyncio
 
     import backend.runners.remote.runner as remote_runner
-    from backend.runners.ai_toolkit.manager import TrainingManager
+    from backend.runners.jobs.manager import TrainingManager
 
     broadcasted: list[dict[str, object]] = []
 

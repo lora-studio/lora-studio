@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
-from backend.runners.ai_toolkit import training_manager
+from backend.runners.jobs import training_manager
 from backend.runners.schemas import TrainingJob
 from backend.system.diagnostics.sanitizer import sanitize_diagnostic_text
 from backend.system.schemas import SystemInfoResponse

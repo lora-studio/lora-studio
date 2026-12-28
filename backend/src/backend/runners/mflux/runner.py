@@ -21,14 +21,14 @@ from backend.process_utils import (
     strip_inherited_python_env,
     terminate_process_tree,
 )
-from backend.runners.ai_toolkit.storage import _find_latest_safetensors, _scan_samples
 from backend.runners.hardware_monitor import PeakMemoryTracker
+from backend.runners.jobs.storage import _find_latest_safetensors, _scan_samples
 from backend.runners.mflux.inspection import inspect_mflux_engine
 from backend.runners.schemas import TrainingPhase
 from backend.system.settings import build_hf_env
 
 if TYPE_CHECKING:
-    from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
+    from backend.runners.jobs.manager import TrainingManager, _ActiveJob
 
 _MFLUX_STEP_LOSS_RE = re.compile(
     r"step[:=\s]+(?P<step>\d+)(?:\s*/\s*(?P<total>\d+))?.*?"

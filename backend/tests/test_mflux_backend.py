@@ -392,7 +392,7 @@ def test_mflux_job_execution_end_to_end_mocked(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import backend.runners.ai_toolkit.runner as ai_runner
+    import backend.runners.jobs.runner as ai_runner
     import backend.runners.mflux.inspection as mflux_insp
     import backend.runners.mflux.runner as mflux_runner
 
@@ -498,8 +498,8 @@ def test_mflux_resume_preserves_metrics_when_only_zip_checkpoint_exists(
 
     from backend.config import get_jobs_dir
     from backend.db import get_conn
-    from backend.runners.ai_toolkit import training_manager
-    from backend.runners.ai_toolkit.lifecycle import resume_training_job
+    from backend.runners.jobs import training_manager
+    from backend.runners.jobs.lifecycle import resume_training_job
     from backend.runners.schemas import TrainingConfig
 
     ds_id = client.post(
@@ -572,10 +572,10 @@ def test_concurrent_resume_training_job_allows_only_one_runner(
     import threading
     from datetime import UTC, datetime
 
-    import backend.runners.ai_toolkit.lifecycle as lifecycle_mod
+    import backend.runners.jobs.lifecycle as lifecycle_mod
     from backend.config import get_jobs_dir
     from backend.db import get_conn
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
     from backend.runners.schemas import TrainingConfig
 
     ds_id = client.post(
@@ -652,7 +652,7 @@ def test_run_mflux_subprocess_forwards_custom_path(
     import asyncio
 
     import backend.runners.mflux.runner as mflux_runner
-    from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
+    from backend.runners.jobs.manager import TrainingManager, _ActiveJob
 
     seen_paths: list[str | None] = []
 

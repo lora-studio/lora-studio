@@ -183,7 +183,7 @@ def _insert_job(
                 finished_at,
             ),
         )
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
 
     job = training_manager.get_job(job_id)
     assert job is not None

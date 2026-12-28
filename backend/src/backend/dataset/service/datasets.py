@@ -209,7 +209,7 @@ async def delete_dataset_with_workers(
 ) -> int:
     """Stop dataset workers and either move the dataset to Trash or permanently delete it."""
     from backend.dataset.service.trash import permanently_delete_dataset, trash_dataset
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
     from backend.system.settings import get_trash_settings
 
     if await asyncio.to_thread(get_dataset, dataset_id, include_deleted=permanent) is None:

@@ -18,7 +18,7 @@ from backend.dataset.upscale_preview_manager import UpscalePreviewManager, _Prev
 from backend.dataset.video_caption_manager import VideoCaptionManager
 from backend.dataset.worker_base import BaseDatasetWorkerManager
 from backend.db import init_db
-from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
+from backend.runners.jobs.manager import TrainingManager, _ActiveJob
 from backend.runners.remote import runner as remote_runner_mod
 from backend.runners.schemas import TrainingConfig
 from backend.system import auth
@@ -314,7 +314,7 @@ def test_upscale_preview_reads_image_outside_session_lock(
 def test_training_manager_evicts_active_job_without_subscribers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import backend.runners.ai_toolkit.manager as mgr_mod
+    import backend.runners.jobs.manager as mgr_mod
 
     mgr = TrainingManager()
     cfg = TrainingConfig(dataset_id="ds1", name="evict", base_model="flux-dev", steps=10)

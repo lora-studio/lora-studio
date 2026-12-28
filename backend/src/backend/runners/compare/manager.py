@@ -14,7 +14,6 @@ from typing import Any
 
 from backend.path_safety import safe_subpath, validate_safe_segment
 from backend.process_utils import terminate_process_tree
-from backend.runners.ai_toolkit import training_manager
 from backend.runners.compare.defaults import (
     build_idle_state,
     build_initial_run_state,
@@ -35,6 +34,7 @@ from backend.runners.compare.schemas import (
     TrainingComparisonState,
 )
 from backend.runners.compare.worker_mflux import run_mflux_comparison
+from backend.runners.jobs import training_manager
 from backend.runners.schemas import TrainingJob
 from backend.sse import EventBroker, format_sse_data
 from backend.system.ml_runtime import format_exception

@@ -14,8 +14,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import create_app
-from backend.runners.ai_toolkit import training_manager
 from backend.runners.diagnostics import diagnose_training_failure
+from backend.runners.jobs import training_manager
 from backend.system.schemas import CpuInfo, EnvironmentInfo, GpuInfo, MemoryInfo, SystemInfoResponse
 
 _DiskUsage = namedtuple("DiskUsage", ["total", "used", "free"])

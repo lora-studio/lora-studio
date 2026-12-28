@@ -20,7 +20,7 @@ from backend.runners.ai_toolkit.config_builder import (
     export_dataset_for_training,
     is_video_training_config,
 )
-from backend.runners.registry import BASE_MODELS
+from backend.runners.catalog.registry import BASE_MODELS
 from backend.runners.schemas import TrainingConfig
 from backend.system.schemas import (
     CpuInfo,

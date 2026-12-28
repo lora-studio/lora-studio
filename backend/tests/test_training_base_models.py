@@ -15,8 +15,8 @@ from pydantic import ValidationError
 from backend.app import create_app
 from backend.db import init_db
 from backend.runners.ai_toolkit.config_builder import build_ai_toolkit_yaml
-from backend.runners.presets import BASE_MODELS as PRESETS_BASE_MODELS
-from backend.runners.registry import BASE_MODELS
+from backend.runners.catalog.presets import BASE_MODELS as PRESETS_BASE_MODELS
+from backend.runners.catalog.registry import BASE_MODELS
 from backend.runners.schemas import TrainingConfig
 from backend.system.capabilities import build_hardware_capabilities
 from backend.system.schemas import (

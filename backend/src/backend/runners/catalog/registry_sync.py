@@ -11,7 +11,7 @@ from typing import Any
 
 from backend.config import get_catalog_dir, get_custom_catalog_dir
 from backend.path_safety import safe_subpath, validate_safe_segment
-from backend.runners.registry import (
+from backend.runners.catalog.registry import (
     REMOTE_INDEX_FILENAME,
     REMOTE_META_FILENAME,
     SUPPORTED_CATALOG_SCHEMA_VERSION,

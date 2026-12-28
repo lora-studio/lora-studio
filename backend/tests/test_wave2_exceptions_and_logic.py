@@ -14,7 +14,7 @@ from backend.dataset.schemas import WorkerJobStatus
 from backend.dataset.worker_base import BaseDatasetWorkerManager, WorkerSession
 from backend.dataset.worker_runner import _finalize_worker_run
 from backend.db import get_conn, init_db
-from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
+from backend.runners.jobs.manager import TrainingManager, _ActiveJob
 from backend.runners.remote.client import RemoteApiError
 from backend.system.storage import hf_cache, model_usage
 

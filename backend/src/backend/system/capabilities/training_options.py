@@ -10,8 +10,8 @@ def _build_training_base_models(
     ram_gb: float,
     is_apple_mflux: bool = False,
 ) -> list[OptionCapability]:
+    from backend.runners.catalog.registry import get_base_models
     from backend.runners.mflux import supports_mflux_base_model
-    from backend.runners.registry import get_base_models
 
     training_base_models: list[OptionCapability] = []
     for model_id, meta in get_base_models().items():

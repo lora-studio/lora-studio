@@ -16,12 +16,12 @@ from pydantic import ValidationError
 from backend.app import create_app
 from backend.db import init_db
 from backend.runners.ai_toolkit.config_builder import build_ai_toolkit_yaml
-from backend.runners.registry import (
+from backend.runners.catalog.registry import (
     BASE_MODELS,
     get_base_models,
     invalidate_base_models_cache,
 )
-from backend.runners.registry_sync import sync_remote_catalog
+from backend.runners.catalog.registry_sync import sync_remote_catalog
 from backend.runners.schemas import BaseModelOption, ToolkitModelTemplate, TrainingConfig
 from backend.system.schemas import (
     DEFAULT_MODEL_REGISTRY_URL,

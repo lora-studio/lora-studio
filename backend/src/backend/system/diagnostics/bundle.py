@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from backend.config import APP_VERSION
-from backend.runners.ai_toolkit import training_manager
 from backend.runners.engine_installer import inspect_ai_toolkit_engine, training_engine_manager
+from backend.runners.jobs import training_manager
 from backend.runners.schemas import TrainingJob
 from backend.system.capabilities import build_hardware_capabilities
 from backend.system.diagnostics.formatting import (

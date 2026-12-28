@@ -14,7 +14,7 @@ from backend.dataset.video_caption_manager import video_caption_manager
 from backend.dataset.video_fps_manager import video_fps_manager
 from backend.dataset.video_split_manager import video_split_manager
 from backend.db import init_db
-from backend.runners.ai_toolkit import training_manager
+from backend.runners.jobs import training_manager
 from backend.system.auth import invalidate_host_api_token_cache
 from backend.system.ml_runtime import ml_runtime_manager
 from backend.system.profiler import invalidate_environment_cache

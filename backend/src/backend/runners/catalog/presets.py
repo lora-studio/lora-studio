@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from backend.runners.backends import get_training_backend, resolve_training_engine
-from backend.runners.registry import BASE_MODELS, get_base_models, get_community_presets
+from backend.runners.catalog.registry import BASE_MODELS, get_base_models, get_community_presets
 from backend.runners.schemas import (
     OptimizerType,
     PrecisionType,

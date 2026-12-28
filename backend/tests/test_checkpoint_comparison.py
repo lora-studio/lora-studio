@@ -14,17 +14,17 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import create_app
-from backend.runners.ai_toolkit import training_manager
 from backend.runners.ai_toolkit.config_builder import build_ai_toolkit_yaml
-from backend.runners.ai_toolkit.storage import _scan_checkpoints, _scan_samples
+from backend.runners.catalog.presets import build_training_presets
 from backend.runners.compare.manager import training_comparison_manager
 from backend.runners.compare.runner_ai_toolkit import run_ai_toolkit_comparison
 from backend.runners.compare.schemas import ComparisonItem
 from backend.runners.compare.worker_mflux import run_mflux_comparison
 from backend.runners.engine_installer import training_engine_manager
+from backend.runners.jobs import training_manager
+from backend.runners.jobs.storage import _scan_checkpoints, _scan_samples
 from backend.runners.mflux.config_builder import build_mflux_config
 from backend.runners.mflux.runner import extract_all_mflux_checkpoints
-from backend.runners.presets import build_training_presets
 from backend.runners.schedule import resolve_checkpoint_schedule
 from backend.runners.schemas import TrainingConfig, TrainingEngineHealth, TrainingJob
 from backend.system.capabilities.training_profiles import _build_training_profiles

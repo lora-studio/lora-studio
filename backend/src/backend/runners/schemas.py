@@ -181,7 +181,7 @@ class TrainingConfig(BaseModel):
     @field_validator("base_model")
     @classmethod
     def _validate_base_model(cls, value: str) -> str:
-        from backend.runners.registry import get_base_models
+        from backend.runners.catalog.registry import get_base_models
 
         models = get_base_models()
         if value not in models:

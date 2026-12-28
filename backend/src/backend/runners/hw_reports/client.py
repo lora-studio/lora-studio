@@ -31,7 +31,7 @@ def _read_stored_dedupe_info(job_id: str) -> tuple[str | None, str | None]:
 
 def submit_hardware_report(job_id: str) -> HardwareReportSubmitResponse:
     """Validate and submit an anonymous HardwareReportV1 payload for the given training job."""
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
 
     def _load_preview() -> HardwareReportPreviewResponse:
         job = training_manager.get_job(job_id)
@@ -50,7 +50,7 @@ def submit_hardware_report(job_id: str) -> HardwareReportSubmitResponse:
 
 def maybe_auto_submit_hardware_report(job_id: str) -> None:
     """Submit a report automatically only when the user explicitly opted in via Settings."""
-    from backend.runners.ai_toolkit import training_manager
+    from backend.runners.jobs import training_manager
 
     def _load_preview() -> HardwareReportPreviewResponse | None:
         job = training_manager.get_job(job_id)

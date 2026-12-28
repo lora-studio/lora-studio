@@ -30,7 +30,7 @@ from backend.runners.schemas import TrainingConfig, TrainingPhase
 from backend.utils import utc_now_iso
 
 if TYPE_CHECKING:
-    from backend.runners.ai_toolkit.manager import TrainingManager, _ActiveJob
+    from backend.runners.jobs.manager import TrainingManager, _ActiveJob
 
 _PHASE_BY_NAME: dict[str, TrainingPhase] = {
     "exporting": "exporting",

@@ -29,9 +29,9 @@ from backend.dataset.video_fps_manager import video_fps_manager
 from backend.dataset.video_media import shutdown_video_media_executor
 from backend.dataset.video_split_manager import video_split_manager
 from backend.db import init_db
-from backend.runners.ai_toolkit import training_manager
 from backend.runners.compare.manager import training_comparison_manager
 from backend.runners.engine_installer import training_engine_manager
+from backend.runners.jobs import training_manager
 from backend.runners.remote.router import router as remote_router
 from backend.runners.router import router as training_router
 from backend.system.auth import ApiTokenAuthMiddleware
