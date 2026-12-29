@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback } from "react";
 import { toast } from "sonner";
 import { TRANSFORM_SUCCESS_LABELS } from "@/features/dataset/studio/datasetStudioConstants";
 import {
@@ -6,13 +6,13 @@ import {
   type CropBox,
   type DatasetItem,
   type DatasetSummary,
-  type DatasetUpdate,
   type ImageTransformRequest,
   type TagFrequencyMode,
 } from "@/lib/api";
-import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { getErrorMessage } from "@/lib/utils";
+import { useBatchCaptionMutations } from "./useBatchCaptionMutations";
+import { useProjectMutations } from "./useProjectMutations";
 
 interface UseDatasetMutationsParams {
   activeDatasetId: string | null;
@@ -64,164 +64,27 @@ export function useDatasetMutations({
   navigateToDataset,
   onNavigateRoute,
 }: UseDatasetMutationsParams) {
-  const [pinningIds, setPinningIds] = useState<Set<string>>(() => new Set());
-  const pinningIdsRef = useRef<Set<string>>(new Set());
+  const projectMutations = useProjectMutations({
+    activeDatasetId,
+    deleteDatasetTarget,
+    setDeleteDatasetTarget,
+    setSelectedIds,
+    setActiveItemId,
+    clearDatasetContents,
+    trashEnabled,
+    loadDatasets,
+    loadTrash,
+    loadDatasetContents,
+    navigateToDataset,
+    onNavigateRoute,
+  });
 
-  const handleTogglePinDataset = useCallback(
-    async (dataset: DatasetSummary) => {
-      if (pinningIdsRef.current.has(dataset.id)) return;
-      pinningIdsRef.current.add(dataset.id);
-      setPinningIds(new Set(pinningIdsRef.current));
-      try {
-        const updated = await api.updateDataset(dataset.id, { pinned: !dataset.pinned });
-        await loadDatasets();
-        notifyProjectSummaryChanged(dataset.id);
-        toast.success(updated.pinned ? `Pinned "${updated.name}"` : `Unpinned "${updated.name}"`);
-      } catch (err) {
-        toast.error(getErrorMessage(err, "Failed to update project pin state"));
-      } finally {
-        pinningIdsRef.current.delete(dataset.id);
-        setPinningIds(new Set(pinningIdsRef.current));
-      }
-    },
-    [loadDatasets],
-  );
-
-  const handleCreateDataset = async (payload: {
-    name: string;
-    trigger_word: string;
-    target_resolution: number;
-    description?: string;
-    modality?: "image" | "video";
-  }) => {
-    try {
-      const created = await api.createDataset({
-        ...payload,
-        description: payload.description ?? "",
-        modality: payload.modality ?? "image",
-      });
-      await loadDatasets();
-      navigateToDataset(created.id);
-      toast.success(`Created dataset "${created.name}"`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to create dataset"));
-      throw err;
-    }
-  };
-
-  const handleCompleteImportSetup = async (
-    datasetId: string,
-    payload: DatasetUpdate,
-    importedCount: number,
-  ) => {
-    try {
-      const updated = await api.updateDataset(datasetId, payload);
-      await loadDatasets();
-      navigateToDataset(updated.id);
-      toast.success(`Imported "${updated.name}" · ${importedCount} image(s)`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to save collection metadata"));
-      throw err;
-    }
-  };
-
-  const handleDiscardImportSetup = async (datasetId: string) => {
-    try {
-      await api.deleteDataset(datasetId, { permanent: true });
-      await loadDatasets();
-      toast.info("Discarded collection import");
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to discard collection import"));
-      throw err;
-    }
-  };
-
-  const handleUpdateDataset = async (datasetId: string, payload: DatasetUpdate) => {
-    try {
-      const updated = await api.updateDataset(datasetId, payload);
-      await loadDatasets();
-      if (datasetId === activeDatasetId) {
-        await loadDatasetContents(datasetId);
-      }
-      toast.success(`Updated dataset "${updated.name}"`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to update dataset"));
-      throw err;
-    }
-  };
-
-  const handleRestoreDataset = useCallback(
-    async (datasetId: string, name: string) => {
-      try {
-        await api.restoreDataset(datasetId);
-        await Promise.all([loadDatasets(), loadTrash()]);
-        notifyProjectSummaryChanged(datasetId);
-        toast.success(`Restored "${name}"`);
-      } catch (err) {
-        toast.error(getErrorMessage(err, "Failed to restore project"));
-      }
-    },
-    [loadDatasets, loadTrash],
-  );
-
-  const handlePermanentDeleteDataset = useCallback(
-    async (datasetId: string, name: string) => {
-      try {
-        await api.permanentlyDeleteDataset(datasetId);
-        await Promise.all([loadDatasets(), loadTrash()]);
-        notifyProjectSummaryChanged(datasetId);
-        toast.success(`Permanently deleted "${name}"`);
-      } catch (err) {
-        toast.error(getErrorMessage(err, "Failed to permanently delete project"));
-      }
-    },
-    [loadDatasets, loadTrash],
-  );
-
-  const handleEmptyTrash = useCallback(async () => {
-    try {
-      const result = await api.emptyDatasetTrash();
-      await Promise.all([loadDatasets(), loadTrash()]);
-      notifyProjectSummaryChanged();
-      toast.success(
-        result.purged_count === 1
-          ? "Emptied Trash (1 project removed)"
-          : `Emptied Trash (${result.purged_count} projects removed)`,
-      );
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to empty Trash"));
-    }
-  }, [loadDatasets, loadTrash]);
-
-  const handleConfirmDeleteDataset = async () => {
-    if (!deleteDatasetTarget) return;
-    const id = deleteDatasetTarget.id;
-    const name = deleteDatasetTarget.name;
-    setDeleteDatasetTarget(null);
-    try {
-      await api.deleteDataset(id);
-      setSelectedIds(new Set());
-      setActiveItemId(null);
-      await Promise.all([loadDatasets(), loadTrash()]);
-      notifyProjectSummaryChanged(id);
-      if (activeDatasetId === id) {
-        clearDatasetContents();
-        onNavigateRoute({ view: "projects" }, { replace: true });
-      }
-      if (trashEnabled) {
-        toast.success(`Moved "${name}" to Trash`, {
-          action: {
-            label: "Undo",
-            onClick: () => void handleRestoreDataset(id, name),
-          },
-        });
-      } else {
-        toast.success(`Deleted project "${name}" permanently`);
-      }
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to delete project"));
-    }
-  };
+  const batchMutations = useBatchCaptionMutations({
+    activeDatasetId,
+    selectedIds,
+    loadDatasets,
+    loadDatasetContents,
+  });
 
   const handleSaveItemCaption = useCallback(
     async (itemId: string, caption: string): Promise<boolean> => {
@@ -397,110 +260,6 @@ export function useDatasetMutations({
     }
   };
 
-  const handleBatchTrigger = async (
-    action: "prepend" | "append" | "remove",
-    triggerWord: string,
-    separator: string,
-  ) => {
-    if (!activeDatasetId || !triggerWord.trim()) return;
-    const targetIds = selectedIds.size > 0 ? Array.from(selectedIds) : undefined;
-    try {
-      const res = await api.batchTriggerWord(activeDatasetId, {
-        action,
-        trigger_word: triggerWord.trim(),
-        separator,
-        item_ids: targetIds,
-      });
-      await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
-      toast.success(`Updated ${res.updated_count} caption(s)`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to update trigger word"));
-    }
-  };
-
-  const handleBatchReplace = async (
-    find: string,
-    replace: string,
-    opts: { caseSensitive: boolean; useRegex: boolean; dryRun?: boolean },
-  ) => {
-    if (!activeDatasetId || !find) return undefined;
-    const targetIds = selectedIds.size > 0 ? Array.from(selectedIds) : undefined;
-    try {
-      const res = await api.batchFindReplace(activeDatasetId, {
-        find,
-        replace,
-        case_sensitive: opts.caseSensitive,
-        use_regex: opts.useRegex,
-        dry_run: opts.dryRun ?? false,
-        item_ids: targetIds,
-      });
-      if (!opts.dryRun) {
-        await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
-        toast.success(`Replaced text in ${res.updated_count} caption(s)`);
-      }
-      return {
-        matched_count: res.matched_count ?? res.updated_count,
-        preview_samples: res.preview_samples ?? [],
-      };
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Find & replace failed"));
-      return undefined;
-    }
-  };
-
-  const handleBatchClean = async (opts: {
-    useDefaultBlacklist: boolean;
-    customPhrases: string[];
-    deduplicateTags: boolean;
-    dryRun?: boolean;
-  }) => {
-    if (!activeDatasetId) return undefined;
-    const targetIds = selectedIds.size > 0 ? Array.from(selectedIds) : undefined;
-    try {
-      const res = await api.batchCleanCaptions(activeDatasetId, {
-        use_default_blacklist: opts.useDefaultBlacklist,
-        custom_phrases: opts.customPhrases,
-        deduplicate_tags: opts.deduplicateTags,
-        normalize_whitespace: true,
-        dry_run: opts.dryRun ?? false,
-        item_ids: targetIds,
-      });
-      if (!opts.dryRun) {
-        await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
-        toast.success(`Cleaned ${res.updated_count} caption(s)`);
-      }
-      return {
-        matched_count: res.matched_count ?? res.updated_count,
-        preview_samples: res.preview_samples ?? [],
-      };
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Caption cleanup failed"));
-      return undefined;
-    }
-  };
-
-  const handleUndoBatch = async () => {
-    if (!activeDatasetId) return;
-    try {
-      const res = await api.undoBatchCaptions(activeDatasetId);
-      await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
-      toast.success(`Reverted ${res.updated_count} caption(s)`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to undo batch edit"));
-    }
-  };
-
-  const handleRescanQuality = async () => {
-    if (!activeDatasetId) return;
-    try {
-      const res = await api.analyzeDatasetQuality(activeDatasetId, true);
-      await loadDatasetContents(activeDatasetId);
-      toast.success(`Analyzed ${res.analyzed_count} image(s) for sharpness & duplicates`);
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Quality scan failed"));
-    }
-  };
-
   const handleConfirmDeleteItems = async () => {
     if (!activeDatasetId || !deleteItemTargets || deleteItemTargets.length === 0) return;
     const ids = deleteItemTargets;
@@ -554,16 +313,8 @@ export function useDatasetMutations({
   };
 
   return {
-    pinningIds,
-    handleTogglePinDataset,
-    handleCreateDataset,
-    handleUpdateDataset,
-    handleCompleteImportSetup,
-    handleDiscardImportSetup,
-    handleRestoreDataset,
-    handlePermanentDeleteDataset,
-    handleEmptyTrash,
-    handleConfirmDeleteDataset,
+    ...projectMutations,
+    ...batchMutations,
     handleSaveItemCaption,
     handleToggleExclude,
     handleToggleExcludeItems,
@@ -573,11 +324,6 @@ export function useDatasetMutations({
     handleApplyVideoTrim,
     handleRevertVideoOriginal,
     handleTransformImage,
-    handleBatchTrigger,
-    handleBatchReplace,
-    handleBatchClean,
-    handleUndoBatch,
-    handleRescanQuality,
     handleConfirmDeleteItems,
     handleDeleteSinglePhoto,
   };
