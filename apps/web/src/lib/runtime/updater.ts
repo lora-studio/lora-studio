@@ -2,8 +2,6 @@ import type { Update } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type HeadlessUpdateStatus } from "@/lib/api";
-import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
-import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
 import {
   readStoredBoolean,
   readStoredString,
@@ -11,80 +9,30 @@ import {
   writeStoredBoolean,
   writeStoredString,
 } from "@/lib/app/ui-state";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
+import type { JsonEventSourceHandle } from "@/lib/runtime/sse";
+import {
+  checkDesktopUpdate,
+  installDesktopUpdate,
+  openHeadlessUpdateStream,
+  readDesktopVersion,
+  restartDesktopApp,
+  waitForHeadlessRestart,
+} from "./updater-drivers";
+import {
+  type AppUpdaterState,
+  type AvailableUpdateInfo,
+  detectInstallAutoRestarts,
+  formatUpdaterError,
+  mapHeadlessStatus,
+  mergeHeadlessAvailableUpdate,
+  type UpdateDownloadProgress,
+  type UpdaterMode,
+  type UpdateStatus,
+  type UseAppUpdaterOptions,
+} from "./updater-types";
 
-type UpdateStatus =
-  | "idle"
-  | "unsupported"
-  | "checking"
-  | "up-to-date"
-  | "available"
-  | "downloading"
-  | "ready-to-restart"
-  | "error";
-
-type UpdaterMode = "desktop" | "headless" | "web";
-
-interface AvailableUpdateInfo {
-  version: string;
-  currentVersion: string;
-  date?: string;
-  body?: string;
-  downloadSizeBytes?: number | null;
-  releaseUrl?: string;
-  releaseInfoLoading?: boolean;
-  releaseInfoFailed?: boolean;
-}
-
-interface UpdateDownloadProgress {
-  downloaded: number;
-  total: number | null;
-  percent: number | null;
-}
-
-export interface AppUpdaterState {
-  mode: UpdaterMode;
-  supported: boolean;
-  canInstall: boolean;
-  installAutoRestarts: boolean;
-  unsupportedReason: string | null;
-  statusMessage: string | null;
-  appVersion: string;
-  status: UpdateStatus;
-  autoCheckUpdates: boolean;
-  lastCheckedAt: string | null;
-  availableUpdate: AvailableUpdateInfo | null;
-  downloadProgress: UpdateDownloadProgress | null;
-  error: string | null;
-  setAutoCheckUpdates: (enabled: boolean) => void;
-  checkForUpdates: (options?: { silent?: boolean }) => Promise<void>;
-  installUpdate: () => Promise<void>;
-  restartToApply: () => Promise<void>;
-}
-
-interface UseAppUpdaterOptions {
-  fallbackVersion?: string | null;
-  backendReady?: boolean;
-  onOpenUpdatesSettings?: () => void;
-}
-
-function formatUpdaterError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
-  if (!raw || raw === "[object Object]") {
-    return "Unable to check for updates right now.";
-  }
-  return raw;
-}
-
-function mapHeadlessStatus(res: HeadlessUpdateStatus): UpdateStatus {
-  if (res.status === "syncing") return "downloading";
-  if (res.status === "restarting") return "ready-to-restart";
-  return res.status;
-}
-
-function detectInstallAutoRestarts(isDesktop: boolean): boolean {
-  if (!isDesktop || typeof navigator === "undefined") return false;
-  return /\bWin/i.test(navigator.platform || navigator.userAgent);
-}
+export type { AppUpdaterState };
 
 export function useAppUpdater({
   fallbackVersion,
@@ -151,31 +99,9 @@ export function useAppUpdater({
       }
 
       if (snap.available_version) {
-        setAvailableUpdate((prev) => {
-          const sameVersion = prev?.version === snap.available_version;
-          const nextBody = snap.release_notes ?? (sameVersion ? prev?.body : undefined);
-          const nextSize =
-            snap.download_size_bytes ?? (sameVersion ? prev?.downloadSizeBytes : null);
-          const hasCompleteReleaseInfo = Boolean(nextBody?.trim()) && nextSize != null;
-          return {
-            version: snap.available_version!,
-            currentVersion: snap.current_version || appVersionRef.current,
-            date: snap.release_date ?? (sameVersion ? prev?.date : undefined),
-            body: nextBody,
-            downloadSizeBytes: nextSize,
-            releaseUrl: sameVersion ? prev?.releaseUrl : undefined,
-            releaseInfoLoading: hasCompleteReleaseInfo
-              ? false
-              : sameVersion
-                ? prev?.releaseInfoLoading
-                : false,
-            releaseInfoFailed: hasCompleteReleaseInfo
-              ? false
-              : sameVersion
-                ? prev?.releaseInfoFailed
-                : false,
-          };
-        });
+        setAvailableUpdate((prev) =>
+          mergeHeadlessAvailableUpdate(prev, snap, appVersionRef.current),
+        );
       } else if (mapped === "up-to-date") {
         fetchedReleaseKeyRef.current = null;
         setAvailableUpdate(null);
@@ -198,8 +124,7 @@ export function useAppUpdater({
   useEffect(() => {
     let active = true;
     if (isDesktop) {
-      import("@tauri-apps/api/app")
-        .then(({ getVersion }) => getVersion())
+      readDesktopVersion()
         .then((version) => {
           if (active && version) {
             setDesktopVersion(version);
@@ -284,8 +209,7 @@ export function useAppUpdater({
 
       try {
         if (isDesktop) {
-          const { check } = await import("@tauri-apps/plugin-updater");
-          const update = await check();
+          const update = await checkDesktopUpdate();
 
           const checkedAt = new Date().toISOString();
           setLastCheckedAt(checkedAt);
@@ -369,10 +293,7 @@ export function useAppUpdater({
         applyHeadlessSnapshot(initial);
         closeHeadlessStream();
 
-        const handle = openJsonEventSource<{
-          type: string;
-          status?: HeadlessUpdateStatus;
-        }>("/api/system/update/stream", {
+        sseRef.current = openHeadlessUpdateStream({
           onMessage: (msg, current) => {
             if (!mountedRef.current) {
               current.close();
@@ -419,7 +340,6 @@ export function useAppUpdater({
               });
           },
         });
-        sseRef.current = handle;
       } catch (err) {
         inFlightRef.current = false;
         if (!mountedRef.current) return;
@@ -439,33 +359,8 @@ export function useAppUpdater({
     setStatus("downloading");
     setDownloadProgress({ downloaded: 0, total: null, percent: null });
 
-    let downloaded = 0;
-    let total: number | null = null;
-
     try {
-      await update.downloadAndInstall((event) => {
-        if (event.event === "Started") {
-          total = event.data.contentLength ?? null;
-          downloaded = 0;
-          setDownloadProgress({
-            downloaded: 0,
-            total,
-            percent: total && total > 0 ? 0 : null,
-          });
-        } else if (event.event === "Progress") {
-          downloaded += event.data.chunkLength;
-          const percent =
-            total && total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : null;
-          setDownloadProgress({ downloaded, total, percent });
-        } else if (event.event === "Finished") {
-          setDownloadProgress({
-            downloaded: total ?? downloaded,
-            total,
-            percent: 100,
-          });
-        }
-      });
-
+      await installDesktopUpdate(update, setDownloadProgress);
       setStatus("ready-to-restart");
       toast.success(`Update v${update.version} installed`, {
         description: "Restart LoRA Studio to finish applying the update.",
@@ -489,8 +384,7 @@ export function useAppUpdater({
       });
       if (!mountedRef.current) return;
       if (isDesktop) {
-        const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("restart_app");
+        await restartDesktopApp();
         return;
       }
       if (!headlessCanInstall) return;
@@ -498,19 +392,8 @@ export function useAppUpdater({
       await api.restartForHeadlessUpdate();
       if (!mountedRef.current) return;
 
-      const deadline = Date.now() + 30_000;
-      await new Promise((resolve) => window.setTimeout(resolve, 700));
-      while (Date.now() < deadline && mountedRef.current) {
-        try {
-          await api.getHealth();
-          if (!mountedRef.current) return;
-          window.location.reload();
-          return;
-        } catch {
-          await new Promise((resolve) => window.setTimeout(resolve, 600));
-        }
-      }
-      if (!mountedRef.current) return;
+      const reloaded = await waitForHeadlessRestart(() => mountedRef.current);
+      if (reloaded || !mountedRef.current) return;
       toast.info("Server is restarting", {
         description: "Reload the page in a few seconds if it does not refresh automatically.",
       });
