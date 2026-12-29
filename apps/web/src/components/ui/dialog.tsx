@@ -27,7 +27,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
       data-slot="dialog-overlay"
       forceRender
       className={cn(
-        "fixed inset-0 isolate z-50 overscroll-contain bg-black/50 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 overscroll-contain bg-black/50 transition-opacity duration-150 ease-out supports-backdrop-filter:backdrop-blur-xs starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-reduce:duration-100",
         className,
       )}
       {...props}
@@ -49,7 +49,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 transition-[scale,opacity,filter] duration-150 outline-none sm:max-w-sm data-[nested-dialog-open]:pointer-events-none data-[nested-dialog-open]:scale-[0.97] data-[nested-dialog-open]:opacity-60 data-[nested-dialog-open]:brightness-75 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 transition-[opacity,scale,filter] duration-150 ease-out outline-none sm:max-w-sm starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-safe:starting:scale-95 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 motion-reduce:duration-100 data-[nested-dialog-open]:pointer-events-none data-[nested-dialog-open]:scale-[0.97] data-[nested-dialog-open]:opacity-60 data-[nested-dialog-open]:brightness-75",
           className,
         )}
         {...props}
