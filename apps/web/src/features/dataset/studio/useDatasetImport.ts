@@ -142,6 +142,20 @@ export function useDatasetImport({
     [finalizeCollectionImport],
   );
 
+  const dropActionsRef = useRef({
+    activeDatasetId,
+    handleImportPaths,
+    handleImportCollectionPaths,
+  });
+
+  useEffect(() => {
+    dropActionsRef.current = {
+      activeDatasetId,
+      handleImportPaths,
+      handleImportCollectionPaths,
+    };
+  }, [activeDatasetId, handleImportPaths, handleImportCollectionPaths]);
+
   // Native Tauri OS drag-and-drop (handles files, folders, and archives directly from disk)
   useEffect(() => {
     if (!isTauriRuntime() || !isActiveTab || !isGalleryView) return;
@@ -160,10 +174,15 @@ export function useDatasetImport({
           } else if (type === "drop") {
             setIsDragging(false);
             if (event.payload.paths.length > 0) {
-              if (activeDatasetId) {
-                void handleImportPaths(event.payload.paths);
+              const {
+                activeDatasetId: currentDatasetId,
+                handleImportPaths: importIntoDataset,
+                handleImportCollectionPaths: importCollection,
+              } = dropActionsRef.current;
+              if (currentDatasetId) {
+                void importIntoDataset(event.payload.paths);
               } else {
-                void handleImportCollectionPaths(event.payload.paths);
+                void importCollection(event.payload.paths);
               }
             }
           }
@@ -180,7 +199,7 @@ export function useDatasetImport({
       setIsDragging(false);
       unlisten?.();
     };
-  }, [activeDatasetId, isActiveTab, isGalleryView, handleImportPaths, handleImportCollectionPaths]);
+  }, [isActiveTab, isGalleryView]);
 
   const dragHandlers = {
     onDragEnter: (e: DragEvent<HTMLElement>) => {
