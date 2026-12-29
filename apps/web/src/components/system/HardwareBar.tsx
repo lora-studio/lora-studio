@@ -7,7 +7,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { RemoteServerStatusState } from "@/hooks/useRemoteServerStatus";
 import type { SystemInfoResponse } from "@/lib/api";
 import { formatGb } from "@/lib/format";
-import { getGpuVendorTheme, getVramProgressIndicatorClass, getVramUsagePct } from "@/lib/gpu-theme";
+import {
+  getGpuVendorTheme,
+  getVramProgressIndicatorClass,
+  getVramUsagePct,
+} from "@/lib/theme/gpu-theme";
 
 interface HardwareBarProps {
   systemInfo: SystemInfoResponse | null;

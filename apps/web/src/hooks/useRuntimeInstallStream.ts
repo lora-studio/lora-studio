@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { RuntimeInstallStatus } from "@/lib/api";
-import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
 
 interface RuntimeInstallStreamMessage {
   type: string;

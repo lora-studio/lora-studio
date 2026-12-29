@@ -6,7 +6,7 @@ import {
   UI_STORAGE_KEYS,
   writeStoredBoolean,
   writeStoredString,
-} from "@/lib/ui-state";
+} from "@/lib/app/ui-state";
 
 const PANEL_BOUNDS = {
   right: { defaultPx: 320, minPx: 260, maxPx: 460 },

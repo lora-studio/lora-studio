@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
-import type { TrainingQuickFix } from "@/features/training/TrainingTroubleshootingCard";
+import type { TrainingQuickFix } from "@/features/training/studio/TrainingTroubleshootingCard";
 import {
   api,
   type TrainingConfig,
@@ -17,8 +17,8 @@ import {
   type TrainingPresetsResponse,
   type YamlPreviewResponse,
 } from "@/lib/api";
-import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/jobs-events";
-import { projectRoute, type StudioRoute } from "@/lib/router";
+import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { buildFinalTrainingConfig, buildQuickFixResult } from "./trainingConfigHelpers";
 import type { TrainingTaskPresetId } from "./trainingTaskPresets";
 

@@ -5,7 +5,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
-import { canPickNativeFolder } from "@/lib/folder-picker";
+import { canPickNativeFolder } from "@/lib/runtime/folder-picker";
 import { useManagedModelsDir } from "./useManagedModelsDir";
 
 interface ManagedModelsDirFieldProps {

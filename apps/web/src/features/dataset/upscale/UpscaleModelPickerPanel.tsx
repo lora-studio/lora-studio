@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Play, Square } from "lucide-react";
 import { useMemo } from "react";
-import { HardwareFilterNotice } from "@/components/HardwareFilterNotice";
+import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";

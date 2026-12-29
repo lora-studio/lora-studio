@@ -7,8 +7,8 @@ import {
   type RuntimeInstallStatus,
   type UpscalePreviewSessionStatus,
 } from "@/lib/api";
-import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/jobs-events";
-import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
 import {
   evaluateItemUpscaleHealth,
   pickPresetCompareModels,

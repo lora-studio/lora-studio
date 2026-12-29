@@ -34,7 +34,7 @@ import {
   TraceTitle,
 } from "@/components/ui/trace";
 import { api, type TrainingEngineHealth, type TrainingEngineInstallStatus } from "@/lib/api";
-import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
 import { getErrorMessage } from "@/lib/utils";
 
 interface TrainingEngineCardProps {

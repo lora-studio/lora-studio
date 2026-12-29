@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { Crop } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";

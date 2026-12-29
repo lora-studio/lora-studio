@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DatasetItem } from "@/lib/api";
-import type { DatasetViewMode } from "@/lib/router";
-import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
+import type { DatasetViewMode } from "@/lib/app/router";
+import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
 
 interface UseDatasetSelectionParams {
   activeDatasetId: string | null;

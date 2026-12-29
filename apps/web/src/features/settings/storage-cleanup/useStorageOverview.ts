@@ -7,7 +7,7 @@ import {
   type StorageOverviewResponse,
 } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
-import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
+import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 import { getErrorMessage } from "@/lib/utils";
 
 export function useStorageOverview(backendReady: boolean) {

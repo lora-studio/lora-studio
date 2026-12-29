@@ -31,15 +31,15 @@ import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import { useMediaQuery } from "@/hooks/use-mobile";
 import type { DatasetItem, DatasetSummary } from "@/lib/api";
-import { type DatasetViewMode, projectRoute, type StudioRoute } from "@/lib/router";
+import { type DatasetViewMode, projectRoute, type StudioRoute } from "@/lib/app/router";
 import {
   readStoredEnum,
   readStoredNumber,
   UI_STORAGE_KEYS,
   writeStoredNumber,
   writeStoredString,
-} from "@/lib/ui-state";
-import { useSyncedResizablePanel } from "@/lib/workspace-layout";
+} from "@/lib/app/ui-state";
+import { useSyncedResizablePanel } from "@/lib/app/workspace-layout";
 
 interface DatasetStudioProps {
   routeDatasetId: string | null;

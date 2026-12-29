@@ -17,7 +17,7 @@ import {
   getResolutionOptionsForModality,
   validateTriggerWord,
 } from "@/features/dataset/shared/projectFormHelpers";
-import { getModalityTheme, PROJECT_MODALITY_ORDER } from "@/lib/modality-theme";
+import { getModalityTheme, PROJECT_MODALITY_ORDER } from "@/lib/theme/modality-theme";
 
 interface CreateDatasetDialogProps {
   open: boolean;

@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import type { DiskUsageInfo } from "@/lib/api";
-import type { DataDirInfo } from "@/lib/data-dir";
+import type { DataDirInfo } from "@/lib/runtime/data-dir";
 import { formatFileSize } from "@/lib/format";
 
 interface DataDirCardProps {

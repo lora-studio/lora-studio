@@ -3,7 +3,7 @@ import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpe
 import type { PendingImportSetup } from "@/features/dataset/shared/EditDatasetDialog";
 import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type { DatasetItem, DatasetSummary } from "@/lib/api";
-import type { DatasetViewMode } from "@/lib/router";
+import type { DatasetViewMode } from "@/lib/app/router";
 
 type PendingDatasetModalKind =
   | "autotag"

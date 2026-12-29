@@ -1,6 +1,6 @@
 import { type ActiveTaskInfo, api } from "@/lib/api";
-import { getModalityTheme } from "@/lib/modality-theme";
-import { projectRoute, type StudioRoute } from "@/lib/router";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
+import { projectRoute, type StudioRoute } from "@/lib/app/router";
 
 export interface DatasetTaskAction {
   nonce: number;

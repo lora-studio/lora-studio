@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { Gauge } from "lucide-react";
 import { useMemo, useState } from "react";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

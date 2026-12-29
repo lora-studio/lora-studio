@@ -22,8 +22,8 @@ import {
 } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import { type ActiveTaskInfo, api } from "@/lib/api";
-import { type BackendLifecycleStatus, isTauriRuntime } from "@/lib/backend-lifecycle";
-import { readStoredBoolean, UI_STORAGE_KEYS } from "@/lib/ui-state";
+import { type BackendLifecycleStatus, isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
+import { readStoredBoolean, UI_STORAGE_KEYS } from "@/lib/app/ui-state";
 
 interface CloseGuardDialogProps {
   backendStatus: BackendLifecycleStatus;

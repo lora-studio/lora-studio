@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DatasetItem } from "@/lib/api";
 import { formatDurationSec } from "@/lib/format";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 
 interface VideoStageToolbarProps {
   item: DatasetItem;

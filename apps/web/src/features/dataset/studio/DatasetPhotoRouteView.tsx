@@ -16,7 +16,7 @@ import type {
   ImageTransformRequest,
   TagFrequency,
 } from "@/lib/api";
-import type { DatasetViewMode } from "@/lib/router";
+import type { DatasetViewMode } from "@/lib/app/router";
 
 const PhotoDetailView = lazy(() =>
   import("@/features/dataset/photo-detail/PhotoDetailView").then((m) => ({

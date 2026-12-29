@@ -7,7 +7,7 @@ import {
   type RuntimeInstallStatus,
   type SystemInfoResponse,
 } from "@/lib/api";
-import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
 import { getErrorMessage } from "@/lib/utils";
 
 export type WorkerJobStatus = AutotagJobStatus;

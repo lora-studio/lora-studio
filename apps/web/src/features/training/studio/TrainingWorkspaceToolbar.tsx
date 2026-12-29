@@ -21,7 +21,7 @@ import type {
   TrainingPresetsResponse,
 } from "@/lib/api";
 import { formatGb } from "@/lib/format";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { statusDotClass } from "./trainingConfigHelpers";
 
 interface TrainingWorkspaceToolbarProps {

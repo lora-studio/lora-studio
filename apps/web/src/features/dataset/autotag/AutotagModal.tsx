@@ -1,8 +1,8 @@
 import { cn } from "cn";
 import { Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { getModalityTheme } from "@/lib/modality-theme";
-import { HardwareFilterNotice } from "@/components/HardwareFilterNotice";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
+import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {

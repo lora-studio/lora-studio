@@ -2,15 +2,15 @@ import type { Update } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type HeadlessUpdateStatus } from "@/lib/api";
-import { isTauriRuntime } from "@/lib/backend-lifecycle";
-import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
 import {
   readStoredBoolean,
   readStoredString,
   UI_STORAGE_KEYS,
   writeStoredBoolean,
   writeStoredString,
-} from "@/lib/ui-state";
+} from "@/lib/app/ui-state";
 
 type UpdateStatus =
   | "idle"

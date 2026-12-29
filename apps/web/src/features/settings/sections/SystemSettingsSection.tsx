@@ -1,7 +1,7 @@
 import { Bug, Check, Copy, Cpu, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { DiagnosticReportDialog } from "@/components/DiagnosticReportDialog";
+import { DiagnosticReportDialog } from "@/components/system/DiagnosticReportDialog";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -16,9 +16,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { type AppSettingsResponse, api, type SystemInfoResponse } from "@/lib/api";
-import { type BackendLifecycleStatus, isTauriRuntime } from "@/lib/backend-lifecycle";
+import { type BackendLifecycleStatus, isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 import { formatFileSize } from "@/lib/format";
-import type { AppUpdaterState } from "@/lib/updater";
+import type { AppUpdaterState } from "@/lib/runtime/updater";
 import { PrivacySettingsSection } from "./PrivacySettingsSection";
 import type { SystemSettingsTab } from "./settings-helpers";
 import { UpdatesSettingsSection } from "./UpdatesSettingsSection";

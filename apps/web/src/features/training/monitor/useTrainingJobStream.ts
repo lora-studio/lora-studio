@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type TrainingJob } from "@/lib/api";
-import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/jobs-events";
-import { openJsonEventSource } from "@/lib/sse";
+import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { openJsonEventSource } from "@/lib/runtime/sse";
 import { getErrorMessage } from "@/lib/utils";
 import { applyStreamMetric, type TrainingStreamMessage } from "./trainingMonitorHelpers";
 

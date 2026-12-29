@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { getApiBaseUrl } from "@/lib/api";
-import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 
 function resolveApiOrigin(): string | null {
   const apiBase = getApiBaseUrl();

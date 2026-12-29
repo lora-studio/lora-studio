@@ -13,9 +13,9 @@ import {
   type TrainingPreflightResponse,
   type TrainingPresetsResponse,
 } from "@/lib/api";
-import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
-import { projectRoute, type StudioRoute } from "@/lib/router";
-import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
+import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { projectRoute, type StudioRoute } from "@/lib/app/router";
+import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
 import { buildCommunityPresetConfigPatch } from "./communityPresets";
 import {
   applyBaseModelSelection,

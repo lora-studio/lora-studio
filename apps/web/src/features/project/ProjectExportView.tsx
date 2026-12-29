@@ -33,8 +33,11 @@ import {
   type SampleImage,
   type TrainingJob,
 } from "@/lib/api";
-import { PROJECT_SUMMARY_CHANGED_EVENT, type ProjectSummaryChangedDetail } from "@/lib/jobs-events";
-import { getModalityTheme } from "@/lib/modality-theme";
+import {
+  PROJECT_SUMMARY_CHANGED_EVENT,
+  type ProjectSummaryChangedDetail,
+} from "@/lib/app/jobs-events";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 
 interface ProjectExportViewProps {
   projectId: string;

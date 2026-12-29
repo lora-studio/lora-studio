@@ -1,4 +1,4 @@
-import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 
 export type DataDirMigrationMode = "move" | "switch";
 

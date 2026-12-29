@@ -24,7 +24,7 @@ import {
   STATUS_FILTER_OPTIONS,
   type StatusFilter,
 } from "@/features/project/projectFilterHelpers";
-import { getModalityFilterMeta } from "@/lib/modality-theme";
+import { getModalityFilterMeta } from "@/lib/theme/modality-theme";
 
 interface ProjectsFilterBarProps {
   search: string;

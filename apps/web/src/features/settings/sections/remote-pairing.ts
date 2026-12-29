@@ -1,5 +1,5 @@
 import type { DetectedHostUrl, HostAccessStatusResponse } from "@/lib/api";
-import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 import { triggerBlobDownload } from "@/lib/utils";
 
 export interface RemotePairingBundle {

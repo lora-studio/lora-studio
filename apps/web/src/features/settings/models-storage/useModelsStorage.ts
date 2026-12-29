@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type ModelStorageResponse } from "@/lib/api";
-import { pickNativeFolder } from "@/lib/folder-picker";
+import { pickNativeFolder } from "@/lib/runtime/folder-picker";
 import { getErrorMessage } from "@/lib/utils";
 
 export function useModelsStorage(backendReady: boolean) {

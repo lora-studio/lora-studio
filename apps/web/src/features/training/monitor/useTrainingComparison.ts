@@ -6,8 +6,8 @@ import {
   type TrainingComparisonState,
   type TrainingJob,
 } from "@/lib/api";
-import { notifyActiveJobsChanged } from "@/lib/jobs-events";
-import { openJsonEventSource } from "@/lib/sse";
+import { notifyActiveJobsChanged } from "@/lib/app/jobs-events";
+import { openJsonEventSource } from "@/lib/runtime/sse";
 import { getErrorMessage } from "@/lib/utils";
 
 interface ComparisonStreamEvent {

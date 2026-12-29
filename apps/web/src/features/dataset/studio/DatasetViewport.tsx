@@ -13,7 +13,7 @@ import type {
   DatasetSummary,
   ImageTransformRequest,
 } from "@/lib/api";
-import type { DatasetViewMode } from "@/lib/router";
+import type { DatasetViewMode } from "@/lib/app/router";
 
 const BucketVisualizer = lazy(() =>
   import("@/features/dataset/buckets/BucketVisualizer").then((m) => ({

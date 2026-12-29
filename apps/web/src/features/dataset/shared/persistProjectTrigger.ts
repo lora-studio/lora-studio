@@ -1,6 +1,6 @@
 import { validateTriggerWord } from "@/features/dataset/shared/projectFormHelpers";
 import { api } from "@/lib/api";
-import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
+import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 
 /**
  * Save a trigger word entered in a captioning modal back to project settings

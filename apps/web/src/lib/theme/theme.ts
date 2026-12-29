@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { readStoredString, UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
+import { readStoredString, UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
 
 export type ThemeMode = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";

@@ -6,34 +6,34 @@ import {
   useRef,
   useState,
 } from "react";
-import { HardwareFilterNotice } from "@/components/HardwareFilterNotice";
+import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
-import { TrainingEngineCard } from "@/features/training/TrainingEngineCard";
-import { TrainingMonitor } from "@/features/training/TrainingMonitor";
+import { TrainingEngineCard } from "@/features/training/studio/TrainingEngineCard";
+import { TrainingMonitor } from "@/features/training/monitor/TrainingMonitor";
 import type { RemoteServerStatusState } from "@/hooks/useRemoteServerStatus";
 import type { TrainingConfig } from "@/lib/api";
-import { isHeadlessWebRuntime } from "@/lib/backend-lifecycle";
-import { type StudioRoute } from "@/lib/router";
-import { recommendStepsForDataset } from "./studio/trainingConfigHelpers";
-import { ExecutionTargetCard } from "./studio/ExecutionTargetCard";
-import { TrainingAdvancedSection } from "./studio/TrainingAdvancedSection";
-import { TrainingHyperparamsCard } from "./studio/TrainingHyperparamsCard";
-import { TrainingIdentityCard } from "./studio/TrainingIdentityCard";
-import { TrainingLaunchSidebar } from "./studio/TrainingLaunchSidebar";
-import { TrainingProfileCard } from "./studio/TrainingProfileCard";
-import { TrainingSamplesCard } from "./studio/TrainingSamplesCard";
-import { TrainingStudioDialogs } from "./studio/TrainingStudioDialogs";
+import { isHeadlessWebRuntime } from "@/lib/runtime/backend-lifecycle";
+import { type StudioRoute } from "@/lib/app/router";
+import { recommendStepsForDataset } from "./trainingConfigHelpers";
+import { ExecutionTargetCard } from "./ExecutionTargetCard";
+import { TrainingAdvancedSection } from "./TrainingAdvancedSection";
+import { TrainingHyperparamsCard } from "./TrainingHyperparamsCard";
+import { TrainingIdentityCard } from "./TrainingIdentityCard";
+import { TrainingLaunchSidebar } from "./TrainingLaunchSidebar";
+import { TrainingProfileCard } from "./TrainingProfileCard";
+import { TrainingSamplesCard } from "./TrainingSamplesCard";
+import { TrainingStudioDialogs } from "./TrainingStudioDialogs";
 import {
   hasPresetTrackedFieldChanged,
   resolveModelMemoryProfile,
   resolveTrainingHardwareContext,
-} from "./studio/trainingTaskPresets";
-import { TrainingWorkspaceToolbar } from "./studio/TrainingWorkspaceToolbar";
-import { useTrainingCapabilities } from "./studio/useTrainingCapabilities";
-import { useTrainingStudioState } from "./studio/useTrainingStudioState";
-import { VideoTrainingParamsCard } from "./studio/VideoTrainingParamsCard";
+} from "./trainingTaskPresets";
+import { TrainingWorkspaceToolbar } from "./TrainingWorkspaceToolbar";
+import { useTrainingCapabilities } from "./useTrainingCapabilities";
+import { useTrainingStudioState } from "./useTrainingStudioState";
+import { VideoTrainingParamsCard } from "./VideoTrainingParamsCard";
 
 interface TrainingStudioProps {
   projectId: string;

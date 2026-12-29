@@ -11,7 +11,7 @@ import {
   Square,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { DiagnosticReportDialog } from "@/components/DiagnosticReportDialog";
+import { DiagnosticReportDialog } from "@/components/system/DiagnosticReportDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

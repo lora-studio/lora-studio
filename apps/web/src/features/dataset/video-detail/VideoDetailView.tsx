@@ -20,8 +20,8 @@ import { usePhotoDetailShortcuts } from "@/features/dataset/photo-detail/usePhot
 import { PhotoFilmstrip } from "@/features/dataset/shared/PhotoFilmstrip";
 import { useMediaQuery } from "@/hooks/use-mobile";
 import { type DatasetItem, type DatasetSummary, resolveApiUrl, type TagFrequency } from "@/lib/api";
-import type { DatasetViewMode } from "@/lib/router";
-import { useSyncedResizablePanel } from "@/lib/workspace-layout";
+import type { DatasetViewMode } from "@/lib/app/router";
+import { useSyncedResizablePanel } from "@/lib/app/workspace-layout";
 import { VideoStageToolbar } from "./VideoStageToolbar";
 
 interface VideoDetailViewProps {

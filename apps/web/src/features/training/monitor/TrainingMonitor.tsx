@@ -11,23 +11,20 @@ import type { SettingsScope } from "@/features/settings/SettingsModal";
 import {
   type TrainingQuickFix,
   TrainingTroubleshootingCard,
-} from "@/features/training/TrainingTroubleshootingCard";
+} from "@/features/training/studio/TrainingTroubleshootingCard";
 import { YamlCodeBlock } from "@/features/training/YamlCodeBlock";
 import { api, type TrainingJob } from "@/lib/api";
-import { readStoredBoolean, UI_STORAGE_KEYS, writeStoredBoolean } from "@/lib/ui-state";
-import { HardwareReportDialog } from "./monitor/HardwareReportDialog";
-import {
-  HardwareReportPromptCard,
-  isJobLikelyReportEligible,
-} from "./monitor/HardwareReportPromptCard";
-import { TrainingCheckpointsCard } from "./monitor/TrainingCheckpointsCard";
-import { TrainingComparisonCard } from "./monitor/TrainingComparisonCard";
-import { TrainingConsoleCard } from "./monitor/TrainingConsoleCard";
-import { TrainingMonitorHeaderCard } from "./monitor/TrainingMonitorHeaderCard";
-import { deriveMonitorViewState } from "./monitor/trainingMonitorHelpers";
-import { TrainingSampleGalleryCard } from "./monitor/TrainingSampleGalleryCard";
-import { TrainingTelemetryCard } from "./monitor/TrainingTelemetryCard";
-import { useTrainingJobStream } from "./monitor/useTrainingJobStream";
+import { readStoredBoolean, UI_STORAGE_KEYS, writeStoredBoolean } from "@/lib/app/ui-state";
+import { HardwareReportDialog } from "./HardwareReportDialog";
+import { HardwareReportPromptCard, isJobLikelyReportEligible } from "./HardwareReportPromptCard";
+import { TrainingCheckpointsCard } from "./TrainingCheckpointsCard";
+import { TrainingComparisonCard } from "./TrainingComparisonCard";
+import { TrainingConsoleCard } from "./TrainingConsoleCard";
+import { TrainingMonitorHeaderCard } from "./TrainingMonitorHeaderCard";
+import { deriveMonitorViewState } from "./trainingMonitorHelpers";
+import { TrainingSampleGalleryCard } from "./TrainingSampleGalleryCard";
+import { TrainingTelemetryCard } from "./TrainingTelemetryCard";
+import { useTrainingJobStream } from "./useTrainingJobStream";
 
 interface TrainingMonitorProps {
   job: TrainingJob;

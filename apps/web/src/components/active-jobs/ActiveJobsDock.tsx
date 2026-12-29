@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ActiveTaskInfo } from "@/lib/api";
-import type { StudioRoute } from "@/lib/router";
+import type { StudioRoute } from "@/lib/app/router";
 import { taskKindLabel } from "@/lib/task-utils";
 
 interface ActiveJobsDockProps {

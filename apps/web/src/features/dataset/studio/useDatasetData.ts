@@ -12,9 +12,9 @@ import {
   type TagFrequencyMode,
   type TrashListResponse,
 } from "@/lib/api";
-import { PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/jobs-events";
-import type { DatasetViewMode, StudioRoute } from "@/lib/router";
-import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
+import { PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/app/jobs-events";
+import type { DatasetViewMode, StudioRoute } from "@/lib/app/router";
+import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
 
 interface UseDatasetDataParams {
   routeDatasetId: string | null;

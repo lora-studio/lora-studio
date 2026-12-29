@@ -35,7 +35,7 @@ import {
   type SystemInfoResponse,
   type TrainingEngineInstallStatus,
 } from "@/lib/api";
-import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 import { formatFileSize } from "@/lib/format";
 import { AutoHideBanner } from "./AutoHideBanner";
 import { isEngineStatusAutoHideable } from "./useRuntimeInstallStreams";

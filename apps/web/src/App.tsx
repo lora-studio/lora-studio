@@ -1,12 +1,12 @@
 import { cn } from "cn";
 import { Activity, FolderKanban, RefreshCw, Settings, WifiOff } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { ActiveJobsDock } from "@/components/ActiveJobsDock";
+import { ActiveJobsDock } from "@/components/active-jobs/ActiveJobsDock";
 import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpers";
-import { AuthUnlockCard } from "@/components/AuthUnlockCard";
+import { AuthUnlockCard } from "@/components/system/AuthUnlockCard";
 import { BrandMark } from "@/components/BrandMark";
-import { CloseGuardDialog } from "@/components/CloseGuardDialog";
-import { HardwareBar } from "@/components/HardwareBar";
+import { CloseGuardDialog } from "@/components/system/CloseGuardDialog";
+import { HardwareBar } from "@/components/system/HardwareBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,20 +36,23 @@ import {
   getApiBaseUrl,
   type SystemInfoResponse,
 } from "@/lib/api";
-import { isHeadlessWebRuntime, useBackendLifecycle } from "@/lib/backend-lifecycle";
-import { useTauriExternalLinks } from "@/lib/external-links";
-import { getGpuVendorTheme } from "@/lib/gpu-theme";
-import { PROJECT_SUMMARY_CHANGED_EVENT, type ProjectSummaryChangedDetail } from "@/lib/jobs-events";
-import { hadInitialLegacySystemRoute, projectRoute, useStudioRoute } from "@/lib/router";
-import { useTheme } from "@/lib/theme";
-import { useAppUpdater } from "@/lib/updater";
-import { toggleRightInspector } from "@/lib/workspace-layout";
+import { isHeadlessWebRuntime, useBackendLifecycle } from "@/lib/runtime/backend-lifecycle";
+import { useTauriExternalLinks } from "@/lib/runtime/external-links";
+import { getGpuVendorTheme } from "@/lib/theme/gpu-theme";
+import {
+  PROJECT_SUMMARY_CHANGED_EVENT,
+  type ProjectSummaryChangedDetail,
+} from "@/lib/app/jobs-events";
+import { hadInitialLegacySystemRoute, projectRoute, useStudioRoute } from "@/lib/app/router";
+import { useTheme } from "@/lib/theme/theme";
+import { useAppUpdater } from "@/lib/runtime/updater";
+import { toggleRightInspector } from "@/lib/app/workspace-layout";
 
 const DatasetStudio = lazy(() =>
   import("@/features/dataset/studio/DatasetStudio").then((m) => ({ default: m.DatasetStudio })),
 );
 const TrainingStudio = lazy(() =>
-  import("@/features/training/TrainingStudio").then((m) => ({ default: m.TrainingStudio })),
+  import("@/features/training/studio/TrainingStudio").then((m) => ({ default: m.TrainingStudio })),
 );
 const ProjectExportView = lazy(() =>
   import("@/features/project/ProjectExportView").then((m) => ({ default: m.ProjectExportView })),

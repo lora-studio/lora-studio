@@ -12,7 +12,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useState } from "react";
-import { DiagnosticReportDialog } from "@/components/DiagnosticReportDialog";
+import { DiagnosticReportDialog } from "@/components/system/DiagnosticReportDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

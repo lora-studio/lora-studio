@@ -10,8 +10,8 @@ import {
   type ImageTransformRequest,
   type TagFrequencyMode,
 } from "@/lib/api";
-import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
-import { projectRoute, type StudioRoute } from "@/lib/router";
+import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { getErrorMessage } from "@/lib/utils";
 
 interface UseDatasetMutationsParams {

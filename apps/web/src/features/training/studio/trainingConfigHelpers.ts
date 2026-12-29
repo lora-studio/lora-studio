@@ -1,5 +1,5 @@
 import { type ModelChip, withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
-import type { TrainingQuickFix } from "@/features/training/TrainingTroubleshootingCard";
+import type { TrainingQuickFix } from "@/features/training/studio/TrainingTroubleshootingCard";
 import type {
   BaseModelOption,
   OptionCapability,

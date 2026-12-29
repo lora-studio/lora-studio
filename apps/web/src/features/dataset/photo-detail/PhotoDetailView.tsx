@@ -37,9 +37,9 @@ import {
   type TagFrequency,
   type UpscalePreviewSessionStatus,
 } from "@/lib/api";
-import { ACTIVE_JOBS_CHANGED_EVENT, PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/jobs-events";
-import type { DatasetViewMode } from "@/lib/router";
-import { useSyncedResizablePanel } from "@/lib/workspace-layout";
+import { ACTIVE_JOBS_CHANGED_EVENT, PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/app/jobs-events";
+import type { DatasetViewMode } from "@/lib/app/router";
+import { useSyncedResizablePanel } from "@/lib/app/workspace-layout";
 
 interface PhotoDetailViewProps {
   dataset: DatasetSummary;

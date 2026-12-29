@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { AlertTriangle, EyeOff } from "lucide-react";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";

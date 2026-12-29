@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { api, type DatasetItem, type ProjectModality } from "@/lib/api";
-import { ACTIVE_JOBS_CHANGED_EVENT, notifyActiveJobsChanged } from "@/lib/jobs-events";
-import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { ACTIVE_JOBS_CHANGED_EVENT, notifyActiveJobsChanged } from "@/lib/app/jobs-events";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
 
 type StreamKind =
   | "autotag"

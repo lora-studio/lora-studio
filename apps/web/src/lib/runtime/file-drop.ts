@@ -12,7 +12,7 @@ export function acceptedMediaTypesForModality(modality?: "image" | "video"): str
   return modality === "video" ? ACCEPTED_VIDEO_MEDIA_TYPES : ACCEPTED_MEDIA_TYPES;
 }
 
-export { isTauriRuntime } from "@/lib/backend-lifecycle";
+export { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 
 interface WebkitFileSystemEntry {
   isFile: boolean;

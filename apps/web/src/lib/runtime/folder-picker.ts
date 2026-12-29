@@ -1,4 +1,4 @@
-import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 
 export function canPickNativeFolder(): boolean {
   return isTauriRuntime();

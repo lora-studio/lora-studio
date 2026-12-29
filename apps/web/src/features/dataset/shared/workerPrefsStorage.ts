@@ -4,7 +4,7 @@ import type {
   QualitySpeedTier,
   UpscaleStartRequest,
 } from "@/lib/api";
-import { readStoredString, writeStoredString } from "@/lib/ui-state";
+import { readStoredString, writeStoredString } from "@/lib/app/ui-state";
 import type { AutoCropTaskPresetId } from "@/features/dataset/autocrop/autocropOptions";
 import type { AutotagTaskPresetId } from "@/features/dataset/autotag/autotagOptions";
 import type { UpscaleTaskPresetId } from "@/features/dataset/upscale/upscaleOptions";

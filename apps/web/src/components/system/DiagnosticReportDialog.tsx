@@ -37,7 +37,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { api, type DiagnosticReportResponse } from "@/lib/api";
-import { openExternalUrl } from "@/lib/external-links";
+import { openExternalUrl } from "@/lib/runtime/external-links";
 import { formatFileSize } from "@/lib/format";
 import { getErrorMessage } from "@/lib/utils";
 

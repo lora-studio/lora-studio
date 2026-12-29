@@ -51,7 +51,7 @@ import { ProjectsFilterBar } from "@/features/project/ProjectsFilterBar";
 import type { ProjectStep } from "@/features/project/ProjectStepper";
 import { ProjectTrashView } from "@/features/project/ProjectTrashView";
 import type { DatasetSummary, TrashListResponse } from "@/lib/api";
-import { readStoredString, UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
+import { readStoredString, UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
 
 interface DatasetPickerViewProps {
   datasets: DatasetSummary[];

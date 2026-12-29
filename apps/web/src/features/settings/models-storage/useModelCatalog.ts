@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type CatalogStatusResponse } from "@/lib/api";
-import { notifyModelCatalogChanged } from "@/lib/jobs-events";
+import { notifyModelCatalogChanged } from "@/lib/app/jobs-events";
 import { getErrorMessage } from "@/lib/utils";
 
 const MAX_IMPORT_BYTES = 1_048_576;
