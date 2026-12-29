@@ -11,21 +11,19 @@ import {
 import {
   type ExportFormat,
   type ExportImageFormat,
-  type ExportTarget,
   FORMAT_OPTIONS,
   IMAGE_FORMAT_OPTIONS,
   MAX_RES_OPTIONS,
 } from "./exportDatasetUtils";
 
 interface ExportDatasetOptionsFieldsProps {
-  target: ExportTarget;
   format: ExportFormat;
   imageFormat: ExportImageFormat;
   maxResChoice: string;
   kohyaRepeats: number;
   customFilename: string;
-  defaultZipName: string;
-  destinationPath: string;
+  defaultExportName: string;
+  canExportToFolder: boolean;
   applyCrops: boolean;
   croppedCount: number;
   onlyTagged: boolean;
@@ -40,7 +38,6 @@ interface ExportDatasetOptionsFieldsProps {
   onMaxResChange: (value: string) => void;
   onKohyaRepeatsChange: (value: number) => void;
   onCustomFilenameChange: (value: string) => void;
-  onDestinationPathChange: (value: string) => void;
   onApplyCropsChange: (checked: boolean) => void;
   onOnlyTaggedChange: (checked: boolean) => void;
   onIncludeExcludedChange: (checked: boolean) => void;
@@ -50,14 +47,13 @@ interface ExportDatasetOptionsFieldsProps {
 }
 
 export function ExportDatasetOptionsFields({
-  target,
   format,
   imageFormat,
   maxResChoice,
   kohyaRepeats,
   customFilename,
-  defaultZipName,
-  destinationPath,
+  defaultExportName,
+  canExportToFolder,
   applyCrops,
   croppedCount,
   onlyTagged,
@@ -72,7 +68,6 @@ export function ExportDatasetOptionsFields({
   onMaxResChange,
   onKohyaRepeatsChange,
   onCustomFilenameChange,
-  onDestinationPathChange,
   onApplyCropsChange,
   onOnlyTaggedChange,
   onIncludeExcludedChange,
@@ -181,41 +176,25 @@ export function ExportDatasetOptionsFields({
           </Field>
         )}
 
-        {target === "zip" && (
-          <Field className={format === "kohya" ? "" : "sm:col-span-2"}>
-            <FieldLabel htmlFor="export-zip-name" className="text-xs text-muted-foreground">
-              Archive Filename (optional)
-            </FieldLabel>
-            <Input
-              id="export-zip-name"
-              type="text"
-              value={customFilename}
-              onChange={(e) => onCustomFilenameChange(e.target.value)}
-              placeholder={defaultZipName}
-              disabled={exporting}
-            />
-          </Field>
-        )}
-      </div>
-
-      {target === "folder" && (
-        <Field>
-          <FieldLabel htmlFor="export-dest-path" className="text-xs text-muted-foreground">
-            Destination Folder Path
+        <Field className={format === "kohya" ? "" : "sm:col-span-2"}>
+          <FieldLabel htmlFor="export-name" className="text-xs text-muted-foreground">
+            Export Name (optional)
           </FieldLabel>
           <Input
-            id="export-dest-path"
+            id="export-name"
             type="text"
-            value={destinationPath}
-            onChange={(e) => onDestinationPathChange(e.target.value)}
-            placeholder="e.g. D:\loras\datasets\my_dataset"
+            value={customFilename}
+            onChange={(e) => onCustomFilenameChange(e.target.value)}
+            placeholder={defaultExportName}
             disabled={exporting}
           />
-          <FieldDescription className="text-[11px]">
-            Created automatically if it does not exist.
-          </FieldDescription>
+          {canExportToFolder && (
+            <FieldDescription className="text-[11px]">
+              Used for the ZIP filename or exported subfolder name.
+            </FieldDescription>
+          )}
         </Field>
-      )}
+      </div>
 
       <div className="grid gap-2.5 sm:grid-cols-2">
         <Field orientation="horizontal" className="w-auto">

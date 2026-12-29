@@ -18,3 +18,9 @@ export async function pickNativeFolder(options?: {
   });
   return typeof selected === "string" && selected.trim() ? selected : null;
 }
+
+export async function revealPathInFileManager(path: string): Promise<void> {
+  if (!isTauriRuntime() || !path.trim()) return;
+  const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+  await revealItemInDir(path);
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   api,
@@ -9,17 +9,24 @@ import {
 } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 import {
-  buildDefaultZipName,
+  canPickNativeFolder,
+  pickNativeFolder,
+  revealPathInFileManager,
+} from "@/lib/runtime/folder-picker";
+import {
+  buildDefaultExportName,
   buildPreviewLayout,
   countCroppedExportItems,
   countMatchingExportItems,
   type ExportFormat,
   type ExportImageFormat,
   type ExportTarget,
-  resolveZipPreview,
+  joinExportFolderPath,
+  resolveExportBaseName,
 } from "./exportDatasetUtils";
 
 interface UseExportDatasetFormParams {
+  open: boolean;
   dataset: DatasetSummary;
   items: DatasetItem[];
   analytics: DatasetAnalyticsResponse | null;
@@ -28,13 +35,13 @@ interface UseExportDatasetFormParams {
 }
 
 export function useExportDatasetForm({
+  open,
   dataset,
   items,
   analytics,
   selectedIds,
   onClose,
 }: UseExportDatasetFormParams) {
-  const [target, setTarget] = useState<ExportTarget>("zip");
   const [format, setFormat] = useState<ExportFormat>("flat");
   const [imageFormat, setImageFormat] = useState<ExportImageFormat>("original");
   const [maxResChoice, setMaxResChoice] = useState<string>("none");
@@ -47,10 +54,21 @@ export function useExportDatasetForm({
   const [kohyaRepeats, setKohyaRepeats] = useState(10);
   const [customFilename, setCustomFilename] = useState("");
   const [exportDateStr] = useState(() => new Date().toISOString().slice(0, 10).replace(/-/g, ""));
-  const [destinationPath, setDestinationPath] = useState("");
-  const [exporting, setExporting] = useState(false);
+  const [pickingFolder, setPickingFolder] = useState(false);
+  const [exportingTarget, setExportingTarget] = useState<ExportTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastFolderResult, setLastFolderResult] = useState<string | null>(null);
+
+  const canExportToFolder = canPickNativeFolder();
+  const exporting = exportingTarget !== null;
+  const busy = exporting || pickingFolder;
+
+  useEffect(() => {
+    if (!open) {
+      setError(null);
+      setLastFolderResult(null);
+    }
+  }, [open]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -70,15 +88,17 @@ export function useExportDatasetForm({
     [items, includeExcluded],
   );
 
-  const defaultZipName = useMemo(
-    () => buildDefaultZipName(dataset, matchingCount, format, exportDateStr),
+  const defaultExportName = useMemo(
+    () => buildDefaultExportName(dataset, matchingCount, format, exportDateStr),
     [dataset, exportDateStr, format, matchingCount],
   );
 
-  const resolvedZipPreview = useMemo(
-    () => resolveZipPreview(customFilename, defaultZipName),
-    [customFilename, defaultZipName],
+  const resolvedExportName = useMemo(
+    () => resolveExportBaseName(customFilename, defaultExportName),
+    [customFilename, defaultExportName],
   );
+
+  const resolvedZipPreview = `${resolvedExportName}.zip`;
 
   const previewLayout = useMemo(
     () =>
@@ -98,64 +118,101 @@ export function useExportDatasetForm({
     [analytics],
   );
 
-  const handleTargetChange = (nextTarget: ExportTarget) => {
-    setTarget(nextTarget);
-    setError(null);
-    setLastFolderResult(null);
+  const buildBasePayload = (): DatasetExportRequest => ({
+    format,
+    image_format: imageFormat,
+    apply_crops: applyCrops,
+    include_excluded: includeExcluded,
+    only_tagged: onlyTagged,
+    rename_sequential: renameSequential,
+    kohya_repeats: Math.max(1, Math.min(500, Number.isFinite(kohyaRepeats) ? kohyaRepeats : 10)),
+    max_resolution: maxResChoice === "none" ? undefined : Number(maxResChoice),
+    include_manifest: includeManifest,
+    custom_filename: customFilename.trim() || undefined,
+    item_ids: onlySelected && selectedIds.length > 0 ? selectedIds : undefined,
+  });
+
+  const handleRevealFolder = async (path: string) => {
+    try {
+      await revealPathInFileManager(path);
+    } catch (err) {
+      toast.error("Failed to open folder", {
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
   };
 
-  const handleExport = async () => {
+  const handleExportZip = async () => {
+    if (busy) return;
     setError(null);
     setLastFolderResult(null);
     if (matchingCount === 0) {
       setError("No images match the selected export filters.");
       return;
     }
-    if (target === "folder" && !destinationPath.trim()) {
-      setError("Enter a destination folder path on disk.");
-      return;
-    }
 
-    const basePayload: DatasetExportRequest = {
-      format,
-      image_format: imageFormat,
-      apply_crops: applyCrops,
-      include_excluded: includeExcluded,
-      only_tagged: onlyTagged,
-      rename_sequential: renameSequential,
-      kohya_repeats: Math.max(1, Math.min(500, Number.isFinite(kohyaRepeats) ? kohyaRepeats : 10)),
-      max_resolution: maxResChoice === "none" ? undefined : Number(maxResChoice),
-      include_manifest: includeManifest,
-      custom_filename: customFilename.trim() || undefined,
-      item_ids: onlySelected && selectedIds.length > 0 ? selectedIds : undefined,
-    };
-
-    setExporting(true);
+    setExportingTarget("zip");
     try {
-      if (target === "zip") {
-        const res = await api.exportDatasetZip(dataset.id, basePayload, resolvedZipPreview);
-        toast.success(`Exported ${res.filename} (${formatFileSize(res.size)})`);
-        onClose();
-      } else {
-        const res = await api.exportDatasetFolder(dataset.id, {
-          ...basePayload,
-          destination_path: destinationPath.trim(),
-        });
-        setLastFolderResult(res.output_path);
-        toast.success(
-          `Exported ${res.exported_count} image(s) (${formatFileSize(res.total_bytes)}) to folder`,
-        );
-      }
+      const res = await api.exportDatasetZip(dataset.id, buildBasePayload(), resolvedZipPreview);
+      toast.success(`Exported ${res.filename} (${formatFileSize(res.size)})`);
+      onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Dataset export failed");
     } finally {
-      setExporting(false);
+      setExportingTarget(null);
+    }
+  };
+
+  const handleExportFolder = async () => {
+    if (busy || !canExportToFolder) return;
+    setError(null);
+    setLastFolderResult(null);
+    if (matchingCount === 0) {
+      setError("No images match the selected export filters.");
+      return;
+    }
+
+    let parentDir: string | null = null;
+    setPickingFolder(true);
+    try {
+      parentDir = await pickNativeFolder({
+        title: "Choose parent folder for dataset export",
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to open folder picker");
+      return;
+    } finally {
+      setPickingFolder(false);
+    }
+    if (!parentDir) return;
+
+    const destinationPath = joinExportFolderPath(parentDir, resolvedExportName);
+    setExportingTarget("folder");
+    try {
+      const res = await api.exportDatasetFolder(dataset.id, {
+        ...buildBasePayload(),
+        destination_path: destinationPath,
+      });
+      setLastFolderResult(res.output_path);
+      toast.success(
+        `Exported ${res.exported_count} image(s) (${formatFileSize(res.total_bytes)}) to folder`,
+        {
+          action: {
+            label: "Show in Folder",
+            onClick: () => {
+              void handleRevealFolder(res.output_path);
+            },
+          },
+        },
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Dataset export failed");
+    } finally {
+      setExportingTarget(null);
     }
   };
 
   return {
-    target,
-    handleTargetChange,
     format,
     setFormat,
     imageFormat,
@@ -178,17 +235,21 @@ export function useExportDatasetForm({
     setKohyaRepeats,
     customFilename,
     setCustomFilename,
-    destinationPath,
-    setDestinationPath,
+    canExportToFolder,
+    exportingTarget,
     exporting,
+    busy,
     error,
     lastFolderResult,
     matchingCount,
     croppedCount,
-    defaultZipName,
+    defaultExportName,
+    resolvedExportName,
     resolvedZipPreview,
     previewLayout,
     preflightWarnings,
-    handleExport,
+    handleExportZip,
+    handleExportFolder,
+    handleRevealFolder,
   };
 }

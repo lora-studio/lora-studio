@@ -1,4 +1,4 @@
-import { AlertTriangle, Archive, CheckCircle2, Download, FolderOutput } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FolderOpen, FolderOutput } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,9 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
-import type { ExportTarget } from "./exportDatasetUtils";
 import { ExportDatasetOptionsFields } from "./ExportDatasetOptionsFields";
 import { useExportDatasetForm } from "./useExportDatasetForm";
 
@@ -36,13 +34,13 @@ export function ExportDatasetModal({
   selectedIds,
   onClose,
 }: ExportDatasetModalProps) {
-  const form = useExportDatasetForm({ dataset, items, analytics, selectedIds, onClose });
+  const form = useExportDatasetForm({ open, dataset, items, analytics, selectedIds, onClose });
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && !form.exporting) onClose();
+        if (!next && !form.busy) onClose();
       }}
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
@@ -69,31 +67,14 @@ export function ExportDatasetModal({
             </Alert>
           )}
 
-          <Tabs
-            value={form.target}
-            onValueChange={(v) => form.handleTargetChange(v as ExportTarget)}
-          >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="zip" className="text-xs">
-                <Archive className="size-3.5" />
-                ZIP Archive
-              </TabsTrigger>
-              <TabsTrigger value="folder" className="text-xs">
-                <FolderOutput className="size-3.5" />
-                Local Folder
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
           <ExportDatasetOptionsFields
-            target={form.target}
             format={form.format}
             imageFormat={form.imageFormat}
             maxResChoice={form.maxResChoice}
             kohyaRepeats={form.kohyaRepeats}
             customFilename={form.customFilename}
-            defaultZipName={form.defaultZipName}
-            destinationPath={form.destinationPath}
+            defaultExportName={form.defaultExportName}
+            canExportToFolder={form.canExportToFolder}
             applyCrops={form.applyCrops}
             croppedCount={form.croppedCount}
             onlyTagged={form.onlyTagged}
@@ -102,13 +83,12 @@ export function ExportDatasetModal({
             includeManifest={form.includeManifest}
             onlySelected={form.onlySelected}
             selectedCount={selectedIds.length}
-            exporting={form.exporting}
+            exporting={form.busy}
             onFormatChange={form.setFormat}
             onImageFormatChange={form.setImageFormat}
             onMaxResChange={form.setMaxResChoice}
             onKohyaRepeatsChange={form.setKohyaRepeats}
             onCustomFilenameChange={form.setCustomFilename}
-            onDestinationPathChange={form.setDestinationPath}
             onApplyCropsChange={form.setApplyCrops}
             onOnlyTaggedChange={form.setOnlyTagged}
             onIncludeExcludedChange={form.setIncludeExcluded}
@@ -121,14 +101,12 @@ export function ExportDatasetModal({
             <CardContent className="space-y-1.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0 space-y-0.5">
-                  <div className="text-[11px] text-muted-foreground">
-                    {form.target === "zip" ? "Archive filename & layout" : "Output structure"}
+                  <div className="text-[11px] text-muted-foreground">Output preview</div>
+                  <div className="truncate font-mono text-[11px] font-medium text-primary">
+                    {form.canExportToFolder
+                      ? `${form.resolvedExportName} (.zip / folder)`
+                      : form.resolvedZipPreview}
                   </div>
-                  {form.target === "zip" && (
-                    <div className="truncate font-mono text-[11px] font-medium text-primary">
-                      {form.resolvedZipPreview}
-                    </div>
-                  )}
                   <div className="truncate font-mono text-[11px] text-foreground">
                     {form.previewLayout}
                   </div>
@@ -153,43 +131,70 @@ export function ExportDatasetModal({
           {form.lastFolderResult && (
             <Alert className="border-emerald-500/35 bg-emerald-500/10">
               <CheckCircle2 className="text-emerald-500" />
-              <AlertDescription className="text-xs">
-                Exported to <span className="font-mono">{form.lastFolderResult}</span>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="min-w-0 flex-1">
+                  Exported to <span className="font-mono break-all">{form.lastFolderResult}</span>
+                </span>
+                {form.canExportToFolder && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (form.lastFolderResult) {
+                        void form.handleRevealFolder(form.lastFolderResult);
+                      }
+                    }}
+                  >
+                    <FolderOpen className="size-3.5" />
+                    Show in Folder
+                  </Button>
+                )}
               </AlertDescription>
             </Alert>
           )}
         </FieldGroup>
 
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={form.exporting}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={form.busy}>
             {form.lastFolderResult ? "Done" : "Cancel"}
           </Button>
+          {form.canExportToFolder && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={form.busy || form.matchingCount === 0}
+              onClick={() => void form.handleExportFolder()}
+            >
+              {form.exportingTarget === "folder" ? (
+                <>
+                  <Spinner className="size-3.5" />
+                  Exporting...
+                </>
+              ) : (
+                <>
+                  <FolderOutput className="size-3.5" />
+                  Export to Folder...
+                </>
+              )}
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
-            disabled={form.exporting || form.matchingCount === 0}
-            onClick={() => void form.handleExport()}
+            disabled={form.busy || form.matchingCount === 0}
+            onClick={() => void form.handleExportZip()}
           >
-            {form.exporting ? (
+            {form.exportingTarget === "zip" ? (
               <>
                 <Spinner className="size-3.5" />
                 Exporting...
               </>
-            ) : form.target === "zip" ? (
+            ) : (
               <>
                 <Download className="size-3.5" />
                 Download ZIP
-              </>
-            ) : (
-              <>
-                <FolderOutput className="size-3.5" />
-                Export to Folder
               </>
             )}
           </Button>
