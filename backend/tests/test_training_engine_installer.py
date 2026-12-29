@@ -348,6 +348,68 @@ def test_parse_training_phase_line_detects_downloads_and_prep() -> None:
     assert parse_training_phase_line('            "cache_latents_to_disk": true,', 0) is None
 
 
+def test_parse_training_phase_line_sanitizes_raw_outputs() -> None:
+    from backend.runners.ai_toolkit import format_phase_message, parse_training_phase_line
+
+    assert parse_training_phase_line("***** UNLOADING TEXT ENCODER *****", current_step=0) == (
+        "loading_model",
+        "Unloading text encoder",
+        None,
+    )
+    assert parse_training_phase_line("===== LOADING FLUX MODEL =====", current_step=0) == (
+        "loading_model",
+        "Loading FLUX model",
+        None,
+    )
+    assert parse_training_phase_line("--- UNLOADING VAE ---", current_step=0) == (
+        "loading_model",
+        "Unloading VAE",
+        None,
+    )
+    assert parse_training_phase_line(
+        "Quantizing transformer 50%|=====>    | 25/50 [00:10<00:10, 2.5it/s]",
+        current_step=0,
+    ) == ("loading_model", "Quantizing transformer (25/50)", 50)
+    assert parse_training_phase_line(
+        "Loading weights:  45%|████▌     | 203/452 "
+        "[00:01<00:01, 180.5it/s, Materializing param=transformer.blocks.0.weight]",
+        current_step=0,
+    ) == ("loading_model", "Loading weights (203/452)", 45)
+    assert parse_training_phase_line(
+        r"Loading model from C:\Users\rodio\.cache\huggingface\hub"
+        r"\models--black-forest-labs--FLUX.1-dev\snapshots\abc123",
+        current_step=0,
+    ) == ("loading_model", "Loading model", None)
+    assert parse_training_phase_line(
+        "create LoRA network. base dim (rank): 16, alpha: 16",
+        current_step=0,
+    ) == ("loading_model", "Creating LoRA network", None)
+    assert parse_training_phase_line(
+        "2026-12-29 21:40:04 - INFO - quantizing T5 text encoder...",
+        current_step=0,
+    ) == ("loading_model", "Quantizing T5 text encoder", None)
+    assert parse_training_phase_line(
+        "model-00001-of-00003.safetensors:  42%|████▏     | 2.10G/4.98G [00:10<00:14, 195MB/s]",
+        current_step=0,
+    ) == ("downloading", "Downloading base model weights (2.10GB / 4.98GB, 195MB/s)", 42)
+
+    # Warning, traceback, and YAML config lines containing keywords must be ignored
+    assert (
+        parse_training_phase_line(
+            r"C:\venv\diffusers\modeling.py:120: UserWarning: "
+            "Some weights were not initialized when loading model",
+            current_step=0,
+        )
+        is None
+    )
+    assert parse_training_phase_line("WARNING: Quantizing on CPU may be slow", 0) is None
+    assert parse_training_phase_line("  cache_latents_to_disk: true", 0) is None
+    assert parse_training_phase_line("  quantize: true", 0) is None
+
+    # Remote relay helper sanitizes decorative banners directly
+    assert format_phase_message("***** UNLOADING TEXT ENCODER *****") == "Unloading text encoder"
+
+
 def test_real_subprocess_phase_and_metric_streaming(
     client: TestClient,
     tmp_path: Path,

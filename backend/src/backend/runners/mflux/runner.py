@@ -21,6 +21,13 @@ from backend.process_utils import (
     strip_inherited_python_env,
     terminate_process_tree,
 )
+from backend.runners.ai_toolkit.log_parser import (
+    _FETCHING_FILES_RE,
+    _extract_percent,
+    _format_transfer_suffix,
+    format_phase_message,
+    is_ignored_phase_line,
+)
 from backend.runners.hardware_monitor import PeakMemoryTracker
 from backend.runners.jobs.storage import _find_latest_safetensors, _scan_samples
 from backend.runners.mflux.inspection import inspect_mflux_engine
@@ -63,17 +70,50 @@ def parse_mflux_phase_line(
     current_step: int = 0,
 ) -> tuple[TrainingPhase, str, int | None] | None:
     """Map mflux-train progress messages to unified TrainingPhase updates."""
-    lower = line.lower()
+    stripped = line.strip()
+    if (
+        not stripped
+        or stripped.startswith(('"', "{", "}", "[", "]"))
+        or is_ignored_phase_line(stripped)
+    ):
+        return None
+    lower = stripped.lower()
+
+    fetch_match = _FETCHING_FILES_RE.search(stripped)
+    if fetch_match:
+        pct = max(0, min(100, int(fetch_match.group("pct"))))
+        done = fetch_match.group("done")
+        return ("downloading", f"Fetching base model files ({done})", pct)
+
     if any(tok in lower for tok in ("downloading", "fetching")):
-        return ("downloading", line[:120], None)
-    if "loading" in lower and any(tok in lower for tok in ("flux", "model", "weights", "quant")):
-        return ("loading_model", line[:120], None)
+        pct = _extract_percent(stripped)
+        suffix = _format_transfer_suffix(stripped)
+        if pct is not None or suffix:
+            return ("downloading", f"Downloading base model weights{suffix}", pct)
+        return (
+            "downloading",
+            format_phase_message(stripped, "Downloading base model weights"),
+            pct,
+        )
+
+    if any(tok in lower for tok in ("loading", "unloading", "quantizing")) and any(
+        tok in lower for tok in ("flux", "model", "weights", "quant", "vae", "text encoder")
+    ):
+        pct = _extract_percent(stripped)
+        return ("loading_model", format_phase_message(stripped), pct)
+
     if "saving" in lower or "checkpoint" in lower:
-        return ("saving", line[:120], None)
+        pct = _extract_percent(stripped)
+        return ("saving", format_phase_message(stripped), pct)
+
     if "generating" in lower or "validation" in lower:
-        return ("sampling", line[:120], None)
+        pct = _extract_percent(stripped)
+        return ("sampling", format_phase_message(stripped, "Generating validation samples"), pct)
+
     if current_step > 0 and "epoch" in lower:
-        return ("training", line[:120], None)
+        pct = _extract_percent(stripped)
+        return ("training", format_phase_message(stripped), pct)
+
     return None
 
 

@@ -20,6 +20,10 @@ interface TrainingTelemetryCardProps {
 
 export function TrainingTelemetryCard({ job, viewState }: TrainingTelemetryCardProps) {
   const { isRunning, pct, isPrepPhase, prepLabel, prepProgress } = viewState;
+  const showPhaseMessage = Boolean(
+    job.phase_message &&
+    job.phase_message.trim().replace(/\.+$/, "").toLowerCase() !== prepLabel.trim().toLowerCase(),
+  );
 
   return (
     <Card>
@@ -34,8 +38,11 @@ export function TrainingTelemetryCard({ job, viewState }: TrainingTelemetryCardP
                       <Spinner className="size-3.5 text-sky-500" />
                     </TraceIcon>
                     <TraceTitle>{prepLabel}</TraceTitle>
-                    {job.phase_message && (
-                      <TraceDescription className="max-w-md truncate text-[11px]">
+                    {showPhaseMessage && (
+                      <TraceDescription
+                        title={job.phase_message ?? undefined}
+                        className="max-w-md truncate text-[11px]"
+                      >
                         {job.phase_message}
                       </TraceDescription>
                     )}
