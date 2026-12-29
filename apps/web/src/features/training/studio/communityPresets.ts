@@ -8,7 +8,7 @@ export interface EvaluatedCommunityPreset {
   reason?: string;
 }
 
-export function evaluateCommunityPresetSupport(
+function evaluateCommunityPresetSupport(
   preset: CommunityPreset,
   hw: TrainingHardwareContext,
 ): { support: "supported" | "unsupported"; reason?: string } {

@@ -3,8 +3,6 @@ import { recommendCheckpointCount, recommendStepsForDataset } from "./trainingCo
 import {
   isMemoryProfileMatched,
   type ModelMemoryClass,
-  type ModelMemoryProfile,
-  resolveEffectiveArch,
   resolveModelMemoryClass,
   resolveModelMemoryProfile,
   resolveModelSafeRankLimit,
@@ -15,15 +13,14 @@ import { clampLoraDimension } from "./trainingParamLimits";
 
 export {
   isMemoryProfileMatched,
-  resolveEffectiveArch,
   resolveModelMemoryProfile,
   resolveModelSafeRankLimit,
   resolveTrainingHardwareContext,
 };
-export type { ModelMemoryProfile, TrainingHardwareContext };
+export type { TrainingHardwareContext };
 
-export type ImageTrainingPresetId = "quick_test" | "character" | "style" | "max_quality";
-export type VideoTrainingPresetId = "video_fast_draft" | "video_balanced" | "video_high_coherence";
+type ImageTrainingPresetId = "quick_test" | "character" | "style" | "max_quality";
+type VideoTrainingPresetId = "video_fast_draft" | "video_balanced" | "video_high_coherence";
 export type TrainingTaskPresetId = ImageTrainingPresetId | VideoTrainingPresetId;
 
 export function getDefaultTrainingPresetId(modality: "image" | "video"): TrainingTaskPresetId {

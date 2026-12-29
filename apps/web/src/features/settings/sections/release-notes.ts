@@ -2,7 +2,7 @@ import { GITHUB_REPO_URL } from "./settings-helpers";
 
 export type ReleaseCategoryKind = "features" | "ui" | "perf" | "fixes" | "other";
 
-export interface ReleaseNoteEntry {
+interface ReleaseNoteEntry {
   scope: string | null;
   text: string;
 }

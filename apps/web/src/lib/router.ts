@@ -51,7 +51,7 @@ function safeDecode(segment: string): string {
   }
 }
 
-export function parseRoute(pathname: string): StudioRoute | null {
+function parseRoute(pathname: string): StudioRoute | null {
   const cleaned = pathname.replace(/\/+$/, "") || "/";
   if (cleaned === "/") return null;
 
@@ -106,7 +106,7 @@ export function parseRoute(pathname: string): StudioRoute | null {
   return null;
 }
 
-export function formatRoute(route: StudioRoute): string {
+function formatRoute(route: StudioRoute): string {
   if (route.view === "projects") {
     return "/projects";
   }
@@ -127,11 +127,11 @@ export function formatRoute(route: StudioRoute): string {
   return `/projects/${id}/export`;
 }
 
-export function routesEqual(a: StudioRoute, b: StudioRoute): boolean {
+function routesEqual(a: StudioRoute, b: StudioRoute): boolean {
   return formatRoute(a) === formatRoute(b);
 }
 
-export function resolveInitialRoute(): StudioRoute {
+function resolveInitialRoute(): StudioRoute {
   try {
     const fromPath = parseRoute(window.location.pathname);
     if (fromPath) {
@@ -169,7 +169,7 @@ function notifyListeners(): void {
   }
 }
 
-export function navigateTo(route: StudioRoute, options?: { replace?: boolean }): void {
+function navigateTo(route: StudioRoute, options?: { replace?: boolean }): void {
   const replace = options?.replace ?? false;
   const changed = !routesEqual(currentRoute, route);
   currentRoute = route;

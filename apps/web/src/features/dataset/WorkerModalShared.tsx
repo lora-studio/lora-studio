@@ -23,7 +23,7 @@ import { DatasetHardwareReportDialog } from "@/features/dataset/DatasetHardwareR
 import type { WorkerJobStatus } from "@/hooks/useDatasetWorkerJob";
 import type { RuntimeInstallStatus } from "@/lib/api";
 
-export type DatasetWorkerTaskKind =
+type DatasetWorkerTaskKind =
   | "autotag"
   | "autocrop"
   | "upscale"

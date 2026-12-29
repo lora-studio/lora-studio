@@ -10,12 +10,12 @@ export function isThemeMode(value: unknown): value is ThemeMode {
   return value === "system" || value === "light" || value === "dark";
 }
 
-export function getSystemTheme(): ResolvedTheme {
+function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined") return "dark";
   return window.matchMedia(MEDIA_QUERY).matches ? "dark" : "light";
 }
 
-export function readStoredTheme(): ThemeMode {
+function readStoredTheme(): ThemeMode {
   const stored = readStoredString(UI_STORAGE_KEYS.theme);
   if (stored === "light" || stored === "dark") {
     return stored;
@@ -23,7 +23,7 @@ export function readStoredTheme(): ThemeMode {
   return "system";
 }
 
-export function applyThemeToDocument(theme: ThemeMode, systemTheme: ResolvedTheme): ResolvedTheme {
+function applyThemeToDocument(theme: ThemeMode, systemTheme: ResolvedTheme): ResolvedTheme {
   const resolved: ResolvedTheme = theme === "system" ? systemTheme : theme;
   document.documentElement.classList.toggle("dark", resolved === "dark");
 

@@ -1,10 +1,4 @@
-export type StudioTab = "datasets" | "training";
-
-const STUDIO_TABS: readonly StudioTab[] = ["datasets", "training"];
-
 export const UI_STORAGE_KEYS = {
-  tab: "lora-studio:tab",
-  lastRoute: "lora-studio:lastRoute",
   projectsModalityFilter: "lora-studio:projectsModalityFilter",
   theme: "lora-studio:theme",
   darkMode: "lora-studio:darkMode",
@@ -25,10 +19,6 @@ export const UI_STORAGE_KEYS = {
   closeToTray: "lora-studio:closeToTray",
   hardwareReportPromptDismissed: "lora-studio:hardwareReportPromptDismissed",
 } as const;
-
-export function isStudioTab(value: unknown): value is StudioTab {
-  return typeof value === "string" && (STUDIO_TABS as readonly string[]).includes(value);
-}
 
 export function readStoredString(key: string): string | null {
   try {

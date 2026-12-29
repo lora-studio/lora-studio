@@ -1,9 +1,9 @@
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
 
 export type VideoPipelineStepId = "split" | "fps" | "caption";
-export type VideoPipelineStepState = "done" | "current" | "pending";
+type VideoPipelineStepState = "done" | "current" | "pending";
 
-export interface VideoPipelineStep {
+interface VideoPipelineStep {
   id: VideoPipelineStepId;
   order: number;
   label: string;

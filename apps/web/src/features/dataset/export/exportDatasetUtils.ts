@@ -76,7 +76,7 @@ const CYRILLIC_MAP: Record<string, string> = {
   ґ: "g",
 };
 
-export function slugifyPreview(name: string, fallback = "dataset"): string {
+function slugifyPreview(name: string, fallback = "dataset"): string {
   const translit = name
     .trim()
     .split("")

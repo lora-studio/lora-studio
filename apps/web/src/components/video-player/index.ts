@@ -1,2 +1,2 @@
-export { VideoPlayer, type VideoPlayerProps } from "./VideoPlayer";
+export { VideoPlayer } from "./VideoPlayer";
 export type { VideoTrimRange } from "./useVideoPlayer";

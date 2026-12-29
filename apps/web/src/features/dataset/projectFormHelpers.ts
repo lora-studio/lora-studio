@@ -1,7 +1,7 @@
 import type { ProjectModality } from "@/lib/api";
 
-export const TRIGGER_WORD_MAX_LENGTH = 60;
-export const TRIGGER_WORD_SOFT_MAX_WORDS = 3;
+const TRIGGER_WORD_MAX_LENGTH = 60;
+const TRIGGER_WORD_SOFT_MAX_WORDS = 3;
 
 export interface ProjectFormPlaceholders {
   name: string;

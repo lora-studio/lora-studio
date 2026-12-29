@@ -8,11 +8,11 @@ import {
   writeStoredString,
 } from "@/lib/ui-state";
 
-export const PANEL_BOUNDS = {
+const PANEL_BOUNDS = {
   right: { defaultPx: 320, minPx: 260, maxPx: 460 },
 } as const;
 
-export type PanelSide = keyof typeof PANEL_BOUNDS;
+type PanelSide = keyof typeof PANEL_BOUNDS;
 
 interface WorkspaceLayoutState {
   rightInspectorWidth: number;
@@ -56,7 +56,7 @@ function getSnapshot(): WorkspaceLayoutState {
   return state;
 }
 
-export function setRightInspectorWidth(px: number): void {
+function setRightInspectorWidth(px: number): void {
   const next = clamp(px, PANEL_BOUNDS.right.minPx, PANEL_BOUNDS.right.maxPx);
   if (state.rightInspectorWidth === next) return;
   state = { ...state, rightInspectorWidth: next };
@@ -64,7 +64,7 @@ export function setRightInspectorWidth(px: number): void {
   notify();
 }
 
-export function setRightInspectorOpen(open: boolean): void {
+function setRightInspectorOpen(open: boolean): void {
   if (state.rightInspectorOpen === open) return;
   state = { ...state, rightInspectorOpen: open };
   writeStoredBoolean(UI_STORAGE_KEYS.rightInspectorOpen, open);
@@ -85,7 +85,7 @@ export function resetWorkspaceLayout(): void {
   notify();
 }
 
-export function useWorkspaceLayout() {
+function useWorkspaceLayout() {
   const layout = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return {
     ...layout,

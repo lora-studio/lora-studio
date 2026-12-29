@@ -9,7 +9,7 @@ import type { AutoCropTaskPresetId } from "./autocrop/autocropOptions";
 import type { AutotagTaskPresetId } from "./autotag/autotagOptions";
 import type { UpscaleTaskPresetId } from "./upscale/upscaleOptions";
 
-export interface UpscaleDatasetPrefs {
+interface UpscaleDatasetPrefs {
   qualityTier?: QualitySpeedTier;
   activePresetId?: UpscaleTaskPresetId | null;
   manualModel?: NonNullable<UpscaleStartRequest["model"]> | null;
@@ -17,7 +17,7 @@ export interface UpscaleDatasetPrefs {
   customMinShortSide?: number | null;
 }
 
-export interface AutoCropDatasetPrefs {
+interface AutoCropDatasetPrefs {
   qualityTier?: QualitySpeedTier;
   activePresetId?: AutoCropTaskPresetId | null;
   manualModel?: NonNullable<AutoCropStartRequest["model"]> | null;
@@ -28,7 +28,7 @@ export interface AutoCropDatasetPrefs {
   overwriteExisting?: boolean;
 }
 
-export interface AutotagDatasetPrefs {
+interface AutotagDatasetPrefs {
   qualityTier?: QualitySpeedTier;
   activePresetId?: AutotagTaskPresetId | null;
   manualModel?: AutotagStartRequest["model"] | null;

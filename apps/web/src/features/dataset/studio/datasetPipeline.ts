@@ -1,9 +1,9 @@
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
 
 export type DatasetPipelineStepId = "clean" | "crop" | "upscale" | "caption";
-export type DatasetPipelineStepState = "done" | "current" | "pending";
+type DatasetPipelineStepState = "done" | "current" | "pending";
 
-export interface DatasetPipelineStep {
+interface DatasetPipelineStep {
   id: DatasetPipelineStepId;
   order: number;
   label: string;

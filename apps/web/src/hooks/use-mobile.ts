@@ -1,7 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-const MOBILE_BREAKPOINT = 768;
-
 export function useMediaQuery(query: string, serverFallback = false): boolean {
   const subscribe = useCallback(
     (onStoreChange: () => void) => {
@@ -19,8 +17,4 @@ export function useMediaQuery(query: string, serverFallback = false): boolean {
   }, [query, serverFallback]);
 
   return useSyncExternalStore(subscribe, getSnapshot, () => serverFallback);
-}
-
-export function useIsMobile() {
-  return useMediaQuery(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
 }
