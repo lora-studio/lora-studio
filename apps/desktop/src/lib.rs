@@ -9,7 +9,7 @@ use storage::{
     get_data_dir_info,
 };
 use tauri::{
-    AppHandle, Emitter, Manager, RunEvent, State, WindowEvent,
+    AppHandle, Emitter, Manager, RunEvent, State, WebviewWindowBuilder, WindowEvent,
     menu::{MenuBuilder, MenuItemBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -19,6 +19,30 @@ const APP_CLOSE_REQUESTED_EVENT: &str = "app-close-requested";
 #[derive(Clone, Default)]
 struct CloseGuardState {
     ready: Arc<AtomicBool>,
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowChromeInfo {
+    platform: &'static str,
+    custom_titlebar: bool,
+}
+
+#[tauri::command]
+fn get_window_chrome_info() -> WindowChromeInfo {
+    let platform = if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "linux") {
+        "linux"
+    } else if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "other"
+    };
+    WindowChromeInfo {
+        platform,
+        custom_titlebar: cfg!(any(target_os = "windows", target_os = "linux")),
+    }
 }
 
 fn restore_main_window(app: &AppHandle) {
@@ -86,6 +110,7 @@ pub fn run() {
         .manage(migration_guard)
         .invoke_handler(tauri::generate_handler![
             register_close_guard,
+            get_window_chrome_info,
             get_backend_status,
             restart_backend,
             hide_to_tray,
@@ -105,6 +130,16 @@ pub fn run() {
                         .build(),
                 )?;
             }
+
+            let main_window_config = app
+                .config()
+                .app
+                .windows
+                .first()
+                .ok_or("missing main window configuration")?;
+            WebviewWindowBuilder::from_config(app.handle(), main_window_config)?
+                .decorations(cfg!(target_os = "macos"))
+                .build()?;
 
             let open_item = MenuItemBuilder::with_id("open", "Open LoRA Studio").build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit LoRA Studio").build(app)?;

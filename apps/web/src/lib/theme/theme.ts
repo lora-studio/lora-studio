@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { readStoredString, UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 
 export type ThemeMode = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -49,6 +50,17 @@ export function useTheme() {
 
   useEffect(() => {
     applyThemeToDocument(theme, systemTheme);
+    if (!isTauriRuntime()) return;
+    let active = true;
+    void import("@tauri-apps/api/window")
+      .then(({ getCurrentWindow }) => {
+        if (!active) return;
+        return getCurrentWindow().setTheme(theme === "system" ? null : theme);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [theme, systemTheme]);
 
   useEffect(() => {

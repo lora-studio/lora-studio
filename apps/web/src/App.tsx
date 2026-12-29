@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ActiveJobsDock } from "@/components/active-jobs/ActiveJobsDock";
 import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpers";
@@ -6,6 +7,7 @@ import { AuthUnlockCard } from "@/components/system/AuthUnlockCard";
 import { BackendStatusCard } from "@/components/system/BackendStatusCard";
 import { CloseGuardDialog } from "@/components/system/CloseGuardDialog";
 import { HardwareBar } from "@/components/system/HardwareBar";
+import { WindowResizeHandles } from "@/components/system/WindowResizeHandles";
 import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
@@ -34,6 +36,7 @@ import {
 import { isHeadlessWebRuntime, useBackendLifecycle } from "@/lib/runtime/backend-lifecycle";
 import { useTauriExternalLinks } from "@/lib/runtime/external-links";
 import { useAppUpdater } from "@/lib/runtime/updater";
+import { useWindowChrome } from "@/lib/runtime/window-chrome";
 import { useTheme } from "@/lib/theme/theme";
 
 const loadDatasetStudio = () => import("@/features/dataset/studio/DatasetStudio");
@@ -321,6 +324,12 @@ export default function App() {
     settingsVersion,
   );
   const { systemInfo, fetchSystemInfo } = useSystemTelemetry(backendStatus.state === "ready");
+  const windowChrome = useWindowChrome();
+  const showLinuxWindowChrome =
+    windowChrome.customTitlebar &&
+    windowChrome.platform === "linux" &&
+    !windowChrome.isMaximized &&
+    !windowChrome.isFullscreen;
   useGlobalShortcuts(route, openSettings);
 
   const hasUpdateAvailable =
@@ -335,7 +344,12 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <div
+        className={cn(
+          "flex h-dvh flex-col overflow-hidden bg-background text-foreground",
+          showLinuxWindowChrome && "ring-1 ring-inset ring-border",
+        )}
+      >
         <AppHeader
           route={route}
           currentProjectSummary={currentProjectSummary}
@@ -345,6 +359,7 @@ export default function App() {
           systemDrawerOpen={systemDrawerOpen}
           hasUpdateAvailable={hasUpdateAvailable}
           availableUpdateVersion={updater.availableUpdate?.version}
+          windowChrome={windowChrome}
           onNavigate={navigate}
           onToggleSystemDrawer={() => setSystemDrawerOpen((v) => !v)}
           onOpenSettings={openSettings}
@@ -480,6 +495,10 @@ export default function App() {
         onNavigateRoute={navigate}
         onOpenDatasetTaskAction={handleOpenDatasetTaskAction}
         onOpenSystemDrawer={handleOpenSystemDrawer}
+      />
+      <WindowResizeHandles
+        enabled={showLinuxWindowChrome}
+        onStartResize={(dir) => void windowChrome.startResizeDragging(dir)}
       />
       <CloseGuardDialog backendStatus={backendStatus} />
       <Toaster theme={resolvedTheme} position="top-right" offset={{ top: 56, right: 16 }} />

@@ -14,7 +14,9 @@ import type {
 import type { DatasetSummary, SystemInfoResponse } from "@/lib/api";
 import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import type { BackendLifecycleStatus } from "@/lib/runtime/backend-lifecycle";
+import type { WindowChromeState } from "@/lib/runtime/window-chrome";
 import { getGpuVendorTheme } from "@/lib/theme/gpu-theme";
+import { WindowControls } from "./WindowControls";
 
 interface AppHeaderProps {
   route: StudioRoute;
@@ -25,6 +27,7 @@ interface AppHeaderProps {
   systemDrawerOpen: boolean;
   hasUpdateAvailable: boolean;
   availableUpdateVersion?: string;
+  windowChrome?: WindowChromeState;
   onNavigate: (route: StudioRoute) => void;
   onToggleSystemDrawer: () => void;
   onOpenSettings: (
@@ -44,12 +47,14 @@ export function AppHeader({
   systemDrawerOpen,
   hasUpdateAvailable,
   availableUpdateVersion,
+  windowChrome,
   onNavigate,
   onToggleSystemDrawer,
   onOpenSettings,
   onPrefetchSettings,
   onPrefetchStep,
 }: AppHeaderProps) {
+  const showCustomTitlebar = Boolean(windowChrome?.customTitlebar);
   const primaryGpu = systemInfo?.gpus?.[0] ?? null;
   const gpuTheme = getGpuVendorTheme(primaryGpu?.vendor);
   const tierLabel = systemInfo
@@ -58,8 +63,10 @@ export function AppHeader({
 
   return (
     <header
+      data-tauri-drag-region={showCustomTitlebar ? "deep" : undefined}
       className={cn(
-        "vt-studio-header h-12 shrink-0 items-center gap-2 border-b border-border bg-card/80 px-3 backdrop-blur sm:gap-3 sm:px-4",
+        "vt-studio-header h-12 shrink-0 items-center gap-2 border-b border-border bg-card/80 backdrop-blur sm:gap-3",
+        showCustomTitlebar ? "select-none pl-3 pr-0 sm:pl-4" : "px-3 sm:px-4",
         route.view === "project"
           ? "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
           : "flex justify-between",
@@ -80,7 +87,11 @@ export function AppHeader({
           <span
             className={cn(
               "hidden text-sm font-semibold tracking-tight",
-              route.view === "project" ? "lg:inline" : "sm:inline",
+              route.view === "project"
+                ? showCustomTitlebar
+                  ? "xl:inline"
+                  : "lg:inline"
+                : "sm:inline",
             )}
           >
             LoRA Studio
@@ -101,7 +112,10 @@ export function AppHeader({
       </div>
 
       {route.view === "project" && (
-        <div className="justify-self-center">
+        <div
+          data-tauri-drag-region={showCustomTitlebar ? "false" : undefined}
+          className="justify-self-center"
+        >
           <ProjectStepper
             activeStep={route.step}
             project={currentProjectSummary}
@@ -114,6 +128,7 @@ export function AppHeader({
       <div
         className={cn(
           "flex shrink-0 items-center gap-1.5",
+          showCustomTitlebar && "h-full",
           route.view === "project" && "justify-self-end",
         )}
       >
@@ -122,7 +137,12 @@ export function AppHeader({
             render={
               <Badge
                 variant="outline"
-                className="mr-0.5 hidden text-[10px] tracking-wide sm:inline-flex"
+                className={cn(
+                  "mr-0.5 hidden text-[10px] tracking-wide",
+                  showCustomTitlebar && route.view === "project"
+                    ? "xl:inline-flex"
+                    : "sm:inline-flex",
+                )}
               />
             }
           >
@@ -191,6 +211,18 @@ export function AppHeader({
               : "Studio Settings (Ctrl/⌘ + ,)"}
           </TooltipContent>
         </Tooltip>
+        {showCustomTitlebar && windowChrome && (
+          <>
+            <span className="ml-1 h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
+            <WindowControls
+              isMaximized={windowChrome.isMaximized}
+              isFocused={windowChrome.isFocused}
+              onMinimize={() => void windowChrome.minimize()}
+              onToggleMaximize={() => void windowChrome.toggleMaximize()}
+              onClose={() => void windowChrome.close()}
+            />
+          </>
+        )}
       </div>
     </header>
   );
