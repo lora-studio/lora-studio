@@ -65,8 +65,8 @@ export function useDatasetSelection({
       }
     };
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [
     activeDatasetId,
     hasBlockingModal,

@@ -7,6 +7,7 @@ import { AuthUnlockCard } from "@/components/system/AuthUnlockCard";
 import { BackendStatusCard } from "@/components/system/BackendStatusCard";
 import { CloseGuardDialog } from "@/components/system/CloseGuardDialog";
 import { HardwareBar } from "@/components/system/HardwareBar";
+import { TextContextMenu } from "@/components/system/TextContextMenu";
 import { WindowResizeHandles } from "@/components/system/WindowResizeHandles";
 import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -501,6 +502,7 @@ export default function App() {
         onStartResize={(dir) => void windowChrome.startResizeDragging(dir)}
       />
       <CloseGuardDialog backendStatus={backendStatus} />
+      <TextContextMenu />
       <Toaster theme={resolvedTheme} position="top-right" offset={{ top: 56, right: 16 }} />
     </TooltipProvider>
   );

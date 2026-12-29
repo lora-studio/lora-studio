@@ -65,8 +65,8 @@ export function AppHeader({
     <header
       data-tauri-drag-region={showCustomTitlebar ? "deep" : undefined}
       className={cn(
-        "vt-studio-header h-12 shrink-0 items-center gap-2 border-b border-border bg-card/80 backdrop-blur sm:gap-3",
-        showCustomTitlebar ? "select-none pl-3 pr-0 sm:pl-4" : "px-3 sm:px-4",
+        "vt-studio-header h-12 shrink-0 items-center gap-2 border-b border-border bg-card/80 backdrop-blur select-none sm:gap-3",
+        showCustomTitlebar ? "pl-3 pr-0 sm:pl-4" : "px-3 sm:px-4",
         route.view === "project"
           ? "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
           : "flex justify-between",

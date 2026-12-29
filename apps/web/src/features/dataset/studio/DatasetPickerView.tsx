@@ -54,6 +54,7 @@ import type { ProjectStep } from "@/features/project/ProjectStepper";
 import { ProjectTrashView } from "@/features/project/ProjectTrashView";
 import type { DatasetSummary, TrashListResponse } from "@/lib/api";
 import { readStoredString, UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
+import { guardBackgroundContextMenu } from "@/lib/app/text-context-menu";
 
 interface DatasetPickerViewProps {
   datasets: DatasetSummary[];
@@ -165,6 +166,28 @@ export function DatasetPickerView({
     />
   );
 
+  const contextMenuItems = (
+    <ContextMenuContent className="w-52">
+      <ContextMenuItem onClick={onCreateDataset}>
+        <Plus />
+        New Project...
+      </ContextMenuItem>
+      <ContextMenuItem disabled={importing} onClick={onImportCollectionArchive}>
+        <FileArchive />
+        Import Collection Archive...
+      </ContextMenuItem>
+      <ContextMenuItem disabled={importing} onClick={onImportCollectionFolder}>
+        <FolderOpen />
+        Import Local Folder...
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem onClick={onRefreshDatasets}>
+        <RefreshCw />
+        Refresh Projects
+      </ContextMenuItem>
+    </ContextMenuContent>
+  );
+
   const showLoadingSkeleton = useDelayedPending(loading && datasets.length === 0);
 
   if (viewTrash) {
@@ -180,16 +203,17 @@ export function DatasetPickerView({
     );
   }
 
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger className="flex min-h-0 flex-1 flex-col">
-        {loading && datasets.length === 0 ? (
-          showLoadingSkeleton ? (
-            <ProjectsGridSkeleton />
-          ) : (
-            <div className="flex-1" />
-          )
-        ) : datasets.length === 0 ? (
+  if (loading && datasets.length === 0) {
+    return showLoadingSkeleton ? <ProjectsGridSkeleton /> : <div className="flex-1" />;
+  }
+
+  if (datasets.length === 0) {
+    return (
+      <ContextMenu>
+        <ContextMenuTrigger
+          onContextMenuCapture={guardBackgroundContextMenu}
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <Empty className="flex-1 p-8">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -243,190 +267,171 @@ export function DatasetPickerView({
               )}
             </EmptyContent>
           </Empty>
-        ) : (
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-lg font-semibold tracking-tight">Projects</h1>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[11px] tabular-nums">
-                      {hasActiveFilters
-                        ? `${filtered.all.length} of ${datasets.length}`
-                        : datasets.length}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Select a LoRA project to curate data, prepare captions, train, and export.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="outline"
-                          aria-label="Refresh projects"
-                          onClick={onRefreshDatasets}
-                        />
-                      }
-                    >
-                      <RefreshCw className="size-3.5" />
-                    </TooltipTrigger>
-                    <TooltipContent>Refresh projects</TooltipContent>
-                  </Tooltip>
-                  {showTrashButton && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="gap-1.5"
-                      onClick={() => setViewTrash(true)}
-                    >
-                      <Trash2 className="size-3.5" />
-                      <span>Trash</span>
-                      {trashCount > 0 && (
-                        <Badge
-                          variant="secondary"
-                          className="h-4.5 px-1.5 text-[10px] tabular-nums"
-                        >
-                          {trashCount}
-                        </Badge>
-                      )}
-                    </Button>
-                  )}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={<Button size="sm" variant="outline" disabled={importing} />}
-                    >
-                      {importing ? (
-                        <Spinner className="size-3.5" />
-                      ) : (
-                        <Upload className="size-3.5" />
-                      )}
-                      Import Collection
-                      <ChevronDown className="size-3.5 opacity-60" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={onImportCollectionArchive}>
-                        <FileArchive className="size-4 text-muted-foreground" />
-                        Archive (.zip / .tar.gz)
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={onImportCollectionFolder}>
-                        <FolderOpen className="size-4 text-muted-foreground" />
-                        Local Folder
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <Button size="sm" onClick={onCreateDataset}>
-                    <Plus className="size-3.5" />
-                    New Project
+        </ContextMenuTrigger>
+        {contextMenuItems}
+      </ContextMenu>
+    );
+  }
+
+  return (
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-5 p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 select-none">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-semibold tracking-tight">Projects</h1>
+              <Badge variant="secondary" className="h-5 px-1.5 text-[11px] tabular-nums">
+                {hasActiveFilters
+                  ? `${filtered.all.length} of ${datasets.length}`
+                  : datasets.length}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Select a LoRA project to curate data, prepare captions, train, and export.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="outline"
+                    aria-label="Refresh projects"
+                    onClick={onRefreshDatasets}
+                  />
+                }
+              >
+                <RefreshCw className="size-3.5" />
+              </TooltipTrigger>
+              <TooltipContent>Refresh projects</TooltipContent>
+            </Tooltip>
+            {showTrashButton && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                onClick={() => setViewTrash(true)}
+              >
+                <Trash2 className="size-3.5" />
+                <span>Trash</span>
+                {trashCount > 0 && (
+                  <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] tabular-nums">
+                    {trashCount}
+                  </Badge>
+                )}
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button size="sm" variant="outline" disabled={importing} />}
+              >
+                {importing ? <Spinner className="size-3.5" /> : <Upload className="size-3.5" />}
+                Import Collection
+                <ChevronDown className="size-3.5 opacity-60" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={onImportCollectionArchive}>
+                  <FileArchive className="size-4 text-muted-foreground" />
+                  Archive (.zip / .tar.gz)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onImportCollectionFolder}>
+                  <FolderOpen className="size-4 text-muted-foreground" />
+                  Local Folder
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button size="sm" onClick={onCreateDataset}>
+              <Plus className="size-3.5" />
+              New Project
+            </Button>
+          </div>
+        </div>
+
+        <ProjectsFilterBar
+          search={search}
+          onSearchChange={setSearch}
+          availableModalities={availableModalities}
+          modalityFilter={effectiveModalityFilter}
+          modalityCounts={modalityCounts}
+          onModalityFilterChange={setModalityFilter}
+          statusFilter={statusFilter}
+          statusCounts={statusCounts}
+          onStatusFilterChange={setStatusFilter}
+          sortBy={sortBy}
+          onSortByChange={setSortBy}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={resetFilters}
+        />
+
+        <ContextMenu>
+          <ContextMenuTrigger
+            onContextMenuCapture={guardBackgroundContextMenu}
+            className="flex flex-1 flex-col"
+          >
+            {filtered.all.length === 0 ? (
+              <Empty className="rounded-xl border border-dashed border-border/70 p-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Search />
+                  </EmptyMedia>
+                  <EmptyTitle className="text-sm">No matching projects</EmptyTitle>
+                  <EmptyDescription className="text-xs">
+                    Try adjusting your search query, project type, or status filter.
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
+                    Reset filters
                   </Button>
-                </div>
-              </div>
+                </EmptyContent>
+              </Empty>
+            ) : filtered.pinned.length > 0 ? (
+              <div className="flex flex-col gap-6">
+                <section aria-labelledby="pinned-projects-heading" className="space-y-3">
+                  <h2
+                    id="pinned-projects-heading"
+                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                  >
+                    <Pin className="size-3.5 text-primary" aria-hidden="true" />
+                    <span>Pinned</span>
+                    <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] tabular-nums">
+                      {filtered.pinned.length}
+                    </Badge>
+                  </h2>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {filtered.pinned.map(renderCard)}
+                  </div>
+                </section>
 
-              <ProjectsFilterBar
-                search={search}
-                onSearchChange={setSearch}
-                availableModalities={availableModalities}
-                modalityFilter={effectiveModalityFilter}
-                modalityCounts={modalityCounts}
-                onModalityFilterChange={setModalityFilter}
-                statusFilter={statusFilter}
-                statusCounts={statusCounts}
-                onStatusFilterChange={setStatusFilter}
-                sortBy={sortBy}
-                onSortByChange={setSortBy}
-                hasActiveFilters={hasActiveFilters}
-                onResetFilters={resetFilters}
-              />
-
-              {filtered.all.length === 0 ? (
-                <Empty className="rounded-xl border border-dashed border-border/70 p-10">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Search />
-                    </EmptyMedia>
-                    <EmptyTitle className="text-sm">No matching projects</EmptyTitle>
-                    <EmptyDescription className="text-xs">
-                      Try adjusting your search query, project type, or status filter.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
-                      Reset filters
-                    </Button>
-                  </EmptyContent>
-                </Empty>
-              ) : filtered.pinned.length > 0 ? (
-                <div className="flex flex-col gap-6">
-                  <section aria-labelledby="pinned-projects-heading" className="space-y-3">
+                {filtered.unpinned.length > 0 && (
+                  <section aria-labelledby="other-projects-heading" className="space-y-3">
                     <h2
-                      id="pinned-projects-heading"
+                      id="other-projects-heading"
                       className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                     >
-                      <Pin className="size-3.5 text-primary" aria-hidden="true" />
-                      <span>Pinned</span>
+                      <span>All projects</span>
                       <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] tabular-nums">
-                        {filtered.pinned.length}
+                        {filtered.unpinned.length}
                       </Badge>
                     </h2>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {filtered.pinned.map(renderCard)}
+                      {filtered.unpinned.map(renderCard)}
                     </div>
                   </section>
-
-                  {filtered.unpinned.length > 0 && (
-                    <section aria-labelledby="other-projects-heading" className="space-y-3">
-                      <h2
-                        id="other-projects-heading"
-                        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-                      >
-                        <span>All projects</span>
-                        <Badge
-                          variant="secondary"
-                          className="h-4.5 px-1.5 text-[10px] tabular-nums"
-                        >
-                          {filtered.unpinned.length}
-                        </Badge>
-                      </h2>
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {filtered.unpinned.map(renderCard)}
-                      </div>
-                    </section>
-                  )}
-                </div>
-              ) : (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {filtered.unpinned.map(renderCard)}
-                </div>
-              )}
-            </div>
-          </ScrollArea>
-        )}
-      </ContextMenuTrigger>
-
-      <ContextMenuContent className="w-52">
-        <ContextMenuItem onClick={onCreateDataset}>
-          <Plus />
-          New Project...
-        </ContextMenuItem>
-        <ContextMenuItem disabled={importing} onClick={onImportCollectionArchive}>
-          <FileArchive />
-          Import Collection Archive...
-        </ContextMenuItem>
-        <ContextMenuItem disabled={importing} onClick={onImportCollectionFolder}>
-          <FolderOpen />
-          Import Local Folder...
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem onClick={onRefreshDatasets}>
-          <RefreshCw />
-          Refresh Projects
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+                )}
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filtered.unpinned.map(renderCard)}
+              </div>
+            )}
+          </ContextMenuTrigger>
+          {contextMenuItems}
+        </ContextMenu>
+      </div>
+    </ScrollArea>
   );
 }

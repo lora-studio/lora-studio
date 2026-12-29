@@ -28,6 +28,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { guardBackgroundContextMenu } from "@/lib/app/text-context-menu";
 
 interface GalleryBackgroundMenuProps {
   modality?: "image" | "video";
@@ -122,7 +123,10 @@ export function GalleryEmptyState(props: GalleryBackgroundMenuProps) {
   const isVideo = props.modality === "video";
   return (
     <ContextMenu>
-      <ContextMenuTrigger className="block h-full p-3 sm:p-4">
+      <ContextMenuTrigger
+        onContextMenuCapture={guardBackgroundContextMenu}
+        className="block h-full p-3 sm:p-4"
+      >
         <Empty className="h-full min-h-72 border border-dashed border-border bg-card/30">
           <EmptyHeader>
             <EmptyMedia variant="icon">{isVideo ? <Film /> : <ImagePlus />}</EmptyMedia>
@@ -190,7 +194,10 @@ export function GalleryFilteredEmptyState({
   const isVideo = bgProps.modality === "video";
   return (
     <ContextMenu>
-      <ContextMenuTrigger className="block h-full p-3 sm:p-4">
+      <ContextMenuTrigger
+        onContextMenuCapture={guardBackgroundContextMenu}
+        className="block h-full p-3 sm:p-4"
+      >
         <Empty className="h-full min-h-72 border border-dashed border-border bg-card/30">
           <EmptyHeader>
             <EmptyMedia variant="icon">

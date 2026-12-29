@@ -96,7 +96,7 @@ export function DatasetSubbar({
   const filterMenuLabel = isVideo ? "Filter clips" : "Filter photos";
 
   return (
-    <div className="@container flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3 text-xs text-muted-foreground sm:px-4">
+    <div className="@container flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3 text-xs text-muted-foreground select-none sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <span className="shrink-0 tabular-nums">
           {hasActiveFilters

@@ -106,7 +106,7 @@ export function ProjectStepper({
     <nav
       ref={navRef}
       aria-label="Project workflow steps"
-      className="relative inline-flex min-w-0 items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5"
+      className="relative inline-flex min-w-0 items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5 select-none"
     >
       {indicator && (
         <span
