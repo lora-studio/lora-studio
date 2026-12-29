@@ -62,6 +62,7 @@ interface UpscaleModelPickerPanelProps {
   error: string | null;
   onInstallRuntime: () => void;
   onOpenSettings?: (scope?: SettingsScope) => void;
+  starting?: boolean;
   onStartPreview: () => void;
   onStopPreview: () => void;
 }
@@ -128,6 +129,7 @@ export function UpscaleModelPickerPanel({
   error,
   onInstallRuntime,
   onOpenSettings,
+  starting = false,
   onStartPreview,
   onStopPreview,
 }: UpscaleModelPickerPanelProps) {
@@ -385,10 +387,10 @@ export function UpscaleModelPickerPanel({
             type="button"
             size="sm"
             className="w-full"
-            disabled={selectedModels.length === 0 || isInstalling || needsRuntime}
+            disabled={selectedModels.length === 0 || isInstalling || needsRuntime || starting}
             onClick={onStartPreview}
           >
-            <Play className="size-3.5" />
+            {starting ? <Spinner className="size-3.5" /> : <Play className="size-3.5" />}
             Generate Previews ({selectedModels.length})
           </Button>
         )}

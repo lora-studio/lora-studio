@@ -112,6 +112,9 @@ export function useAppUpdater({
   const pendingUpdateRef = useRef<Update | null>(null);
   const sseRef = useRef<EventSource | null>(null);
   const inFlightRef = useRef(false);
+  const restartingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const appVersionRef = useRef(appVersion);
   const autoCheckedOnBootRef = useRef(false);
   const fetchedReleaseKeyRef = useRef<string | null>(null);
   const onOpenUpdatesRef = useRef(onOpenUpdatesSettings);
@@ -119,6 +122,10 @@ export function useAppUpdater({
   useEffect(() => {
     onOpenUpdatesRef.current = onOpenUpdatesSettings;
   }, [onOpenUpdatesSettings]);
+
+  useEffect(() => {
+    appVersionRef.current = appVersion;
+  }, [appVersion]);
 
   const closeHeadlessStream = useCallback(() => {
     sseRef.current?.close();
@@ -148,15 +155,24 @@ export function useAppUpdater({
           const nextBody = snap.release_notes ?? (sameVersion ? prev?.body : undefined);
           const nextSize =
             snap.download_size_bytes ?? (sameVersion ? prev?.downloadSizeBytes : null);
+          const hasCompleteReleaseInfo = Boolean(nextBody?.trim()) && nextSize != null;
           return {
             version: snap.available_version!,
-            currentVersion: snap.current_version || appVersion,
+            currentVersion: snap.current_version || appVersionRef.current,
             date: snap.release_date ?? (sameVersion ? prev?.date : undefined),
             body: nextBody,
             downloadSizeBytes: nextSize,
             releaseUrl: sameVersion ? prev?.releaseUrl : undefined,
-            releaseInfoLoading: sameVersion ? prev?.releaseInfoLoading : false,
-            releaseInfoFailed: sameVersion ? prev?.releaseInfoFailed : false,
+            releaseInfoLoading: hasCompleteReleaseInfo
+              ? false
+              : sameVersion
+                ? prev?.releaseInfoLoading
+                : false,
+            releaseInfoFailed: hasCompleteReleaseInfo
+              ? false
+              : sameVersion
+                ? prev?.releaseInfoFailed
+                : false,
           };
         });
       } else if (mapped === "up-to-date") {
@@ -174,7 +190,7 @@ export function useAppUpdater({
         setDownloadProgress(null);
       }
     },
-    [appVersion],
+    [],
   );
 
   // Read real desktop version from Tauri metadata or initial headless updater status
@@ -218,7 +234,9 @@ export function useAppUpdater({
 
   // Clean up held Tauri updater handle and SSE stream on unmount
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       closeHeadlessStream();
       const handle = pendingUpdateRef.current;
       pendingUpdateRef.current = null;
@@ -343,12 +361,21 @@ export function useAppUpdater({
 
       try {
         const initial = await api.installHeadlessUpdate();
+        if (!mountedRef.current) {
+          inFlightRef.current = false;
+          return;
+        }
         applyHeadlessSnapshot(initial);
         closeHeadlessStream();
 
         const es = new EventSource(resolveApiUrl("/api/system/update/stream"));
         sseRef.current = es;
         es.onmessage = (event) => {
+          if (!mountedRef.current) {
+            es.close();
+            if (sseRef.current === es) sseRef.current = null;
+            return;
+          }
           try {
             const msg = JSON.parse(event.data) as {
               type: string;
@@ -379,9 +406,27 @@ export function useAppUpdater({
           es.close();
           sseRef.current = null;
           inFlightRef.current = false;
+          if (!mountedRef.current) return;
+          void api
+            .getHeadlessUpdateStatus()
+            .then((snap) => {
+              if (!mountedRef.current) return;
+              if (snap.status !== "downloading" && snap.status !== "syncing") {
+                applyHeadlessSnapshot(snap);
+              } else {
+                setError("Update progress stream disconnected.");
+                setStatus("error");
+              }
+            })
+            .catch(() => {
+              if (!mountedRef.current) return;
+              setError("Update progress stream disconnected.");
+              setStatus("error");
+            });
         };
       } catch (err) {
         inFlightRef.current = false;
+        if (!mountedRef.current) return;
         const message = formatUpdaterError(err);
         setError(message);
         setStatus("error");
@@ -440,10 +485,13 @@ export function useAppUpdater({
   }, [isDesktop, headlessCanInstall, applyHeadlessSnapshot, closeHeadlessStream]);
 
   const restartToApply = useCallback(async () => {
+    if (restartingRef.current) return;
+    restartingRef.current = true;
     try {
       await api.stopActiveTasks().catch(() => {
         // Proceed with restart even if backend is unreachable
       });
+      if (!mountedRef.current) return;
       if (isDesktop) {
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("restart_app");
@@ -452,24 +500,30 @@ export function useAppUpdater({
       if (!headlessCanInstall) return;
       setStatusMessage("Restarting headless server...");
       await api.restartForHeadlessUpdate();
+      if (!mountedRef.current) return;
 
       const deadline = Date.now() + 30_000;
       await new Promise((resolve) => window.setTimeout(resolve, 700));
-      while (Date.now() < deadline) {
+      while (Date.now() < deadline && mountedRef.current) {
         try {
           await api.getHealth();
+          if (!mountedRef.current) return;
           window.location.reload();
           return;
         } catch {
           await new Promise((resolve) => window.setTimeout(resolve, 600));
         }
       }
+      if (!mountedRef.current) return;
       toast.info("Server is restarting", {
         description: "Reload the page in a few seconds if it does not refresh automatically.",
       });
     } catch (err) {
+      if (!mountedRef.current) return;
       const message = formatUpdaterError(err);
       toast.error("Failed to restart LoRA Studio", { description: message });
+    } finally {
+      restartingRef.current = false;
     }
   }, [isDesktop, headlessCanInstall]);
 
@@ -489,6 +543,7 @@ export function useAppUpdater({
     fetchedReleaseKeyRef.current = key;
 
     let active = true;
+    let completed = false;
     setAvailableUpdate((prev) =>
       prev && prev.version === availableVersion
         ? { ...prev, releaseInfoLoading: true, releaseInfoFailed: false }
@@ -498,6 +553,7 @@ export function useAppUpdater({
     api
       .getUpdateReleaseInfo(`v${availableVersion}`, mode)
       .then((info) => {
+        completed = true;
         if (!active) return;
         setAvailableUpdate((prev) => {
           if (!prev || prev.version !== availableVersion) return prev;
@@ -516,6 +572,7 @@ export function useAppUpdater({
         });
       })
       .catch(() => {
+        completed = true;
         if (!active) return;
         setAvailableUpdate((prev) =>
           prev && prev.version === availableVersion
@@ -526,6 +583,9 @@ export function useAppUpdater({
 
     return () => {
       active = false;
+      if (!completed && fetchedReleaseKeyRef.current === key) {
+        fetchedReleaseKeyRef.current = null;
+      }
     };
   }, [backendReady, availableVersion, needsReleaseInfo, mode]);
 

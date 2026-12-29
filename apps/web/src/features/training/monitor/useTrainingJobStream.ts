@@ -13,9 +13,19 @@ export function useTrainingJobStream(
   const [resuming, setResuming] = useState(false);
   const [streamNonce, setStreamNonce] = useState(0);
   const onJobUpdatedRef = useRef(onJobUpdated);
+  const lastJobIdRef = useRef(initialJob.id);
+  const prevStatusRef = useRef(initialJob.status);
+  const prevHasArtifactRef = useRef(initialJob.has_artifact);
+  const datasetIdRef = useRef(initialJob.dataset_id);
 
   useEffect(() => {
     onJobUpdatedRef.current = onJobUpdated;
+    datasetIdRef.current = initialJob.dataset_id;
+    if (initialJob.id !== lastJobIdRef.current) {
+      lastJobIdRef.current = initialJob.id;
+      prevStatusRef.current = initialJob.status;
+      prevHasArtifactRef.current = initialJob.has_artifact;
+    }
   });
 
   useEffect(() => {
@@ -31,9 +41,11 @@ export function useTrainingJobStream(
           if (msg.logs) setLogs(msg.logs);
           onJobUpdatedRef.current(msg.job);
           if (
-            msg.job.status !== initialJob.status ||
-            msg.job.has_artifact !== initialJob.has_artifact
+            msg.job.status !== prevStatusRef.current ||
+            msg.job.has_artifact !== prevHasArtifactRef.current
           ) {
+            prevStatusRef.current = msg.job.status;
+            prevHasArtifactRef.current = msg.job.has_artifact;
             notifyProjectSummaryChanged(msg.job.dataset_id);
           }
         } else if (msg.type === "log" && msg.line) {
@@ -66,6 +78,8 @@ export function useTrainingJobStream(
             .getTrainingJob(initialJob.id)
             .then((fresh) => {
               if (cancelled) return;
+              prevStatusRef.current = fresh.status;
+              prevHasArtifactRef.current = fresh.has_artifact;
               setLiveJob(fresh);
               onJobUpdatedRef.current(fresh);
               notifyActiveJobsChanged();
@@ -73,7 +87,7 @@ export function useTrainingJobStream(
             })
             .catch(() => {
               notifyActiveJobsChanged();
-              notifyProjectSummaryChanged(initialJob.dataset_id);
+              notifyProjectSummaryChanged(datasetIdRef.current);
             });
           if (msg.status === "completed" || msg.status === "stopped" || msg.status === "failed") {
             es.close();
@@ -92,13 +106,7 @@ export function useTrainingJobStream(
       cancelled = true;
       es.close();
     };
-  }, [
-    initialJob.dataset_id,
-    initialJob.has_artifact,
-    initialJob.id,
-    initialJob.status,
-    streamNonce,
-  ]);
+  }, [initialJob.id, streamNonce]);
 
   const handleStop = async () => {
     try {

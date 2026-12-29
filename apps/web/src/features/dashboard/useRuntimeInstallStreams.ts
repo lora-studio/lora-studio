@@ -26,6 +26,10 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
 
   const sseRef = useRef<EventSource | null>(null);
   const engineSseRef = useRef<EventSource | null>(null);
+  const mountedRef = useRef(true);
+  const startingVlmRef = useRef(false);
+  const startingEngineRef = useRef(false);
+  const stoppingEngineRef = useRef(false);
   const onRefreshRef = useRef(onRefresh);
 
   useEffect(() => {
@@ -38,10 +42,16 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
       ref: RefObject<EventSource | null>,
       setStatus: Dispatch<SetStateAction<T | null>>,
     ) => {
+      if (!mountedRef.current) return;
       ref.current?.close();
       const es = new EventSource(resolveApiUrl(path));
       ref.current = es;
       es.onmessage = (event) => {
+        if (!mountedRef.current) {
+          es.close();
+          if (ref.current === es) ref.current = null;
+          return;
+        }
         try {
           const parsed = JSON.parse(event.data) as {
             type: string;
@@ -77,6 +87,7 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
 
   useEffect(() => {
     let active = true;
+    mountedRef.current = true;
     void api
       .getMlRuntimeStatus()
       .then((status) => {
@@ -101,6 +112,7 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
 
     return () => {
       active = false;
+      mountedRef.current = false;
       sseRef.current?.close();
       sseRef.current = null;
       engineSseRef.current?.close();
@@ -109,34 +121,57 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
   }, [connectEngineStream, connectVlmStream]);
 
   const handleInstallVlm = useCallback(async () => {
+    if (startingVlmRef.current) return;
+    startingVlmRef.current = true;
     try {
       const status = await api.installVlmRuntime();
+      if (!mountedRef.current) return;
       setInstallStatus(status);
       connectVlmStream();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to start ML runtime install");
+      if (mountedRef.current) {
+        toast.error(err instanceof Error ? err.message : "Failed to start ML runtime install");
+      }
+    } finally {
+      startingVlmRef.current = false;
     }
   }, [connectVlmStream]);
 
   const handleInstallTrainingEngine = useCallback(async () => {
+    if (startingEngineRef.current) return;
+    startingEngineRef.current = true;
     try {
       const status = await api.installTrainingEngine({ update: false });
+      if (!mountedRef.current) return;
       setEngineInstallStatus(status);
       connectEngineStream();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to start training engine install");
+      if (mountedRef.current) {
+        toast.error(err instanceof Error ? err.message : "Failed to start training engine install");
+      }
+    } finally {
+      startingEngineRef.current = false;
     }
   }, [connectEngineStream]);
 
   const handleStopTrainingEngineInstall = useCallback(async () => {
+    if (stoppingEngineRef.current) return;
+    stoppingEngineRef.current = true;
     try {
       const status = await api.stopTrainingEngineInstall();
+      if (!mountedRef.current) return;
       setEngineInstallStatus(status);
       engineSseRef.current?.close();
       engineSseRef.current = null;
       toast.info("Training engine installation cancelled");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to cancel training engine install");
+      if (mountedRef.current) {
+        toast.error(
+          err instanceof Error ? err.message : "Failed to cancel training engine install",
+        );
+      }
+    } finally {
+      stoppingEngineRef.current = false;
     }
   }, []);
 

@@ -127,9 +127,35 @@ export function useDatasetData({
     setDirectItem((prev) => (prev?.id === updated.id ? updated : prev));
   }, []);
 
+  const mountedRef = useRef(true);
+  const activeDatasetIdRef = useRef<string | null>(routeDatasetId);
+  const datasetsReqIdRef = useRef(0);
+  const trashReqIdRef = useRef(0);
+  const allItemsReqIdRef = useRef(0);
+  const itemsReqIdRef = useRef(0);
+  const metaReqIdRef = useRef(0);
+
+  useEffect(() => {
+    activeDatasetIdRef.current = routeDatasetId;
+  }, [routeDatasetId]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      datasetsReqIdRef.current += 1;
+      trashReqIdRef.current += 1;
+      allItemsReqIdRef.current += 1;
+      itemsReqIdRef.current += 1;
+      metaReqIdRef.current += 1;
+    };
+  }, []);
+
   const loadDatasets = useCallback(async () => {
+    const reqId = ++datasetsReqIdRef.current;
     try {
       const list = await api.listDatasets();
+      if (!mountedRef.current || reqId !== datasetsReqIdRef.current) return;
       setDatasets(list);
       setDatasetsLoaded(true);
     } catch {
@@ -138,8 +164,10 @@ export function useDatasetData({
   }, []);
 
   const loadTrash = useCallback(async () => {
+    const reqId = ++trashReqIdRef.current;
     try {
       const data = await api.listTrashedDatasets();
+      if (!mountedRef.current || reqId !== trashReqIdRef.current) return;
       setTrash(data);
     } catch {
       // ignore transient error
@@ -155,8 +183,6 @@ export function useDatasetData({
     }
   }, [isActiveTab, datasetsLoaded, datasets, routeDatasetId, onNavigateRoute]);
 
-  const itemsReqIdRef = useRef(0);
-  const metaReqIdRef = useRef(0);
   const queryRef = useRef({
     debouncedSearch,
     activeTagFilter,
@@ -197,7 +223,13 @@ export function useDatasetData({
           quality_filter: qQuality !== "all" ? qQuality : undefined,
           sort_by: qSort !== "default" ? qSort : undefined,
         });
-        if (reqId !== itemsReqIdRef.current) return;
+        if (
+          !mountedRef.current ||
+          reqId !== itemsReqIdRef.current ||
+          activeDatasetIdRef.current !== datasetId
+        ) {
+          return;
+        }
         setItems(itemList);
         if (!hasFilters) {
           setAllItems(itemList);
@@ -205,7 +237,13 @@ export function useDatasetData({
           onPruneSelectionRef.current?.(new Set(itemList.map((it) => it.id)));
         } else if (cachedAllId !== datasetId) {
           const unfiltered = await api.listItems(datasetId);
-          if (reqId !== itemsReqIdRef.current) return;
+          if (
+            !mountedRef.current ||
+            reqId !== itemsReqIdRef.current ||
+            activeDatasetIdRef.current !== datasetId
+          ) {
+            return;
+          }
           setAllItems(unfiltered);
           setLoadedAllItemsDatasetId(datasetId);
         }
@@ -213,7 +251,7 @@ export function useDatasetData({
       } catch {
         // ignore transient error
       } finally {
-        if (reqId === itemsReqIdRef.current) {
+        if (mountedRef.current && reqId === itemsReqIdRef.current) {
           setLoadingItems(false);
         }
       }
@@ -230,7 +268,13 @@ export function useDatasetData({
         api.getDatasetAnalytics(datasetId),
         api.getBatchUndoStatus(datasetId),
       ]);
-      if (reqId !== metaReqIdRef.current) return;
+      if (
+        !mountedRef.current ||
+        reqId !== metaReqIdRef.current ||
+        activeDatasetIdRef.current !== datasetId
+      ) {
+        return;
+      }
       setTags(tagList);
       setBuckets(bucketDist);
       setAnalytics(analyticsData);
@@ -248,6 +292,7 @@ export function useDatasetData({
         qualityFilter: qQuality,
       } = queryRef.current;
       const hasFilters = Boolean(qSearch.trim() || qTag || qQuality !== "all");
+      const allReqId = hasFilters ? ++allItemsReqIdRef.current : 0;
       await Promise.all([
         loadDatasetItems(datasetId),
         loadDatasetMeta(datasetId, queryRef.current.tagMode),
@@ -255,7 +300,12 @@ export function useDatasetData({
           ? api
               .listItems(datasetId)
               .then((unfiltered) => {
-                if (queryRef.current.loadedAllItemsDatasetId === datasetId) {
+                if (
+                  mountedRef.current &&
+                  allReqId === allItemsReqIdRef.current &&
+                  activeDatasetIdRef.current === datasetId &&
+                  queryRef.current.loadedAllItemsDatasetId === datasetId
+                ) {
                   setAllItems(unfiltered);
                 }
               })
@@ -266,9 +316,14 @@ export function useDatasetData({
     [loadDatasetItems, loadDatasetMeta],
   );
 
+  const hasItemInList = Boolean(
+    routeItemId &&
+    (itemsById.has(routeItemId) || allItemsById.has(routeItemId) || directItem?.id === routeItemId),
+  );
+
   // Fetch deep-linked photo directly if it isn't in the current items list yet
   useEffect(() => {
-    if (!routeDatasetId || !routeItemId || itemsById.has(routeItemId)) {
+    if (!routeDatasetId || !routeItemId || hasItemInList) {
       return;
     }
     let cancelled = false;
@@ -288,8 +343,9 @@ export function useDatasetData({
       });
     return () => {
       cancelled = true;
+      setLoadingDirectItem(false);
     };
-  }, [routeDatasetId, routeItemId, itemsById]);
+  }, [routeDatasetId, routeItemId, hasItemInList]);
 
   useEffect(() => {
     if (!isActiveTab) return;
@@ -348,7 +404,10 @@ export function useDatasetData({
     const id = window.setTimeout(() => {
       void loadDatasetMeta(routeDatasetId, tagMode);
     }, 0);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      metaReqIdRef.current += 1;
+    };
   }, [routeDatasetId, tagMode, loadDatasetMeta]);
 
   useEffect(() => {
@@ -356,7 +415,10 @@ export function useDatasetData({
     const id = window.setTimeout(() => {
       void loadDatasetItems(routeDatasetId);
     }, 0);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      itemsReqIdRef.current += 1;
+    };
   }, [routeDatasetId, debouncedSearch, activeTagFilter, qualityFilter, sortBy, loadDatasetItems]);
 
   const applyLiveItemUpdate = useCallback(
@@ -407,6 +469,9 @@ export function useDatasetData({
   }, []);
 
   const clearDatasetContents = useCallback(() => {
+    itemsReqIdRef.current += 1;
+    metaReqIdRef.current += 1;
+    allItemsReqIdRef.current += 1;
     setItems([]);
     setAllItems([]);
     setDirectItem(null);
@@ -454,6 +519,7 @@ export function useDatasetData({
     replaceUpdatedItem,
     loadDatasets,
     loadTrash,
+    loadDatasetMeta,
     loadDatasetContents,
     applyLiveItemUpdate,
     resetFilters,

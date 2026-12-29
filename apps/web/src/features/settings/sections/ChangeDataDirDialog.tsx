@@ -81,6 +81,7 @@ export function ChangeDataDirDialog({
     return () => {
       active = false;
       window.clearTimeout(timer);
+      setProbingTarget(false);
     };
   }, [open, targetDir]);
 
