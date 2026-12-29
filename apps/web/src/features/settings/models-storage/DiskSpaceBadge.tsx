@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { DiskSpaceBadgeSkeleton } from "@/features/settings/SettingsSkeletons";
 import type { DiskUsageInfo, StorageCategoryId } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 import { STORAGE_CATEGORY_STYLES } from "./storage-bar-theme";
@@ -18,12 +19,7 @@ export function DiskSpaceBadge({ disk, label, loading = false }: DiskSpaceBadgeP
   const [hoveredCategory, setHoveredCategory] = useState<StorageCategoryId | null>(null);
 
   if (loading && !disk) {
-    return (
-      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <Spinner className="size-3" />
-        <span>Checking free space...</span>
-      </div>
-    );
+    return <DiskSpaceBadgeSkeleton />;
   }
 
   if (!disk) return null;

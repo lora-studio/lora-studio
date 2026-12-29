@@ -8,11 +8,16 @@ import {
 } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { CACHE_KEYS, fetchWithCache, getCachedValue, invalidateCache } from "@/lib/app/query-cache";
 import { getErrorMessage } from "@/lib/utils";
 
 export function useStorageOverview(backendReady: boolean) {
-  const [overview, setOverview] = useState<StorageOverviewResponse | null>(null);
-  const [loading, setLoading] = useState(backendReady);
+  const [overview, setOverview] = useState<StorageOverviewResponse | null>(
+    () => getCachedValue<StorageOverviewResponse>(CACHE_KEYS.storageOverview) ?? null,
+  );
+  const [loading, setLoading] = useState(
+    () => backendReady && !getCachedValue(CACHE_KEYS.storageOverview),
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -37,7 +42,13 @@ export function useStorageOverview(backendReady: boolean) {
     }
     setError(null);
     try {
-      const data = await api.getStorageOverview();
+      const data = await fetchWithCache(
+        CACHE_KEYS.storageOverview,
+        () => api.getStorageOverview(),
+        {
+          force: true,
+        },
+      );
       if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setOverview(data);
     } catch (err) {
@@ -55,8 +66,9 @@ export function useStorageOverview(backendReady: boolean) {
     if (!backendReady) return;
     let active = true;
     const seq = ++loadSeqRef.current;
-    void api
-      .getStorageOverview()
+    void fetchWithCache(CACHE_KEYS.storageOverview, () => api.getStorageOverview(), {
+      staleMs: 15_000,
+    })
       .then((data) => {
         if (!active || !mountedRef.current || seq !== loadSeqRef.current) return;
         setOverview(data);
@@ -95,6 +107,7 @@ export function useStorageOverview(backendReady: boolean) {
         } else {
           toast.info("Selected caches are already empty");
         }
+        invalidateCache(CACHE_KEYS.diskUsagePrefix);
         await loadOverview(true);
       } catch (err) {
         toast.error(getErrorMessage(err, "Failed to clean caches"));
@@ -119,6 +132,7 @@ export function useStorageOverview(backendReady: boolean) {
         } else {
           toast.info("No matching run artifacts to clean");
         }
+        invalidateCache(CACHE_KEYS.diskUsagePrefix);
         await loadOverview(true);
       } catch (err) {
         toast.error(getErrorMessage(err, "Failed to clean run artifacts"));
@@ -145,6 +159,7 @@ export function useStorageOverview(backendReady: boolean) {
         if (skippedItems.length > 0) {
           toast.warning(`Skipped ${skippedItems.length}: ${skippedItems[0]}`);
         }
+        invalidateCache(CACHE_KEYS.diskUsagePrefix);
         await loadOverview(true);
         return deletedCount > 0;
       } catch (err) {
@@ -169,6 +184,7 @@ export function useStorageOverview(backendReady: boolean) {
       } else {
         toast.info("Project Trash is already empty");
       }
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       await loadOverview(true);
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to empty Trash"));

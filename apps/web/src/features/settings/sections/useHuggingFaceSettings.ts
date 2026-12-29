@@ -17,8 +17,12 @@ export function useHuggingFaceSettings({
   const [tokenInput, setTokenInput] = useState("");
   const [showNewToken, setShowNewToken] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-  const [offlineFirst, setOfflineFirst] = useState(true);
-  const [disableHubKernels, setDisableHubKernels] = useState(true);
+  const [offlineFirst, setOfflineFirst] = useState(() =>
+    Boolean(settings?.hf_offline_first ?? true),
+  );
+  const [disableHubKernels, setDisableHubKernels] = useState(() =>
+    Boolean(settings?.hf_disable_hub_kernels ?? true),
+  );
   const [validating, setValidating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tokenServerError, setTokenServerError] = useState<string | null>(null);

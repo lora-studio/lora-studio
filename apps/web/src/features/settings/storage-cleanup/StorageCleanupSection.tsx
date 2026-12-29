@@ -14,7 +14,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { FieldGroup, FieldSeparator } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { StorageCleanupSkeleton } from "@/features/settings/SettingsSkeletons";
 import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { formatFileSize } from "@/lib/format";
 import { CachedModelsCleanupCard } from "./CachedModelsCleanupCard";
 import { JobArtifactsCleanCard } from "./JobArtifactsCleanCard";
@@ -43,6 +45,7 @@ export function StorageCleanupSection({
     emptyTrash,
   } = storageOverview;
   const [confirmTrashOpen, setConfirmTrashOpen] = useState(false);
+  const showSkeleton = useDelayedPending(loading && !overview);
 
   if (!backendReady) {
     return (
@@ -56,12 +59,7 @@ export function StorageCleanupSection({
   }
 
   if (loading && !overview) {
-    return (
-      <div className="flex items-center justify-center py-10 text-xs text-muted-foreground">
-        <Spinner className="mr-2 size-4" />
-        Scanning storage usage...
-      </div>
-    );
+    return showSkeleton ? <StorageCleanupSkeleton /> : null;
   }
 
   if (!overview) {

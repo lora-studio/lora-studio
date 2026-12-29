@@ -8,7 +8,9 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { ModelCatalogSkeleton } from "@/features/settings/SettingsSkeletons";
 import { formatLastChecked } from "@/features/settings/sections/settings-helpers";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { useModelCatalog } from "./useModelCatalog";
 
 interface ModelCatalogFieldProps {
@@ -36,6 +38,7 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
     handleImportJsonFile,
     handleDeleteCustomPack,
   } = useModelCatalog(backendReady);
+  const showSkeleton = useDelayedPending(loading && !catalog);
 
   const handleCopyCustomDir = () => {
     if (!catalog?.custom_dir) return;
@@ -46,15 +49,7 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
   };
 
   if (loading && !catalog) {
-    return (
-      <Field>
-        <FieldLabel className="text-xs font-medium">Model Catalog &amp; Registry</FieldLabel>
-        <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-          <Spinner className="size-3.5" />
-          Loading catalog status...
-        </div>
-      </Field>
-    );
+    return showSkeleton ? <ModelCatalogSkeleton /> : null;
   }
 
   const customPacks = catalog?.custom_packs ?? [];

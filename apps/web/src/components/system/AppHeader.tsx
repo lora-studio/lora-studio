@@ -31,6 +31,7 @@ interface AppHeaderProps {
     scope?: SettingsScope,
     options?: { storageTab?: StorageSettingsTab; systemTab?: SystemSettingsTab },
   ) => void;
+  onPrefetchSettings?: () => void;
 }
 
 export function AppHeader({
@@ -45,6 +46,7 @@ export function AppHeader({
   onNavigate,
   onToggleSystemDrawer,
   onOpenSettings,
+  onPrefetchSettings,
 }: AppHeaderProps) {
   const primaryGpu = systemInfo?.gpus?.[0] ?? null;
   const gpuTheme = getGpuVendorTheme(primaryGpu?.vendor);
@@ -161,6 +163,8 @@ export function AppHeader({
                 size="icon-sm"
                 className="relative"
                 aria-label="Open Studio Settings"
+                onPointerEnter={onPrefetchSettings}
+                onFocus={onPrefetchSettings}
                 onClick={() =>
                   onOpenSettings(
                     hasUpdateAvailable ? "system" : "general",

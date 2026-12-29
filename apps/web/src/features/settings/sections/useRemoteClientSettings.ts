@@ -2,21 +2,32 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { notifyRemoteServerChanged } from "@/hooks/useRemoteServerStatus";
 import { api, type RemoteServerConfigResponse, type RemoteServerProbeResponse } from "@/lib/api";
+import { CACHE_KEYS, fetchWithCache, getCachedValue, setCachedValue } from "@/lib/app/query-cache";
 import { parsePairingInput } from "./remote-pairing";
 import { formatMaskedToken } from "./settings-helpers";
 import { useTokenSpoiler } from "./useTokenSpoiler";
 import { getErrorMessage } from "@/lib/utils";
 
 export function useRemoteClientSettings(backendReady: boolean) {
-  const [config, setConfig] = useState<RemoteServerConfigResponse | null>(null);
-  const [enabled, setEnabled] = useState(false);
-  const [urlInput, setUrlInput] = useState("");
-  const [nameInput, setNameInput] = useState("");
+  const [config, setConfig] = useState<RemoteServerConfigResponse | null>(
+    () => getCachedValue<RemoteServerConfigResponse>(CACHE_KEYS.remoteConfig) ?? null,
+  );
+  const [enabled, setEnabled] = useState(
+    () => getCachedValue<RemoteServerConfigResponse>(CACHE_KEYS.remoteConfig)?.enabled ?? false,
+  );
+  const [urlInput, setUrlInput] = useState(
+    () => getCachedValue<RemoteServerConfigResponse>(CACHE_KEYS.remoteConfig)?.url ?? "",
+  );
+  const [nameInput, setNameInput] = useState(
+    () => getCachedValue<RemoteServerConfigResponse>(CACHE_KEYS.remoteConfig)?.name ?? "",
+  );
   const [tokenInput, setTokenInput] = useState("");
   const [editingToken, setEditingToken] = useState(false);
   const [showNewToken, setShowNewToken] = useState(false);
   const [pairingInput, setPairingInput] = useState("");
-  const [loading, setLoading] = useState(backendReady);
+  const [loading, setLoading] = useState(
+    () => backendReady && !getCachedValue(CACHE_KEYS.remoteConfig),
+  );
   const [saving, setSaving] = useState(false);
   const [togglingEnabled, setTogglingEnabled] = useState(false);
   const [probing, setProbing] = useState(false);
@@ -63,8 +74,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
   useEffect(() => {
     if (!backendReady) return;
     let active = true;
-    api
-      .getRemoteServerConfig()
+    fetchWithCache(CACHE_KEYS.remoteConfig, () => api.getRemoteServerConfig(), { staleMs: 10_000 })
       .then((res) => {
         if (!active || !mountedRef.current) return;
         syncFromConfig(res);
@@ -105,6 +115,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
         enabled: nextEnabled,
         clear_token: false,
       });
+      setCachedValue(CACHE_KEYS.remoteConfig, updated);
       if (!mountedRef.current) return;
       setConfig(updated);
       notifyRemoteServerChanged();
@@ -141,6 +152,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
         clear_token: nextClearToken,
         ...(nextToken ? { token: nextToken } : {}),
       });
+      setCachedValue(CACHE_KEYS.remoteConfig, updated);
       if (!mountedRef.current) {
         notifyRemoteServerChanged();
         return;
@@ -207,6 +219,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
     setSaving(true);
     try {
       const updated = await api.updateRemoteServerConfig({ clear_token: true });
+      setCachedValue(CACHE_KEYS.remoteConfig, updated);
       setConfig(updated);
       setTokenInput("");
       setEditingToken(false);
@@ -232,6 +245,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
         name: "",
         clear_token: true,
       });
+      setCachedValue(CACHE_KEYS.remoteConfig, updated);
       probeSeqRef.current += 1;
       notifyRemoteServerChanged();
       if (!mountedRef.current) return;

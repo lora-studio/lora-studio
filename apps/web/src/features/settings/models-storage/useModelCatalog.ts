@@ -2,19 +2,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type CatalogStatusResponse } from "@/lib/api";
 import { notifyModelCatalogChanged } from "@/lib/app/jobs-events";
+import { CACHE_KEYS, fetchWithCache, getCachedValue, setCachedValue } from "@/lib/app/query-cache";
 import { getErrorMessage } from "@/lib/utils";
 
 const MAX_IMPORT_BYTES = 1_048_576;
 
 export function useModelCatalog(backendReady: boolean) {
-  const [catalog, setCatalog] = useState<CatalogStatusResponse | null>(null);
-  const [loading, setLoading] = useState(backendReady);
+  const [catalog, setCatalog] = useState<CatalogStatusResponse | null>(
+    () => getCachedValue<CatalogStatusResponse>(CACHE_KEYS.catalogStatus) ?? null,
+  );
+  const [loading, setLoading] = useState(
+    () => backendReady && !getCachedValue(CACHE_KEYS.catalogStatus),
+  );
   const [syncing, setSyncing] = useState(false);
   const [savingUrl, setSavingUrl] = useState(false);
   const [togglingSync, setTogglingSync] = useState(false);
   const [importing, setImporting] = useState(false);
   const [deletingFilenames, setDeletingFilenames] = useState<Set<string>>(() => new Set());
-  const [registryUrlInput, setRegistryUrlInput] = useState("");
+  const [registryUrlInput, setRegistryUrlInput] = useState(
+    () => getCachedValue<CatalogStatusResponse>(CACHE_KEYS.catalogStatus)?.registry_url ?? "",
+  );
   const [error, setError] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
@@ -40,7 +47,11 @@ export function useModelCatalog(backendReady: boolean) {
     async ({ syncUrlInput = false }: { syncUrlInput?: boolean } = {}) => {
       const seq = ++loadSeqRef.current;
       try {
-        const data = await api.getTrainingCatalogStatus();
+        const data = await fetchWithCache(
+          CACHE_KEYS.catalogStatus,
+          () => api.getTrainingCatalogStatus(),
+          { force: true },
+        );
         if (!mountedRef.current || seq !== loadSeqRef.current) return;
         setCatalog(data);
         if (syncUrlInput || !urlDirtyRef.current) {
@@ -63,12 +74,15 @@ export function useModelCatalog(backendReady: boolean) {
     if (!backendReady) return;
     let active = true;
     const seq = ++loadSeqRef.current;
-    void api
-      .getTrainingCatalogStatus()
+    void fetchWithCache(CACHE_KEYS.catalogStatus, () => api.getTrainingCatalogStatus(), {
+      staleMs: 10_000,
+    })
       .then((data) => {
         if (!active || !mountedRef.current || seq !== loadSeqRef.current) return;
         setCatalog(data);
-        setRegistryUrlInput(data.registry_url);
+        if (!urlDirtyRef.current) {
+          setRegistryUrlInput(data.registry_url);
+        }
         setError(null);
       })
       .catch((err) => {
@@ -212,6 +226,7 @@ export function useModelCatalog(backendReady: boolean) {
     const seq = ++loadSeqRef.current;
     try {
       const updated = await api.deleteCustomCatalogPack(filename);
+      setCachedValue(CACHE_KEYS.catalogStatus, updated);
       if (mountedRef.current && seq === loadSeqRef.current) {
         setCatalog(updated);
       }

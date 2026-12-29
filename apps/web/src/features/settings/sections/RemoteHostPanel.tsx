@@ -34,13 +34,16 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { RemoteHostSkeleton } from "@/features/settings/SettingsSkeletons";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import {
   api,
   type HostAccessStatusResponse,
   setApiAuthToken,
   type SystemInfoResponse,
 } from "@/lib/api";
+import { CACHE_KEYS, fetchWithCache, getCachedValue, setCachedValue } from "@/lib/app/query-cache";
 import { getErrorMessage } from "@/lib/utils";
 import {
   buildQuickPickUrls,
@@ -58,10 +61,22 @@ interface RemoteHostPanelProps {
 }
 
 export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelProps) {
-  const [status, setStatus] = useState<HostAccessStatusResponse | null>(null);
-  const [advertisedUrl, setAdvertisedUrl] = useState("");
-  const [serverLabel, setServerLabel] = useState("");
-  const [loading, setLoading] = useState(backendReady);
+  const primaryGpuName = systemInfo?.gpus?.[0]?.name;
+  const [status, setStatus] = useState<HostAccessStatusResponse | null>(
+    () => getCachedValue<HostAccessStatusResponse>(CACHE_KEYS.hostAccess) ?? null,
+  );
+  const [advertisedUrl, setAdvertisedUrl] = useState(() => {
+    const cached = getCachedValue<HostAccessStatusResponse>(CACHE_KEYS.hostAccess);
+    return cached ? suggestHostUrl(cached) : "";
+  });
+  const [serverLabel, setServerLabel] = useState(() => {
+    const cached = getCachedValue<HostAccessStatusResponse>(CACHE_KEYS.hostAccess);
+    return cached ? primaryGpuName || cached.server_name || "Headless GPU" : "";
+  });
+  const [loading, setLoading] = useState(
+    () => backendReady && !getCachedValue(CACHE_KEYS.hostAccess),
+  );
+  const showSkeleton = useDelayedPending(loading);
   const [mutating, setMutating] = useState(false);
   const { copied: copiedPairing, copy: copyPairing } = useCopyToClipboard({
     resetMs: 2500,
@@ -79,12 +94,12 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
   });
   const { prime: primeSpoiler, reset: resetSpoiler } = spoiler;
 
-  const primaryGpuName = systemInfo?.gpus?.[0]?.name;
-
   const loadStatus = useCallback(
     async (preserveInputs = false) => {
       try {
-        const res = await api.getHostAccessStatus();
+        const res = await fetchWithCache(CACHE_KEYS.hostAccess, () => api.getHostAccessStatus(), {
+          force: true,
+        });
         setStatus(res);
         if (!preserveInputs) {
           setAdvertisedUrl((prev) => prev || suggestHostUrl(res));
@@ -100,8 +115,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
   useEffect(() => {
     if (!backendReady) return;
     let active = true;
-    api
-      .getHostAccessStatus()
+    fetchWithCache(CACHE_KEYS.hostAccess, () => api.getHostAccessStatus(), { staleMs: 10_000 })
       .then((res) => {
         if (!active) return;
         setStatus(res);
@@ -128,6 +142,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
       const res = await api.rotateHostAccessToken();
       setApiAuthToken(res.token);
       await api.createAuthSession(res.token).catch(() => {});
+      setCachedValue(CACHE_KEYS.hostAccess, res.status);
       setStatus(res.status);
       primeSpoiler(res.token);
       setConfirmAction(null);
@@ -150,6 +165,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
       const updated = await api.revokeHostAccessToken();
       setApiAuthToken(null);
       await api.deleteAuthSession().catch(() => {});
+      setCachedValue(CACHE_KEYS.hostAccess, updated);
       setStatus(updated);
       resetSpoiler();
       setConfirmAction(null);
@@ -203,12 +219,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-8 text-xs text-muted-foreground">
-        <Spinner className="mr-2 size-4" />
-        Loading host access key settings...
-      </div>
-    );
+    return showSkeleton ? <RemoteHostSkeleton /> : null;
   }
 
   const tokenConfigured = Boolean(status?.token_configured);

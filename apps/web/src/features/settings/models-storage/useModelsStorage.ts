@@ -1,12 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type ModelStorageResponse } from "@/lib/api";
+import {
+  CACHE_KEYS,
+  fetchWithCache,
+  getCachedValue,
+  setCachedValue,
+  subscribeCacheKey,
+} from "@/lib/app/query-cache";
 import { pickNativeFolder } from "@/lib/runtime/folder-picker";
 import { getErrorMessage } from "@/lib/utils";
 
 export function useModelsStorage(backendReady: boolean) {
-  const [storage, setStorage] = useState<ModelStorageResponse | null>(null);
-  const [loading, setLoading] = useState(backendReady);
+  const [storage, setStorage] = useState<ModelStorageResponse | null>(
+    () => getCachedValue<ModelStorageResponse>(CACHE_KEYS.modelStorage) ?? null,
+  );
+  const [loading, setLoading] = useState(
+    () => backendReady && !getCachedValue(CACHE_KEYS.modelStorage),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const [newPathInput, setNewPathInput] = useState("");
@@ -34,8 +45,12 @@ export function useModelsStorage(backendReady: boolean) {
     if (!backendReady) return;
     let active = true;
     const seq = ++storageSeqRef.current;
-    api
-      .getModelStorage()
+    const unsubscribe = subscribeCacheKey<ModelStorageResponse>(CACHE_KEYS.modelStorage, (data) => {
+      if (mountedRef.current) {
+        setStorage(data);
+      }
+    });
+    fetchWithCache(CACHE_KEYS.modelStorage, () => api.getModelStorage(), { staleMs: 10_000 })
       .then((data) => {
         if (!active || !mountedRef.current || seq !== storageSeqRef.current) return;
         setStorage(data);
@@ -53,6 +68,7 @@ export function useModelsStorage(backendReady: boolean) {
 
     return () => {
       active = false;
+      unsubscribe();
       storageSeqRef.current += 1;
     };
   }, [backendReady]);
@@ -80,6 +96,7 @@ export function useModelsStorage(backendReady: boolean) {
     setError(null);
     try {
       const updated = await api.addModelPath({ path: trimmed, source: "manual" });
+      setCachedValue(CACHE_KEYS.modelStorage, updated);
       if (mountedRef.current && seq === storageSeqRef.current) {
         setStorage(updated);
         setNewPathInput("");
@@ -103,6 +120,7 @@ export function useModelsStorage(backendReady: boolean) {
     setError(null);
     try {
       const res = await api.discoverModelPaths();
+      setCachedValue(CACHE_KEYS.modelStorage, res.storage);
       if (mountedRef.current && seq === storageSeqRef.current) {
         setStorage(res.storage);
       }
@@ -131,6 +149,7 @@ export function useModelsStorage(backendReady: boolean) {
     setError(null);
     try {
       const updated = await api.scanModelPaths();
+      setCachedValue(CACHE_KEYS.modelStorage, updated);
       if (mountedRef.current && seq === storageSeqRef.current) {
         setStorage(updated);
       }
@@ -152,6 +171,7 @@ export function useModelsStorage(backendReady: boolean) {
     const seq = ++storageSeqRef.current;
     try {
       const updated = await api.toggleModelPath(pathId, { enabled });
+      setCachedValue(CACHE_KEYS.modelStorage, updated);
       if (mountedRef.current && seq === storageSeqRef.current) {
         setStorage(updated);
       }
@@ -176,6 +196,7 @@ export function useModelsStorage(backendReady: boolean) {
     const seq = ++storageSeqRef.current;
     try {
       const updated = await api.removeModelPath(pathId);
+      setCachedValue(CACHE_KEYS.modelStorage, updated);
       if (mountedRef.current && seq === storageSeqRef.current) {
         setStorage(updated);
       }

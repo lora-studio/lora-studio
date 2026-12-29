@@ -22,6 +22,7 @@ import {
   PROJECT_SUMMARY_CHANGED_EVENT,
   type ProjectSummaryChangedDetail,
 } from "@/lib/app/jobs-events";
+import { CACHE_KEYS, clearQueryCache, fetchWithCache } from "@/lib/app/query-cache";
 import { hadInitialLegacySystemRoute, projectRoute, useStudioRoute } from "@/lib/app/router";
 import { isHeadlessWebRuntime, useBackendLifecycle } from "@/lib/runtime/backend-lifecycle";
 import { useTauriExternalLinks } from "@/lib/runtime/external-links";
@@ -129,6 +130,7 @@ export default function App() {
 
   useEffect(() => {
     if (backendStatus.state !== "ready") {
+      clearQueryCache();
       return;
     }
     let cancelled = false;
@@ -256,6 +258,17 @@ export default function App() {
     [],
   );
 
+  const prefetchSettings = useCallback(() => {
+    void import("@/features/settings/SettingsModal");
+    if (backendStatus.state !== "ready") return;
+    void fetchWithCache(CACHE_KEYS.appSettings, () => api.getAppSettings(), {
+      staleMs: 15_000,
+    }).catch(() => {});
+    void fetchWithCache(CACHE_KEYS.health, () => api.getHealth(), {
+      staleMs: 15_000,
+    }).catch(() => {});
+  }, [backendStatus.state]);
+
   const updater = useAppUpdater({
     backendReady: backendStatus.state === "ready",
     onOpenUpdatesSettings: () => openSettings("system", { systemTab: "updates" }),
@@ -293,6 +306,7 @@ export default function App() {
           onNavigate={navigate}
           onToggleSystemDrawer={() => setSystemDrawerOpen((v) => !v)}
           onOpenSettings={openSettings}
+          onPrefetchSettings={prefetchSettings}
         />
 
         {/* Main Workspace Viewport */}

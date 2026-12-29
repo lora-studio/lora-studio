@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, type DiskUsageInfo, type ModelStorageResponse } from "@/lib/api";
+import {
+  CACHE_KEYS,
+  fetchWithCache,
+  getCachedValue,
+  invalidateCache,
+  setCachedValue,
+} from "@/lib/app/query-cache";
 import { pickNativeFolder } from "@/lib/runtime/folder-picker";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -10,11 +17,17 @@ interface UseManagedModelsDirOptions {
 }
 
 export function useManagedModelsDir({ backendReady, onSaved }: UseManagedModelsDirOptions) {
-  const [storage, setStorage] = useState<ModelStorageResponse | null>(null);
-  const [loading, setLoading] = useState(backendReady);
+  const [storage, setStorage] = useState<ModelStorageResponse | null>(
+    () => getCachedValue<ModelStorageResponse>(CACHE_KEYS.modelStorage) ?? null,
+  );
+  const [loading, setLoading] = useState(
+    () => backendReady && !getCachedValue(CACHE_KEYS.modelStorage),
+  );
   const [error, setError] = useState<string | null>(null);
 
-  const [managedInput, setManagedInput] = useState("");
+  const [managedInput, setManagedInput] = useState(
+    () => getCachedValue<ModelStorageResponse>(CACHE_KEYS.modelStorage)?.managed_models_dir ?? "",
+  );
   const [savingManaged, setSavingManaged] = useState(false);
   const [probedResult, setProbedResult] = useState<{
     path: string;
@@ -25,8 +38,7 @@ export function useManagedModelsDir({ backendReady, onSaved }: UseManagedModelsD
   useEffect(() => {
     if (!backendReady) return;
     let active = true;
-    api
-      .getModelStorage()
+    fetchWithCache(CACHE_KEYS.modelStorage, () => api.getModelStorage(), { staleMs: 10_000 })
       .then((data) => {
         if (!active) return;
         setStorage(data);
@@ -101,6 +113,9 @@ export function useManagedModelsDir({ backendReady, onSaved }: UseManagedModelsD
       const updated = await api.updateModelStorage({
         managed_models_dir: managedInput.trim() || null,
       });
+      setCachedValue(CACHE_KEYS.modelStorage, updated);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       setStorage(updated);
       setManagedInput(updated.managed_models_dir ?? "");
       onSaved?.();
@@ -123,6 +138,9 @@ export function useManagedModelsDir({ backendReady, onSaved }: UseManagedModelsD
     setError(null);
     try {
       const updated = await api.updateModelStorage({ managed_models_dir: null });
+      setCachedValue(CACHE_KEYS.modelStorage, updated);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       setStorage(updated);
       setManagedInput("");
       onSaved?.();
