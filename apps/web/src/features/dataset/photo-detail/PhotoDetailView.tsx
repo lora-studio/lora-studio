@@ -1,20 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { CompareControlsBar } from "@/features/dataset/compare/CompareControlsBar";
-import {
-  type CompareViewMode,
-  ImageCompareCanvas,
-} from "@/features/dataset/compare/ImageCompareCanvas";
+import type { CompareViewMode } from "@/features/dataset/compare/ImageCompareCanvas";
 import type { LoupeMagnification } from "@/features/dataset/compare/ImageCompareLoupe";
 import { PhotoConfirmDialogs } from "@/features/dataset/photo-detail/PhotoConfirmDialogs";
-import { PhotoCropCanvas } from "@/features/dataset/photo-detail/PhotoCropCanvas";
-import { PhotoCropStrip } from "@/features/dataset/photo-detail/PhotoCropStrip";
 import { PhotoDetailTopBar } from "@/features/dataset/photo-detail/PhotoDetailTopBar";
 import { PhotoMetadataInspector } from "@/features/dataset/photo-detail/PhotoMetadataInspector";
-import { PhotoStageContextMenu } from "@/features/dataset/photo-detail/PhotoStageContextMenu";
-import { PhotoStageToolbar } from "@/features/dataset/photo-detail/PhotoStageToolbar";
-import { PhotoViewCanvas } from "@/features/dataset/photo-detail/PhotoViewCanvas";
+import { PhotoStageSection } from "@/features/dataset/photo-detail/PhotoStageSection";
 import {
   appendTagToCaption,
   countWords,
@@ -22,22 +14,19 @@ import {
   removeTagFromCaption,
   toggleTriggerInCaption,
 } from "@/features/dataset/photo-detail/photoCaptionUtils";
+import { useActiveUpscalePreview } from "@/features/dataset/photo-detail/useActiveUpscalePreview";
 import { usePhotoCrop } from "@/features/dataset/photo-detail/usePhotoCrop";
 import { usePhotoDetailShortcuts } from "@/features/dataset/photo-detail/usePhotoDetailShortcuts";
 import { usePhotoViewport } from "@/features/dataset/photo-detail/usePhotoViewport";
-import { PhotoFilmstrip } from "@/features/dataset/shared/PhotoFilmstrip";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
-  api,
   type CropBox,
   type DatasetItem,
   type DatasetSummary,
   type ImageTransformRequest,
   resolveApiUrl,
   type TagFrequency,
-  type UpscalePreviewSessionStatus,
 } from "@/lib/api";
-import { ACTIVE_JOBS_CHANGED_EVENT, PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/app/jobs-events";
 import type { DatasetViewMode } from "@/lib/app/router";
 import { useSyncedResizablePanel } from "@/lib/app/workspace-layout";
 
@@ -104,50 +93,13 @@ export function PhotoDetailView({
   const [loupeZoom, setLoupeZoom] = useState<LoupeMagnification>(4);
   const [showCropOverlay, setShowCropOverlay] = useState(true);
   const [showFilmstrip, setShowFilmstrip] = useState(true);
-  const [activePreview, setActivePreview] = useState<UpscalePreviewSessionStatus | null>(null);
-  const previewReqSeqRef = useRef(0);
 
-  useEffect(() => {
-    let active = true;
-    const loadPreview = () => {
-      const seq = ++previewReqSeqRef.current;
-      void api
-        .getActiveUpscalePreview(dataset.id, item.id)
-        .then((res) => {
-          if (active && seq === previewReqSeqRef.current) setActivePreview(res);
-        })
-        .catch(() => {
-          if (active && seq === previewReqSeqRef.current) setActivePreview(null);
-        });
-    };
-    loadPreview();
-    window.addEventListener(ACTIVE_JOBS_CHANGED_EVENT, loadPreview);
-    window.addEventListener(PROJECT_SUMMARY_CHANGED_EVENT, loadPreview);
-    return () => {
-      active = false;
-      previewReqSeqRef.current += 1;
-      window.removeEventListener(ACTIVE_JOBS_CHANGED_EVENT, loadPreview);
-      window.removeEventListener(PROJECT_SUMMARY_CHANGED_EVENT, loadPreview);
-    };
-  }, [dataset.id, item.id, isExternalModalOpen]);
-
-  useEffect(() => {
-    if (activePreview?.status !== "running" || !isActiveTab || isExternalModalOpen) return;
-    let active = true;
-    const timer = window.setInterval(() => {
-      const seq = ++previewReqSeqRef.current;
-      void api
-        .getActiveUpscalePreview(dataset.id, item.id)
-        .then((res) => {
-          if (active && seq === previewReqSeqRef.current) setActivePreview(res);
-        })
-        .catch(() => {});
-    }, 2000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [activePreview?.status, dataset.id, isActiveTab, isExternalModalOpen, item.id]);
+  const activePreview = useActiveUpscalePreview({
+    datasetId: dataset.id,
+    itemId: item.id,
+    isActiveTab,
+    isExternalModalOpen,
+  });
 
   const canCompareOriginal = Boolean(item.has_original_backup && item.original_url);
   const effectiveToolMode: "view" | "crop" | "compare" =
@@ -155,22 +107,7 @@ export function PhotoDetailView({
 
   const itemSyncKey = `${item.id}:${item.width}x${item.height}:${JSON.stringify(item.crop ?? null)}`;
 
-  const {
-    stageViewportRef,
-    fittedDimensions,
-    zoom,
-    setZoom,
-    pan,
-    setPan,
-    adjustZoom,
-    zoomInStep,
-    resetZoom,
-    onStageWheel,
-    onStagePointerDown,
-    onStagePointerMove,
-    onStagePointerUp,
-    onStageDoubleClick,
-  } = usePhotoViewport({
+  const viewport = usePhotoViewport({
     itemSyncKey,
     imageWidth: item.width,
     imageHeight: item.height,
@@ -178,25 +115,7 @@ export function PhotoDetailView({
     showFilmstrip,
   });
 
-  const {
-    cropOrientation,
-    crop,
-    cropScale,
-    savingCrop,
-    cropStageRef,
-    parsedCropAspect,
-    applyAspectFamily,
-    handleOrientationChange,
-    handleCropScaleChange,
-    handleCenterCrop,
-    handleFullCrop,
-    startCropMove,
-    startCropResize,
-    onCropPointerMove,
-    onCropPointerUp,
-    handleSaveCropFrame,
-    handleClearCropFrame,
-  } = usePhotoCrop({
+  const cropState = usePhotoCrop({
     itemSyncKey,
     itemId: item.id,
     imageWidth: item.width,
@@ -291,7 +210,7 @@ export function PhotoDetailView({
     isModalOpen:
       confirmDeleteOpen || confirmApplyCropOpen || Boolean(pendingNavAction) || isExternalModalOpen,
     toolMode: effectiveToolMode,
-    cropOrientation,
+    cropOrientation: cropState.cropOrientation,
     item,
     prevItemId: prevItem?.id ?? null,
     nextItemId: nextItem?.id ?? null,
@@ -302,11 +221,11 @@ export function PhotoDetailView({
     onToggleToolMode: () => setToolMode((m) => (m === "view" ? "crop" : "view")),
     onExitCropMode: () => setToolMode("view"),
     onOpenDeleteConfirm: () => setConfirmDeleteOpen(true),
-    onChangeOrientation: handleOrientationChange,
+    onChangeOrientation: cropState.handleOrientationChange,
     onToggleExclude,
     onRunTransform: runTransform,
-    onResetZoom: resetZoom,
-    onAdjustZoom: adjustZoom,
+    onResetZoom: viewport.resetZoom,
+    onAdjustZoom: viewport.adjustZoom,
   });
 
   const imageUrl = useMemo(() => {
@@ -333,157 +252,77 @@ export function PhotoDetailView({
     dataset.trigger_word && captionDraft.toLowerCase().includes(dataset.trigger_word.toLowerCase()),
   );
 
-  const cropPxW = Math.round(item.width * crop.width);
-  const cropPxH = Math.round(item.height * crop.height);
+  const cropPxW = Math.round(item.width * cropState.crop.width);
+  const cropPxH = Math.round(item.height * cropState.crop.height);
 
   const stageSection = (
-    <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-muted/20">
-      <PhotoStageToolbar
-        toolMode={effectiveToolMode}
-        hasCrop={Boolean(item.crop)}
-        hasOriginalBackup={canCompareOriginal}
-        showCropOverlay={showCropOverlay}
-        showFilmstrip={showFilmstrip}
-        hasMultipleItems={items.length > 1}
-        zoom={zoom}
-        transforming={transforming}
-        activePreview={activePreview}
-        onOpenUpscale={onOpenUpscaleSingle ? () => onOpenUpscaleSingle(item.id) : undefined}
-        onToolModeChange={setToolMode}
-        onRunTransform={runTransform}
-        onToggleCropOverlay={() => setShowCropOverlay((v) => !v)}
-        onAdjustZoom={adjustZoom}
-        onZoomInStep={zoomInStep}
-        onResetZoom={resetZoom}
-        onToggleFilmstrip={() => setShowFilmstrip((v) => !v)}
-      />
-
-      {effectiveToolMode === "crop" && (
-        <PhotoCropStrip
-          activeAspectFamilyId={parsedCropAspect.family.id}
-          cropOrientation={cropOrientation}
-          cropScale={cropScale}
-          onSelectAspectFamily={(family) => applyAspectFamily(family)}
-          onChangeOrientation={handleOrientationChange}
-          onCenterCrop={handleCenterCrop}
-          onFullCrop={handleFullCrop}
-          onCropScaleChange={handleCropScaleChange}
-        />
-      )}
-
-      {effectiveToolMode === "compare" && canCompareOriginal && (
-        <CompareControlsBar
-          viewMode={compareMode}
-          onViewModeChange={setCompareMode}
-          loupeEnabled={loupeEnabled}
-          onToggleLoupe={() => setLoupeEnabled((v) => !v)}
-          loupeZoom={loupeZoom}
-          onLoupeZoomChange={setLoupeZoom}
-          zoom={zoom}
-          onAdjustZoom={adjustZoom}
-          onZoomInStep={zoomInStep}
-          onResetZoom={resetZoom}
-        />
-      )}
-
-      <PhotoStageContextMenu
-        item={item}
-        toolMode={effectiveToolMode}
-        showCropOverlay={showCropOverlay}
-        zoom={zoom}
-        pan={pan}
-        transforming={transforming}
-        captionDraft={captionDraft}
-        onToggleToolMode={() => setToolMode((m) => (m === "view" ? "crop" : "view"))}
-        onEnterCompareMode={canCompareOriginal ? () => setToolMode("compare") : undefined}
-        onShowCropOverlayChange={setShowCropOverlay}
-        onZoomInStep={zoomInStep}
-        onAdjustZoom={adjustZoom}
-        onResetZoom={resetZoom}
-        onRunTransform={runTransform}
-        onOpenAutoCropSingle={onOpenAutoCropSingle}
-        onOpenUpscaleSingle={onOpenUpscaleSingle}
-        onOpenAutotagSingle={onOpenAutotagSingle}
-        onToggleExclude={onToggleExclude}
-        onRequestDelete={() => setConfirmDeleteOpen(true)}
-      >
-        {effectiveToolMode === "view" ? (
-          <PhotoViewCanvas
-            stageViewportRef={stageViewportRef}
-            fittedDimensions={fittedDimensions}
-            imageUrl={imageUrl}
-            item={item}
-            zoom={zoom}
-            pan={pan}
-            showCropOverlay={showCropOverlay}
-            prevItemId={prevItem?.id ?? null}
-            nextItemId={nextItem?.id ?? null}
-            onSelectPhoto={guardedSelectPhoto}
-            onWheel={onStageWheel}
-            onPointerDown={onStagePointerDown}
-            onPointerMove={onStagePointerMove}
-            onPointerUp={onStagePointerUp}
-            onDoubleClick={onStageDoubleClick}
-          />
-        ) : effectiveToolMode === "compare" && originalImageUrl ? (
-          <ImageCompareCanvas
-            left={{
-              id: "original",
-              label: "Original",
-              url: originalImageUrl,
-              width: item.width,
-              height: item.height,
-            }}
-            right={{
-              id: "current",
-              label: "Current",
-              sublabel: `${item.width}×${item.height}`,
-              url: imageUrl,
-              width: item.width,
-              height: item.height,
-            }}
-            viewMode={compareMode}
-            loupeEnabled={loupeEnabled}
-            loupeZoom={loupeZoom}
-            zoom={zoom}
-            pan={pan}
-            onAdjustZoom={adjustZoom}
-            onSetZoom={setZoom}
-            onPanChange={setPan}
-            onResetZoom={resetZoom}
-          />
-        ) : (
-          <PhotoCropCanvas
-            stageViewportRef={stageViewportRef}
-            cropStageRef={cropStageRef}
-            fittedDimensions={fittedDimensions}
-            imageUrl={imageUrl}
-            item={item}
-            crop={crop}
-            cropPxW={cropPxW}
-            cropPxH={cropPxH}
-            savingCrop={savingCrop}
-            transforming={transforming}
-            onStartCropMove={startCropMove}
-            onStartCropResize={startCropResize}
-            onCropPointerMove={onCropPointerMove}
-            onCropPointerUp={onCropPointerUp}
-            onClearCropFrame={handleClearCropFrame}
-            onRequestApplyCrop={() => setConfirmApplyCropOpen(true)}
-            onSaveCropFrame={handleSaveCropFrame}
-          />
-        )}
-      </PhotoStageContextMenu>
-
-      {showFilmstrip && (
-        <PhotoFilmstrip
-          items={items}
-          activeItemId={item.id}
-          imageRevisions={imageRevisions}
-          onSelectPhoto={guardedSelectPhoto}
-        />
-      )}
-    </section>
+    <PhotoStageSection
+      item={item}
+      items={items}
+      prevItemId={prevItem?.id ?? null}
+      nextItemId={nextItem?.id ?? null}
+      imageUrl={imageUrl}
+      originalImageUrl={originalImageUrl}
+      imageRevisions={imageRevisions}
+      toolMode={effectiveToolMode}
+      canCompareOriginal={canCompareOriginal}
+      compareMode={compareMode}
+      loupeEnabled={loupeEnabled}
+      loupeZoom={loupeZoom}
+      showCropOverlay={showCropOverlay}
+      showFilmstrip={showFilmstrip}
+      zoom={viewport.zoom}
+      pan={viewport.pan}
+      transforming={transforming}
+      activePreview={activePreview}
+      captionDraft={captionDraft}
+      stageViewportRef={viewport.stageViewportRef}
+      cropStageRef={cropState.cropStageRef}
+      fittedDimensions={viewport.fittedDimensions}
+      crop={cropState.crop}
+      cropPxW={cropPxW}
+      cropPxH={cropPxH}
+      activeAspectFamilyId={cropState.parsedCropAspect.family.id}
+      cropOrientation={cropState.cropOrientation}
+      cropScale={cropState.cropScale}
+      savingCrop={cropState.savingCrop}
+      onToolModeChange={setToolMode}
+      onCompareModeChange={setCompareMode}
+      onToggleLoupe={() => setLoupeEnabled((v) => !v)}
+      onLoupeZoomChange={setLoupeZoom}
+      onShowCropOverlayChange={setShowCropOverlay}
+      onToggleCropOverlay={() => setShowCropOverlay((v) => !v)}
+      onToggleFilmstrip={() => setShowFilmstrip((v) => !v)}
+      onAdjustZoom={viewport.adjustZoom}
+      onSetZoom={viewport.setZoom}
+      onSetPan={viewport.setPan}
+      onZoomInStep={viewport.zoomInStep}
+      onResetZoom={viewport.resetZoom}
+      onStageWheel={viewport.onStageWheel}
+      onStagePointerDown={viewport.onStagePointerDown}
+      onStagePointerMove={viewport.onStagePointerMove}
+      onStagePointerUp={viewport.onStagePointerUp}
+      onStageDoubleClick={viewport.onStageDoubleClick}
+      onSelectPhoto={guardedSelectPhoto}
+      onRunTransform={runTransform}
+      onOpenAutotagSingle={onOpenAutotagSingle}
+      onOpenAutoCropSingle={onOpenAutoCropSingle}
+      onOpenUpscaleSingle={onOpenUpscaleSingle}
+      onToggleExclude={onToggleExclude}
+      onRequestDelete={() => setConfirmDeleteOpen(true)}
+      onSelectAspectFamily={(family) => cropState.applyAspectFamily(family)}
+      onChangeOrientation={cropState.handleOrientationChange}
+      onCenterCrop={cropState.handleCenterCrop}
+      onFullCrop={cropState.handleFullCrop}
+      onCropScaleChange={cropState.handleCropScaleChange}
+      onStartCropMove={cropState.startCropMove}
+      onStartCropResize={cropState.startCropResize}
+      onCropPointerMove={cropState.onCropPointerMove}
+      onCropPointerUp={cropState.onCropPointerUp}
+      onClearCropFrame={cropState.handleClearCropFrame}
+      onRequestApplyCrop={() => setConfirmApplyCropOpen(true)}
+      onSaveCropFrame={cropState.handleSaveCropFrame}
+    />
   );
 
   const metadataInspectorContent = (
@@ -593,7 +432,7 @@ export function PhotoDetailView({
         onSaveAndContinueNav={() => void handleSaveAndContinueNav()}
         onConfirmApplyCrop={() => {
           setConfirmApplyCropOpen(false);
-          void runTransform({ operation: "apply_crop", crop });
+          void runTransform({ operation: "apply_crop", crop: cropState.crop });
         }}
         onConfirmDelete={() => {
           setConfirmDeleteOpen(false);
