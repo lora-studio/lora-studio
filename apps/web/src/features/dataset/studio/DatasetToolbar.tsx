@@ -71,7 +71,7 @@ export function DatasetToolbar({
   const allPrepared = isVideo ? videoPipeline.allDone : pipeline.allDone;
 
   return (
-    <div className="@container flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 sm:px-4">
+    <div className="@container flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 select-none sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 @[640px]:gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger

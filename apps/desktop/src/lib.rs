@@ -96,6 +96,30 @@ async fn restart_app(app: AppHandle, manager: State<'_, BackendManager>) -> Resu
     app.restart();
 }
 
+#[tauri::command]
+fn toggle_devtools(app: AppHandle) {
+    #[cfg(debug_assertions)]
+    if let Some(window) = app.get_webview_window("main") {
+        if window.is_devtools_open() {
+            window.close_devtools();
+        } else {
+            window.open_devtools();
+        }
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = app;
+}
+
+fn is_allowed_webview_navigation(url: &tauri::Url) -> bool {
+    if matches!(url.scheme(), "tauri" | "about" | "blob") {
+        return true;
+    }
+    matches!(
+        url.host_str(),
+        Some("tauri.localhost" | "localhost" | "127.0.0.1")
+    )
+}
+
 pub fn run() {
     let manager = BackendManager::new();
     let close_guard = CloseGuardState::default();
@@ -120,7 +144,8 @@ pub fn run() {
             get_data_dir_info,
             change_data_dir,
             cleanup_previous_data_dir,
-            dismiss_previous_data_dir
+            dismiss_previous_data_dir,
+            toggle_devtools
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -139,6 +164,11 @@ pub fn run() {
                 .ok_or("missing main window configuration")?;
             WebviewWindowBuilder::from_config(app.handle(), main_window_config)?
                 .decorations(cfg!(target_os = "macos"))
+                .browser_accelerator_keys(false)
+                .zoom_hotkeys_enabled(false)
+                .general_autofill_enabled(false)
+                .enable_clipboard_access()
+                .on_navigation(is_allowed_webview_navigation)
                 .build()?;
 
             let open_item = MenuItemBuilder::with_id("open", "Open LoRA Studio").build(app)?;
@@ -206,4 +236,46 @@ pub fn run() {
             manager.shutdown();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_allowed_webview_navigation;
+
+    #[test]
+    fn allows_app_and_local_navigation_urls() {
+        let allowed = [
+            "tauri://localhost",
+            "http://tauri.localhost/projects",
+            "https://tauri.localhost/projects/abc",
+            "http://127.0.0.1:8000/api/training/jobs/1/log",
+            "http://localhost:5173/projects",
+            "about:blank",
+            "blob:http://tauri.localhost/550e8400-e29b-41d4-a716-446655440000",
+        ];
+        for raw in allowed {
+            let url = tauri::Url::parse(raw).expect("valid url");
+            assert!(
+                is_allowed_webview_navigation(&url),
+                "expected url to be allowed: {raw}"
+            );
+        }
+    }
+
+    #[test]
+    fn blocks_external_and_file_navigation_urls() {
+        let blocked = [
+            "https://example.com",
+            "http://example.com/path",
+            "file:///C:/foo.png",
+            "mailto:user@example.com",
+        ];
+        for raw in blocked {
+            let url = tauri::Url::parse(raw).expect("valid url");
+            assert!(
+                !is_allowed_webview_navigation(&url),
+                "expected url to be blocked: {raw}"
+            );
+        }
+    }
 }

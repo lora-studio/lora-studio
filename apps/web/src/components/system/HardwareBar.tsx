@@ -73,7 +73,7 @@ export function HardwareBar({
   const remoteLabel = remoteStatus?.config?.name || remoteStatus?.config?.url || "Remote";
 
   return (
-    <footer className="vt-studio-footer flex h-8 shrink-0 items-center justify-between gap-2 border-t border-border bg-card/80 px-2 text-[11px] text-muted-foreground backdrop-blur sm:px-3">
+    <footer className="vt-studio-footer flex h-8 shrink-0 items-center justify-between gap-2 border-t border-border bg-card/80 px-2 text-[11px] text-muted-foreground backdrop-blur select-none sm:px-3">
       <div className="flex min-w-0 items-center gap-1.5">
         <Tooltip>
           <TooltipTrigger
