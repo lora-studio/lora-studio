@@ -18,8 +18,6 @@ import {
 import { useUpscaleCompareSelection } from "./useUpscaleCompareSelection";
 import type { UpscaleModelId } from "./useUpscaleSharedSettings";
 
-export type { UpscaleModelId };
-
 interface UseUpscalePreviewSessionParams {
   open: boolean;
   datasetId: string;
