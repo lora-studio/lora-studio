@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.12.0](https://github.com/lora-studio/lora-studio/compare/v1.11.0...v1.12.0) (2026-12-29)
+
+
+### 🚀 Features
+
+* **reports:** add WSL2 reporting and Dataset Studio hardware/issue diagnostics ([#157](https://github.com/lora-studio/lora-studio/issues/157)) ([823ffc5](https://github.com/lora-studio/lora-studio/commit/823ffc514f72e7ee24886ce6b5f914c0f90c43d0))
+* **rocm:** add WSL2 rocminfo detection, localhost host discovery, and Linux RDNA2 GFX override ([#153](https://github.com/lora-studio/lora-studio/issues/153)) ([b53c681](https://github.com/lora-studio/lora-studio/commit/b53c681507b7593532be620105856041a1e9bdf9))
+
+
+### 🐛 Bug Fixes
+
+* **backend:** clean up old comparison runs before publishing terminal state ([#164](https://github.com/lora-studio/lora-studio/issues/164)) ([a1ea5d1](https://github.com/lora-studio/lora-studio/commit/a1ea5d192250dd825bb40f9b32f30a1ff245c29a))
+* **backend:** harden path safety, offload async I/O, fix leaks, and narrow exception catches ([#159](https://github.com/lora-studio/lora-studio/issues/159)) ([f572f2b](https://github.com/lora-studio/lora-studio/commit/f572f2bc35a655c8fa134dabac3624934d30c0c5))
+* **backend:** resolve critical deadlocks, race conditions, and runner bugs ([#158](https://github.com/lora-studio/lora-studio/issues/158)) ([5ec212e](https://github.com/lora-studio/lora-studio/commit/5ec212e49bd152bc9408cb9c6f4e0f6d279f80e3))
+* **rocm:** remove unstable native Windows ROCm path and clarify platf… ([#151](https://github.com/lora-studio/lora-studio/issues/151)) ([15a893f](https://github.com/lora-studio/lora-studio/commit/15a893ff5ee1f03393d002f8d11c93c7833b768a))
+* **rocm:** resolve CodeQL URL substring alert and harden ROCm index check ([#155](https://github.com/lora-studio/lora-studio/issues/155)) ([f7d1394](https://github.com/lora-studio/lora-studio/commit/f7d1394d6dda03f1b488ef08c2b4578e017ebd85))
+* **web:** eliminate high-priority race conditions, SSE leaks, and stuck loading flags ([#163](https://github.com/lora-studio/lora-studio/issues/163)) ([151954e](https://github.com/lora-studio/lora-studio/commit/151954ecd83e935b05ba233c3b85076427efd1a8))
+* **web:** prevent backend health probe deadlock in StrictMode and retry ([#169](https://github.com/lora-studio/lora-studio/issues/169)) ([dd07d09](https://github.com/lora-studio/lora-studio/commit/dd07d099b28a15f4eb5fe013c202b900880c8c36))
+* **web:** resolve remaining wave 2 race conditions and set-state-in-effect warnings ([#165](https://github.com/lora-studio/lora-studio/issues/165)) ([31ec906](https://github.com/lora-studio/lora-studio/commit/31ec906b008d4c7a69773f0549d4c86a30737372))
+
+
+### 🎨 UI
+
+* **header:** unify projects breadcrumb and eliminate layout shift ([#170](https://github.com/lora-studio/lora-studio/issues/170)) ([01a8804](https://github.com/lora-studio/lora-studio/commit/01a88045d1382483cbf6c82f68f25976c4f7159c))
+* **remote:** add WSL2 local GPU preset and setup guide ([#154](https://github.com/lora-studio/lora-studio/issues/154)) ([904023f](https://github.com/lora-studio/lora-studio/commit/904023fffd5ca0b41a35af9d98706769aaf78e33))
+* **web:** add view transitions and sliding stepper indicator ([#173](https://github.com/lora-studio/lora-studio/issues/173)) ([42d8fbb](https://github.com/lora-studio/lora-studio/commit/42d8fbb388f6835700d335a3dd2c406342656802))
+* **web:** embed settings sub-flows and eliminate stacked modals ([#172](https://github.com/lora-studio/lora-studio/issues/172)) ([f318ad6](https://github.com/lora-studio/lora-studio/commit/f318ad6c8ea66eb4e2a9ecda5ff2ddd9edba53b2))
+* **web:** replace content spinners with shimmer skeletons and client SWR cache ([#171](https://github.com/lora-studio/lora-studio/issues/171)) ([1ee1582](https://github.com/lora-studio/lora-studio/commit/1ee15827340a4bac016f1c50bb07a89a061900bb))
+
+
+### 🛠 Refactors
+
+* **backend:** extract shared utilities, SSE broker, installer base, and settings store ([#161](https://github.com/lora-studio/lora-studio/issues/161)) ([c7bbb6c](https://github.com/lora-studio/lora-studio/commit/c7bbb6c0c439b3d1f4eaa08dcafe4301e1fe0d67))
+* **backend:** reorganize package structure and split oversized modules ([#162](https://github.com/lora-studio/lora-studio/issues/162)) ([37676f1](https://github.com/lora-studio/lora-studio/commit/37676f1e20986e31f1c3bcd00e18922480b0fa02))
+* **web:** extract shared helpers, unify duplicated components, and adopt shadcn/ui primitives ([#167](https://github.com/lora-studio/lora-studio/issues/167)) ([a2112a6](https://github.com/lora-studio/lora-studio/commit/a2112a6957d5c5e635774314d7bdd1609634ecd4))
+* **web:** reorganize folders, unify hook names, and decompose oversized files ([#168](https://github.com/lora-studio/lora-studio/issues/168)) ([c95ded0](https://github.com/lora-studio/lora-studio/commit/c95ded06b719239ccc9e79c09d12c51df9d49aeb))
+
+
+### 📚 Documentation
+
+* **readme:** update AMD ROCm requirements to RDNA 3+ on Linux/WSL2 ([#156](https://github.com/lora-studio/lora-studio/issues/156)) ([784fa41](https://github.com/lora-studio/lora-studio/commit/784fa41bbd9b5fe7730555efbd1e30f1f2a73e8e))
+
 ## [1.11.0](https://github.com/lora-studio/lora-studio/compare/v1.10.0...v1.11.0) (2026-12-28)
 
 
