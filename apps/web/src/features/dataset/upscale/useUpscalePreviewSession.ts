@@ -9,15 +9,14 @@ import {
 } from "@/lib/api";
 import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
+import { getErrorMessage } from "@/lib/utils";
 import {
   evaluateItemUpscaleHealth,
-  pickPresetCompareModels,
-  UPSCALE_TASK_PRESETS,
   type UpscaleModelOption,
   type UpscaleTaskPresetId,
 } from "./upscaleOptions";
+import { useUpscaleCompareSelection } from "./useUpscaleCompareSelection";
 import type { UpscaleModelId } from "./useUpscaleSharedSettings";
-import { getErrorMessage } from "@/lib/utils";
 
 export type { UpscaleModelId };
 
@@ -62,18 +61,22 @@ export function useUpscalePreviewSession({
   onCompleted,
   onClose,
 }: UseUpscalePreviewSessionParams) {
-  const [selectedModels, setSelectedModels] = useState<UpscaleModelId[]>([]);
-  const [hasEditedSelection, setHasEditedSelection] = useState(false);
   const [session, setSession] = useState<UpscalePreviewSessionStatus | null>(null);
-  const [leftSourceId, setLeftSourceId] = useState<string>("original");
-  const [rightSourceId, setRightSourceId] = useState<string>("original");
-  const [selectedApplyModel, setSelectedApplyModel] = useState<UpscaleModelId | null>(null);
   const [applying, setApplying] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [runtimeReady, setRuntimeReady] = useState<boolean | null>(null);
   const [installStatus, setInstallStatus] = useState<RuntimeInstallStatus | null>(null);
+
+  const selection = useUpscaleCompareSelection({
+    session,
+    visibleModels,
+    activePresetId,
+    onActivePresetChange,
+    effectiveModel,
+    onManualScaleChange,
+  });
 
   const sseRef = useRef<JsonEventSourceHandle | null>(null);
   const openRef = useRef(open);
@@ -117,27 +120,6 @@ export function useUpscalePreviewSession({
       onManualScaleChange(nextScale === recommendedScale ? null : nextScale);
     },
     [onManualScaleChange, recommendedScale],
-  );
-
-  const defaultModels = useMemo<UpscaleModelId[]>(() => {
-    if (activePresetId) {
-      const preset = UPSCALE_TASK_PRESETS.find((p) => p.id === activePresetId);
-      if (preset) {
-        return pickPresetCompareModels(preset, visibleModels, 3);
-      }
-    }
-    if (visibleModels.some((opt) => opt.value === effectiveModel)) {
-      return [effectiveModel];
-    }
-    if (visibleModels.length > 0) {
-      return [visibleModels[0].value];
-    }
-    return [effectiveModel];
-  }, [activePresetId, effectiveModel, visibleModels]);
-
-  const effectiveSelectedModels = useMemo(
-    () => (hasEditedSelection ? selectedModels : defaultModels),
-    [defaultModels, hasEditedSelection, selectedModels],
   );
 
   const installStream = useRuntimeInstallStream({
@@ -236,13 +218,12 @@ export function useUpscalePreviewSession({
     setPrevItemSyncKey(itemSyncKey);
     if (open) {
       setSession(null);
-      setLeftSourceId("original");
-      setRightSourceId("original");
-      setSelectedApplyModel(null);
-      setHasEditedSelection(false);
+      selection.resetForItemSwitch();
       setError(null);
     }
   }
+
+  const { setSelectedModels, setHasEditedSelection, resetCompareSources } = selection;
 
   // Load active session and runtime readiness whenever modal opens or item switches.
   useEffect(() => {
@@ -295,7 +276,16 @@ export function useUpscalePreviewSession({
       startSeqRef.current += 1;
       closeStreams();
     };
-  }, [open, datasetId, item.id, closeStreams, connectInstallStream, connectPreviewStream]);
+  }, [
+    open,
+    datasetId,
+    item.id,
+    closeStreams,
+    connectInstallStream,
+    connectPreviewStream,
+    setHasEditedSelection,
+    setSelectedModels,
+  ]);
 
   // Safety heartbeat polling + focus/visibility resync while a preview run is in progress.
   useEffect(() => {
@@ -314,93 +304,8 @@ export function useUpscalePreviewSession({
     };
   }, [open, session?.status, syncSessionStatus]);
 
-  const completedCandidates = useMemo(
-    () => (session?.candidates ?? []).filter((c) => c.status === "completed"),
-    [session],
-  );
-
-  const completedSet = useMemo(
-    () => new Set(completedCandidates.map((c) => c.model)),
-    [completedCandidates],
-  );
-  const effectiveRightSourceId =
-    rightSourceId === "original" || completedSet.has(rightSourceId as UpscaleModelId)
-      ? rightSourceId === "original" &&
-        completedCandidates.length > 0 &&
-        leftSourceId === "original"
-        ? completedCandidates[0].model
-        : rightSourceId
-      : (completedCandidates[0]?.model ?? "original");
-
-  const effectiveLeftSourceId =
-    leftSourceId === "original" || completedSet.has(leftSourceId as UpscaleModelId)
-      ? leftSourceId
-      : "original";
-
-  const effectiveApplyModel: UpscaleModelId | null = useMemo(() => {
-    if (selectedApplyModel && completedSet.has(selectedApplyModel)) {
-      return selectedApplyModel;
-    }
-    if (
-      effectiveRightSourceId !== "original" &&
-      completedSet.has(effectiveRightSourceId as UpscaleModelId)
-    ) {
-      return effectiveRightSourceId as UpscaleModelId;
-    }
-    if (
-      effectiveLeftSourceId !== "original" &&
-      completedSet.has(effectiveLeftSourceId as UpscaleModelId)
-    ) {
-      return effectiveLeftSourceId as UpscaleModelId;
-    }
-    return completedCandidates[0]?.model ?? null;
-  }, [
-    completedCandidates,
-    completedSet,
-    effectiveLeftSourceId,
-    effectiveRightSourceId,
-    selectedApplyModel,
-  ]);
-
-  const toggleModel = useCallback(
-    (model: UpscaleModelId) => {
-      onActivePresetChange(null);
-      setHasEditedSelection(true);
-      setSelectedModels((prev) => {
-        const base = hasEditedSelection ? prev : defaultModels;
-        if (base.includes(model)) {
-          return base.filter((m) => m !== model);
-        }
-        if (base.length >= 4) return base;
-        return [...base, model];
-      });
-    },
-    [defaultModels, hasEditedSelection, onActivePresetChange],
-  );
-
-  const applyPreset = useCallback(
-    (presetId: UpscaleTaskPresetId) => {
-      if (activePresetId === presetId) {
-        onActivePresetChange(null);
-        return;
-      }
-      const preset = UPSCALE_TASK_PRESETS.find((p) => p.id === presetId);
-      if (!preset) return;
-      onActivePresetChange(presetId);
-      onManualScaleChange(null);
-      setSelectedModels(pickPresetCompareModels(preset, visibleModels, 3));
-      setHasEditedSelection(true);
-    },
-    [activePresetId, onActivePresetChange, onManualScaleChange, visibleModels],
-  );
-
-  const resetSelectionToDefaults = useCallback(() => {
-    setHasEditedSelection(false);
-    setSelectedModels([]);
-  }, []);
-
   const startPreview = useCallback(async () => {
-    if (effectiveSelectedModels.length === 0 || startingRef.current) return;
+    if (selection.selectedModels.length === 0 || startingRef.current) return;
     startingRef.current = true;
     setStarting(true);
     setError(null);
@@ -408,7 +313,7 @@ export function useUpscalePreviewSession({
     const reqItemKey = `${datasetId}:${item.id}`;
     try {
       const started = await api.startUpscalePreview(datasetId, item.id, {
-        models: effectiveSelectedModels,
+        models: selection.selectedModels,
         scale: effectiveScale,
       });
       if (
@@ -426,9 +331,7 @@ export function useUpscalePreviewSession({
       };
       lastStatusRef.current = started.status;
       setSession(started);
-      setLeftSourceId("original");
-      setRightSourceId("original");
-      setSelectedApplyModel(null);
+      resetCompareSources();
       connectPreviewStream(started.session_id);
     } catch (err) {
       if (
@@ -444,7 +347,14 @@ export function useUpscalePreviewSession({
         setStarting(false);
       }
     }
-  }, [connectPreviewStream, datasetId, effectiveScale, effectiveSelectedModels, item.id]);
+  }, [
+    connectPreviewStream,
+    datasetId,
+    effectiveScale,
+    item.id,
+    resetCompareSources,
+    selection.selectedModels,
+  ]);
 
   const stopPreview = useCallback(async () => {
     const active = activeSessionRef.current;
@@ -469,31 +379,32 @@ export function useUpscalePreviewSession({
     onCloseRef.current();
   }, [closeStreams]);
 
-  const discardSession = useCallback(async (closeAfter = false) => {
-    sseRef.current?.close();
-    sseRef.current = null;
-    const active = activeSessionRef.current;
-    activeSessionRef.current = null;
-    lastStatusRef.current = null;
-    setSession(null);
-    setLeftSourceId("original");
-    setRightSourceId("original");
-    setSelectedApplyModel(null);
-    if (active) {
-      await api
-        .discardUpscalePreview(active.datasetId, active.itemId, active.sessionId)
-        .catch(() => {});
-    }
-    if (closeAfter) {
-      onCloseRef.current();
-    }
-  }, []);
+  const discardSession = useCallback(
+    async (closeAfter = false) => {
+      sseRef.current?.close();
+      sseRef.current = null;
+      const active = activeSessionRef.current;
+      activeSessionRef.current = null;
+      lastStatusRef.current = null;
+      setSession(null);
+      resetCompareSources();
+      if (active) {
+        await api
+          .discardUpscalePreview(active.datasetId, active.itemId, active.sessionId)
+          .catch(() => {});
+      }
+      if (closeAfter) {
+        onCloseRef.current();
+      }
+    },
+    [resetCompareSources],
+  );
 
   const applyCandidate = useCallback(
     async (opts?: { closeAfter?: boolean }): Promise<DatasetItem | null> => {
       const closeAfter = opts?.closeAfter ?? true;
       const active = activeSessionRef.current;
-      if (!active || !effectiveApplyModel || applyingRef.current) return null;
+      if (!active || !selection.applyModel || applyingRef.current) return null;
       const reqItemKey = `${active.datasetId}:${active.itemId}`;
       applyingRef.current = true;
       setApplying(true);
@@ -503,7 +414,7 @@ export function useUpscalePreviewSession({
           active.datasetId,
           active.itemId,
           active.sessionId,
-          { model: effectiveApplyModel },
+          { model: selection.applyModel },
         );
         notifyProjectSummaryChanged(active.datasetId);
         if (!mountedRef.current) {
@@ -515,9 +426,7 @@ export function useUpscalePreviewSession({
           sseRef.current?.close();
           sseRef.current = null;
           setSession(null);
-          setLeftSourceId("original");
-          setRightSourceId("original");
-          setSelectedApplyModel(null);
+          resetCompareSources();
         }
         onItemUpdatedRef.current(updated);
         onCompletedRef.current();
@@ -537,7 +446,7 @@ export function useUpscalePreviewSession({
         }
       }
     },
-    [effectiveApplyModel],
+    [resetCompareSources, selection.applyModel],
   );
 
   const handleInstallRuntime = useCallback(async () => {
@@ -557,31 +466,26 @@ export function useUpscalePreviewSession({
     }
   }, [connectInstallStream]);
 
-  const swapSides = useCallback(() => {
-    setLeftSourceId(effectiveRightSourceId);
-    setRightSourceId(effectiveLeftSourceId);
-  }, [effectiveLeftSourceId, effectiveRightSourceId]);
-
   return {
     modelCapMap,
-    selectedModels: effectiveSelectedModels,
-    toggleModel,
-    applyPreset,
-    resetSelectionToDefaults,
+    selectedModels: selection.selectedModels,
+    toggleModel: selection.toggleModel,
+    applyPreset: selection.applyPreset,
+    resetSelectionToDefaults: selection.resetSelectionToDefaults,
     scale: effectiveScale,
     recommendedScale,
     isAutoScale: manualScale === null,
     healthEval,
     setScale,
     session,
-    completedCandidates,
-    leftSourceId: effectiveLeftSourceId,
-    setLeftSourceId,
-    rightSourceId: effectiveRightSourceId,
-    setRightSourceId,
-    swapSides,
-    applyModel: effectiveApplyModel,
-    setSelectedApplyModel,
+    completedCandidates: selection.completedCandidates,
+    leftSourceId: selection.leftSourceId,
+    setLeftSourceId: selection.setLeftSourceId,
+    rightSourceId: selection.rightSourceId,
+    setRightSourceId: selection.setRightSourceId,
+    swapSides: selection.swapSides,
+    applyModel: selection.applyModel,
+    setSelectedApplyModel: selection.setSelectedApplyModel,
     applying,
     starting,
     error,
