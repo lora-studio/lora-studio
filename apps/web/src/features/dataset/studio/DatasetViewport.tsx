@@ -156,6 +156,7 @@ export function DatasetViewport({
       {viewMode === "gallery" ? (
         <VirtualGallery
           modality={activeDataset?.modality ?? "image"}
+          triggerWord={activeDataset?.trigger_word}
           items={items}
           selectedIds={selectedIds}
           activeItemId={activeItemId}

@@ -3,7 +3,6 @@ import type { BatchPreviewSample } from "@/lib/api";
 import { parseCustomPhrases } from "./inspectorUtils";
 
 interface UseInspectorBatchStateParams {
-  defaultTriggerWord: string;
   onBatchReplace: (
     find: string,
     replace: string,
@@ -18,13 +17,11 @@ interface UseInspectorBatchStateParams {
 }
 
 export function useInspectorBatchState({
-  defaultTriggerWord,
   onBatchReplace,
   onBatchClean,
 }: UseInspectorBatchStateParams) {
-  const [batchTrigger, setBatchTrigger] = useState(defaultTriggerWord);
+  const [batchTrigger, setBatchTrigger] = useState("");
   const [triggerSeparator, setTriggerSeparator] = useState(", ");
-  const [prevDefaultTrigger, setPrevDefaultTrigger] = useState(defaultTriggerWord);
 
   const [findText, setFindTextState] = useState("");
   const [replaceText, setReplaceTextState] = useState("");
@@ -55,11 +52,6 @@ export function useInspectorBatchState({
       cleanPreviewSeqRef.current += 1;
     };
   }, []);
-
-  if (defaultTriggerWord !== prevDefaultTrigger) {
-    setPrevDefaultTrigger(defaultTriggerWord);
-    setBatchTrigger(defaultTriggerWord);
-  }
 
   const parsedCustomPhrases = useMemo(
     () => parseCustomPhrases(customBlacklistText),

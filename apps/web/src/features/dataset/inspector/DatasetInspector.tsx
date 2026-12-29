@@ -35,11 +35,13 @@ interface DatasetInspectorProps {
   onToggleExclude: (item: DatasetItem) => Promise<void>;
   onRevertOriginal: (itemId: string) => Promise<void>;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean | void>;
+  onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onResetVideoTrim: (itemId: string) => Promise<void>;
   onApplyVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onRevertVideoOriginal: (itemId: string) => Promise<void>;
   onExtractKeyframes: (item: DatasetItem) => void;
+  onBatchIncludeTrigger: (includeTrigger: boolean) => Promise<void>;
   onBatchTrigger: (
     action: "prepend" | "append" | "remove",
     triggerWord: string,
@@ -78,17 +80,18 @@ export function DatasetInspector({
   onToggleExclude,
   onRevertOriginal,
   onSaveCaption,
+  onToggleIncludeTrigger,
   onSaveVideoTrim,
   onResetVideoTrim,
   onApplyVideoTrim,
   onRevertVideoOriginal,
   onExtractKeyframes,
+  onBatchIncludeTrigger,
   onBatchTrigger,
   onBatchReplace,
   onBatchClean,
 }: DatasetInspectorProps) {
   const batch = useInspectorBatchState({
-    defaultTriggerWord,
     onBatchReplace,
     onBatchClean,
   });
@@ -140,12 +143,14 @@ export function DatasetInspector({
           <TabsContent value="item">
             <InspectorItemTab
               activeItem={activeItem}
+              triggerWord={defaultTriggerWord}
               imageRevision={imageRevision}
               onOpenPhoto={onOpenPhoto}
               onUpscaleItem={onUpscaleItem}
               onToggleExclude={onToggleExclude}
               onRevertOriginal={onRevertOriginal}
               onSaveCaption={onSaveCaption}
+              onToggleIncludeTrigger={onToggleIncludeTrigger}
               onSaveVideoTrim={onSaveVideoTrim}
               onResetVideoTrim={onResetVideoTrim}
               onApplyVideoTrim={onApplyVideoTrim}
@@ -158,8 +163,10 @@ export function DatasetInspector({
             <InspectorBatchTab
               selectedCount={selectedCount}
               totalItemsCount={totalItemsCount}
+              defaultTriggerWord={defaultTriggerWord}
               undoStatus={undoStatus}
               onUndoBatch={onUndoBatch}
+              onBatchIncludeTrigger={onBatchIncludeTrigger}
               onBatchTrigger={onBatchTrigger}
               batch={batch}
             />

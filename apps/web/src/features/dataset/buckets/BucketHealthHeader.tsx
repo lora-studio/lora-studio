@@ -227,7 +227,6 @@ export function BucketHealthHeader({
                     </Button>
                   )}
                   {(w.code === "uncaptioned" ||
-                    w.code === "missing_trigger" ||
                     w.code === "low_res" ||
                     w.code === "blurry" ||
                     w.code === "high_crop_loss") && (

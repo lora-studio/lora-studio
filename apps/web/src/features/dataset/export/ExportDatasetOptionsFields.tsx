@@ -30,6 +30,8 @@ interface ExportDatasetOptionsFieldsProps {
   includeExcluded: boolean;
   renameSequential: boolean;
   includeManifest: boolean;
+  includeTrigger: boolean;
+  triggerWord: string;
   onlySelected: boolean;
   selectedCount: number;
   exporting: boolean;
@@ -43,6 +45,7 @@ interface ExportDatasetOptionsFieldsProps {
   onIncludeExcludedChange: (checked: boolean) => void;
   onRenameSequentialChange: (checked: boolean) => void;
   onIncludeManifestChange: (checked: boolean) => void;
+  onIncludeTriggerChange: (checked: boolean) => void;
   onOnlySelectedChange: (checked: boolean) => void;
 }
 
@@ -60,6 +63,8 @@ export function ExportDatasetOptionsFields({
   includeExcluded,
   renameSequential,
   includeManifest,
+  includeTrigger,
+  triggerWord,
   onlySelected,
   selectedCount,
   exporting,
@@ -73,6 +78,7 @@ export function ExportDatasetOptionsFields({
   onIncludeExcludedChange,
   onRenameSequentialChange,
   onIncludeManifestChange,
+  onIncludeTriggerChange,
   onOnlySelectedChange,
 }: ExportDatasetOptionsFieldsProps) {
   return (
@@ -247,6 +253,23 @@ export function ExportDatasetOptionsFields({
             Sequential names (0001...)
           </FieldLabel>
         </Field>
+
+        {triggerWord.trim() && (
+          <Field orientation="horizontal" className="w-auto sm:col-span-2">
+            <Checkbox
+              id="export-include-trigger"
+              checked={includeTrigger}
+              onCheckedChange={(checked) => onIncludeTriggerChange(checked === true)}
+              disabled={exporting}
+            />
+            <FieldLabel
+              htmlFor="export-include-trigger"
+              className="cursor-pointer text-xs font-normal"
+            >
+              Include trigger word (&ldquo;{triggerWord.trim()}&rdquo;) in exported captions
+            </FieldLabel>
+          </Field>
+        )}
 
         <Field orientation="horizontal" className="w-auto sm:col-span-2">
           <Checkbox

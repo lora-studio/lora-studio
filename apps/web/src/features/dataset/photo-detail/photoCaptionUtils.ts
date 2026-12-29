@@ -46,35 +46,3 @@ export function removeTagFromCaption(tags: string[], tagToRemove: string): strin
   const lower = tagToRemove.toLowerCase();
   return tags.filter((t) => t.toLowerCase() !== lower).join(", ");
 }
-
-/**
- * Add or remove a dataset trigger word from a caption, handling both tag-token and inline occurrences.
- */
-export function toggleTriggerInCaption(
-  caption: string,
-  triggerWord: string,
-  hasTrigger: boolean,
-  draftTags: string[],
-): string {
-  const trigger = triggerWord.trim();
-  if (!trigger) return caption;
-
-  if (hasTrigger) {
-    const lower = trigger.toLowerCase();
-    if (draftTags.some((t) => t.toLowerCase() === lower)) {
-      return removeTagFromCaption(draftTags, trigger);
-    }
-    const escaped = trigger.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const pre = /[a-zA-Z0-9]/.test(trigger[0] ?? "") ? "(?<![a-zA-Z0-9])" : "";
-    const suf = /[a-zA-Z0-9]/.test(trigger[trigger.length - 1] ?? "") ? "(?![a-zA-Z0-9])" : "";
-    return caption
-      .replace(new RegExp(`${pre}${escaped}${suf}`, "gi"), "")
-      .replace(/\s*,\s*(?:,\s*)+/g, ", ")
-      .replace(/\s+([,.;!?])/g, "$1")
-      .replace(/\s{2,}/g, " ")
-      .replace(/^[\s,;:-]+|[\s,;:-]+$/g, "");
-  }
-
-  const trimmed = caption.trim();
-  return trimmed ? `${trigger}, ${trimmed}` : trigger;
-}

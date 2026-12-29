@@ -192,6 +192,7 @@ export function DatasetPhotoRouteHost({
       }}
       onSelectPhoto={onSelectPhoto}
       onSaveCaption={mutations.handleSaveItemCaption}
+      onToggleIncludeTrigger={mutations.handleToggleIncludeTrigger}
       onSaveCrop={mutations.handleSaveCrop}
       onTransformImage={mutations.handleTransformImage}
       onSaveVideoTrim={mutations.handleSaveVideoTrim}

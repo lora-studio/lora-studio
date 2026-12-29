@@ -32,8 +32,8 @@ export function TriggerWordField({
   onChange,
   autoFocus,
   disabled,
-  helperText = "Default token synced to captions, export, and Training Studio.",
-  emptyHelperText = "Optional. Leave blank to skip auto-inserting a trigger into captions.",
+  helperText = "Applied automatically on training & export — changing it updates outputs instantly without rewriting captions.",
+  emptyHelperText = "Optional. Leave blank to train without a trigger word.",
 }: TriggerWordFieldProps) {
   const validation = validateTriggerWord(value);
   const placeholders = getProjectFormPlaceholders(modality);

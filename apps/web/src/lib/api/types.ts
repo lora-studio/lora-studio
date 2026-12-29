@@ -69,6 +69,7 @@ export type CropBox = components["schemas"]["CropBox"];
 export type ImportResult = components["schemas"]["ImportResult"];
 export type CollectionImportResult = components["schemas"]["CollectionImportResult"];
 export type BatchTriggerWordRequest = components["schemas"]["BatchTriggerWordRequest"];
+export type BatchIncludeTriggerRequest = components["schemas"]["BatchIncludeTriggerRequest"];
 export type BatchReplaceRequest = components["schemas"]["BatchReplaceRequest"];
 export type BatchCleanRequest = components["schemas"]["BatchCleanRequest"];
 export type BatchStatusRequest = components["schemas"]["BatchStatusRequest"];

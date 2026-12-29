@@ -97,6 +97,23 @@ export function useBatchCaptionMutations({
     }
   };
 
+  const handleBatchIncludeTrigger = async (includeTrigger: boolean) => {
+    if (!activeDatasetId) return;
+    const targetIds = selectedIds.size > 0 ? Array.from(selectedIds) : undefined;
+    try {
+      const res = await api.batchIncludeTrigger(activeDatasetId, {
+        include_trigger: includeTrigger,
+        item_ids: targetIds,
+      });
+      await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
+      toast.success(
+        `${includeTrigger ? "Enabled" : "Disabled"} trigger on ${res.updated_count} item(s)`,
+      );
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to update trigger setting"));
+    }
+  };
+
   const handleUndoBatch = async () => {
     if (!activeDatasetId) return;
     try {
@@ -121,6 +138,7 @@ export function useBatchCaptionMutations({
 
   return {
     handleBatchTrigger,
+    handleBatchIncludeTrigger,
     handleBatchReplace,
     handleBatchClean,
     handleUndoBatch,

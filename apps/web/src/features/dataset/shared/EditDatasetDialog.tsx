@@ -135,7 +135,7 @@ function EditDatasetForm({
           triggerWord={triggerWord}
           onTriggerWordChange={setTriggerWord}
           triggerAutoFocus={focusTriggerFirst}
-          triggerHelperText="Default token synced to VLM Auto-Tag, Batch Edit, Export, and Training Studio."
+          triggerHelperText="Applied automatically on training & export — changing it updates outputs instantly without rewriting captions."
           targetResolution={targetResolution}
           onTargetResolutionChange={setTargetResolution}
           resolutionOptions={resolutionOptions}

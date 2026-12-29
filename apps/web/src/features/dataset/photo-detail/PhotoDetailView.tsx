@@ -12,7 +12,6 @@ import {
   countWords,
   parseTags,
   removeTagFromCaption,
-  toggleTriggerInCaption,
 } from "@/features/dataset/photo-detail/photoCaptionUtils";
 import { useActiveUpscalePreview } from "@/features/dataset/photo-detail/useActiveUpscalePreview";
 import { usePhotoCrop } from "@/features/dataset/photo-detail/usePhotoCrop";
@@ -44,6 +43,7 @@ interface PhotoDetailViewProps {
   onBack: () => void;
   onSelectPhoto: (itemId: string) => void;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean>;
+  onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveCrop: (itemId: string, crop: CropBox | null) => Promise<void>;
   onTransformImage: (itemId: string, req: ImageTransformRequest) => Promise<void>;
   onToggleExclude: (item: DatasetItem) => Promise<void>;
@@ -67,6 +67,7 @@ export function PhotoDetailView({
   onBack,
   onSelectPhoto,
   onSaveCaption,
+  onToggleIncludeTrigger,
   onSaveCrop,
   onTransformImage,
   onToggleExclude,
@@ -248,9 +249,7 @@ export function PhotoDetailView({
   );
 
   const wordCount = useMemo(() => countWords(captionDraft), [captionDraft]);
-  const hasTrigger = Boolean(
-    dataset.trigger_word && captionDraft.toLowerCase().includes(dataset.trigger_word.toLowerCase()),
-  );
+  const includeTrigger = item.include_trigger ?? true;
 
   const cropPxW = Math.round(item.width * cropState.crop.width);
   const cropPxH = Math.round(item.height * cropState.crop.height);
@@ -334,7 +333,7 @@ export function PhotoDetailView({
       isCaptionDirty={isCaptionDirty}
       savingCaption={savingCaption}
       hasNextItem={Boolean(nextItem)}
-      hasTrigger={hasTrigger}
+      includeTrigger={includeTrigger}
       newTagInput={newTagInput}
       draftTags={draftTags}
       suggestedTags={suggestedTags}
@@ -342,11 +341,7 @@ export function PhotoDetailView({
       onSaveCaption={handleSaveCaption}
       onSaveAndNext={handleSaveAndNext}
       onRevertCaption={() => setCaptionDraft(item.caption)}
-      onToggleTriggerWord={() =>
-        setCaptionDraft((prev) =>
-          toggleTriggerInCaption(prev, dataset.trigger_word, hasTrigger, draftTags),
-        )
-      }
+      onToggleIncludeTrigger={(next) => void onToggleIncludeTrigger(item.id, next)}
       onNewTagInputChange={setNewTagInput}
       onAppendTag={(tag) => setCaptionDraft((prev) => appendTagToCaption(prev, tag, draftTagSet))}
       onRemoveTag={(tag) => setCaptionDraft(removeTagFromCaption(draftTags, tag))}

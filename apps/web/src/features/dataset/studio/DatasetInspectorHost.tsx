@@ -68,11 +68,13 @@ export function DatasetInspectorHost({
         mutations.handleTransformImage(id, { operation: "revert_original" })
       }
       onSaveCaption={mutations.handleSaveItemCaption}
+      onToggleIncludeTrigger={mutations.handleToggleIncludeTrigger}
       onSaveVideoTrim={mutations.handleSaveVideoTrim}
       onResetVideoTrim={mutations.handleResetVideoTrim}
       onApplyVideoTrim={mutations.handleApplyVideoTrim}
       onRevertVideoOriginal={mutations.handleRevertVideoOriginal}
       onExtractKeyframes={onExtractKeyframes}
+      onBatchIncludeTrigger={mutations.handleBatchIncludeTrigger}
       onBatchTrigger={mutations.handleBatchTrigger}
       onBatchReplace={mutations.handleBatchReplace}
       onBatchClean={mutations.handleBatchClean}

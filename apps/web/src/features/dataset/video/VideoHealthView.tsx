@@ -265,7 +265,6 @@ export function VideoHealthView({
                     </Button>
                   )}
                   {(w.code === "uncaptioned" ||
-                    w.code === "missing_trigger" ||
                     w.code === "low_res" ||
                     w.code === "too_short" ||
                     w.code === "too_long" ||

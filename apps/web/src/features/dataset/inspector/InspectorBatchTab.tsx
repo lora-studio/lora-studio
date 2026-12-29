@@ -52,8 +52,10 @@ function BatchPreviewCard({
 interface InspectorBatchTabProps {
   selectedCount: number;
   totalItemsCount: number;
+  defaultTriggerWord: string;
   undoStatus: BatchUndoStatus;
   onUndoBatch: () => Promise<void>;
+  onBatchIncludeTrigger: (includeTrigger: boolean) => Promise<void>;
   onBatchTrigger: (
     action: "prepend" | "append" | "remove",
     triggerWord: string,
@@ -65,13 +67,16 @@ interface InspectorBatchTabProps {
 export function InspectorBatchTab({
   selectedCount,
   totalItemsCount,
+  defaultTriggerWord,
   undoStatus,
   onUndoBatch,
+  onBatchIncludeTrigger,
   onBatchTrigger,
   batch,
 }: InspectorBatchTabProps) {
   const cleanDisabled =
     !batch.useDefaultBlacklist && batch.parsedCustomPhrases.length === 0 && !batch.deduplicateTags;
+  const trimmedProjectTrigger = defaultTriggerWord.trim();
 
   return (
     <FieldGroup className="gap-4">
@@ -98,16 +103,52 @@ export function InspectorBatchTab({
         </CardContent>
       </Card>
 
+      {trimmedProjectTrigger && (
+        <>
+          <Field>
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel className="text-xs">Project Trigger</FieldLabel>
+              <code className="max-w-36 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">
+                {trimmedProjectTrigger}
+              </code>
+            </div>
+            <FieldDescription className="text-[11px]">
+              Applied automatically on training &amp; export. Change the trigger word in Project
+              Settings.
+            </FieldDescription>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => void onBatchIncludeTrigger(true)}
+              >
+                Enable Trigger
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => void onBatchIncludeTrigger(false)}
+              >
+                Disable Trigger
+              </Button>
+            </div>
+          </Field>
+          <FieldSeparator />
+        </>
+      )}
+
       <Field>
         <FieldLabel htmlFor="batch-trigger" className="text-xs">
-          Trigger Word Manager
+          Caption Prefix / Suffix
         </FieldLabel>
         <Input
           id="batch-trigger"
           type="text"
           value={batch.batchTrigger}
           onChange={(e) => batch.setBatchTrigger(e.target.value)}
-          placeholder="e.g. ohwx woman"
+          placeholder="e.g. masterpiece, best quality"
           className="h-8 text-xs"
         />
         <Select
