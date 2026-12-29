@@ -259,7 +259,7 @@ export function UpscaleModal({
         showCloseButton
         className={`flex flex-col gap-0 overflow-hidden p-0 ${
           effectiveMode === "compare"
-            ? "h-[90vh] w-[96vw] max-w-[1440px] sm:max-w-[96vw] lg:max-w-[1440px]"
+            ? "h-[min(90dvh,100%)] w-[96vw] max-w-full sm:max-w-[min(96vw,100%)] lg:max-w-[min(1440px,100%)]"
             : "max-h-[90dvh] sm:max-w-xl"
         }`}
       >

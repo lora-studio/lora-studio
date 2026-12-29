@@ -27,7 +27,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
       data-slot="dialog-overlay"
       forceRender
       className={cn(
-        "fixed inset-0 isolate z-50 overscroll-contain bg-black/50 transition-opacity duration-150 ease-out supports-backdrop-filter:backdrop-blur-xs starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-reduce:duration-100",
+        "fixed inset-x-0 top-[var(--window-titlebar-height)] bottom-0 isolate z-40 overscroll-contain bg-black/50 transition-opacity duration-150 ease-out supports-backdrop-filter:backdrop-blur-xs starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-reduce:duration-100",
         className,
       )}
       {...props}
@@ -46,25 +46,30 @@ function DialogContent({
   return (
     <DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Popup
-        data-slot="dialog-content"
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 transition-[opacity,scale,filter] duration-150 ease-out outline-none sm:max-w-sm starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-safe:starting:scale-95 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 motion-reduce:duration-100 data-[nested-dialog-open]:pointer-events-none data-[nested-dialog-open]:scale-[0.97] data-[nested-dialog-open]:opacity-60 data-[nested-dialog-open]:brightness-75",
-          className,
-        )}
-        {...props}
+      <DialogPrimitive.Viewport
+        data-slot="dialog-viewport"
+        className="pointer-events-none fixed inset-x-0 top-[var(--window-titlebar-height)] bottom-0 z-40 flex items-center justify-center p-4"
       >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
-          >
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Popup>
+        <DialogPrimitive.Popup
+          data-slot="dialog-content"
+          className={cn(
+            "pointer-events-auto relative grid max-h-full w-full gap-4 overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 transition-[opacity,scale,filter] duration-150 ease-out outline-none sm:max-w-sm starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-safe:starting:scale-95 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 motion-reduce:duration-100 data-[nested-dialog-open]:pointer-events-none data-[nested-dialog-open]:scale-[0.97] data-[nested-dialog-open]:opacity-60 data-[nested-dialog-open]:brightness-75",
+            className,
+          )}
+          {...props}
+        >
+          {children}
+          {showCloseButton && (
+            <DialogPrimitive.Close
+              data-slot="dialog-close"
+              render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
+            >
+              <XIcon />
+              <span className="sr-only">Close</span>
+            </DialogPrimitive.Close>
+          )}
+        </DialogPrimitive.Popup>
+      </DialogPrimitive.Viewport>
     </DialogPortal>
   );
 }

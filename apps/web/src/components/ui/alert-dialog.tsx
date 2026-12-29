@@ -22,7 +22,7 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
       data-slot="alert-dialog-overlay"
       forceRender
       className={cn(
-        "fixed inset-0 isolate z-50 overscroll-contain bg-black/50 transition-opacity duration-150 ease-out supports-backdrop-filter:backdrop-blur-xs starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-reduce:duration-100",
+        "fixed inset-x-0 top-[var(--window-titlebar-height)] bottom-0 isolate z-40 overscroll-contain bg-black/50 transition-opacity duration-150 ease-out supports-backdrop-filter:backdrop-blur-xs starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-reduce:duration-100",
         className,
       )}
       {...props}
@@ -40,15 +40,20 @@ function AlertDialogContent({
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
-      <AlertDialogPrimitive.Popup
-        data-slot="alert-dialog-content"
-        data-size={size}
-        className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 overscroll-contain rounded-xl bg-popover p-4 text-popover-foreground shadow-xl ring-1 ring-foreground/10 transition-[opacity,scale] duration-150 ease-out outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-safe:starting:scale-95 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 motion-reduce:duration-100",
-          className,
-        )}
-        {...props}
-      />
+      <AlertDialogPrimitive.Viewport
+        data-slot="alert-dialog-viewport"
+        className="pointer-events-none fixed inset-x-0 top-[var(--window-titlebar-height)] bottom-0 z-40 flex items-center justify-center p-4"
+      >
+        <AlertDialogPrimitive.Popup
+          data-slot="alert-dialog-content"
+          data-size={size}
+          className={cn(
+            "group/alert-dialog-content pointer-events-auto relative grid max-h-full w-full gap-4 overscroll-contain rounded-xl bg-popover p-4 text-popover-foreground shadow-xl ring-1 ring-foreground/10 transition-[opacity,scale] duration-150 ease-out outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm starting:opacity-0 data-starting-style:opacity-0 data-ending-style:pointer-events-none data-ending-style:opacity-0 motion-safe:starting:scale-95 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 motion-reduce:duration-100",
+            className,
+          )}
+          {...props}
+        />
+      </AlertDialogPrimitive.Viewport>
     </AlertDialogPortal>
   );
 }

@@ -43,6 +43,7 @@
 :root {
   color-scheme: light;
   interpolate-size: allow-keywords;
+  --window-titlebar-height: 0px;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -98,6 +99,19 @@
   --chart-5: oklch(0.432 0.095 166.913);
   --skeleton-tone: color-mix(in oklab, var(--muted) 85%, var(--foreground) 15%);
   --skeleton-highlight: color-mix(in oklab, var(--muted) 62%, var(--foreground) 38%);
+}
+
+:root[data-custom-titlebar="true"] {
+  --window-titlebar-height: 3rem;
+}
+
+:root[data-custom-titlebar="true"]:has(
+    [data-slot="dialog-overlay"]:not([data-ending-style]),
+    [data-slot="alert-dialog-overlay"]:not([data-ending-style])
+  )
+  [data-header-app-controls] {
+  pointer-events: none;
+  opacity: 0.45;
 }
 
 @layer base {
