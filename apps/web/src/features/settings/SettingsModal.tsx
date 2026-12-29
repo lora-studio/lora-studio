@@ -72,6 +72,7 @@ function SettingsModalContent({
   onRestartBackend,
 }: SettingsModalProps) {
   const [activeScope, setActiveScope] = useState<SettingsScope>(initialScope);
+  const [modalBusy, setModalBusy] = useState(false);
   const [settings, setSettings] = useState<AppSettingsResponse | null>(
     () => getCachedValue<AppSettingsResponse>(CACHE_KEYS.appSettings) ?? null,
   );
@@ -165,8 +166,11 @@ function SettingsModalContent({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
-      <DialogContent className="flex h-[580px] max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && !modalBusy && onClose()}>
+      <DialogContent
+        showCloseButton={!modalBusy}
+        className="flex h-[580px] max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+      >
         {/* Top Header */}
         <DialogHeader className="shrink-0 border-b px-5 py-4 pr-11">
           <DialogTitle className="flex items-center gap-2 text-sm">
@@ -191,12 +195,13 @@ function SettingsModalContent({
                 <button
                   key={scope.id}
                   type="button"
+                  disabled={modalBusy}
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveScope(scope.id)}
                   onPointerEnter={() => prefetchScope(scope.id)}
                   onFocus={() => prefetchScope(scope.id)}
                   className={cn(
-                    "flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
                     isActive
                       ? "border-border/60 bg-accent text-accent-foreground shadow-2xs"
                       : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
@@ -249,6 +254,7 @@ function SettingsModalContent({
                   settings={settings}
                   onSettingsChange={handleSettingsChange}
                   initialTab={initialStorageTab}
+                  onBusyChange={setModalBusy}
                 />
               )}
 
@@ -322,7 +328,13 @@ function SettingsModalContent({
                   <div className="text-[11px] text-muted-foreground">
                     Changes in this section apply immediately.
                   </div>
-                  <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={modalBusy}
+                    onClick={onClose}
+                  >
                     Done
                   </Button>
                 </>
