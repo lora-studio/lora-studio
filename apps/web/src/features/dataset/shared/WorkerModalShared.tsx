@@ -129,11 +129,19 @@ export function WorkerEmptyTargetsNotice({
   );
 }
 
+export interface WorkerDiagnosticReportRequest {
+  datasetRunId: string;
+  initialTitle: string;
+  initialDescription?: string;
+}
+
 interface WorkerJobProgressCardProps {
   jobStatus: WorkerJobStatus;
   taskKind?: DatasetWorkerTaskKind;
   runningIndicatorClass?: string;
   onOpenSettings?: () => void;
+  onOpenDiagnosticReport?: (request: WorkerDiagnosticReportRequest) => void;
+  onOpenHardwareReport?: (runId: string) => void;
 }
 
 export function WorkerJobProgressCard({
@@ -141,6 +149,8 @@ export function WorkerJobProgressCard({
   taskKind,
   runningIndicatorClass = "[&_[data-slot=progress-indicator]]:bg-primary",
   onOpenSettings,
+  onOpenDiagnosticReport,
+  onOpenHardwareReport,
 }: WorkerJobProgressCardProps) {
   const [diagOpen, setDiagOpen] = useState(false);
   const [hwReportOpen, setHwReportOpen] = useState(false);
@@ -254,7 +264,22 @@ export function WorkerJobProgressCard({
                 </Button>
               )}
             {canReportIssue && (
-              <Button type="button" size="xs" variant="outline" onClick={() => setDiagOpen(true)}>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  if (onOpenDiagnosticReport && jobStatus.job_id) {
+                    onOpenDiagnosticReport({
+                      datasetRunId: jobStatus.job_id,
+                      initialTitle: `bug: ${taskKind ?? "dataset"} failed${jobStatus.model ? ` (${jobStatus.model})` : ""}`,
+                      initialDescription: jobStatus.error || jobStatus.message || undefined,
+                    });
+                  } else {
+                    setDiagOpen(true);
+                  }
+                }}
+              >
                 <Bug className="size-3.5" />
                 Report Issue
               </Button>
@@ -264,7 +289,13 @@ export function WorkerJobProgressCard({
                 type="button"
                 size="xs"
                 variant="outline"
-                onClick={() => setHwReportOpen(true)}
+                onClick={() => {
+                  if (onOpenHardwareReport && jobStatus.job_id) {
+                    onOpenHardwareReport(jobStatus.job_id);
+                  } else {
+                    setHwReportOpen(true);
+                  }
+                }}
               >
                 <BarChart3 className="size-3.5" />
                 Share HW Report
@@ -273,7 +304,7 @@ export function WorkerJobProgressCard({
           </div>
         )}
       </CardContent>
-      {canReportIssue && jobStatus.job_id && (
+      {!onOpenDiagnosticReport && canReportIssue && jobStatus.job_id && (
         <DiagnosticReportDialog
           open={diagOpen}
           onOpenChange={setDiagOpen}
@@ -282,7 +313,7 @@ export function WorkerJobProgressCard({
           initialDescription={jobStatus.error || jobStatus.message || undefined}
         />
       )}
-      {canShareHwReport && jobStatus.job_id && (
+      {!onOpenHardwareReport && canShareHwReport && jobStatus.job_id && (
         <DatasetHardwareReportDialog
           open={hwReportOpen}
           onOpenChange={setHwReportOpen}

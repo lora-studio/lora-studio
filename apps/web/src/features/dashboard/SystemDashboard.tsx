@@ -19,6 +19,7 @@ interface SystemDashboardProps {
   onNavigate?: (tab: "datasets" | "training") => void;
   onOpenRemoteSettings?: () => void;
   onOpenStorageLocations?: () => void;
+  onOpenDiagnostics?: () => void;
   onClose?: () => void;
 }
 
@@ -30,6 +31,7 @@ export function SystemDashboard({
   onNavigate,
   onOpenRemoteSettings,
   onOpenStorageLocations,
+  onOpenDiagnostics,
   onClose,
 }: SystemDashboardProps) {
   const [diagnosticDialogOpen, setDiagnosticDialogOpen] = useState(false);
@@ -73,7 +75,13 @@ export function SystemDashboard({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setDiagnosticDialogOpen(true)}
+            onClick={() => {
+              if (onOpenDiagnostics) {
+                onOpenDiagnostics();
+              } else {
+                setDiagnosticDialogOpen(true);
+              }
+            }}
           >
             <Bug className="size-3.5" />
             <span className="hidden sm:inline">Report Issue</span>
@@ -143,7 +151,12 @@ export function SystemDashboard({
           )}
         </div>
       </ScrollArea>
-      <DiagnosticReportDialog open={diagnosticDialogOpen} onOpenChange={setDiagnosticDialogOpen} />
+      {!onOpenDiagnostics && (
+        <DiagnosticReportDialog
+          open={diagnosticDialogOpen}
+          onOpenChange={setDiagnosticDialogOpen}
+        />
+      )}
     </div>
   );
 }

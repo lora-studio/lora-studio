@@ -29,6 +29,7 @@ import {
   type UpscaleModelId,
   useUpscaleSharedSettings,
 } from "@/features/dataset/upscale/useUpscaleSharedSettings";
+import type { WorkerDiagnosticReportRequest } from "@/features/dataset/shared/WorkerModalShared";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import { useDatasetWorkerJob } from "@/hooks/useDatasetWorkerJob";
 import { api, type DatasetItem } from "@/lib/api";
@@ -52,6 +53,8 @@ interface UpscaleModalProps {
   initialCompareItemId?: string | null;
   onClose: () => void;
   onOpenSettings?: (scope?: SettingsScope) => void;
+  onOpenDiagnosticReport?: (request: WorkerDiagnosticReportRequest) => void;
+  onOpenHardwareReport?: (runId: string) => void;
   onItemUpdated: (item: DatasetItem) => void;
   onCompleted: () => void;
 }
@@ -74,6 +77,8 @@ export function UpscaleModal({
   initialCompareItemId = null,
   onClose,
   onOpenSettings,
+  onOpenDiagnosticReport,
+  onOpenHardwareReport,
   onItemUpdated,
   onCompleted,
 }: UpscaleModalProps) {
@@ -399,6 +404,8 @@ export function UpscaleModal({
             canCompare={canCompare}
             onSwitchToCompare={() => setMode("compare")}
             onOpenSettings={onOpenSettings}
+            onOpenDiagnosticReport={onOpenDiagnosticReport}
+            onOpenHardwareReport={onOpenHardwareReport}
             onInstallRuntime={() => void handleInstallRuntime()}
             onClose={onClose}
             onStart={() => void handleStartBatch()}

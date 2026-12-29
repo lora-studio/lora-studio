@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
@@ -45,6 +46,8 @@ interface VideoSceneSplitModalProps {
   selectedIds: string[];
   defaultOnlySelected?: boolean;
   onClose: () => void;
+  onOpenDiagnosticReport?: (request: WorkerDiagnosticReportRequest) => void;
+  onOpenHardwareReport?: (runId: string) => void;
   onItemUpdated: (item: DatasetItem) => void;
   onCompleted: () => void;
 }
@@ -56,6 +59,8 @@ export function VideoSceneSplitModal({
   selectedIds,
   defaultOnlySelected = false,
   onClose,
+  onOpenDiagnosticReport,
+  onOpenHardwareReport,
   onItemUpdated,
   onCompleted,
 }: VideoSceneSplitModalProps) {
@@ -321,6 +326,8 @@ export function VideoSceneSplitModal({
               jobStatus={jobStatus}
               taskKind="video_split"
               runningIndicatorClass={getModalityTheme("video").progressIndicatorClass}
+              onOpenDiagnosticReport={onOpenDiagnosticReport}
+              onOpenHardwareReport={onOpenHardwareReport}
             />
           )}
 

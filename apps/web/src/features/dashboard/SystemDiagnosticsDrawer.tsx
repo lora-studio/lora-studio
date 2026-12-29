@@ -17,6 +17,7 @@ interface SystemDiagnosticsDrawerProps {
   onRefresh: () => void;
   onOpenRemoteSettings: () => void;
   onOpenStorageLocations?: () => void;
+  onOpenDiagnostics?: () => void;
 }
 
 export function SystemDiagnosticsDrawer({
@@ -27,6 +28,7 @@ export function SystemDiagnosticsDrawer({
   onRefresh,
   onOpenRemoteSettings,
   onOpenStorageLocations,
+  onOpenDiagnostics,
 }: SystemDiagnosticsDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -57,6 +59,14 @@ export function SystemDiagnosticsDrawer({
                 ? () => {
                     onOpenChange(false);
                     onOpenStorageLocations();
+                  }
+                : undefined
+            }
+            onOpenDiagnostics={
+              onOpenDiagnostics
+                ? () => {
+                    onOpenChange(false);
+                    onOpenDiagnostics();
                   }
                 : undefined
             }
