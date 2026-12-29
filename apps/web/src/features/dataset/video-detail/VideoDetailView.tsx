@@ -18,7 +18,7 @@ import {
 } from "@/features/dataset/photo-detail/photoCaptionUtils";
 import { usePhotoDetailShortcuts } from "@/features/dataset/photo-detail/usePhotoDetailShortcuts";
 import { PhotoFilmstrip } from "@/features/dataset/shared/PhotoFilmstrip";
-import { useMediaQuery } from "@/hooks/use-mobile";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { type DatasetItem, type DatasetSummary, resolveApiUrl, type TagFrequency } from "@/lib/api";
 import type { DatasetViewMode } from "@/lib/app/router";
 import { useSyncedResizablePanel } from "@/lib/app/workspace-layout";

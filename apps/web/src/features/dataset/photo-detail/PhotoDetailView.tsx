@@ -26,7 +26,7 @@ import { usePhotoCrop } from "@/features/dataset/photo-detail/usePhotoCrop";
 import { usePhotoDetailShortcuts } from "@/features/dataset/photo-detail/usePhotoDetailShortcuts";
 import { usePhotoViewport } from "@/features/dataset/photo-detail/usePhotoViewport";
 import { PhotoFilmstrip } from "@/features/dataset/shared/PhotoFilmstrip";
-import { useMediaQuery } from "@/hooks/use-mobile";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   api,
   type CropBox,

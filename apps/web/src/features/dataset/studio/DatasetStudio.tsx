@@ -29,7 +29,7 @@ import { useDatasetMutations } from "@/features/dataset/studio/useDatasetMutatio
 import { useDatasetSelection } from "@/features/dataset/studio/useDatasetSelection";
 import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
-import { useMediaQuery } from "@/hooks/use-mobile";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { DatasetItem, DatasetSummary } from "@/lib/api";
 import { type DatasetViewMode, projectRoute, type StudioRoute } from "@/lib/app/router";
 import {
