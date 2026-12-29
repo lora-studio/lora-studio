@@ -13,13 +13,15 @@ import {
   useHardwareCapabilities,
 } from "@/hooks/useHardwareCapabilities";
 import type { RemoteServerProbeResponse, TrainingConfig, TrainingPresetsResponse } from "@/lib/api";
+import { partitionCommunityPresetsForModel } from "./communityPresets";
 import {
-  buildCommunityPresetConfigPatch,
-  partitionCommunityPresetsForModel,
-  pickRecommendedCommunityPreset,
-} from "./communityPresets";
+  buildMemoryProfilePatch,
+  computeBaseModelSelectionPlan,
+  computeSmartDefaultPlan,
+  resolveEffectiveOption,
+  shouldAutoManageMemory,
+} from "./trainingCapabilityResolver";
 import {
-  applyBaseModelSelection,
   DTYPE_OPTIONS,
   OPTIMIZER_OPTIONS,
   PREVIEW_MODE_OPTIONS,
@@ -33,9 +35,7 @@ import {
 } from "./trainingParamLimits";
 import {
   buildTrainingPresetOverrides,
-  getDefaultTrainingPresetId,
   isMemoryProfileMatched,
-  isPresetForModality,
   resolveModelMemoryProfile,
   resolveModelSafeRankLimit,
   resolveTrainingHardwareContext,
@@ -142,27 +142,21 @@ export function useTrainingCapabilities({
       : (pickRecommendedOption(filteredModels.visible, baseModelCapMap) ?? config.base_model)
   ) as NonNullable<TrainingConfig["base_model"]>;
 
-  const effectiveDtype = (
-    filteredDtypes.visible.some((d) => d.value === (config.dtype ?? "bf16"))
-      ? (config.dtype ?? "bf16")
-      : (pickRecommendedOption(filteredDtypes.visible, dtypeCapMap) ?? config.dtype ?? "bf16")
-  ) as NonNullable<TrainingConfig["dtype"]>;
-
-  const effectiveOptimizer = (
-    filteredOptimizers.visible.some((o) => o.value === (config.optimizer ?? "adamw8bit"))
-      ? (config.optimizer ?? "adamw8bit")
-      : (pickRecommendedOption(filteredOptimizers.visible, optimizerCapMap) ??
-        config.optimizer ??
-        "adamw8bit")
-  ) as NonNullable<TrainingConfig["optimizer"]>;
-
-  const effectivePreviewMode = (
-    filteredPreviewModes.visible.some((m) => m.value === (config.preview_mode ?? "post_training"))
-      ? (config.preview_mode ?? "post_training")
-      : (pickRecommendedOption(filteredPreviewModes.visible, previewModeCapMap) ??
-        config.preview_mode ??
-        "post_training")
-  ) as NonNullable<TrainingConfig["preview_mode"]>;
+  const effectiveDtype = resolveEffectiveOption<NonNullable<TrainingConfig["dtype"]>>(
+    filteredDtypes.visible,
+    dtypeCapMap,
+    config.dtype ?? "bf16",
+  );
+  const effectiveOptimizer = resolveEffectiveOption<NonNullable<TrainingConfig["optimizer"]>>(
+    filteredOptimizers.visible,
+    optimizerCapMap,
+    config.optimizer ?? "adamw8bit",
+  );
+  const effectivePreviewMode = resolveEffectiveOption<NonNullable<TrainingConfig["preview_mode"]>>(
+    filteredPreviewModes.visible,
+    previewModeCapMap,
+    config.preview_mode ?? "post_training",
+  );
 
   const effectiveCustomModelArch =
     effectiveBaseModel === "custom"
@@ -193,16 +187,7 @@ export function useTrainingCapabilities({
     ],
   );
 
-  const autoManageMemory =
-    effectiveHideUnsupported &&
-    Boolean(capabilities?.hardware) &&
-    (capabilities!.hardware.gpu_vendor === "cpu" ||
-      (capabilities!.hardware.gpu_vendor !== "apple" &&
-        capabilities!.hardware.vram_total_mb > 0 &&
-        capabilities!.hardware.vram_total_mb < 14.5 * 1024) ||
-      (capabilities!.hardware.gpu_vendor === "apple" &&
-        capabilities!.hardware.ram_total_mb > 0 &&
-        capabilities!.hardware.ram_total_mb < 32 * 1024));
+  const autoManageMemory = shouldAutoManageMemory(effectiveHideUnsupported, capabilities?.hardware);
 
   const maxSafeRank = useMemo(
     () =>
@@ -275,201 +260,70 @@ export function useTrainingCapabilities({
   const handleAutoTuneMemory = useCallback(() => {
     setConfig((prev) => ({
       ...prev,
-      dtype: recommendedMemory.dtype,
-      optimizer: recommendedMemory.optimizer,
-      quantize: recommendedMemory.quantize,
-      low_vram: recommendedMemory.low_vram,
-      gradient_checkpointing: recommendedMemory.gradient_checkpointing,
-      cache_text_embeddings: recommendedMemory.cache_text_embeddings,
-      batch_size: recommendedMemory.batch_size,
-      gradient_accumulation: recommendedMemory.gradient_accumulation,
-      preview_mode: recommendedMemory.preview_mode,
-      ...(modality === "video" && recommendedMemory.video_cache_latents !== undefined
-        ? { video_cache_latents: recommendedMemory.video_cache_latents }
-        : {}),
+      ...buildMemoryProfilePatch(recommendedMemory, modality),
     }));
   }, [modality, recommendedMemory, setConfig]);
 
   const handleSelectBaseModel = useCallback(
     (modelId: NonNullable<TrainingConfig["base_model"]>) => {
       appliedSmartDefaultRef.current = true;
-      const nextModel = (presetsData?.models ?? []).find((m) => m.id === modelId);
-      const nextPartition = partitionCommunityPresetsForModel(
-        presetsData?.community_presets ?? [],
-        {
-          modality,
-          modelId,
-          modelGroup: nextModel?.group,
-          hw: hardwareContext,
-          hideUnsupported: effectiveHideUnsupported,
-        },
-      );
-      const bestPreset = pickRecommendedCommunityPreset(
-        nextPartition.visible,
+      const plan = computeBaseModelSelectionPlan({
         modelId,
+        presetsData,
+        modality,
         hardwareContext,
-      );
+        effectiveHideUnsupported,
+        activeTaskPresetId,
+        datasetItemCount,
+      });
 
-      if (bestPreset) {
-        setActiveCommunityPresetId(bestPreset.id);
+      if (plan.bestPreset) {
+        setActiveCommunityPresetId(plan.bestPreset.id);
         setActiveTaskPresetId(null);
       } else {
-        const fallbackRecipeId =
-          activeTaskPresetId && isPresetForModality(activeTaskPresetId, modality)
-            ? activeTaskPresetId
-            : getDefaultTrainingPresetId(modality);
         setActiveCommunityPresetId(null);
-        setActiveTaskPresetId(fallbackRecipeId);
+        setActiveTaskPresetId(plan.fallbackRecipeId);
       }
-
-      setConfig((prev) => {
-        const withModel = applyBaseModelSelection(prev, nextModel, modelId, modality);
-        const nextArch =
-          modelId === "custom"
-            ? resolveCustomModelArch(withModel.custom_model_arch, modality)
-            : withModel.custom_model_arch;
-
-        if (bestPreset) {
-          const nextMemory = resolveModelMemoryProfile(
-            nextModel,
-            nextArch,
-            modality,
-            hardwareContext,
-            false,
-          );
-          const nextRankCap = resolveModelSafeRankLimit(
-            nextModel,
-            nextArch,
-            modality,
-            hardwareContext,
-            effectiveHideUnsupported,
-          );
-          const patch = buildCommunityPresetConfigPatch(bestPreset, {
-            modality,
-            datasetItemCount,
-            recommendedMemory: nextMemory,
-            autoTuneMemory: effectiveHideUnsupported,
-          });
-          const merged = { ...withModel, ...patch, preset_id: bestPreset.id };
-          return {
-            ...merged,
-            lora_rank: clampLoraDimension(merged.lora_rank ?? 16, nextRankCap),
-            lora_alpha: clampLoraDimension(merged.lora_alpha ?? 16, nextRankCap),
-          };
-        }
-
-        const fallbackRecipeId =
-          activeTaskPresetId && isPresetForModality(activeTaskPresetId, modality)
-            ? activeTaskPresetId
-            : getDefaultTrainingPresetId(modality);
-        const overrides = buildTrainingPresetOverrides({
-          presetId: fallbackRecipeId,
-          model: nextModel,
-          customArch: nextArch,
-          modality,
-          hw: hardwareContext,
-          hideUnsupported: effectiveHideUnsupported,
-          datasetItemCount,
-        });
-        return { ...withModel, ...overrides, preset_id: null };
-      });
+      setConfig(plan.applyToConfig);
     },
     [
       activeTaskPresetId,
+      appliedSmartDefaultRef,
       datasetItemCount,
       effectiveHideUnsupported,
       hardwareContext,
       modality,
-      presetsData?.community_presets,
-      presetsData?.models,
+      presetsData,
       setActiveCommunityPresetId,
       setActiveTaskPresetId,
       setConfig,
-      appliedSmartDefaultRef,
     ],
   );
 
   // Auto-apply recommended base model + best matching registry preset (or recipe fallback)
   useEffect(() => {
     if (appliedSmartDefaultRef.current || !capabilities || !presetsData) return;
-    const defaultPresetId = getDefaultTrainingPresetId(modality);
-    const chosenModelId = (pickRecommendedOption(filteredModels.visible, baseModelCapMap) ??
-      config.base_model) as NonNullable<TrainingConfig["base_model"]>;
-    const chosenModel = presetsData.models.find((m) => m.id === chosenModelId);
-    const chosenCustomArch =
-      chosenModelId === "custom"
-        ? resolveCustomModelArch(config.custom_model_arch, modality)
-        : undefined;
-    const initialPartition = partitionCommunityPresetsForModel(
-      presetsData.community_presets ?? [],
-      {
-        modality,
-        modelId: chosenModelId,
-        modelGroup: chosenModel?.group,
-        hw: hardwareContext,
-        hideUnsupported: effectiveHideUnsupported,
-      },
-    );
-    const bestPreset = pickRecommendedCommunityPreset(
-      initialPartition.visible,
-      chosenModelId,
-      hardwareContext,
-    );
-    const initialMemory = resolveModelMemoryProfile(
-      chosenModel,
-      chosenCustomArch,
-      modality,
-      hardwareContext,
-      false,
-    );
-    const initialRankCap = resolveModelSafeRankLimit(
-      chosenModel,
-      chosenCustomArch,
+    const plan = computeSmartDefaultPlan({
+      presetsData,
+      visibleModels: filteredModels.visible,
+      baseModelCapMap,
+      configBaseModel: config.base_model,
+      configCustomModelArch: config.custom_model_arch,
       modality,
       hardwareContext,
       effectiveHideUnsupported,
-    );
-    const patch = bestPreset
-      ? buildCommunityPresetConfigPatch(bestPreset, {
-          modality,
-          datasetItemCount,
-          recommendedMemory: initialMemory,
-          autoTuneMemory: effectiveHideUnsupported,
-        })
-      : buildTrainingPresetOverrides({
-          presetId: defaultPresetId,
-          model: chosenModel,
-          customArch: chosenCustomArch,
-          modality,
-          hw: hardwareContext,
-          hideUnsupported: effectiveHideUnsupported,
-          datasetItemCount,
-        });
+      datasetItemCount,
+    });
     const timer = window.setTimeout(() => {
       appliedSmartDefaultRef.current = true;
-      if (bestPreset) {
-        setActiveCommunityPresetId(bestPreset.id);
+      if (plan.bestPreset) {
+        setActiveCommunityPresetId(plan.bestPreset.id);
         setActiveTaskPresetId(null);
       } else {
         setActiveCommunityPresetId(null);
-        setActiveTaskPresetId(defaultPresetId);
+        setActiveTaskPresetId(plan.defaultPresetId);
       }
-      setConfig((prev) => {
-        const merged = {
-          ...applyBaseModelSelection(prev, chosenModel, chosenModelId, modality),
-          ...(chosenModelId === "custom" ? { custom_model_arch: chosenCustomArch } : {}),
-          ...patch,
-          preset_id: bestPreset ? bestPreset.id : null,
-        };
-        if (bestPreset) {
-          return {
-            ...merged,
-            lora_rank: clampLoraDimension(merged.lora_rank ?? 16, initialRankCap),
-            lora_alpha: clampLoraDimension(merged.lora_alpha ?? 16, initialRankCap),
-          };
-        }
-        return merged;
-      });
+      setConfig(plan.applyToConfig);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [
@@ -543,20 +397,9 @@ export function useTrainingCapabilities({
     }
     setConfig((prev) => {
       if (isMemoryProfileMatched(prev, recommendedMemory)) return prev;
-      return {
-        ...prev,
-        dtype: recommendedMemory.dtype,
-        optimizer: recommendedMemory.optimizer,
-        quantize: recommendedMemory.quantize,
-        low_vram: recommendedMemory.low_vram,
-        gradient_checkpointing: recommendedMemory.gradient_checkpointing,
-        cache_text_embeddings: recommendedMemory.cache_text_embeddings,
-        batch_size: recommendedMemory.batch_size,
-        preview_mode: recommendedMemory.preview_mode,
-        ...(modality === "video" && recommendedMemory.video_cache_latents !== undefined
-          ? { video_cache_latents: recommendedMemory.video_cache_latents }
-          : {}),
-      };
+      const patch = buildMemoryProfilePatch(recommendedMemory, modality);
+      delete patch.gradient_accumulation;
+      return { ...prev, ...patch };
     });
   }, [
     appliedSmartDefaultRef,
@@ -572,11 +415,6 @@ export function useTrainingCapabilities({
     () => isMemoryProfileMatched(effectiveConfig, recommendedMemory),
     [effectiveConfig, recommendedMemory],
   );
-
-  const selectedModelCap = baseModelCapMap.get(effectiveBaseModel);
-  const selectedDtypeCap = dtypeCapMap.get(effectiveDtype);
-  const selectedOptimizerCap = optimizerCapMap.get(effectiveOptimizer);
-  const selectedPreviewModeCap = previewModeCapMap.get(effectivePreviewMode);
 
   const totalHiddenCount =
     filteredModels.hiddenCount +
@@ -619,10 +457,10 @@ export function useTrainingCapabilities({
     loraRankMax: loraLimits.rankMax,
     loraAlphaMax: loraLimits.alphaMax,
     effectiveConfig,
-    selectedModelCap,
-    selectedDtypeCap,
-    selectedOptimizerCap,
-    selectedPreviewModeCap,
+    selectedModelCap: baseModelCapMap.get(effectiveBaseModel),
+    selectedDtypeCap: dtypeCapMap.get(effectiveDtype),
+    selectedOptimizerCap: optimizerCapMap.get(effectiveOptimizer),
+    selectedPreviewModeCap: previewModeCapMap.get(effectivePreviewMode),
     totalHiddenCount,
     totalUnsupportedCount,
   };
