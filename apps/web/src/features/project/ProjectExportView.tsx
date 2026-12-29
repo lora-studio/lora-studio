@@ -22,8 +22,11 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { ExportDatasetModal } from "@/features/dataset/export/ExportDatasetModal";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import {
   api,
   type DatasetAnalyticsResponse,
@@ -37,7 +40,49 @@ import {
   PROJECT_SUMMARY_CHANGED_EVENT,
   type ProjectSummaryChangedDetail,
 } from "@/lib/app/jobs-events";
+import { CACHE_KEYS, fetchWithCache, getCachedValue } from "@/lib/app/query-cache";
 import { getModalityTheme } from "@/lib/theme/modality-theme";
+
+function sortProjectJobs(allJobs: TrainingJob[], projectId: string): TrainingJob[] {
+  return allJobs
+    .filter((j) => j.dataset_id === projectId)
+    .sort((a, b) => {
+      const aArt = a.has_artifact ? 1 : 0;
+      const bArt = b.has_artifact ? 1 : 0;
+      if (aArt !== bArt) return bArt - aArt;
+      return b.created_at.localeCompare(a.created_at);
+    });
+}
+
+function ExportRunsSkeleton() {
+  return (
+    <SkeletonRegion label="Loading project runs..." className="space-y-4">
+      {[0, 1].map((idx) => (
+        <Card key={idx}>
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-4 w-44" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                </div>
+                <Skeleton className="h-3 w-64 max-w-full" />
+              </div>
+              <Skeleton className="h-8 w-32 rounded-md" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {[0, 1, 2, 3].map((thumb) => (
+                <Skeleton key={thumb} className="aspect-square w-full rounded-lg" />
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </SkeletonRegion>
+  );
+}
 
 interface ProjectExportViewProps {
   projectId: string;
@@ -52,9 +97,14 @@ export function ProjectExportView({
   onOpenTrainStep,
   onProjectRefresh,
 }: ProjectExportViewProps) {
-  const [jobs, setJobs] = useState<TrainingJob[]>([]);
+  const [jobs, setJobs] = useState<TrainingJob[]>(
+    () => getCachedValue<TrainingJob[]>(CACHE_KEYS.projectExportJobs(projectId)) ?? [],
+  );
   const [loadedProject, setLoadedProject] = useState<DatasetSummary | null>(project);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(
+    () => !getCachedValue(CACHE_KEYS.projectExportJobs(projectId)),
+  );
+  const showRunsSkeleton = useDelayedPending(loading && jobs.length === 0);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
   const [exportItems, setExportItems] = useState<DatasetItem[]>([]);
@@ -110,8 +160,12 @@ export function ProjectExportView({
     const reqProjectId = projectId;
     setLoading(true);
     try {
-      const [allJobs, ds] = await Promise.all([
-        api.listTrainingJobs(),
+      const [filtered, ds] = await Promise.all([
+        fetchWithCache(
+          CACHE_KEYS.projectExportJobs(reqProjectId),
+          () => api.listTrainingJobs().then((all) => sortProjectJobs(all, reqProjectId)),
+          { force: true },
+        ),
         api.getDataset(reqProjectId).catch(() => null),
       ]);
       if (
@@ -121,14 +175,6 @@ export function ProjectExportView({
       ) {
         return;
       }
-      const filtered = allJobs
-        .filter((j) => j.dataset_id === reqProjectId)
-        .sort((a, b) => {
-          const aArt = a.has_artifact ? 1 : 0;
-          const bArt = b.has_artifact ? 1 : 0;
-          if (aArt !== bArt) return bArt - aArt;
-          return b.created_at.localeCompare(a.created_at);
-        });
       setJobs(filtered);
       if (ds) setLoadedProject(ds);
     } finally {
@@ -143,8 +189,12 @@ export function ProjectExportView({
     const reqProjectId = projectId;
     void (async () => {
       try {
-        const [allJobs, ds] = await Promise.all([
-          api.listTrainingJobs(),
+        const [filtered, ds] = await Promise.all([
+          fetchWithCache(
+            CACHE_KEYS.projectExportJobs(reqProjectId),
+            () => api.listTrainingJobs().then((all) => sortProjectJobs(all, reqProjectId)),
+            { staleMs: 10_000 },
+          ),
           api.getDataset(reqProjectId).catch(() => null),
         ]);
         if (
@@ -154,14 +204,6 @@ export function ProjectExportView({
         ) {
           return;
         }
-        const filtered = allJobs
-          .filter((j) => j.dataset_id === reqProjectId)
-          .sort((a, b) => {
-            const aArt = a.has_artifact ? 1 : 0;
-            const bArt = b.has_artifact ? 1 : 0;
-            if (aArt !== bArt) return bArt - aArt;
-            return b.created_at.localeCompare(a.created_at);
-          });
         setJobs(filtered);
         if (ds) setLoadedProject(ds);
       } finally {
@@ -242,12 +284,11 @@ export function ProjectExportView({
           </div>
 
           {loading && jobs.length === 0 ? (
-            <Card>
-              <CardContent className="flex h-36 items-center justify-center gap-2 text-xs text-muted-foreground">
-                <Spinner className="size-4 text-primary" />
-                <span>Loading project runs...</span>
-              </CardContent>
-            </Card>
+            showRunsSkeleton ? (
+              <ExportRunsSkeleton />
+            ) : (
+              <div className="h-36" />
+            )
           ) : artifactOrSampleJobs.length === 0 ? (
             <Card>
               <CardContent className="py-6">

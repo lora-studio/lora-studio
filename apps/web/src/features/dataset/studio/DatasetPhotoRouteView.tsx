@@ -7,7 +7,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
+import { PhotoDetailSkeleton } from "@/features/dataset/studio/DatasetSkeletons";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type {
   CropBox,
@@ -93,13 +94,16 @@ export function DatasetPhotoRouteView({
   modalsHostNode,
 }: DatasetPhotoRouteViewProps) {
   const isVideoDataset = dataset.modality === "video";
+  const showDirectSkeleton = useDelayedPending(loadingDirectItem && !detailItem);
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {loadingDirectItem && !detailItem ? (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner className="size-8 text-primary" />
-        </div>
+        showDirectSkeleton ? (
+          <PhotoDetailSkeleton />
+        ) : (
+          <div className="flex-1" />
+        )
       ) : !detailItem ? (
         <Empty className="flex-1 p-8">
           <EmptyHeader>
@@ -116,13 +120,7 @@ export function DatasetPhotoRouteView({
           </EmptyContent>
         </Empty>
       ) : (
-        <Suspense
-          fallback={
-            <div className="flex flex-1 items-center justify-center">
-              <Spinner className="size-6 text-primary" />
-            </div>
-          }
-        >
+        <Suspense fallback={<PhotoDetailSkeleton />}>
           {detailItem.media_type === "video" ? (
             <VideoDetailView
               dataset={dataset}

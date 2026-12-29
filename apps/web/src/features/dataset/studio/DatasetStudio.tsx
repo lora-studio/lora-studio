@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpers";
-import { Spinner } from "@/components/ui/spinner";
 import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type { InspectorTab } from "@/features/dataset/inspector/DatasetInspector";
 import { DatasetDragOverlay } from "@/features/dataset/studio/DatasetConfirmDialogs";
 import { DatasetInspectorHost } from "@/features/dataset/studio/DatasetInspectorHost";
+import { DatasetWorkspaceSkeleton } from "@/features/dataset/studio/DatasetSkeletons";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import {
   DatasetDialogsHost,
   DatasetPhotoRouteHost,
@@ -266,12 +267,12 @@ export function DatasetStudio({
     />
   ) : null;
 
+  const showInitialWorkspaceSkeleton = useDelayedPending(
+    Boolean(routeDatasetId && !data.datasetsLoaded),
+  );
+
   if (routeDatasetId && !data.datasetsLoaded) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Spinner className="size-7 text-primary" />
-      </div>
-    );
+    return showInitialWorkspaceSkeleton ? <DatasetWorkspaceSkeleton /> : <div className="h-full" />;
   }
 
   if (routeItemId && data.activeDataset) {
@@ -331,6 +332,7 @@ export function DatasetStudio({
         <DatasetPickerView
           datasets={data.datasets}
           trash={data.trash}
+          loading={!data.datasetsLoaded}
           importing={importState.importing}
           pinningIds={mutations.pinningIds}
           onTogglePinDataset={(ds) => void mutations.handleTogglePinDataset(ds)}

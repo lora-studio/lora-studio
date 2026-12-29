@@ -6,14 +6,16 @@ import { AuthUnlockCard } from "@/components/system/AuthUnlockCard";
 import { BackendStatusCard } from "@/components/system/BackendStatusCard";
 import { CloseGuardDialog } from "@/components/system/CloseGuardDialog";
 import { HardwareBar } from "@/components/system/HardwareBar";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
-import { Spinner } from "@/components/ui/spinner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type {
   SettingsScope,
   StorageSettingsTab,
   SystemSettingsTab,
 } from "@/features/settings/SettingsModal";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useRemoteServerStatus } from "@/hooks/useRemoteServerStatus";
 import { useSystemTelemetry } from "@/hooks/useSystemTelemetry";
@@ -48,11 +50,28 @@ const SystemDiagnosticsDrawer = lazy(() =>
 );
 
 function WorkspaceFallback() {
+  const showSkeleton = useDelayedPending(true, 120);
+  if (!showSkeleton) {
+    return <div className="h-full" />;
+  }
   return (
-    <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">
-      <Spinner className="size-4 text-primary" />
-      <span>Loading workspace...</span>
-    </div>
+    <SkeletonRegion label="Loading workspace..." className="flex h-full min-h-0 flex-col">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b px-4">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-5 w-16 rounded-full" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-7 w-24 rounded-md" />
+          <Skeleton className="h-7 w-24 rounded-md" />
+        </div>
+      </div>
+      <div className="mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((idx) => (
+          <Skeleton key={idx} className="h-44 w-full rounded-xl" />
+        ))}
+      </div>
+    </SkeletonRegion>
   );
 }
 
