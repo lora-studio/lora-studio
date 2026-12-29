@@ -24,7 +24,7 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
     savingUrl,
     togglingSync,
     importing,
-    deletingFilename,
+    deletingFilenames,
     registryUrlInput,
     setRegistryUrlInput,
     urlDirty,
@@ -238,11 +238,11 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                disabled={deletingFilename === pack.filename}
+                disabled={deletingFilenames.has(pack.filename)}
                 onClick={() => void handleDeleteCustomPack(pack.filename)}
                 aria-label={`Remove ${pack.filename}`}
               >
-                {deletingFilename === pack.filename ? (
+                {deletingFilenames.has(pack.filename) ? (
                   <Spinner className="size-3" />
                 ) : (
                   <Trash2 className="size-3 text-muted-foreground hover:text-destructive" />

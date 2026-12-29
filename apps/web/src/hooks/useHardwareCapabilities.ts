@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   api,
@@ -86,15 +86,31 @@ export function useHardwareCapabilities(enabled = true) {
   const [loading, setLoading] = useState(false);
   const [savingMode, setSavingMode] = useState(false);
 
+  const mountedRef = useRef(true);
+  const seqRef = useRef(0);
+  const savingModeRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      seqRef.current += 1;
+    };
+  }, []);
+
   const refresh = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
     try {
       const data = await api.getHardwareCapabilities();
+      if (!mountedRef.current || seq !== seqRef.current) return;
       setCapabilities(data);
     } catch {
       // handled silently; controls remain usable with defaults
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -110,12 +126,15 @@ export function useHardwareCapabilities(enabled = true) {
     window.addEventListener(HW_CAPABILITIES_CHANGED_EVENT, onChanged);
     return () => {
       window.clearTimeout(timer);
+      seqRef.current += 1;
       window.removeEventListener(HW_CAPABILITIES_CHANGED_EVENT, onChanged);
     };
   }, [enabled, refresh]);
 
   const setHideUnsupported = useCallback(
     async (hide: boolean) => {
+      if (savingModeRef.current) return;
+      savingModeRef.current = true;
       setSavingMode(true);
       setCapabilities((prev) => (prev ? { ...prev, hide_unsupported_options: hide } : prev));
       try {
@@ -128,9 +147,14 @@ export function useHardwareCapabilities(enabled = true) {
         );
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to update hardware filter mode");
-        void refresh();
+        if (mountedRef.current) {
+          void refresh();
+        }
       } finally {
-        setSavingMode(false);
+        savingModeRef.current = false;
+        if (mountedRef.current) {
+          setSavingMode(false);
+        }
       }
     },
     [refresh],

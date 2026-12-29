@@ -21,7 +21,16 @@ export function useRemoteServerStatus(
   const [config, setConfig] = useState<RemoteServerConfigResponse | null>(null);
   const [probe, setProbe] = useState<RemoteServerProbeResponse | null>(null);
   const [probing, setProbing] = useState(false);
+  const mountedRef = useRef(true);
   const seqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      seqRef.current += 1;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!backendReady) return;
@@ -29,11 +38,11 @@ export function useRemoteServerStatus(
     setProbing(true);
     try {
       const cfg = await api.getRemoteServerConfig();
-      if (seq !== seqRef.current) return;
+      if (!mountedRef.current || seq !== seqRef.current) return;
       setConfig(cfg);
       if (cfg.enabled && cfg.url) {
         const res = await api.probeRemoteServer({}).catch(() => null);
-        if (seq !== seqRef.current) return;
+        if (!mountedRef.current || seq !== seqRef.current) return;
         setProbe(res);
       } else {
         setProbe(null);
@@ -41,7 +50,7 @@ export function useRemoteServerStatus(
     } catch {
       // handled silently for passive status observers
     } finally {
-      if (seq === seqRef.current) {
+      if (mountedRef.current && seq === seqRef.current) {
         setProbing(false);
       }
     }
@@ -58,6 +67,7 @@ export function useRemoteServerStatus(
     window.addEventListener(REMOTE_STATUS_EVENT, onChanged);
     return () => {
       window.clearTimeout(timer);
+      seqRef.current += 1;
       window.removeEventListener(REMOTE_STATUS_EVENT, onChanged);
     };
   }, [backendReady, refresh, settingsVersion]);

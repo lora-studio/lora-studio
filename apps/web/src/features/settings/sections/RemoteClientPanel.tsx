@@ -178,7 +178,7 @@ export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPane
           <Switch
             id="remote-gpu-enabled"
             checked={client.enabled}
-            disabled={!backendReady || client.saving}
+            disabled={!backendReady || client.saving || client.togglingEnabled}
             onCheckedChange={(checked) => void client.handleToggleEnabled(Boolean(checked))}
           />
         </Field>

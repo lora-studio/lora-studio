@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { Activity, FolderKanban, RefreshCw, Settings, WifiOff } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ActiveJobsDock } from "@/components/ActiveJobsDock";
 import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpers";
 import { AuthUnlockCard } from "@/components/AuthUnlockCard";
@@ -108,10 +108,38 @@ export default function App() {
     setTrainingVisited(true);
   }
 
+  const mountedRef = useRef(true);
+  const projectsSeqRef = useRef(0);
+  const activeProjectSeqRef = useRef(0);
+  const activeProjectIdRef = useRef(activeProjectId);
+
+  useEffect(() => {
+    activeProjectIdRef.current = activeProjectId;
+  }, [activeProjectId]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      projectsSeqRef.current += 1;
+      activeProjectSeqRef.current += 1;
+    };
+  }, []);
+
+  const currentProjectSummary =
+    activeProject && activeProject.id === activeProjectId ? activeProject : null;
+
   const refreshActiveProject = useCallback(async (projectId: string) => {
+    const seq = ++activeProjectSeqRef.current;
     try {
       const ds = await api.getDataset(projectId);
-      setActiveProject(ds);
+      if (
+        mountedRef.current &&
+        seq === activeProjectSeqRef.current &&
+        activeProjectIdRef.current === projectId
+      ) {
+        setActiveProject(ds);
+      }
     } catch {
       // handled via studio route validation
     }
@@ -122,16 +150,20 @@ export default function App() {
       return;
     }
     let cancelled = false;
+    const seq = ++projectsSeqRef.current;
     void api
       .listDatasets()
       .then((list) => {
-        if (!cancelled) setProjects(list);
+        if (!cancelled && mountedRef.current && seq === projectsSeqRef.current) {
+          setProjects(list);
+        }
       })
       .catch(() => {
         // ignore transient error
       });
     return () => {
       cancelled = true;
+      projectsSeqRef.current += 1;
     };
   }, [backendStatus.state, activeProjectId]);
 
@@ -143,13 +175,16 @@ export default function App() {
       return;
     }
     let cancelled = false;
+    const seq = ++activeProjectSeqRef.current;
     void api
       .getDataset(activeProjectId)
       .then((ds) => {
-        if (!cancelled) setActiveProject(ds);
+        if (!cancelled && mountedRef.current && seq === activeProjectSeqRef.current) {
+          setActiveProject(ds);
+        }
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled || !mountedRef.current || seq !== activeProjectSeqRef.current) return;
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes("404") || /not found/i.test(msg)) {
           setActiveProject(null);
@@ -158,6 +193,7 @@ export default function App() {
       });
     return () => {
       cancelled = true;
+      activeProjectSeqRef.current += 1;
     };
   }, [
     backendStatus.state,
@@ -176,9 +212,14 @@ export default function App() {
     const handleProjectSummaryChanged = (event: Event) => {
       const detail = (event as CustomEvent<ProjectSummaryChangedDetail>).detail;
       const changedProjectId = detail?.projectId;
+      const seq = ++projectsSeqRef.current;
       void api
         .listDatasets()
-        .then((list) => setProjects(list))
+        .then((list) => {
+          if (mountedRef.current && seq === projectsSeqRef.current) {
+            setProjects(list);
+          }
+        })
         .catch(() => {
           // ignore transient error
         });
@@ -196,15 +237,15 @@ export default function App() {
     if (route.view === "projects") {
       document.title = "Projects — LoRA Studio";
     } else if (activeStep === "train") {
-      document.title = activeProject
-        ? `${activeProject.name} · Train — LoRA Studio`
+      document.title = currentProjectSummary
+        ? `${currentProjectSummary.name} · Train — LoRA Studio`
         : "Training Studio — LoRA Studio";
     } else if (activeStep === "export") {
-      document.title = activeProject
-        ? `${activeProject.name} · Export — LoRA Studio`
+      document.title = currentProjectSummary
+        ? `${currentProjectSummary.name} · Export — LoRA Studio`
         : "Test & Export — LoRA Studio";
     }
-  }, [route.view, activeStep, activeProject]);
+  }, [route.view, activeStep, currentProjectSummary]);
 
   const clearDatasetTaskAction = useCallback(() => {
     setDatasetTaskAction(null);
@@ -358,8 +399,6 @@ export default function App() {
   const tierLabel = systemInfo
     ? systemInfo.recommended_vram_tier.replace("_", " ").toUpperCase()
     : null;
-  const currentProjectSummary =
-    activeProject && activeProject.id === activeProjectId ? activeProject : null;
 
   return (
     <TooltipProvider>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type CatalogStatusResponse } from "@/lib/api";
 import { notifyModelCatalogChanged } from "@/lib/jobs-events";
@@ -12,29 +12,78 @@ export function useModelCatalog(backendReady: boolean) {
   const [savingUrl, setSavingUrl] = useState(false);
   const [togglingSync, setTogglingSync] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [deletingFilename, setDeletingFilename] = useState<string | null>(null);
+  const [deletingFilenames, setDeletingFilenames] = useState<Set<string>>(() => new Set());
   const [registryUrlInput, setRegistryUrlInput] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const loadCatalog = useCallback(async () => {
-    try {
-      const data = await api.getTrainingCatalogStatus();
-      setCatalog(data);
-      setRegistryUrlInput(data.registry_url);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load model catalog status.");
-    } finally {
-      setLoading(false);
-    }
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
+  const deletingFilenamesRef = useRef<Set<string>>(new Set());
+  const urlDirtyRef = useRef(false);
+
+  const urlDirty = catalog !== null && registryUrlInput.trim() !== catalog.registry_url;
+
+  useEffect(() => {
+    urlDirtyRef.current = urlDirty;
+  });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadSeqRef.current += 1;
+    };
   }, []);
+
+  const loadCatalog = useCallback(
+    async ({ syncUrlInput = false }: { syncUrlInput?: boolean } = {}) => {
+      const seq = ++loadSeqRef.current;
+      try {
+        const data = await api.getTrainingCatalogStatus();
+        if (!mountedRef.current || seq !== loadSeqRef.current) return;
+        setCatalog(data);
+        if (syncUrlInput || !urlDirtyRef.current) {
+          setRegistryUrlInput(data.registry_url);
+        }
+        setError(null);
+      } catch (err) {
+        if (!mountedRef.current || seq !== loadSeqRef.current) return;
+        setError(err instanceof Error ? err.message : "Failed to load model catalog status.");
+      } finally {
+        if (mountedRef.current && seq === loadSeqRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!backendReady) return;
-    void loadCatalog();
-  }, [backendReady, loadCatalog]);
-
-  const urlDirty = catalog !== null && registryUrlInput.trim() !== catalog.registry_url;
+    let active = true;
+    const seq = ++loadSeqRef.current;
+    void api
+      .getTrainingCatalogStatus()
+      .then((data) => {
+        if (!active || !mountedRef.current || seq !== loadSeqRef.current) return;
+        setCatalog(data);
+        setRegistryUrlInput(data.registry_url);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active || !mountedRef.current || seq !== loadSeqRef.current) return;
+        setError(err instanceof Error ? err.message : "Failed to load model catalog status.");
+      })
+      .finally(() => {
+        if (active && mountedRef.current && seq === loadSeqRef.current) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+      loadSeqRef.current += 1;
+    };
+  }, [backendReady]);
 
   const handleSyncNow = useCallback(async () => {
     setSyncing(true);
@@ -51,13 +100,13 @@ export function useModelCatalog(backendReady: boolean) {
       } else {
         toast.warning(res.message);
       }
-      await loadCatalog();
+      await loadCatalog({ syncUrlInput: false });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Catalog sync failed.";
-      setError(msg);
+      if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
-      setSyncing(false);
+      if (mountedRef.current) setSyncing(false);
     }
   }, [loadCatalog]);
 
@@ -70,13 +119,13 @@ export function useModelCatalog(backendReady: boolean) {
           clear_hf_token: false,
           model_registry_sync_enabled: enabled,
         });
-        await loadCatalog();
+        await loadCatalog({ syncUrlInput: false });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Failed to update sync setting.";
-        setError(msg);
+        if (mountedRef.current) setError(msg);
         toast.error(msg);
       } finally {
-        setTogglingSync(false);
+        if (mountedRef.current) setTogglingSync(false);
       }
     },
     [loadCatalog],
@@ -91,13 +140,13 @@ export function useModelCatalog(backendReady: boolean) {
         model_registry_url: registryUrlInput.trim(),
       });
       toast.success("Model registry URL updated.");
-      await loadCatalog();
+      await loadCatalog({ syncUrlInput: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Invalid registry URL.";
-      setError(msg);
+      if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
-      setSavingUrl(false);
+      if (mountedRef.current) setSavingUrl(false);
     }
   }, [loadCatalog, registryUrlInput]);
 
@@ -110,13 +159,13 @@ export function useModelCatalog(backendReady: boolean) {
         model_registry_url: "",
       });
       toast.success("Reset model registry URL to default.");
-      await loadCatalog();
+      await loadCatalog({ syncUrlInput: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to reset registry URL.";
-      setError(msg);
+      if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
-      setSavingUrl(false);
+      if (mountedRef.current) setSavingUrl(false);
     }
   }, [loadCatalog]);
 
@@ -142,32 +191,44 @@ export function useModelCatalog(backendReady: boolean) {
         }
         toast.success(`Imported ${parts.join(" and ")} from ${res.filename}.`);
         notifyModelCatalogChanged();
-        await loadCatalog();
+        await loadCatalog({ syncUrlInput: false });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Failed to import custom JSON pack.";
-        setError(msg);
+        if (mountedRef.current) setError(msg);
         toast.error(msg);
       } finally {
-        setImporting(false);
+        if (mountedRef.current) setImporting(false);
       }
     },
     [loadCatalog],
   );
 
   const handleDeleteCustomPack = useCallback(async (filename: string) => {
-    setDeletingFilename(filename);
+    if (deletingFilenamesRef.current.has(filename)) return;
+    deletingFilenamesRef.current.add(filename);
+    setDeletingFilenames((prev) => new Set(prev).add(filename));
     setError(null);
+    const seq = ++loadSeqRef.current;
     try {
       const updated = await api.deleteCustomCatalogPack(filename);
-      setCatalog(updated);
+      if (mountedRef.current && seq === loadSeqRef.current) {
+        setCatalog(updated);
+      }
       toast.success(`Removed ${filename}.`);
       notifyModelCatalogChanged();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to remove custom JSON pack.";
-      setError(msg);
+      if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
-      setDeletingFilename(null);
+      deletingFilenamesRef.current.delete(filename);
+      if (mountedRef.current) {
+        setDeletingFilenames((prev) => {
+          const next = new Set(prev);
+          next.delete(filename);
+          return next;
+        });
+      }
     }
   }, []);
 
@@ -178,7 +239,7 @@ export function useModelCatalog(backendReady: boolean) {
     savingUrl,
     togglingSync,
     importing,
-    deletingFilename,
+    deletingFilenames,
     registryUrlInput,
     setRegistryUrlInput,
     urlDirty,
