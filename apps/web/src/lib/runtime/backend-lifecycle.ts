@@ -42,63 +42,68 @@ export function useBackendLifecycle() {
     return () => {
       mountedRef.current = false;
       probeSeqRef.current += 1;
+      probingRef.current = false;
     };
   }, []);
 
-  const probeHealth = useCallback(async ({ force = false }: { force?: boolean } = {}) => {
-    if (!force && probingRef.current) {
-      return false;
-    }
-    const seq = ++probeSeqRef.current;
-    probingRef.current = true;
-    try {
-      const health = await api.getHealth();
-      if (!mountedRef.current || seq !== probeSeqRef.current) return false;
-      if (health.auth_required) {
-        const session = await api.getAuthSession();
-        if (!mountedRef.current || seq !== probeSeqRef.current) return false;
-        if (session.authenticated) {
-          const localToken = getApiAuthToken();
-          if (!session.cookie_active && localToken) {
-            await api.createAuthSession(localToken).catch(() => {});
-            if (!mountedRef.current || seq !== probeSeqRef.current) return false;
+  const probeHealth = useCallback(
+    async ({ force = false }: { force?: boolean } = {}): Promise<"ok" | "error" | "stale"> => {
+      if (!force && probingRef.current) {
+        return "stale";
+      }
+      const seq = ++probeSeqRef.current;
+      probingRef.current = true;
+      try {
+        const health = await api.getHealth();
+        if (!mountedRef.current || seq !== probeSeqRef.current) return "stale";
+        if (health.auth_required) {
+          const session = await api.getAuthSession();
+          if (!mountedRef.current || seq !== probeSeqRef.current) return "stale";
+          if (session.authenticated) {
+            const localToken = getApiAuthToken();
+            if (!session.cookie_active && localToken) {
+              await api.createAuthSession(localToken).catch(() => {});
+              if (!mountedRef.current || seq !== probeSeqRef.current) return "stale";
+            }
+            setStatus((prev) => ({
+              ...prev,
+              state: "ready",
+              baseUrl: getApiBaseUrl(),
+              message: "Connected",
+              progress: 100,
+            }));
+            return "ok";
           }
+          setApiAuthToken(null);
           setStatus((prev) => ({
             ...prev,
-            state: "ready",
+            state: "auth_required",
             baseUrl: getApiBaseUrl(),
-            message: "Connected",
-            progress: 100,
+            message: "Enter the server API token to unlock this LoRA Studio instance.",
+            progress: null,
           }));
-          return true;
+          return "ok";
         }
-        setApiAuthToken(null);
+
         setStatus((prev) => ({
           ...prev,
-          state: "auth_required",
+          state: "ready",
           baseUrl: getApiBaseUrl(),
-          message: "Enter the server API token to unlock this LoRA Studio instance.",
-          progress: null,
+          message: "Connected",
+          progress: 100,
         }));
-        return true;
+        return "ok";
+      } catch {
+        if (!mountedRef.current || seq !== probeSeqRef.current) return "stale";
+        return "error";
+      } finally {
+        if (seq === probeSeqRef.current) {
+          probingRef.current = false;
+        }
       }
-
-      setStatus((prev) => ({
-        ...prev,
-        state: "ready",
-        baseUrl: getApiBaseUrl(),
-        message: "Connected",
-        progress: 100,
-      }));
-      return true;
-    } catch {
-      return false;
-    } finally {
-      if (seq === probeSeqRef.current) {
-        probingRef.current = false;
-      }
-    }
-  }, []);
+    },
+    [],
+  );
 
   const unlock = useCallback(async (token: string) => {
     const trimmed = token.trim();
@@ -119,11 +124,14 @@ export function useBackendLifecycle() {
 
   const retry = useCallback(async () => {
     probeSeqRef.current += 1;
+    probingRef.current = false;
     if (isTauriRuntime()) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         const next = await invoke<BackendLifecycleStatus>("restart_backend");
         if (!mountedRef.current) return;
+        probeSeqRef.current += 1;
+        probingRef.current = false;
         if (next.baseUrl) setApiBaseUrl(next.baseUrl);
         setStatus(next);
         return;
@@ -138,9 +146,9 @@ export function useBackendLifecycle() {
       message: "Reconnecting to backend...",
       progress: 40,
     }));
-    const ok = await probeHealth({ force: true });
+    const result = await probeHealth({ force: true });
     if (!mountedRef.current) return;
-    if (!ok) {
+    if (result === "error") {
       setStatus((prev) => ({
         ...prev,
         state: "error",
@@ -167,6 +175,8 @@ export function useBackendLifecycle() {
           const stop = await listen<BackendLifecycleStatus>("backend-status", (event) => {
             if (!active) return;
             receivedEvent = true;
+            probeSeqRef.current += 1;
+            probingRef.current = false;
             if (event.payload.baseUrl) setApiBaseUrl(event.payload.baseUrl);
             setStatus(event.payload);
           });
@@ -178,6 +188,8 @@ export function useBackendLifecycle() {
 
           const initial = await invoke<BackendLifecycleStatus>("get_backend_status");
           if (active && !receivedEvent) {
+            probeSeqRef.current += 1;
+            probingRef.current = false;
             if (initial.baseUrl) setApiBaseUrl(initial.baseUrl);
             setStatus(initial);
           }
@@ -187,9 +199,9 @@ export function useBackendLifecycle() {
         }
       }
 
-      const ok = await probeHealth();
+      const result = await probeHealth({ force: true });
       if (!active) return;
-      if (!ok) {
+      if (result === "error") {
         setStatus({
           state: "error",
           mode: "web",
@@ -252,7 +264,6 @@ export function useBackendLifecycle() {
     }, 3000);
     return () => {
       window.clearInterval(id);
-      probeSeqRef.current += 1;
     };
   }, [status.state, status.mode, status.baseUrl, probeHealth]);
 
