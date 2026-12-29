@@ -1,8 +1,14 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import type { ProjectStep } from "@/features/project/ProjectStepper";
 
 export type DatasetViewMode = "gallery" | "buckets";
 export type { ProjectStep };
+
+export interface NavigateOptions {
+  replace?: boolean;
+  transition?: boolean;
+}
 
 export type StudioRoute =
   | { view: "projects" }
@@ -169,26 +175,128 @@ function notifyListeners(): void {
   }
 }
 
-function navigateTo(route: StudioRoute, options?: { replace?: boolean }): void {
-  const replace = options?.replace ?? false;
-  const changed = !routesEqual(currentRoute, route);
-  currentRoute = route;
-  syncBrowserUrl(route, replace);
-  if (changed) {
-    notifyListeners();
+const STEP_ORDER: Record<ProjectStep, number> = {
+  data: 0,
+  prepare: 1,
+  train: 2,
+  export: 3,
+};
+
+function resolveTransitionTypes(from: StudioRoute, to: StudioRoute): string[] {
+  if (
+    from.view === "project" &&
+    to.view === "project" &&
+    from.projectId === to.projectId &&
+    from.step !== to.step
+  ) {
+    return STEP_ORDER[to.step] > STEP_ORDER[from.step] ? ["step-forward"] : ["step-backward"];
   }
+  return ["route-fade"];
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function restoreFocusIfLost(): void {
+  if (typeof document === "undefined") return;
+  const active = document.activeElement;
+  const isLost =
+    !active ||
+    active === document.body ||
+    !active.isConnected ||
+    (active instanceof Element && active.closest(".hidden") !== null);
+  if (isLost) {
+    document.getElementById("studio-main")?.focus({ preventScroll: true });
+  }
+}
+
+function runRouteViewTransition(update: () => void, types: string[]): void {
+  if (
+    typeof document === "undefined" ||
+    prefersReducedMotion() ||
+    typeof document.startViewTransition !== "function"
+  ) {
+    update();
+    queueMicrotask(restoreFocusIfLost);
+    return;
+  }
+
+  let updated = false;
+  const runUpdate = () => {
+    if (updated) return;
+    updated = true;
+    flushSync(update);
+  };
+
+  try {
+    const transition = document.startViewTransition({ update: runUpdate, types });
+    void transition.ready.catch(() => {});
+    void transition.finished.catch(() => {}).finally(restoreFocusIfLost);
+  } catch {
+    if (updated) {
+      queueMicrotask(restoreFocusIfLost);
+      return;
+    }
+    try {
+      const transition = document.startViewTransition(runUpdate);
+      void transition.ready.catch(() => {});
+      void transition.finished.catch(() => {}).finally(restoreFocusIfLost);
+    } catch {
+      if (!updated) {
+        update();
+      }
+      queueMicrotask(restoreFocusIfLost);
+    }
+  }
+}
+
+function navigateTo(route: StudioRoute, options?: NavigateOptions): void {
+  const prevRoute = currentRoute;
+  const replace = options?.replace ?? false;
+  const changed = !routesEqual(prevRoute, route);
+  syncBrowserUrl(route, replace);
+  if (!changed) {
+    currentRoute = route;
+    return;
+  }
+  const shouldTransition = options?.transition ?? !replace;
+  const commit = () => {
+    currentRoute = route;
+    notifyListeners();
+  };
+  if (!shouldTransition) {
+    commit();
+    return;
+  }
+  runRouteViewTransition(commit, resolveTransitionTypes(prevRoute, route));
 }
 
 // Normalize initial URL on module load (e.g. `/`, `/datasets`, `/system` -> `/projects`)
 if (typeof window !== "undefined") {
   syncBrowserUrl(currentRoute, true);
   window.addEventListener("popstate", () => {
+    const prevRoute = currentRoute;
     const parsed = parseRoute(window.location.pathname);
-    currentRoute = parsed ?? resolveInitialRoute();
+    const nextRoute = parsed ?? resolveInitialRoute();
     if (!parsed) {
-      syncBrowserUrl(currentRoute, true);
+      syncBrowserUrl(nextRoute, true);
     }
-    notifyListeners();
+    if (!routesEqual(prevRoute, nextRoute)) {
+      runRouteViewTransition(
+        () => {
+          currentRoute = nextRoute;
+          notifyListeners();
+        },
+        resolveTransitionTypes(prevRoute, nextRoute),
+      );
+    } else {
+      currentRoute = nextRoute;
+    }
   });
 }
 
@@ -206,7 +314,7 @@ function getRouteSnapshot(): StudioRoute {
 export function useStudioRoute() {
   const route = useSyncExternalStore(subscribeRoute, getRouteSnapshot, getRouteSnapshot);
 
-  const navigate = useCallback((next: StudioRoute, options?: { replace?: boolean }) => {
+  const navigate = useCallback((next: StudioRoute, options?: NavigateOptions) => {
     navigateTo(next, options);
   }, []);
 

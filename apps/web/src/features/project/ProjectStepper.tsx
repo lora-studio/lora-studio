@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { CheckCircle2, ChevronRight, Flame, Images, PackageCheck, Sparkles } from "lucide-react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { DatasetSummary } from "@/lib/api";
 
@@ -9,6 +10,7 @@ interface ProjectStepperProps {
   activeStep: ProjectStep;
   project: DatasetSummary | null;
   onSelectStep: (step: ProjectStep) => void;
+  onPrefetchStep?: (step: ProjectStep) => void;
 }
 
 interface StepDef {
@@ -25,12 +27,73 @@ const STEPS: readonly StepDef[] = [
   { id: "export", order: 4, label: "Test / Export", icon: PackageCheck },
 ];
 
-export function ProjectStepper({ activeStep, project, onSelectStep }: ProjectStepperProps) {
+interface IndicatorMetrics {
+  left: number;
+  width: number;
+  animate: boolean;
+}
+
+export function ProjectStepper({
+  activeStep,
+  project,
+  onSelectStep,
+  onPrefetchStep,
+}: ProjectStepperProps) {
   const itemCount = project?.item_count ?? 0;
   const activeItems = Math.max(0, itemCount - (project?.excluded_count ?? 0));
   const taggedCount = project?.tagged_count ?? 0;
   const artifactCount = project?.artifact_count ?? 0;
   const activeRunCount = project?.active_run_count ?? 0;
+
+  const navRef = useRef<HTMLElement | null>(null);
+  const buttonRefs = useRef<Partial<Record<ProjectStep, HTMLButtonElement | null>>>({});
+  const prevStepRef = useRef<ProjectStep | null>(null);
+  const [indicator, setIndicator] = useState<IndicatorMetrics | null>(null);
+
+  const measureIndicator = useCallback(
+    (animate: boolean) => {
+      const navEl = navRef.current;
+      const activeBtn = buttonRefs.current[activeStep];
+      if (!navEl || !activeBtn) return;
+
+      const navRect = navEl.getBoundingClientRect();
+      const btnRect = activeBtn.getBoundingClientRect();
+      const left = btnRect.left - navRect.left - navEl.clientLeft;
+      const width = btnRect.width;
+
+      setIndicator((prev) => {
+        if (prev && Math.abs(prev.left - left) < 0.5 && Math.abs(prev.width - width) < 0.5) {
+          return prev;
+        }
+        return { left, width, animate };
+      });
+    },
+    [activeStep],
+  );
+
+  useLayoutEffect(() => {
+    const stepChanged = prevStepRef.current !== null && prevStepRef.current !== activeStep;
+    prevStepRef.current = activeStep;
+    measureIndicator(stepChanged);
+  }, [activeStep, artifactCount, measureIndicator]);
+
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const navEl = navRef.current;
+    const activeBtn = buttonRefs.current[activeStep];
+    if (!navEl) return;
+
+    const observer = new ResizeObserver(() => {
+      measureIndicator(false);
+    });
+    observer.observe(navEl);
+    if (activeBtn) {
+      observer.observe(activeBtn);
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, [activeStep, measureIndicator]);
 
   const isDone: Record<ProjectStep, boolean> = {
     data: itemCount > 0,
@@ -41,9 +104,26 @@ export function ProjectStepper({ activeStep, project, onSelectStep }: ProjectSte
 
   return (
     <nav
+      ref={navRef}
       aria-label="Project workflow steps"
-      className="inline-flex min-w-0 items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5"
+      className="relative inline-flex min-w-0 items-center gap-0.5 rounded-lg border border-border/80 bg-muted/40 p-0.5"
     >
+      {indicator && (
+        <span
+          aria-hidden="true"
+          data-slot="stepper-indicator"
+          style={{
+            transform: `translate3d(${indicator.left}px, 0, 0)`,
+            width: `${indicator.width}px`,
+          }}
+          className={cn(
+            "pointer-events-none absolute top-0.5 bottom-0.5 left-0 z-0 rounded-md bg-background shadow-xs dark:bg-input/30 dark:ring-1 dark:ring-inset dark:ring-input",
+            indicator.animate
+              ? "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
+              : "transition-none",
+          )}
+        />
+      )}
       {STEPS.map((step, idx) => {
         const Icon = step.icon;
         const active = activeStep === step.id;
@@ -59,13 +139,18 @@ export function ProjectStepper({ activeStep, project, onSelectStep }: ProjectSte
               />
             )}
             <button
+              ref={(el) => {
+                buttonRefs.current[step.id] = el;
+              }}
               type="button"
               aria-current={active ? "step" : undefined}
+              onPointerEnter={() => onPrefetchStep?.(step.id)}
+              onFocus={() => onPrefetchStep?.(step.id)}
               onClick={() => onSelectStep(step.id)}
               className={cn(
-                "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "relative z-10 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 active
-                  ? "bg-background text-foreground shadow-xs"
+                  ? cn("text-foreground", !indicator && "bg-background shadow-xs")
                   : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
               )}
             >
