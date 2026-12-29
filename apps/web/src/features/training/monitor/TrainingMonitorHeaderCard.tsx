@@ -21,6 +21,7 @@ interface TrainingMonitorHeaderCardProps {
   statusBadgeLabel: string;
   isRunning: boolean;
   canResume: boolean;
+  stopping?: boolean;
   resuming: boolean;
   onResume: () => void;
   onStop: () => void;
@@ -35,6 +36,7 @@ export function TrainingMonitorHeaderCard({
   statusBadgeLabel,
   isRunning,
   canResume,
+  stopping = false,
   resuming,
   onResume,
   onStop,
@@ -111,9 +113,15 @@ export function TrainingMonitorHeaderCard({
               </Button>
             )}
             {isRunning && (
-              <Button type="button" size="sm" variant="destructive" onClick={onStop}>
-                <Square className="size-3.5" />
-                Stop Early
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={stopping}
+                onClick={onStop}
+              >
+                {stopping ? <Spinner className="size-3.5" /> : <Square className="size-3.5" />}
+                {stopping ? "Stopping..." : "Stop Early"}
               </Button>
             )}
             {job.has_artifact && (

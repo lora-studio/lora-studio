@@ -45,45 +45,56 @@ export function ChangeDataDirDialog({
 }: ChangeDataDirDialogProps) {
   const [targetDir, setTargetDir] = useState("");
   const [mode, setMode] = useState<DataDirMigrationMode>("move");
-  const [targetDisk, setTargetDisk] = useState<DiskUsageInfo | null>(null);
-  const [probingTarget, setProbingTarget] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [targetDiskState, setTargetDiskState] = useState<{
+    path: string;
+    usage: DiskUsageInfo | null;
+  } | null>(null);
+  const [probingPath, setProbingPath] = useState<string | null>(null);
 
-  useEffect(() => {
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (!open) {
       setTargetDir("");
       setMode("move");
-      setTargetDisk(null);
-      return;
+      setTargetDiskState(null);
+      setProbingPath(null);
     }
-  }, [open]);
+  }
+
+  const trimmedTargetDir = targetDir.trim();
+  const targetDisk =
+    open && trimmedTargetDir && targetDiskState?.path === trimmedTargetDir
+      ? targetDiskState.usage
+      : null;
+  const probingTarget = open && Boolean(trimmedTargetDir) && probingPath === trimmedTargetDir;
 
   useEffect(() => {
-    const trimmed = targetDir.trim();
-    if (!open || !trimmed) {
-      setTargetDisk(null);
+    if (!open || !trimmedTargetDir) {
       return;
     }
     let active = true;
     const timer = window.setTimeout(() => {
-      setProbingTarget(true);
+      setProbingPath(trimmedTargetDir);
       api
-        .probeDiskUsage({ path: trimmed })
+        .probeDiskUsage({ path: trimmedTargetDir })
         .then((usage) => {
-          if (active) setTargetDisk(usage);
+          if (active) setTargetDiskState({ path: trimmedTargetDir, usage });
         })
         .catch(() => {
-          if (active) setTargetDisk(null);
+          if (active) setTargetDiskState({ path: trimmedTargetDir, usage: null });
         })
         .finally(() => {
-          if (active) setProbingTarget(false);
+          if (active) {
+            setProbingPath((current) => (current === trimmedTargetDir ? null : current));
+          }
         });
     }, 300);
     return () => {
       active = false;
       window.clearTimeout(timer);
-      setProbingTarget(false);
     };
-  }, [open, targetDir]);
+  }, [open, trimmedTargetDir]);
 
   const handleBrowse = async () => {
     const picked = await pickNativeFolder({

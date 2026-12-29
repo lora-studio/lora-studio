@@ -10,9 +10,20 @@ export function useTrainingJobStream(
 ) {
   const [liveJob, setLiveJob] = useState<TrainingJob>(initialJob);
   const [logs, setLogs] = useState<string[]>([]);
+  const [stopping, setStopping] = useState(false);
   const [resuming, setResuming] = useState(false);
   const [streamNonce, setStreamNonce] = useState(0);
   const onJobUpdatedRef = useRef(onJobUpdated);
+  const mountedRef = useRef(true);
+  const stoppingRef = useRef(false);
+  const resumingRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const lastJobIdRef = useRef(initialJob.id);
   const prevStatusRef = useRef(initialJob.status);
   const prevHasArtifactRef = useRef(initialJob.has_artifact);
@@ -109,28 +120,40 @@ export function useTrainingJobStream(
   }, [initialJob.id, streamNonce]);
 
   const handleStop = async () => {
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
+    setStopping(true);
     try {
       const updated = await api.stopTrainingJob(liveJob.id);
-      setLiveJob(updated);
-      onJobUpdatedRef.current(updated);
+      if (mountedRef.current) {
+        setLiveJob(updated);
+        onJobUpdatedRef.current(updated);
+      }
       notifyActiveJobsChanged();
       notifyProjectSummaryChanged(updated.dataset_id);
       toast.info(`Stopped training run "${liveJob.name}"`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to stop training job");
+    } finally {
+      stoppingRef.current = false;
+      if (mountedRef.current) setStopping(false);
     }
   };
 
   const handleResume = async () => {
+    if (resumingRef.current) return;
+    resumingRef.current = true;
     setResuming(true);
     try {
       const restarted = await api.resumeTrainingJob(liveJob.id);
-      setLogs([]);
-      setLiveJob(restarted);
-      onJobUpdatedRef.current(restarted);
+      if (mountedRef.current) {
+        setLogs([]);
+        setLiveJob(restarted);
+        onJobUpdatedRef.current(restarted);
+        setStreamNonce((n) => n + 1);
+      }
       notifyActiveJobsChanged();
       notifyProjectSummaryChanged(restarted.dataset_id);
-      setStreamNonce((n) => n + 1);
       toast.success(
         liveJob.has_artifact
           ? `Resumed training run "${restarted.name}"`
@@ -139,7 +162,8 @@ export function useTrainingJobStream(
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to restart training job");
     } finally {
-      setResuming(false);
+      resumingRef.current = false;
+      if (mountedRef.current) setResuming(false);
     }
   };
 
@@ -147,6 +171,7 @@ export function useTrainingJobStream(
     liveJob,
     setLiveJob,
     logs,
+    stopping,
     resuming,
     handleStop,
     handleResume,

@@ -80,6 +80,7 @@ export function useUpscalePreviewSession({
   const activeItemKeyRef = useRef(`${datasetId}:${item.id}`);
   const startSeqRef = useRef(0);
   const startingRef = useRef(false);
+  const applyingRef = useRef(false);
   const installingRuntimeRef = useRef(false);
   const activeSessionRef = useRef<{ datasetId: string; itemId: string; sessionId: string } | null>(
     null,
@@ -527,7 +528,9 @@ export function useUpscalePreviewSession({
     async (opts?: { closeAfter?: boolean }): Promise<DatasetItem | null> => {
       const closeAfter = opts?.closeAfter ?? true;
       const active = activeSessionRef.current;
-      if (!active || !effectiveApplyModel || applying) return null;
+      if (!active || !effectiveApplyModel || applyingRef.current) return null;
+      const reqItemKey = `${active.datasetId}:${active.itemId}`;
+      applyingRef.current = true;
       setApplying(true);
       setError(null);
       try {
@@ -537,29 +540,39 @@ export function useUpscalePreviewSession({
           active.sessionId,
           { model: effectiveApplyModel },
         );
-        activeSessionRef.current = null;
-        lastStatusRef.current = null;
-        sseRef.current?.close();
-        sseRef.current = null;
-        setSession(null);
-        setLeftSourceId("original");
-        setRightSourceId("original");
-        setSelectedApplyModel(null);
+        notifyProjectSummaryChanged(active.datasetId);
+        if (!mountedRef.current) {
+          return updated;
+        }
+        if (activeItemKeyRef.current === reqItemKey) {
+          activeSessionRef.current = null;
+          lastStatusRef.current = null;
+          sseRef.current?.close();
+          sseRef.current = null;
+          setSession(null);
+          setLeftSourceId("original");
+          setRightSourceId("original");
+          setSelectedApplyModel(null);
+        }
         onItemUpdatedRef.current(updated);
         onCompletedRef.current();
-        notifyProjectSummaryChanged(datasetId);
         if (closeAfter) {
           onCloseRef.current();
         }
         return updated;
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to save upscaled image");
+        if (mountedRef.current && activeItemKeyRef.current === reqItemKey) {
+          setError(err instanceof Error ? err.message : "Failed to save upscaled image");
+        }
         return null;
       } finally {
-        setApplying(false);
+        applyingRef.current = false;
+        if (mountedRef.current) {
+          setApplying(false);
+        }
       }
     },
-    [applying, datasetId, effectiveApplyModel],
+    [effectiveApplyModel],
   );
 
   const handleInstallRuntime = useCallback(async () => {

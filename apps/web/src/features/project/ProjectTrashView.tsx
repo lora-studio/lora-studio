@@ -1,5 +1,5 @@
 import { ArrowLeft, Clock, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ModalityBadge } from "@/components/ModalityBadge";
 import {
   AlertDialog,
@@ -55,12 +55,21 @@ export function ProjectTrashView({
   onDeleteForever,
   onEmptyTrash,
 }: ProjectTrashViewProps) {
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
   const [emptying, setEmptying] = useState(false);
   const [confirmEmptyOpen, setConfirmEmptyOpen] = useState(false);
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<TrashedDatasetSummary | null>(
     null,
   );
+  const busyIdsRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const items = trash?.items ?? [];
   const totalCount = trash?.total_count ?? items.length;
@@ -68,23 +77,41 @@ export function ProjectTrashView({
   const retentionDays = trash?.retention_days ?? 30;
 
   const handleRestore = async (item: TrashedDatasetSummary) => {
-    setBusyId(item.id);
+    if (busyIdsRef.current.has(item.id)) return;
+    busyIdsRef.current.add(item.id);
+    setBusyIds((prev) => new Set(prev).add(item.id));
     try {
       await onRestore(item.id, item.name);
     } finally {
-      setBusyId(null);
+      busyIdsRef.current.delete(item.id);
+      if (mountedRef.current) {
+        setBusyIds((prev) => {
+          const next = new Set(prev);
+          next.delete(item.id);
+          return next;
+        });
+      }
     }
   };
 
   const handleConfirmDeleteForever = async () => {
     if (!confirmDeleteTarget) return;
     const target = confirmDeleteTarget;
+    if (busyIdsRef.current.has(target.id)) return;
     setConfirmDeleteTarget(null);
-    setBusyId(target.id);
+    busyIdsRef.current.add(target.id);
+    setBusyIds((prev) => new Set(prev).add(target.id));
     try {
       await onDeleteForever(target.id, target.name);
     } finally {
-      setBusyId(null);
+      busyIdsRef.current.delete(target.id);
+      if (mountedRef.current) {
+        setBusyIds((prev) => {
+          const next = new Set(prev);
+          next.delete(target.id);
+          return next;
+        });
+      }
     }
   };
 
@@ -183,7 +210,7 @@ export function ProjectTrashView({
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item) => {
-                const isBusy = busyId === item.id;
+                const isBusy = busyIds.has(item.id);
                 const deletedLabel = formatRelativeDate(item.deleted_at);
                 const runCount = item.run_count ?? 0;
                 const itemUnit = item.modality === "video" ? "clips" : "images";
