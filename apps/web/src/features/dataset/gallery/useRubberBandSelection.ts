@@ -52,10 +52,18 @@ export function useRubberBandSelection({
 }: UseRubberBandSelectionParams) {
   const [marqueeRect, setMarqueeRect] = useState<MarqueeRect | null>(null);
   const lastSelectionRef = useRef<Set<string>>(selectedIds);
+  const activeDragCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     lastSelectionRef.current = selectedIds;
   }, [selectedIds]);
+
+  useEffect(() => {
+    return () => {
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = null;
+    };
+  }, []);
 
   const computeAndApplyHits = useCallback(
     (rect: MarqueeRect, baseIds: Set<string>) => {
@@ -121,6 +129,9 @@ export function useRubberBandSelection({
       // Ignore scrollbar clicks
       const scrollRect = scrollEl.getBoundingClientRect();
       if (e.clientX >= scrollRect.left + scrollEl.clientWidth) return;
+
+      activeDragCleanupRef.current?.();
+      activeDragCleanupRef.current = null;
 
       const contentRect = contentEl.getBoundingClientRect();
       const anchorX = e.clientX - contentRect.left;
@@ -189,17 +200,36 @@ export function useRubberBandSelection({
         }
       };
 
-      const finish = () => {
+      const detachListeners = () => {
         window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("pointerup", finish);
         window.removeEventListener("pointercancel", finish);
-        if (rafId !== null) cancelAnimationFrame(rafId);
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      };
+
+      const cancelDrag = () => {
+        detachListeners();
+        setMarqueeRect(null);
+        if (activeDragCleanupRef.current === cancelDrag) {
+          activeDragCleanupRef.current = null;
+        }
+      };
+
+      const finish = () => {
+        detachListeners();
+        if (activeDragCleanupRef.current === cancelDrag) {
+          activeDragCleanupRef.current = null;
+        }
         setMarqueeRect(null);
         if (!isDragging && !additive) {
           onClearSelection?.();
         }
       };
 
+      activeDragCleanupRef.current = cancelDrag;
       window.addEventListener("pointermove", onPointerMove);
       window.addEventListener("pointerup", finish);
       window.addEventListener("pointercancel", finish);

@@ -165,6 +165,7 @@ export function UpscaleComparePane({
           error={preview.error}
           onInstallRuntime={() => void preview.handleInstallRuntime()}
           onOpenSettings={onOpenSettings}
+          starting={preview.starting}
           onStartPreview={() => void preview.startPreview()}
           onStopPreview={() => void preview.stopPreview()}
         />

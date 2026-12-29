@@ -3,14 +3,11 @@ import { toast } from "sonner";
 import { TRANSFORM_SUCCESS_LABELS } from "@/features/dataset/studio/datasetStudioConstants";
 import {
   api,
-  type BucketDistributionResponse,
   type CropBox,
-  type DatasetAnalyticsResponse,
   type DatasetItem,
   type DatasetSummary,
   type DatasetUpdate,
   type ImageTransformRequest,
-  type TagFrequency,
   type TagFrequencyMode,
 } from "@/lib/api";
 import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
@@ -28,15 +25,13 @@ interface UseDatasetMutationsParams {
   setDeleteItemTargets: (targets: string[] | null) => void;
   setSelectedIds: (updater: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
   setActiveItemId: (id: string | null) => void;
-  setTags: (tags: TagFrequency[]) => void;
-  setBuckets: (buckets: BucketDistributionResponse | null) => void;
-  setAnalytics: (analytics: DatasetAnalyticsResponse | null) => void;
   replaceUpdatedItem: (item: DatasetItem) => void;
   bumpImageRevision: (itemId: string) => void;
   clearDatasetContents: () => void;
   trashEnabled: boolean;
   loadDatasets: () => Promise<void>;
   loadTrash: () => Promise<void>;
+  loadDatasetMeta: (datasetId: string, mode: TagFrequencyMode) => Promise<void>;
   loadDatasetContents: (datasetId: string) => Promise<void>;
   navigateToDataset: (datasetId: string) => void;
   onNavigateRoute: (route: StudioRoute, options?: { replace?: boolean }) => void;
@@ -57,15 +52,13 @@ export function useDatasetMutations({
   setDeleteItemTargets,
   setSelectedIds,
   setActiveItemId,
-  setTags,
-  setBuckets,
-  setAnalytics,
   replaceUpdatedItem,
   bumpImageRevision,
   clearDatasetContents,
   trashEnabled,
   loadDatasets,
   loadTrash,
+  loadDatasetMeta,
   loadDatasetContents,
   navigateToDataset,
   onNavigateRoute,
@@ -239,11 +232,9 @@ export function useDatasetMutations({
           reset_trim: false,
         });
         replaceUpdatedItem(updated);
-        void Promise.all([
-          api.getDatasetTags(activeDatasetId, tagMode).then(setTags),
-          api.getDatasetAnalytics(activeDatasetId).then(setAnalytics),
-          loadDatasets(),
-        ]).catch(() => {});
+        void Promise.all([loadDatasetMeta(activeDatasetId, tagMode), loadDatasets()]).catch(
+          () => {},
+        );
         toast.success("Caption saved");
         return true;
       } catch (err) {
@@ -251,7 +242,7 @@ export function useDatasetMutations({
         return false;
       }
     },
-    [activeDatasetId, loadDatasets, replaceUpdatedItem, setAnalytics, setTags, tagMode],
+    [activeDatasetId, loadDatasetMeta, loadDatasets, replaceUpdatedItem, tagMode],
   );
 
   const handleToggleExclude = async (item: DatasetItem) => {
@@ -265,12 +256,7 @@ export function useDatasetMutations({
         reset_trim: false,
       });
       replaceUpdatedItem(updated);
-      void Promise.all([
-        loadDatasets(),
-        api.getDatasetTags(activeDatasetId, tagMode).then(setTags),
-        api.getDatasetBuckets(activeDatasetId).then(setBuckets),
-        api.getDatasetAnalytics(activeDatasetId).then(setAnalytics),
-      ]).catch(() => {});
+      void Promise.all([loadDatasets(), loadDatasetMeta(activeDatasetId, tagMode)]).catch(() => {});
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update image status");
     }
@@ -329,10 +315,7 @@ export function useDatasetMutations({
           : { clear_crop: true, reset_trim: false },
       );
       replaceUpdatedItem(updated);
-      void Promise.all([
-        api.getDatasetBuckets(activeDatasetId).then(setBuckets),
-        api.getDatasetAnalytics(activeDatasetId).then(setAnalytics),
-      ]).catch(() => {});
+      void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success(crop ? "Crop frame saved" : "Crop cleared");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save crop frame");
@@ -349,7 +332,7 @@ export function useDatasetMutations({
         reset_trim: false,
       });
       replaceUpdatedItem(updated);
-      void api.getDatasetAnalytics(activeDatasetId).then(setAnalytics);
+      void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Trim range saved");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save trim range");
@@ -364,7 +347,7 @@ export function useDatasetMutations({
         clear_crop: false,
       });
       replaceUpdatedItem(updated);
-      void api.getDatasetAnalytics(activeDatasetId).then(setAnalytics);
+      void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Trim range reset");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to reset trim range");
@@ -380,9 +363,7 @@ export function useDatasetMutations({
       });
       replaceUpdatedItem(updated);
       bumpImageRevision(itemId);
-      const dist = await api.getDatasetBuckets(activeDatasetId);
-      setBuckets(dist);
-      void api.getDatasetAnalytics(activeDatasetId).then(setAnalytics);
+      void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Clip trimmed permanently (original backed up)");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to apply video trim");
@@ -395,9 +376,7 @@ export function useDatasetMutations({
       const updated = await api.revertVideoOriginal(activeDatasetId, itemId);
       replaceUpdatedItem(updated);
       bumpImageRevision(itemId);
-      const dist = await api.getDatasetBuckets(activeDatasetId);
-      setBuckets(dist);
-      void api.getDatasetAnalytics(activeDatasetId).then(setAnalytics);
+      void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Reverted to original clip");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to revert video clip");
@@ -410,10 +389,8 @@ export function useDatasetMutations({
       const updated = await api.transformItem(activeDatasetId, itemId, req);
       replaceUpdatedItem(updated);
       bumpImageRevision(itemId);
-      const dist = await api.getDatasetBuckets(activeDatasetId);
-      setBuckets(dist);
+      void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success(TRANSFORM_SUCCESS_LABELS[req.operation]);
-      void api.getDatasetAnalytics(activeDatasetId).then(setAnalytics);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Image transform failed");
     }

@@ -67,6 +67,7 @@ export function useUpscalePreviewSession({
   const [rightSourceId, setRightSourceId] = useState<string>("original");
   const [selectedApplyModel, setSelectedApplyModel] = useState<UpscaleModelId | null>(null);
   const [applying, setApplying] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [runtimeReady, setRuntimeReady] = useState<boolean | null>(null);
@@ -75,6 +76,11 @@ export function useUpscalePreviewSession({
   const sseRef = useRef<EventSource | null>(null);
   const installSseRef = useRef<EventSource | null>(null);
   const openRef = useRef(open);
+  const mountedRef = useRef(true);
+  const activeItemKeyRef = useRef(`${datasetId}:${item.id}`);
+  const startSeqRef = useRef(0);
+  const startingRef = useRef(false);
+  const installingRuntimeRef = useRef(false);
   const activeSessionRef = useRef<{ datasetId: string; itemId: string; sessionId: string } | null>(
     null,
   );
@@ -86,6 +92,7 @@ export function useUpscalePreviewSession({
 
   useEffect(() => {
     openRef.current = open;
+    activeItemKeyRef.current = `${datasetId}:${item.id}`;
     onItemUpdatedRef.current = onItemUpdated;
     onCompletedRef.current = onCompleted;
     onCloseRef.current = onClose;
@@ -138,6 +145,15 @@ export function useUpscalePreviewSession({
     installSseRef.current = null;
   }, []);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      startSeqRef.current += 1;
+      closeStreams();
+    };
+  }, [closeStreams]);
+
   const applySessionUpdate = useCallback((next: UpscalePreviewSessionStatus) => {
     const prevStatus = lastStatusRef.current;
     lastStatusRef.current = next.status;
@@ -169,11 +185,16 @@ export function useUpscalePreviewSession({
   }, [applySessionUpdate]);
 
   const connectInstallStream = useCallback(() => {
-    if (!openRef.current) return;
+    if (!mountedRef.current || !openRef.current) return;
     installSseRef.current?.close();
     const es = new EventSource(resolveApiUrl("/api/system/runtime/stream"));
     installSseRef.current = es;
     es.onmessage = (event) => {
+      if (!mountedRef.current || !openRef.current) {
+        es.close();
+        if (installSseRef.current === es) installSseRef.current = null;
+        return;
+      }
       try {
         const parsed = JSON.parse(event.data) as {
           type: string;
@@ -201,6 +222,7 @@ export function useUpscalePreviewSession({
 
   const connectPreviewStream = useCallback(
     (sessionId: string) => {
+      if (!mountedRef.current || !openRef.current) return;
       sseRef.current?.close();
       const url = resolveApiUrl(
         `/api/datasets/${datasetId}/items/${item.id}/upscale-preview/${sessionId}/stream`,
@@ -208,12 +230,17 @@ export function useUpscalePreviewSession({
       const es = new EventSource(url);
       sseRef.current = es;
       es.onmessage = (event) => {
+        if (!mountedRef.current || !openRef.current) {
+          es.close();
+          if (sseRef.current === es) sseRef.current = null;
+          return;
+        }
         try {
           const parsed = JSON.parse(event.data) as {
             type: string;
             status?: UpscalePreviewSessionStatus;
           };
-          if (!parsed.status || !openRef.current) return;
+          if (!parsed.status) return;
           applySessionUpdate(parsed.status);
           if (
             parsed.type === "done" ||
@@ -299,6 +326,7 @@ export function useUpscalePreviewSession({
 
     return () => {
       active = false;
+      startSeqRef.current += 1;
       closeStreams();
     };
   }, [open, datasetId, item.id, closeStreams, connectInstallStream, connectPreviewStream]);
@@ -406,29 +434,49 @@ export function useUpscalePreviewSession({
   }, []);
 
   const startPreview = useCallback(async () => {
-    if (effectiveSelectedModels.length === 0) return;
+    if (effectiveSelectedModels.length === 0 || startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
     setError(null);
+    const seq = ++startSeqRef.current;
+    const reqItemKey = `${datasetId}:${item.id}`;
     try {
       const started = await api.startUpscalePreview(datasetId, item.id, {
         models: effectiveSelectedModels,
         scale: effectiveScale,
       });
+      if (
+        !mountedRef.current ||
+        !openRef.current ||
+        seq !== startSeqRef.current ||
+        activeItemKeyRef.current !== reqItemKey
+      ) {
+        return;
+      }
       activeSessionRef.current = {
         datasetId,
         itemId: item.id,
         sessionId: started.session_id,
       };
       lastStatusRef.current = started.status;
-      if (!openRef.current) {
-        return;
-      }
       setSession(started);
       setLeftSourceId("original");
       setRightSourceId("original");
       setSelectedApplyModel(null);
       connectPreviewStream(started.session_id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to start upscale preview");
+      if (
+        mountedRef.current &&
+        seq === startSeqRef.current &&
+        activeItemKeyRef.current === reqItemKey
+      ) {
+        setError(err instanceof Error ? err.message : "Failed to start upscale preview");
+      }
+    } finally {
+      startingRef.current = false;
+      if (mountedRef.current) {
+        setStarting(false);
+      }
     }
   }, [connectPreviewStream, datasetId, effectiveScale, effectiveSelectedModels, item.id]);
 
@@ -515,14 +563,19 @@ export function useUpscalePreviewSession({
   );
 
   const handleInstallRuntime = useCallback(async () => {
+    if (installingRuntimeRef.current) return;
+    installingRuntimeRef.current = true;
     setError(null);
     try {
       const status = await api.installVlmRuntime();
-      if (!openRef.current) return;
+      if (!mountedRef.current || !openRef.current) return;
       setInstallStatus(status);
       connectInstallStream();
     } catch (err) {
+      if (!mountedRef.current || !openRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to install ML runtime");
+    } finally {
+      installingRuntimeRef.current = false;
     }
   }, [connectInstallStream]);
 
@@ -552,6 +605,7 @@ export function useUpscalePreviewSession({
     applyModel: effectiveApplyModel,
     setSelectedApplyModel,
     applying,
+    starting,
     error,
     runtimeReady,
     installStatus,

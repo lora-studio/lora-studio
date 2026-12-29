@@ -68,9 +68,13 @@ export function TrainingEngineCard({
   const [logs, setLogs] = useState<string[]>([]);
   const [showLogs, setShowLogs] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
 
   const sseRef = useRef<EventSource | null>(null);
+  const mountedRef = useRef(true);
+  const startingRef = useRef(false);
+  const stoppingRef = useRef(false);
   const logRef = useRef<HTMLPreElement>(null);
   const onHealthChangedRef = useRef(onHealthChanged);
   const engineKindRef = useRef(health?.engine);
@@ -116,11 +120,17 @@ export function TrainingEngineCard({
   );
 
   const connectStream = useCallback(() => {
+    if (!mountedRef.current) return;
     closeStream();
     const es = new EventSource(resolveApiUrl("/api/training/engine/stream"));
     sseRef.current = es;
 
     es.onmessage = (event) => {
+      if (!mountedRef.current) {
+        es.close();
+        if (sseRef.current === es) sseRef.current = null;
+        return;
+      }
       try {
         const msg = JSON.parse(event.data) as {
           type: string;
@@ -197,7 +207,9 @@ export function TrainingEngineCard({
   }, [connectStream, customPath]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       closeStream();
     };
   }, [closeStream]);
@@ -210,27 +222,42 @@ export function TrainingEngineCard({
   }, [logs, showLogs]);
 
   const handleStartInstall = async (update = false) => {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
     setLogs([]);
     try {
       const status = await api.installTrainingEngine({ update });
+      if (!mountedRef.current) return;
       setInstall(status);
       connectStream();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to start engine installation");
+      if (mountedRef.current) {
+        toast.error(err instanceof Error ? err.message : "Failed to start engine installation");
+      }
+    } finally {
+      startingRef.current = false;
+      if (mountedRef.current) setStarting(false);
     }
   };
 
   const handleCancelInstall = async () => {
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
     setStopping(true);
     try {
       const status = await api.stopTrainingEngineInstall();
+      if (!mountedRef.current) return;
       setInstall(status);
       closeStream();
       toast.info("Training engine installation cancelled");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to cancel installation");
+      if (mountedRef.current) {
+        toast.error(err instanceof Error ? err.message : "Failed to cancel installation");
+      }
     } finally {
-      setStopping(false);
+      stoppingRef.current = false;
+      if (mountedRef.current) setStopping(false);
     }
   };
 
@@ -373,9 +400,10 @@ export function TrainingEngineCard({
               type="button"
               size="xs"
               variant="outline"
+              disabled={starting}
               onClick={() => void handleStartInstall(true)}
             >
-              <Download className="size-3" />
+              {starting ? <Spinner className="size-3" /> : <Download className="size-3" />}
               Update
             </Button>
           )}
@@ -422,10 +450,16 @@ export function TrainingEngineCard({
           <Button
             type="button"
             size="xs"
-            disabled={!canInstall}
+            disabled={!canInstall || starting}
             onClick={() => void handleStartInstall(false)}
           >
-            {isRepair ? <Wrench className="size-3" /> : <Download className="size-3" />}
+            {starting ? (
+              <Spinner className="size-3" />
+            ) : isRepair ? (
+              <Wrench className="size-3" />
+            ) : (
+              <Download className="size-3" />
+            )}
             {isFailed
               ? "Retry Install"
               : isRepair
