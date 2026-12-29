@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { notifyRemoteServerChanged } from "@/hooks/useRemoteServerStatus";
 import { api, type RemoteServerConfigResponse, type RemoteServerProbeResponse } from "@/lib/api";
-import { formatMaskedRemoteToken, parsePairingInput } from "./remote-pairing";
+import { parsePairingInput } from "./remote-pairing";
+import { formatMaskedToken } from "./settings-helpers";
 import { useTokenSpoiler } from "./useTokenSpoiler";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -361,7 +362,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
     hasSavedToken,
     hasSavedConfig,
     hasUnsavedChanges,
-    maskedToken: formatMaskedRemoteToken(config?.token_preview),
+    maskedToken: formatMaskedToken(config?.token_preview, "lsr_"),
     handleToggleEnabled,
     saveAndProbe,
     applyPairingPayload,

@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { type AppSettingsResponse, api } from "@/lib/api";
-import {
-  AUTO_HIDE_AFTER_COPY_MS,
-  AUTO_HIDE_REVEALED_MS,
-  formatMaskedSavedToken,
-  validateTokenFormat,
-} from "./settings-helpers";
+import { getErrorMessage } from "@/lib/utils";
+import { formatMaskedToken, validateTokenFormat } from "./settings-helpers";
+import { useTokenSpoiler } from "./useTokenSpoiler";
 
 interface UseHuggingFaceSettingsParams {
   settings: AppSettingsResponse | null;
@@ -19,10 +16,6 @@ export function useHuggingFaceSettings({
 }: UseHuggingFaceSettingsParams) {
   const [tokenInput, setTokenInput] = useState("");
   const [showNewToken, setShowNewToken] = useState(false);
-  const [revealedToken, setRevealedToken] = useState<string | null>(null);
-  const [tokenRevealed, setTokenRevealed] = useState(false);
-  const [revealing, setRevealing] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [offlineFirst, setOfflineFirst] = useState(true);
   const [disableHubKernels, setDisableHubKernels] = useState(true);
@@ -31,12 +24,16 @@ export function useHuggingFaceSettings({
   const [tokenServerError, setTokenServerError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const copyTimerRef = useRef<number | null>(null);
-  const autoHideTimerRef = useRef<number | null>(null);
-  const mountedRef = useRef(true);
+  const spoiler = useTokenSpoiler({
+    fetchToken: async () => {
+      const res = await api.revealHfToken();
+      return res.hf_token ?? null;
+    },
+    copiedToast: "Hugging Face token copied",
+  });
 
   const hasSavedToken = Boolean(settings?.hf_token_configured);
-  const maskedSavedToken = formatMaskedSavedToken(settings?.hf_token_preview);
+  const maskedSavedToken = formatMaskedToken(settings?.hf_token_preview, "hf_");
   const tokenFormatError = !hasSavedToken ? validateTokenFormat(tokenInput) : null;
   const tokenError = !hasSavedToken ? (tokenFormatError ?? tokenServerError) : null;
 
@@ -46,85 +43,13 @@ export function useHuggingFaceSettings({
       (offlineFirst !== Boolean(settings.hf_offline_first ?? true) ||
         disableHubKernels !== Boolean(settings.hf_disable_hub_kernels ?? true)));
 
-  const clearAutoHideTimer = useCallback(() => {
-    if (autoHideTimerRef.current !== null) {
-      window.clearTimeout(autoHideTimerRef.current);
-      autoHideTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleAutoHide = useCallback(
-    (delayMs: number) => {
-      clearAutoHideTimer();
-      autoHideTimerRef.current = window.setTimeout(() => {
-        setTokenRevealed(false);
-        setCopied(false);
-        autoHideTimerRef.current = null;
-      }, delayMs);
-    },
-    [clearAutoHideTimer],
-  );
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      clearAutoHideTimer();
-    };
-  }, [clearAutoHideTimer]);
-
   const syncFromSettings = useCallback((data: AppSettingsResponse) => {
     setOfflineFirst(Boolean(data.hf_offline_first ?? true));
     setDisableHubKernels(Boolean(data.hf_disable_hub_kernels ?? true));
   }, []);
 
-  const handleRevealToken = async () => {
-    if (tokenRevealed || revealing) return;
-    if (revealedToken) {
-      setTokenRevealed(true);
-      scheduleAutoHide(AUTO_HIDE_REVEALED_MS);
-      return;
-    }
-
-    setRevealing(true);
-    try {
-      const res = await api.revealHfToken();
-      if (!mountedRef.current) return;
-      if (res.hf_token) {
-        setRevealedToken(res.hf_token);
-        setTokenRevealed(true);
-        scheduleAutoHide(AUTO_HIDE_REVEALED_MS);
-      } else {
-        toast.error("No saved token available to reveal");
-      }
-    } catch (err) {
-      if (!mountedRef.current) return;
-      toast.error(err instanceof Error ? err.message : "Failed to reveal token");
-    } finally {
-      if (mountedRef.current) setRevealing(false);
-    }
-  };
-
-  const handleCopyToken = async () => {
-    if (!revealedToken) return;
-    try {
-      await navigator.clipboard.writeText(revealedToken);
-      setCopied(true);
-      toast.success("Hugging Face token copied");
-      scheduleAutoHide(AUTO_HIDE_AFTER_COPY_MS);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopied(false);
-      }, 2000);
-    } catch {
-      toast.error("Failed to copy token to clipboard");
-    }
-  };
+  const handleRevealToken = spoiler.handleReveal;
+  const handleCopyToken = spoiler.handleCopy;
 
   const handleSaveHfSettings = async () => {
     const trimmedToken = tokenInput.trim();
@@ -157,7 +82,7 @@ export function useHuggingFaceSettings({
           verifiedUsername = check.username ?? null;
         }
       } catch (err) {
-        setTokenServerError(err instanceof Error ? err.message : "Failed to validate token");
+        setTokenServerError(getErrorMessage(err, "Failed to validate token"));
         return;
       } finally {
         setValidating(false);
@@ -183,7 +108,7 @@ export function useHuggingFaceSettings({
         toast.success("Hugging Face settings saved");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save settings");
+      setError(getErrorMessage(err, "Failed to save settings"));
     } finally {
       setSaving(false);
     }
@@ -208,14 +133,11 @@ export function useHuggingFaceSettings({
       onSettingsChange(updated);
       setTokenInput("");
       setShowNewToken(false);
-      clearAutoHideTimer();
-      setRevealedToken(null);
-      setTokenRevealed(false);
-      setCopied(false);
+      spoiler.reset();
       setConfirmClearOpen(false);
       toast.success("Saved Hugging Face token removed");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to clear token");
+      setError(getErrorMessage(err, "Failed to clear token"));
     } finally {
       setSaving(false);
     }
@@ -226,9 +148,9 @@ export function useHuggingFaceSettings({
     setTokenInput,
     showNewToken,
     setShowNewToken,
-    revealedToken,
-    tokenRevealed,
-    copied,
+    revealedToken: spoiler.revealedToken,
+    tokenRevealed: spoiler.revealed,
+    copied: spoiler.copied,
     confirmClearOpen,
     setConfirmClearOpen,
     offlineFirst,

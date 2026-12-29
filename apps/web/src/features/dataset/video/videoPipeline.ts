@@ -1,25 +1,13 @@
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
+import {
+  finalizePipelineSteps,
+  type PipelineSummaryBase,
+  type RawPipelineStep,
+} from "../pipelineShared";
 
 export type VideoPipelineStepId = "split" | "fps" | "caption";
-type VideoPipelineStepState = "done" | "current" | "pending";
 
-interface VideoPipelineStep {
-  id: VideoPipelineStepId;
-  order: number;
-  label: string;
-  shortMetric: string;
-  detail: string;
-  state: VideoPipelineStepState;
-  issueCount: number;
-}
-
-export interface VideoPipelineSummary {
-  steps: VideoPipelineStep[];
-  completedCount: number;
-  totalSteps: number;
-  progressPct: number;
-  nextStep: VideoPipelineStep | null;
-  allDone: boolean;
+export interface VideoPipelineSummary extends PipelineSummaryBase<VideoPipelineStepId> {
   tooLongCount: number;
   fpsMismatchCount: number;
   uncaptionedCount: number;
@@ -52,7 +40,7 @@ export function buildVideoPipeline({
   const uncaptionedCount =
     analytics?.captions.uncaptioned_count ?? Math.max(0, activeCount - captionedCount);
 
-  const rawSteps: Array<Omit<VideoPipelineStep, "state"> & { done: boolean }> = [
+  const rawSteps: RawPipelineStep<VideoPipelineStepId>[] = [
     {
       id: "split",
       order: 1,
@@ -98,36 +86,8 @@ export function buildVideoPipeline({
     },
   ];
 
-  let assignedCurrent = false;
-  let completedCount = 0;
-  let nextStep: VideoPipelineStep | null = null;
-
-  const steps: VideoPipelineStep[] = rawSteps.map(({ done, ...rest }) => {
-    let state: VideoPipelineStepState;
-    if (done) {
-      state = "done";
-      completedCount += 1;
-    } else if (!assignedCurrent) {
-      state = "current";
-      assignedCurrent = true;
-    } else {
-      state = "pending";
-    }
-    const step: VideoPipelineStep = { ...rest, state };
-    if (state === "current") {
-      nextStep = step;
-    }
-    return step;
-  });
-
-  const totalSteps = steps.length;
   return {
-    steps,
-    completedCount,
-    totalSteps,
-    progressPct: Math.round((completedCount / totalSteps) * 100),
-    nextStep,
-    allDone: activeCount > 0 && completedCount === totalSteps,
+    ...finalizePipelineSteps(rawSteps, activeCount),
     tooLongCount,
     fpsMismatchCount,
     uncaptionedCount,

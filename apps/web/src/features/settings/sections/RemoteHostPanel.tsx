@@ -33,10 +33,7 @@ import {
   FieldSeparator,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputGroup } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { TelegramSpoiler } from "@/components/ui/telegram-spoiler";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import {
   api,
@@ -49,9 +46,10 @@ import {
   buildQuickPickUrls,
   downloadPairingFile,
   encodePairingCode,
-  formatMaskedRemoteToken,
   suggestHostUrl,
 } from "./remote-pairing";
+import { formatMaskedToken } from "./settings-helpers";
+import { SavedTokenSpoilerField } from "./TokenFieldPrimitives";
 import { useTokenSpoiler } from "./useTokenSpoiler";
 
 interface RemoteHostPanelProps {
@@ -215,7 +213,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
 
   const tokenConfigured = Boolean(status?.token_configured);
   const isEnvPinned = status?.token_source === "env";
-  const maskedToken = formatMaskedRemoteToken(status?.token_preview);
+  const maskedToken = formatMaskedToken(status?.token_preview, "lsr_");
   const quickPickUrls = buildQuickPickUrls(status);
   const normalizedAdvertised = advertisedUrl.trim().replace(/\/+$/, "");
 
@@ -261,33 +259,15 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
 
           {tokenConfigured ? (
             <div className="flex items-center gap-1.5">
-              <InputGroup className="flex-1">
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <div className="flex min-w-0 flex-1 items-center overflow-hidden px-2.5" />
-                    }
-                  >
-                    <TelegramSpoiler
-                      revealed={spoiler.revealed}
-                      onReveal={() => void spoiler.handleReveal()}
-                      onRevealedClick={() => void spoiler.handleCopy()}
-                      revealedLabel={spoiler.copied ? "Copied" : "Click to copy access key"}
-                      maskText={maskedToken}
-                      className="w-full font-mono text-xs"
-                    >
-                      {spoiler.revealedToken ?? maskedToken}
-                    </TelegramSpoiler>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {spoiler.revealed
-                      ? spoiler.copied
-                        ? "Copied!"
-                        : "Click to copy access key"
-                      : "Click to reveal access key"}
-                  </TooltipContent>
-                </Tooltip>
-              </InputGroup>
+              <SavedTokenSpoilerField
+                revealed={spoiler.revealed}
+                revealedToken={spoiler.revealedToken}
+                maskedToken={maskedToken}
+                copied={spoiler.copied}
+                itemLabel="access key"
+                onReveal={() => void spoiler.handleReveal()}
+                onCopy={() => void spoiler.handleCopy()}
+              />
 
               {!isEnvPinned && (
                 <>

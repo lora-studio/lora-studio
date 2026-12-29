@@ -1,5 +1,4 @@
 import { cn } from "cn";
-import { AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,35 +9,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
+import { DatasetMetadataFields } from "@/features/dataset/DatasetMetadataFields";
 import {
-  getProjectFormPlaceholders,
+  getResolutionOptionsForModality,
   validateTriggerWord,
 } from "@/features/dataset/projectFormHelpers";
-import { TriggerWordField } from "@/features/dataset/TriggerWordField";
 import { getModalityTheme, PROJECT_MODALITY_ORDER } from "@/lib/modality-theme";
-
-const IMAGE_RESOLUTION_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "512", label: "512px" },
-  { value: "768", label: "768px" },
-  { value: "1024", label: "1024px (SDXL / Flux)" },
-];
-
-const VIDEO_RESOLUTION_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "480", label: "480px (Wan / LTX Fast)" },
-  { value: "720", label: "720px (Wan / Hunyuan HD)" },
-  { value: "1024", label: "1024px" },
-];
 
 interface CreateDatasetDialogProps {
   open: boolean;
@@ -61,9 +39,7 @@ export function CreateDatasetDialog({ open, onOpenChange, onCreate }: CreateData
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const placeholders = getProjectFormPlaceholders(modality);
-  const resolutionOptions =
-    modality === "video" ? VIDEO_RESOLUTION_OPTIONS : IMAGE_RESOLUTION_OPTIONS;
+  const resolutionOptions = getResolutionOptionsForModality(modality);
   const nameInvalid = nameTouched && !name.trim();
   const triggerError = validateTriggerWord(trigger).error;
   const canSubmit = Boolean(name.trim()) && !triggerError && !submitting;
@@ -161,91 +137,24 @@ export function CreateDatasetDialog({ open, onOpenChange, onCreate }: CreateData
               </div>
             </Field>
 
-            <Field data-invalid={nameInvalid || undefined}>
-              <FieldLabel htmlFor="new-dataset-name" className="text-xs">
-                Project Name
-              </FieldLabel>
-              <Input
-                id="new-dataset-name"
-                name="name"
-                type="text"
-                required
-                maxLength={120}
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onBlur={() => setNameTouched(true)}
-                aria-invalid={nameInvalid}
-                aria-describedby={nameInvalid ? "new-dataset-name-error" : undefined}
-                placeholder={placeholders.name}
-              />
-              {nameInvalid && (
-                <p
-                  id="new-dataset-name-error"
-                  role="status"
-                  aria-live="polite"
-                  className="flex items-start gap-1.5 text-[11px] leading-snug text-destructive"
-                >
-                  <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  <span>Project name is required.</span>
-                </p>
-              )}
-            </Field>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TriggerWordField
-                id="new-dataset-trigger"
-                modality={modality}
-                value={trigger}
-                onChange={setTrigger}
-                disabled={submitting}
-              />
-
-              <Field>
-                <FieldLabel htmlFor="new-dataset-res" className="text-xs">
-                  Target Base Resolution
-                </FieldLabel>
-                <Select
-                  value={String(resolution)}
-                  onValueChange={(v) => {
-                    if (v) setResolution(Number(v));
-                  }}
-                >
-                  <SelectTrigger id="new-dataset-res" className="w-full">
-                    <SelectValue>
-                      {resolutionOptions.find((o) => o.value === String(resolution))?.label ??
-                        `${resolution}px`}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {resolutionOptions.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldDescription className="text-[11px]">
-                  Controls aspect-ratio buckets and low-resolution checks.
-                </FieldDescription>
-              </Field>
-            </div>
-
-            <Field>
-              <FieldLabel htmlFor="new-dataset-description" className="text-xs">
-                Description (optional)
-              </FieldLabel>
-              <Textarea
-                id="new-dataset-description"
-                name="description"
-                rows={2}
-                maxLength={500}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder={placeholders.description}
-                className="text-xs"
-              />
-            </Field>
+            <DatasetMetadataFields
+              idPrefix="new-dataset"
+              modality={modality}
+              nameLabel="Project Name"
+              name={name}
+              onNameChange={setName}
+              onNameBlur={() => setNameTouched(true)}
+              nameInvalid={nameInvalid}
+              nameAutoFocus
+              triggerWord={trigger}
+              onTriggerWordChange={setTrigger}
+              targetResolution={resolution}
+              onTargetResolutionChange={setResolution}
+              resolutionOptions={resolutionOptions}
+              description={description}
+              onDescriptionChange={setDescription}
+              disabled={submitting}
+            />
 
             <DialogFooter>
               <Button

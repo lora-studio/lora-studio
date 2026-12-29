@@ -1,25 +1,13 @@
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
+import {
+  finalizePipelineSteps,
+  type PipelineSummaryBase,
+  type RawPipelineStep,
+} from "../pipelineShared";
 
 export type DatasetPipelineStepId = "clean" | "crop" | "upscale" | "caption";
-type DatasetPipelineStepState = "done" | "current" | "pending";
 
-interface DatasetPipelineStep {
-  id: DatasetPipelineStepId;
-  order: number;
-  label: string;
-  shortMetric: string;
-  detail: string;
-  state: DatasetPipelineStepState;
-  issueCount: number;
-}
-
-export interface DatasetPipelineSummary {
-  steps: DatasetPipelineStep[];
-  completedCount: number;
-  totalSteps: number;
-  progressPct: number;
-  nextStep: DatasetPipelineStep | null;
-  allDone: boolean;
+export interface DatasetPipelineSummary extends PipelineSummaryBase<DatasetPipelineStepId> {
   duplicateGroupsCount: number;
   blurryCount: number;
   lowResCount: number;
@@ -72,7 +60,7 @@ export function buildDatasetPipeline({
           ? `${blurryCount} soft/blurry image(s) detected — review and exclude unwanted shots first.`
           : "No duplicate groups or blurry frames detected.";
 
-  const rawSteps: Array<Omit<DatasetPipelineStep, "state"> & { done: boolean }> = [
+  const rawSteps: RawPipelineStep<DatasetPipelineStepId>[] = [
     {
       id: "clean",
       order: 1,
@@ -127,36 +115,8 @@ export function buildDatasetPipeline({
     },
   ];
 
-  let assignedCurrent = false;
-  let completedCount = 0;
-  let nextStep: DatasetPipelineStep | null = null;
-
-  const steps: DatasetPipelineStep[] = rawSteps.map(({ done, ...rest }) => {
-    let state: DatasetPipelineStepState;
-    if (done) {
-      state = "done";
-      completedCount += 1;
-    } else if (!assignedCurrent) {
-      state = "current";
-      assignedCurrent = true;
-    } else {
-      state = "pending";
-    }
-    const step: DatasetPipelineStep = { ...rest, state };
-    if (state === "current") {
-      nextStep = step;
-    }
-    return step;
-  });
-
-  const totalSteps = steps.length;
   return {
-    steps,
-    completedCount,
-    totalSteps,
-    progressPct: Math.round((completedCount / totalSteps) * 100),
-    nextStep,
-    allDone: activeCount > 0 && completedCount === totalSteps,
+    ...finalizePipelineSteps(rawSteps, activeCount),
     duplicateGroupsCount,
     blurryCount,
     lowResCount,

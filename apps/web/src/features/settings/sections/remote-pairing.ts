@@ -130,14 +130,3 @@ export function downloadPairingFile(bundle: RemotePairingBundle): string {
   triggerBlobDownload(blob, filename);
   return filename;
 }
-
-export function formatMaskedRemoteToken(preview: string | null | undefined): string {
-  const trimmed = preview?.trim();
-  if (!trimmed) {
-    return "lsr_xxxxxxxxxxxxxxxxxxxxxxxxxxxx";
-  }
-  if (trimmed.includes("…") || trimmed.includes("...")) {
-    return trimmed.replace(/…|\.{3}/, "xxxxxxxxxxxxxxxxxxxxxxxx");
-  }
-  return trimmed;
-}
