@@ -27,6 +27,7 @@ from backend.dataset.schemas import (
     ImportResult,
 )
 from backend.dataset.schemas.core import validate_trigger_word
+from backend.dataset.trigger_utils import strip_leading_trigger_segment
 
 
 def _safe_imported_trigger(raw: str) -> tuple[str, bool]:
@@ -115,6 +116,9 @@ def _build_item_update(
     manifest_by_rel: dict[str, dict[str, Any]],
     manifest_by_name: dict[str, dict[str, Any]],
     hf_captions: dict[str, str],
+    *,
+    trigger_word: str = "",
+    manifest_schema_version: int = 1,
 ) -> DatasetItemUpdate | None:
     meta_entry: dict[str, Any] | None = None
     if manifest_dir is not None:
@@ -139,6 +143,10 @@ def _build_item_update(
             if isinstance(meta_entry.get("caption"), str)
             else item.caption
         )
+        if manifest_schema_version < 2 and trigger_word:
+            caption_val = strip_leading_trigger_segment(caption_val, trigger_word)
+        raw_include_trigger = meta_entry.get("include_trigger")
+        include_trigger_val = raw_include_trigger if isinstance(raw_include_trigger, bool) else None
         tags_val = (
             [str(t) for t in meta_entry["tags"]]
             if isinstance(meta_entry.get("tags"), list)
@@ -149,6 +157,7 @@ def _build_item_update(
             status_val = None
         return DatasetItemUpdate(
             caption=caption_val,
+            include_trigger=include_trigger_val,
             tags=tags_val,
             crop=crop_obj,
             status=status_val,
@@ -157,7 +166,10 @@ def _build_item_update(
     if not item.caption:
         hf_cap = hf_captions.get(str(img_path.resolve())) or hf_captions.get(img_path.name.lower())
         if hf_cap:
-            return DatasetItemUpdate(caption=hf_cap)
+            cleaned = (
+                strip_leading_trigger_segment(hf_cap, trigger_word) if trigger_word else hf_cap
+            )
+            return DatasetItemUpdate(caption=cleaned)
     return None
 
 
@@ -231,12 +243,20 @@ def _build_collection_from_root(
         skipped = 0
         errors: list[str] = []
 
+        manifest_schema_version = 1
+        if isinstance(manifest_data, dict):
+            try:
+                manifest_schema_version = int(manifest_data.get("schema_version") or 1)
+            except TypeError, ValueError:
+                manifest_schema_version = 1
+
         for img_path in image_paths:
             item, err = service.ingest_image_file(
                 created_ds.id,
                 created_ds.target_resolution,
                 img_path,
                 existing_paths,
+                trigger_word=trigger_word,
             )
             if err:
                 errors.append(err)
@@ -252,6 +272,8 @@ def _build_collection_from_root(
                 manifest_by_rel,
                 manifest_by_name,
                 hf_captions,
+                trigger_word=trigger_word,
+                manifest_schema_version=manifest_schema_version,
             )
             if update_payload is not None:
                 updated = service.update_item(created_ds.id, item.id, update_payload)

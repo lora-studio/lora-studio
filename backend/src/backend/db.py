@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS dataset_items (
     aspect_ratio REAL NOT NULL,
     bucket_label TEXT NOT NULL DEFAULT '',
     caption TEXT NOT NULL DEFAULT '',
+    include_trigger INTEGER NOT NULL DEFAULT 1,
     tags_json TEXT NOT NULL DEFAULT '[]',
     crop_json TEXT,
     thumb_path TEXT,
@@ -187,6 +188,7 @@ _DATASET_ITEM_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("trim_start_sec", "REAL"),
     ("trim_end_sec", "REAL"),
     ("sprite_path", "TEXT"),
+    ("include_trigger", "INTEGER NOT NULL DEFAULT 1"),
 )
 
 
@@ -201,6 +203,48 @@ _TRAINING_JOB_MIGRATIONS: tuple[tuple[str, str], ...] = (
 )
 
 
+def _migrate_separate_trigger_words(conn: sqlite3.Connection) -> None:
+    """One-time migration removing exact leading `<trigger>, ` prefixes from stored captions."""
+    import json
+
+    from backend.dataset.service.common import parse_tags_from_caption
+    from backend.dataset.trigger_utils import strip_leading_trigger_segment
+    from backend.utils import utc_now_iso
+
+    marker = conn.execute(
+        "SELECT value FROM app_settings WHERE key = 'migration_separate_trigger_v1'"
+    ).fetchone()
+    if marker is not None:
+        return
+
+    datasets = conn.execute(
+        "SELECT id, trigger_word FROM datasets WHERE TRIM(trigger_word) != ''"
+    ).fetchall()
+    for ds_row in datasets:
+        ds_id = str(ds_row[0])
+        trigger_word = str(ds_row[1])
+        items = conn.execute(
+            "SELECT id, caption FROM dataset_items WHERE dataset_id = ? AND TRIM(caption) != ''",
+            (ds_id,),
+        ).fetchall()
+        for item_row in items:
+            item_id = str(item_row[0])
+            old_caption = str(item_row[1])
+            new_caption = strip_leading_trigger_segment(old_caption, trigger_word)
+            if new_caption != old_caption:
+                new_tags = json.dumps(parse_tags_from_caption(new_caption))
+                conn.execute(
+                    "UPDATE dataset_items SET caption = ?, tags_json = ? WHERE id = ?",
+                    (new_caption, new_tags, item_id),
+                )
+
+    conn.execute(
+        "INSERT OR REPLACE INTO app_settings (key, value, updated_at) "
+        "VALUES ('migration_separate_trigger_v1', '1', ?)",
+        (utc_now_iso(),),
+    )
+
+
 def _apply_migrations(conn: sqlite3.Connection) -> None:
     ds_cols = {str(row[1]) for row in conn.execute("PRAGMA table_info(datasets)").fetchall()}
     for col_name, col_type in _DATASET_MIGRATIONS:
@@ -212,6 +256,8 @@ def _apply_migrations(conn: sqlite3.Connection) -> None:
     for col_name, col_type in _DATASET_ITEM_MIGRATIONS:
         if col_name not in cols:
             conn.execute(f"ALTER TABLE dataset_items ADD COLUMN {col_name} {col_type}")
+
+    _migrate_separate_trigger_words(conn)
 
     job_cols = {str(row[1]) for row in conn.execute("PRAGMA table_info(training_jobs)").fetchall()}
     for col_name, col_type in _TRAINING_JOB_MIGRATIONS:

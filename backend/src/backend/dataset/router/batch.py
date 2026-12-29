@@ -9,6 +9,7 @@ from backend.dataset.media import exporter
 from backend.dataset.schemas import (
     AnalyzeDatasetResult,
     BatchCleanRequest,
+    BatchIncludeTriggerRequest,
     BatchReplaceRequest,
     BatchResult,
     BatchTriggerWordRequest,
@@ -35,6 +36,17 @@ def batch_trigger_word(dataset_id: str, payload: BatchTriggerWordRequest) -> Bat
     if service.get_dataset(dataset_id) is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
     return service.apply_trigger_word(dataset_id, payload)
+
+
+@router.post(
+    "/{dataset_id}/batch/include-trigger",
+    response_model=BatchResult,
+    operation_id="batchSetIncludeTrigger",
+)
+def batch_set_include_trigger(dataset_id: str, payload: BatchIncludeTriggerRequest) -> BatchResult:
+    if service.get_dataset(dataset_id) is None:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+    return service.batch_set_include_trigger(dataset_id, payload)
 
 
 @router.post(

@@ -153,6 +153,7 @@ class DatasetItem(BaseModel):
     aspect_ratio: float
     bucket_label: str
     caption: str
+    include_trigger: bool = True
     tags: list[str]
     crop: CropBox | None = None
     has_thumb: bool = False
@@ -184,6 +185,7 @@ class DatasetItem(BaseModel):
 
 class DatasetItemUpdate(BaseModel):
     caption: str | None = None
+    include_trigger: bool | None = None
     tags: list[str] | None = None
     crop: CropBox | None = None
     clear_crop: bool = False

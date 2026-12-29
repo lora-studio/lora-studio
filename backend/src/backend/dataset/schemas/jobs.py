@@ -172,6 +172,7 @@ class DatasetExportRequest(BaseModel):
     kohya_repeats: int = Field(default=10, ge=1, le=500)
     max_resolution: int | None = Field(default=None, ge=256, le=4096)
     include_manifest: bool = True
+    include_trigger: bool = True
     custom_filename: str | None = Field(default=None, max_length=120)
     item_ids: list[str] | None = None
 

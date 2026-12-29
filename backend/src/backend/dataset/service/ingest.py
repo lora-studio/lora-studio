@@ -34,6 +34,7 @@ from backend.dataset.service.common import (
 )
 from backend.dataset.service.datasets import get_dataset
 from backend.dataset.service.items import get_item
+from backend.dataset.trigger_utils import strip_leading_trigger_segment
 from backend.db import get_conn
 from backend.path_safety import resolve_local_user_path, safe_subpath
 from backend.utils import utc_now_iso
@@ -44,6 +45,8 @@ def ingest_image_file(
     target_resolution: int,
     image_path: Path,
     existing_paths: set[str],
+    *,
+    trigger_word: str = "",
 ) -> tuple[DatasetItem | None, str | None]:
     resolved = str(image_path.resolve())
     if resolved in existing_paths:
@@ -55,7 +58,10 @@ def ingest_image_file(
         return None, f"{image_path.name}: {exc}"
 
     item_id = uuid.uuid4().hex[:12]
-    caption = read_sidecar_caption(image_path)
+    raw_caption = read_sidecar_caption(image_path)
+    caption = (
+        strip_leading_trigger_segment(raw_caption, trigger_word) if trigger_word else raw_caption
+    )
     tags = parse_tags_from_caption(caption)
     bucket, _ = assign_bucket(width, height, target_resolution)
     thumb_path = get_thumb_path(dataset_id, item_id)
@@ -108,6 +114,8 @@ def ingest_video_file(
     target_resolution: int,
     video_path: Path,
     existing_paths: set[str],
+    *,
+    trigger_word: str = "",
 ) -> tuple[DatasetItem | None, str | None]:
     resolved = str(video_path.resolve())
     if resolved in existing_paths:
@@ -119,7 +127,10 @@ def ingest_video_file(
         return None, f"{video_path.name}: {exc}"
 
     item_id = uuid.uuid4().hex[:12]
-    caption = read_sidecar_caption(video_path)
+    raw_caption = read_sidecar_caption(video_path)
+    caption = (
+        strip_leading_trigger_segment(raw_caption, trigger_word) if trigger_word else raw_caption
+    )
     tags = parse_tags_from_caption(caption)
     bucket, _ = assign_bucket(probe.width, probe.height, target_resolution)
     thumb_path = get_thumb_path(dataset_id, item_id)
@@ -188,6 +199,7 @@ def _ingest_entry_for_modality(
     existing_paths: set[str],
     *,
     remove_mismatched: bool = False,
+    trigger_word: str = "",
 ) -> tuple[DatasetItem | None, str | None, bool]:
     """Ingest an entry matching project modality.
 
@@ -197,7 +209,9 @@ def _ingest_entry_for_modality(
     is_vid = is_supported_video(entry)
     if modality == "video":
         if is_vid:
-            item, err = ingest_video_file(dataset_id, target_resolution, entry, existing_paths)
+            item, err = ingest_video_file(
+                dataset_id, target_resolution, entry, existing_paths, trigger_word=trigger_word
+            )
             return item, err, True
         if is_img:
             if remove_mismatched:
@@ -210,7 +224,9 @@ def _ingest_entry_for_modality(
         return None, None, False
 
     if is_img:
-        item, err = ingest_image_file(dataset_id, target_resolution, entry, existing_paths)
+        item, err = ingest_image_file(
+            dataset_id, target_resolution, entry, existing_paths, trigger_word=trigger_word
+        )
         return item, err, True
     if is_vid:
         if remove_mismatched:
@@ -245,7 +261,12 @@ def import_folder(dataset_id: str, folder_path: str, recursive: bool = False) ->
 
     for media_path in candidates:
         item, err, _ = _ingest_entry_for_modality(
-            ds.id, ds.target_resolution, ds.modality, media_path, existing_paths
+            ds.id,
+            ds.target_resolution,
+            ds.modality,
+            media_path,
+            existing_paths,
+            trigger_word=ds.trigger_word,
         )
         if err:
             errors.append(err)
@@ -268,6 +289,8 @@ def _ingest_archive_file(
     modality: ProjectModality,
     archive_path: Path,
     existing_paths: set[str],
+    *,
+    trigger_word: str = "",
 ) -> tuple[list[DatasetItem], int, list[str]]:
     extract_dir = safe_subpath(get_uploads_dir(), dataset_id, f"archive_{uuid.uuid4().hex[:8]}")
     imported: list[DatasetItem] = []
@@ -294,6 +317,7 @@ def _ingest_archive_file(
             entry,
             existing_paths,
             remove_mismatched=True,
+            trigger_word=trigger_word,
         )
         if handled:
             if err:
@@ -349,7 +373,12 @@ def import_paths(
                 if is_ignored_metadata_path(entry.relative_to(target).parts):
                     continue
                 item, err, handled = _ingest_entry_for_modality(
-                    ds.id, ds.target_resolution, ds.modality, entry, existing_paths
+                    ds.id,
+                    ds.target_resolution,
+                    ds.modality,
+                    entry,
+                    existing_paths,
+                    trigger_word=ds.trigger_word,
                 )
                 if handled:
                     if err:
@@ -360,7 +389,12 @@ def import_paths(
                         imported.append(item)
                 elif is_supported_archive(entry):
                     arch_items, arch_skipped, arch_errors = _ingest_archive_file(
-                        ds.id, ds.target_resolution, ds.modality, entry, existing_paths
+                        ds.id,
+                        ds.target_resolution,
+                        ds.modality,
+                        entry,
+                        existing_paths,
+                        trigger_word=ds.trigger_word,
                     )
                     imported.extend(arch_items)
                     skipped += arch_skipped
@@ -372,7 +406,12 @@ def import_paths(
             continue
 
         item, err, handled = _ingest_entry_for_modality(
-            ds.id, ds.target_resolution, ds.modality, target, existing_paths
+            ds.id,
+            ds.target_resolution,
+            ds.modality,
+            target,
+            existing_paths,
+            trigger_word=ds.trigger_word,
         )
         if handled:
             if err:
@@ -383,7 +422,12 @@ def import_paths(
                 imported.append(item)
         elif is_supported_archive(target):
             arch_items, arch_skipped, arch_errors = _ingest_archive_file(
-                ds.id, ds.target_resolution, ds.modality, target, existing_paths
+                ds.id,
+                ds.target_resolution,
+                ds.modality,
+                target,
+                existing_paths,
+                trigger_word=ds.trigger_word,
             )
             imported.extend(arch_items)
             skipped += arch_skipped

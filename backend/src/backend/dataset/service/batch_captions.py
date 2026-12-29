@@ -66,6 +66,7 @@ def _apply_caption_changes(
                     caption=item.caption,
                     tags_json=json.dumps(item.tags),
                     status=item.status,
+                    include_trigger=item.include_trigger,
                 )
             )
             tags = parse_tags_from_caption(new_caption)

@@ -37,7 +37,8 @@ class DatasetTrainingReadiness:
     active_images: int
     captioned_images: int
     uncaptioned_images: int
-    missing_trigger_images: int
+    trigger_included_images: int = 0
+    trigger_disabled_images: int = 0
     captions: tuple[str, ...] = ()
 
 
@@ -59,7 +60,8 @@ def inspect_dataset_training_readiness(
             active_images=0,
             captioned_images=0,
             uncaptioned_images=0,
-            missing_trigger_images=0,
+            trigger_included_images=0,
+            trigger_disabled_images=0,
         )
 
     active_items = [
@@ -72,9 +74,12 @@ def inspect_dataset_training_readiness(
     captioned_images = len(captioned_items)
     uncaptioned_images = active_images - captioned_images
 
-    tw_low = trigger_word.strip().lower()
-    missing_trigger_images = (
-        sum(1 for it in captioned_items if tw_low not in it.caption.lower()) if tw_low else 0
+    has_tw = bool(trigger_word.strip())
+    trigger_included_images = (
+        sum(1 for it in captioned_items if it.include_trigger) if has_tw else 0
+    )
+    trigger_disabled_images = (
+        sum(1 for it in captioned_items if not it.include_trigger) if has_tw else 0
     )
 
     return DatasetTrainingReadiness(
@@ -82,7 +87,8 @@ def inspect_dataset_training_readiness(
         active_images=active_images,
         captioned_images=captioned_images,
         uncaptioned_images=uncaptioned_images,
-        missing_trigger_images=missing_trigger_images,
+        trigger_included_images=trigger_included_images,
+        trigger_disabled_images=trigger_disabled_images,
         captions=tuple(it.caption for it in captioned_items),
     )
 
@@ -199,10 +205,15 @@ def _append_dataset_check(
         )
     else:
         tw = config.trigger_word.strip()
-        if tw and readiness.missing_trigger_images > 0:
+        if tw and readiness.trigger_disabled_images > 0:
             detail = (
-                f'Trigger word "{tw}" will be auto-prepended on export for '
-                f"{readiness.missing_trigger_images} caption(s) that do not contain it yet."
+                f'Trigger word "{tw}" will be applied automatically on export '
+                f"({readiness.trigger_disabled_images} caption(s) have trigger disabled)."
+            )
+        elif tw:
+            detail = (
+                f'Trigger word "{tw}" will be applied automatically on export '
+                "without modifying stored captions."
             )
         elif not tw and ds.trigger_word.strip():
             detail = (

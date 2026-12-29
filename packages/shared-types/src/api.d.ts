@@ -1035,6 +1035,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/{dataset_id}/batch/include-trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Set Include Trigger */
+        post: operations["batchSetIncludeTrigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{dataset_id}/batch/replace": {
         parameters: {
             query?: never;
@@ -2473,6 +2490,13 @@ export interface components {
             /** Item Ids */
             item_ids?: string[] | null;
         };
+        /** BatchIncludeTriggerRequest */
+        BatchIncludeTriggerRequest: {
+            /** Include Trigger */
+            include_trigger: boolean;
+            /** Item Ids */
+            item_ids?: string[] | null;
+        };
         /** BatchPreviewSample */
         BatchPreviewSample: {
             /** Item Id */
@@ -2668,8 +2692,11 @@ export interface components {
             captioned_count: number;
             /** Uncaptioned Count */
             uncaptioned_count: number;
-            /** Missing Trigger Count */
-            missing_trigger_count: number;
+            /**
+             * Trigger Disabled Count
+             * @default 0
+             */
+            trigger_disabled_count: number;
             /** Filler Phrase Count */
             filler_phrase_count: number;
             /** Over Clip Limit Count */
@@ -3231,6 +3258,11 @@ export interface components {
              * @default true
              */
             include_manifest: boolean;
+            /**
+             * Include Trigger
+             * @default true
+             */
+            include_trigger: boolean;
             /** Custom Filename */
             custom_filename?: string | null;
             /** Item Ids */
@@ -3284,6 +3316,11 @@ export interface components {
              * @default true
              */
             include_manifest: boolean;
+            /**
+             * Include Trigger
+             * @default true
+             */
+            include_trigger: boolean;
             /** Custom Filename */
             custom_filename?: string | null;
             /** Item Ids */
@@ -3468,6 +3505,11 @@ export interface components {
             bucket_label: string;
             /** Caption */
             caption: string;
+            /**
+             * Include Trigger
+             * @default true
+             */
+            include_trigger: boolean;
             /** Tags */
             tags: string[];
             crop?: components["schemas"]["CropBox"] | null;
@@ -3551,6 +3593,8 @@ export interface components {
         DatasetItemUpdate: {
             /** Caption */
             caption?: string | null;
+            /** Include Trigger */
+            include_trigger?: boolean | null;
             /** Tags */
             tags?: string[] | null;
             crop?: components["schemas"]["CropBox"] | null;
@@ -8396,6 +8440,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BatchTriggerWordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batchSetIncludeTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchIncludeTriggerRequest"];
             };
         };
         responses: {

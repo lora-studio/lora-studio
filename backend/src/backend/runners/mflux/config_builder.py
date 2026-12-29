@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from backend.dataset.trigger_utils import compose_prompt
 from backend.runners.schedule import resolve_checkpoint_schedule
 from backend.runners.schemas import TrainingConfig, YamlPreviewResponse
 
@@ -81,7 +82,7 @@ def build_mflux_config(
     target_res = max(256, min(1024, target_res))
     quantize_bits = 4 if config.quantize else 8
     validation_prompt = (
-        config.sample_prompts[0]
+        compose_prompt(config.sample_prompts[0], config.trigger_word)
         if config.sample_prompts
         else (f"{config.trigger_word.strip()}, studio portrait" if config.trigger_word else "photo")
     )

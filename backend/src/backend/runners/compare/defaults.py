@@ -9,6 +9,7 @@ from typing import Any
 
 import yaml
 
+from backend.dataset.trigger_utils import compose_prompt
 from backend.path_safety import safe_subpath, validate_safe_segment
 from backend.runners.ai_toolkit.config_builder import is_video_training_config
 from backend.runners.catalog.registry import get_base_models
@@ -57,7 +58,7 @@ def default_prompts_for_job(job: TrainingJob) -> list[str]:
         ]
     tw = job.config.trigger_word.strip()
     if tw:
-        return [p if tw.lower() in p.lower() else f"{tw}, {p}" for p in raw]
+        return [compose_prompt(p, tw) for p in raw]
     return raw
 
 

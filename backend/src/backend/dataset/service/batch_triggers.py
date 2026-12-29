@@ -3,8 +3,12 @@ from __future__ import annotations
 import json
 import re
 
-from backend.dataset.media.analysis import collapse_repeated_commas
-from backend.dataset.schemas import BatchResult, BatchTriggerWordRequest, BatchUndoStatus
+from backend.dataset.schemas import (
+    BatchIncludeTriggerRequest,
+    BatchResult,
+    BatchTriggerWordRequest,
+    BatchUndoStatus,
+)
 from backend.dataset.service.common import (
     _BATCH_UNDO_LOCK,
     _BATCH_UNDO_STORE,
@@ -41,10 +45,17 @@ def undo_last_batch_caption(dataset_id: str) -> BatchResult:
             cursor = conn.execute(
                 """
                 UPDATE dataset_items
-                SET caption = ?, tags_json = ?, status = ?
+                SET caption = ?, include_trigger = ?, tags_json = ?, status = ?
                 WHERE dataset_id = ? AND id = ?
                 """,
-                (entry.caption, entry.tags_json, entry.status, dataset_id, entry.item_id),
+                (
+                    entry.caption,
+                    int(entry.include_trigger),
+                    entry.tags_json,
+                    entry.status,
+                    dataset_id,
+                    entry.item_id,
+                ),
             )
             restored += int(cursor.rowcount)
         if restored:
@@ -66,20 +77,24 @@ def _has_trigger_at_end(caption: str, trigger: str) -> bool:
     return re.search(rf"{prefix}{escaped}$", caption, re.IGNORECASE) is not None
 
 
-def _remove_trigger_phrase(caption: str, trigger: str) -> str:
-    parts = [p.strip() for p in caption.split(",") if p.strip()]
+def _remove_trigger_phrase(caption: str, trigger: str, separator: str = ", ") -> str:
+    cap = caption.strip()
+    if not cap:
+        return cap
+    if cap.lower() == trigger.lower():
+        return ""
+    parts = [p.strip() for p in cap.split(",") if p.strip()]
     filtered = [p for p in parts if p.lower() != trigger.lower()]
     if len(filtered) != len(parts):
         return ", ".join(filtered)
-    escaped = re.escape(trigger)
-    prefix = r"(?<![a-zA-Z0-9])" if trigger[0].isalnum() else ""
-    suffix = r"(?![a-zA-Z0-9])" if trigger[-1].isalnum() else ""
-    pattern = re.compile(rf"{prefix}{escaped}{suffix}", re.IGNORECASE)
-    cleaned = pattern.sub("", caption)
-    cleaned = collapse_repeated_commas(cleaned)
-    cleaned = re.sub(r"\s+([,.;!?])", r"\1", cleaned)
-    cleaned = re.sub(r"\s{2,}", " ", cleaned)
-    return cleaned.strip(" ,;:-")
+    if separator:
+        prefix = f"{trigger}{separator}"
+        if cap.lower().startswith(prefix.lower()):
+            return cap[len(prefix) :].strip()
+        suffix = f"{separator}{trigger}"
+        if cap.lower().endswith(suffix.lower()):
+            return cap[: -len(suffix)].strip()
+    return caption
 
 
 def apply_trigger_word(dataset_id: str, req: BatchTriggerWordRequest) -> BatchResult:
@@ -109,7 +124,7 @@ def apply_trigger_word(dataset_id: str, req: BatchTriggerWordRequest) -> BatchRe
                 elif not _has_trigger_at_end(old_caption, trigger):
                     new_caption = f"{old_caption}{sep}{trigger}"
             elif req.action == "remove":
-                new_caption = _remove_trigger_phrase(old_caption, trigger)
+                new_caption = _remove_trigger_phrase(old_caption, trigger, sep)
 
             if new_caption != item.caption:
                 undo_entries.append(
@@ -118,6 +133,7 @@ def apply_trigger_word(dataset_id: str, req: BatchTriggerWordRequest) -> BatchRe
                         caption=item.caption,
                         tags_json=json.dumps(item.tags),
                         status=item.status,
+                        include_trigger=item.include_trigger,
                     )
                 )
                 tags = parse_tags_from_caption(new_caption)
@@ -143,6 +159,55 @@ def apply_trigger_word(dataset_id: str, req: BatchTriggerWordRequest) -> BatchRe
             with _BATCH_UNDO_LOCK:
                 _BATCH_UNDO_STORE[dataset_id] = _CaptionUndoSnapshot(
                     label=f"Trigger word ({req.action})",
+                    entries=undo_entries,
+                )
+
+    with _BATCH_UNDO_LOCK:
+        can_undo = dataset_id in _BATCH_UNDO_STORE
+
+    return BatchResult(
+        updated_count=updated,
+        matched_count=updated,
+        can_undo=can_undo,
+    )
+
+
+def batch_set_include_trigger(dataset_id: str, req: BatchIncludeTriggerRequest) -> BatchResult:
+    items = list_items(dataset_id)
+    if req.item_ids is not None:
+        selected = set(req.item_ids)
+        items = [it for it in items if it.id in selected]
+
+    next_val = req.include_trigger
+    updated = 0
+    undo_entries: list[_CaptionUndoEntry] = []
+
+    with get_conn(immediate=True) as conn:
+        for item in items:
+            if item.include_trigger == next_val:
+                continue
+            undo_entries.append(
+                _CaptionUndoEntry(
+                    item_id=item.id,
+                    caption=item.caption,
+                    tags_json=json.dumps(item.tags),
+                    status=item.status,
+                    include_trigger=item.include_trigger,
+                )
+            )
+            conn.execute(
+                "UPDATE dataset_items SET include_trigger = ? WHERE dataset_id = ? AND id = ?",
+                (int(next_val), dataset_id, item.id),
+            )
+            updated += 1
+
+        if updated:
+            conn.execute(
+                "UPDATE datasets SET updated_at = ? WHERE id = ?", (utc_now_iso(), dataset_id)
+            )
+            with _BATCH_UNDO_LOCK:
+                _BATCH_UNDO_STORE[dataset_id] = _CaptionUndoSnapshot(
+                    label="Include trigger",
                     entries=undo_entries,
                 )
 

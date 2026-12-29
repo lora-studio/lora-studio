@@ -23,6 +23,7 @@ class _CaptionUndoEntry:
     caption: str
     tags_json: str
     status: str
+    include_trigger: bool = True
 
 
 @dataclass
@@ -136,6 +137,9 @@ def _row_to_item(row: dict, target_resolution: int) -> DatasetItem:
         aspect_ratio=round(float(row["aspect_ratio"]), 3),
         bucket_label=bucket.label,
         caption=row["caption"],
+        include_trigger=(
+            True if row.get("include_trigger") is None else bool(row.get("include_trigger"))
+        ),
         tags=tags,
         crop=crop,
         has_thumb=has_thumb,

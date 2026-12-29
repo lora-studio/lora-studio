@@ -11,8 +11,6 @@ def build_image_health_warnings(
     *,
     total_active: int,
     uncaptioned: int,
-    trigger_word: str,
-    missing_trigger: int,
     filler_count: int,
     min_res: int,
     low_res_ids: list[str],
@@ -24,7 +22,6 @@ def build_image_health_warnings(
     framing_counts: Counter[str],
 ) -> list[HealthWarning]:
     warnings: list[HealthWarning] = []
-    trigger_low = trigger_word.strip().lower()
     if uncaptioned > 0:
         warnings.append(
             HealthWarning(
@@ -33,19 +30,6 @@ def build_image_health_warnings(
                 title=f"{uncaptioned} image(s) missing captions",
                 detail="Run VLM Auto-Tag or add captions manually before training.",
                 count=uncaptioned,
-            )
-        )
-    if trigger_low and missing_trigger > 0:
-        warnings.append(
-            HealthWarning(
-                code="missing_trigger",
-                severity="warning",
-                title=f'{missing_trigger} caption(s) missing trigger word "{trigger_word}"',
-                detail=(
-                    "Use Batch Edit → Prepend Trigger Word so every training sample "
-                    "activates the concept."
-                ),
-                count=missing_trigger,
             )
         )
     if filler_count > 0:
@@ -150,8 +134,6 @@ def build_video_health_warnings(
     *,
     total_active: int,
     uncaptioned: int,
-    trigger_word: str,
-    missing_trigger: int,
     filler_count: int,
     min_res: int,
     low_res_ids: list[str],
@@ -162,7 +144,6 @@ def build_video_health_warnings(
     orientations: list[OrientationStat],
 ) -> list[HealthWarning]:
     warnings: list[HealthWarning] = []
-    trigger_low = trigger_word.strip().lower()
     if uncaptioned > 0:
         warnings.append(
             HealthWarning(
@@ -171,16 +152,6 @@ def build_video_health_warnings(
                 title=f"{uncaptioned} clip(s) missing captions",
                 detail="Add motion-aware captions manually or extract keyframes before training.",
                 count=uncaptioned,
-            )
-        )
-    if trigger_low and missing_trigger > 0:
-        warnings.append(
-            HealthWarning(
-                code="missing_trigger",
-                severity="warning",
-                title=f'{missing_trigger} caption(s) missing trigger word "{trigger_word}"',
-                detail="Use Batch Edit → Prepend Trigger Word so every clip activates the concept.",
-                count=missing_trigger,
             )
         )
     if filler_count > 0:

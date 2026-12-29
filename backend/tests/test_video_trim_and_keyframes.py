@@ -263,7 +263,7 @@ def test_keyframe_preview_commit_and_exports(isolated_env: Path, tmp_path: Path)
     assert c_new["dataset"]["modality"] == "image"
     new_ds_items = client.get(f"/api/datasets/{c_new['dataset']['id']}/items").json()
     assert len(new_ds_items) == 2
-    assert new_ds_items[0]["caption"] == "vtok, neon street walk"
+    assert new_ds_items[0]["caption"] == "neon street walk"
 
     # Commit to existing Image LoRA project
     commit_existing = client.post(

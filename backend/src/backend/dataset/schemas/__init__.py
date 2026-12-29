@@ -3,6 +3,7 @@ from __future__ import annotations
 from backend.dataset.schemas.batch import (
     AnalyzeDatasetResult,
     BatchCleanRequest,
+    BatchIncludeTriggerRequest,
     BatchPreviewSample,
     BatchReplaceRequest,
     BatchResult,
@@ -114,6 +115,7 @@ __all__ = [
     "AutotagStartRequest",
     "AutotagStatusType",
     "BatchCleanRequest",
+    "BatchIncludeTriggerRequest",
     "BatchPreviewSample",
     "BatchReplaceRequest",
     "BatchResult",

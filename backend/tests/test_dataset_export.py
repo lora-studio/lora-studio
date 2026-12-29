@@ -78,10 +78,28 @@ def test_dataset_export_zip_and_folder(client: TestClient, tmp_path: Path) -> No
         assert names == {"shot_a.png", "shot_a.txt", "lora_studio_manifest.json"}
         assert zf.read("shot_a.txt").decode("utf-8") == "arina_b, studio portrait"
         manifest = json.loads(zf.read("lora_studio_manifest.json").decode("utf-8"))
+        assert manifest["schema_version"] == 2
         assert manifest["dataset"]["name"] == "Arina Portrait"
         assert manifest["dataset"]["trigger_word"] == "arina_b"
+        assert manifest["items"][0]["caption"] == "studio portrait"
+        assert manifest["items"][0]["include_trigger"] is True
         with Image.open(io.BytesIO(zf.read("shot_a.png"))) as exported_img:
             assert exported_img.size == (400, 300)
+
+    # 1b. Flat ZIP export with include_trigger=False omits trigger word
+    no_tw_res = client.post(
+        f"/api/datasets/{ds_id}/export/zip",
+        json={
+            "format": "flat",
+            "image_format": "png",
+            "apply_crops": False,
+            "include_trigger": False,
+            "include_manifest": False,
+        },
+    )
+    assert no_tw_res.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(no_tw_res.content)) as zf:
+        assert zf.read("shot_a.txt").decode("utf-8") == "studio portrait"
 
     # 2. Kohya_ss ZIP export including excluded + sequential naming (manifest disabled)
     kohya_res = client.post(
