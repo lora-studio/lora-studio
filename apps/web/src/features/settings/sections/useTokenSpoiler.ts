@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { getErrorMessage } from "@/lib/utils";
 import { AUTO_HIDE_AFTER_COPY_MS, AUTO_HIDE_REVEALED_MS } from "./settings-helpers";
 
 interface UseTokenSpoilerOptions {
@@ -14,10 +16,17 @@ export function useTokenSpoiler({
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [revealing, setRevealing] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const {
+    copied,
+    copy: copyToClipboard,
+    reset: resetCopied,
+  } = useCopyToClipboard({
+    resetMs: 2000,
+    successMessage: copiedToast,
+    errorMessage: "Failed to copy token to clipboard",
+  });
 
   const fetchTokenRef = useRef(fetchToken);
-  const copyTimerRef = useRef<number | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
 
@@ -37,18 +46,17 @@ export function useTokenSpoiler({
       clearHideTimer();
       hideTimerRef.current = window.setTimeout(() => {
         setRevealed(false);
-        setCopied(false);
+        resetCopied();
         hideTimerRef.current = null;
       }, delayMs);
     },
-    [clearHideTimer],
+    [clearHideTimer, resetCopied],
   );
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       clearHideTimer();
     };
   }, [clearHideTimer]);
@@ -57,17 +65,17 @@ export function useTokenSpoiler({
     clearHideTimer();
     setRevealedToken(null);
     setRevealed(false);
-    setCopied(false);
-  }, [clearHideTimer]);
+    resetCopied();
+  }, [clearHideTimer, resetCopied]);
 
   const prime = useCallback(
     (token: string | null) => {
       clearHideTimer();
       setRevealedToken(token);
       setRevealed(false);
-      setCopied(false);
+      resetCopied();
     },
-    [clearHideTimer],
+    [clearHideTimer, resetCopied],
   );
 
   const handleReveal = async () => {
@@ -90,7 +98,7 @@ export function useTokenSpoiler({
       }
     } catch (err) {
       if (!mountedRef.current) return;
-      toast.error(err instanceof Error ? err.message : "Failed to reveal token");
+      toast.error(getErrorMessage(err, "Failed to reveal token"));
     } finally {
       if (mountedRef.current) setRevealing(false);
     }
@@ -98,18 +106,9 @@ export function useTokenSpoiler({
 
   const handleCopy = async () => {
     if (!revealedToken) return;
-    try {
-      await navigator.clipboard.writeText(revealedToken);
-      setCopied(true);
-      toast.success(copiedToast);
-      scheduleHide(AUTO_HIDE_AFTER_COPY_MS);
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopied(false);
-      }, 2000);
-    } catch {
-      toast.error("Failed to copy token to clipboard");
-    }
+    await copyToClipboard(revealedToken, {
+      onCopied: () => scheduleHide(AUTO_HIDE_AFTER_COPY_MS),
+    });
   };
 
   return {

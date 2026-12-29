@@ -1,5 +1,4 @@
 import type { IndexedModelInfo, ModelSearchPath } from "@/lib/api";
-import { formatFileSize } from "@/lib/format";
 
 export const SOURCE_LABELS: Record<NonNullable<ModelSearchPath["source"]>, string> = {
   manual: "Manual",
@@ -32,10 +31,6 @@ export const COMPONENT_LABELS: Record<IndexedModelInfo["component"], string> = {
   vlm: "VLM",
   unknown: "Weights",
 };
-
-export function formatGbOrMb(bytes: number): string {
-  return formatFileSize(bytes);
-}
 
 export function filterIndexedModels(models: IndexedModelInfo[], query: string): IndexedModelInfo[] {
   const q = query.trim().toLowerCase();

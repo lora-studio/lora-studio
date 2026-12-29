@@ -8,6 +8,7 @@ import {
 } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
+import { getErrorMessage } from "@/lib/utils";
 
 export function useStorageOverview(backendReady: boolean) {
   const [overview, setOverview] = useState<StorageOverviewResponse | null>(null);
@@ -41,7 +42,7 @@ export function useStorageOverview(backendReady: boolean) {
       setOverview(data);
     } catch (err) {
       if (!mountedRef.current || seq !== loadSeqRef.current) return;
-      setError(err instanceof Error ? err.message : "Failed to load storage overview");
+      setError(getErrorMessage(err, "Failed to load storage overview"));
     } finally {
       if (mountedRef.current && seq === loadSeqRef.current) {
         setLoading(false);
@@ -63,7 +64,7 @@ export function useStorageOverview(backendReady: boolean) {
       })
       .catch((err) => {
         if (!active || !mountedRef.current || seq !== loadSeqRef.current) return;
-        setError(err instanceof Error ? err.message : "Failed to load storage overview");
+        setError(getErrorMessage(err, "Failed to load storage overview"));
       })
       .finally(() => {
         if (active && mountedRef.current && seq === loadSeqRef.current) {
@@ -96,7 +97,7 @@ export function useStorageOverview(backendReady: boolean) {
         }
         await loadOverview(true);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to clean caches");
+        toast.error(getErrorMessage(err, "Failed to clean caches"));
       } finally {
         if (mountedRef.current) setBusyAction(null);
       }
@@ -120,7 +121,7 @@ export function useStorageOverview(backendReady: boolean) {
         }
         await loadOverview(true);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to clean run artifacts");
+        toast.error(getErrorMessage(err, "Failed to clean run artifacts"));
       } finally {
         if (mountedRef.current) setBusyAction(null);
       }
@@ -147,7 +148,7 @@ export function useStorageOverview(backendReady: boolean) {
         await loadOverview(true);
         return deletedCount > 0;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to delete cached models");
+        toast.error(getErrorMessage(err, "Failed to delete cached models"));
         return false;
       } finally {
         if (mountedRef.current) setBusyAction(null);
@@ -170,7 +171,7 @@ export function useStorageOverview(backendReady: boolean) {
       }
       await loadOverview(true);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to empty Trash");
+      toast.error(getErrorMessage(err, "Failed to empty Trash"));
     } finally {
       if (mountedRef.current) setBusyAction(null);
     }

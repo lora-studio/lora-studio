@@ -4,6 +4,7 @@ import { notifyRemoteServerChanged } from "@/hooks/useRemoteServerStatus";
 import { api, type RemoteServerConfigResponse, type RemoteServerProbeResponse } from "@/lib/api";
 import { formatMaskedRemoteToken, parsePairingInput } from "./remote-pairing";
 import { useTokenSpoiler } from "./useTokenSpoiler";
+import { getErrorMessage } from "@/lib/utils";
 
 export function useRemoteClientSettings(backendReady: boolean) {
   const [config, setConfig] = useState<RemoteServerConfigResponse | null>(null);
@@ -80,7 +81,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
       })
       .catch((err) => {
         if (active && mountedRef.current) {
-          setError(err instanceof Error ? err.message : "Failed to load remote server settings");
+          setError(getErrorMessage(err, "Failed to load remote server settings"));
         }
       })
       .finally(() => {
@@ -109,7 +110,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
     } catch (err) {
       if (!mountedRef.current) return;
       setEnabled(!nextEnabled);
-      setError(err instanceof Error ? err.message : "Failed to update setting");
+      setError(getErrorMessage(err, "Failed to update setting"));
     } finally {
       togglingEnabledRef.current = false;
       if (mountedRef.current) setTogglingEnabled(false);
@@ -167,7 +168,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
       }
     } catch (err) {
       if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : "Failed to save remote server settings");
+        setError(getErrorMessage(err, "Failed to save remote server settings"));
       }
     } finally {
       if (mountedRef.current) setSaving(false);
@@ -191,7 +192,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
         clear_token: !bundle.token,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to import pairing config");
+      setError(getErrorMessage(err, "Failed to import pairing config"));
     }
   };
 
@@ -214,7 +215,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
       notifyRemoteServerChanged();
       toast.info("Cleared saved remote API token");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to clear token");
+      setError(getErrorMessage(err, "Failed to clear token"));
     } finally {
       setSaving(false);
     }
@@ -244,7 +245,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
       toast.success("Remote GPU configuration removed");
     } catch (err) {
       if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : "Failed to remove remote configuration");
+        setError(getErrorMessage(err, "Failed to remove remote configuration"));
       }
     } finally {
       if (mountedRef.current) setSaving(false);
@@ -274,7 +275,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
       }
     } catch (err) {
       if (!mountedRef.current || probeSeq !== probeSeqRef.current) return;
-      const msg = err instanceof Error ? err.message : "Failed to probe remote server";
+      const msg = getErrorMessage(err, "Failed to probe remote server");
       setError(msg);
       toast.error(msg);
     } finally {
@@ -313,7 +314,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
         action === "restart" ? 3000 : 1200,
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to update remote server";
+      const msg = getErrorMessage(err, "Failed to update remote server");
       if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { api, type DatasetItem, type ProjectModality, resolveApiUrl } from "@/lib/api";
+import { api, type DatasetItem, type ProjectModality } from "@/lib/api";
 import { ACTIVE_JOBS_CHANGED_EVENT, notifyActiveJobsChanged } from "@/lib/jobs-events";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
 
 type StreamKind =
   | "autotag"
@@ -35,20 +36,21 @@ export function useDatasetLiveStreams({
   useEffect(() => {
     if (!activeDatasetId || !isActiveTab) return;
     let active = true;
-    const streams: Partial<Record<StreamKind, EventSource | null>> = {};
+    const streams: Partial<Record<StreamKind, JsonEventSourceHandle | null>> = {};
 
     const attachKind = (kind: StreamKind, st: { status?: string }) => {
       if (!active || st.status !== "running" || streams[kind]) return;
-      const es = new EventSource(resolveApiUrl(`/api/datasets/${activeDatasetId}/${kind}/stream`));
-      streams[kind] = es;
-      es.onmessage = (event) => {
-        if (!active) return;
-        try {
-          const parsed = JSON.parse(event.data) as {
-            type: string;
-            status?: { status?: string };
-            item?: DatasetItem | null;
-          };
+      const handle = openJsonEventSource<{
+        type: string;
+        status?: { status?: string };
+        item?: DatasetItem | null;
+      }>(`/api/datasets/${activeDatasetId}/${kind}/stream`, {
+        onMessage: (parsed, current) => {
+          if (!active) {
+            current.close();
+            streams[kind] = null;
+            return;
+          }
           if (parsed.type === "item" && parsed.item) {
             applyLiveItemUpdate(activeDatasetId, parsed.item);
             if (kind === "upscale" || kind === "video-fps") {
@@ -62,20 +64,18 @@ export function useDatasetLiveStreams({
             parsed.status?.status === "cancelled" ||
             parsed.status?.status === "failed"
           ) {
-            es.close();
+            current.close();
             streams[kind] = null;
             notifyActiveJobsChanged();
             void loadDatasets();
             void loadDatasetContents(activeDatasetId);
           }
-        } catch {
-          // ignore keepalive
-        }
-      };
-      es.onerror = () => {
-        es.close();
-        streams[kind] = null;
-      };
+        },
+        onError: () => {
+          streams[kind] = null;
+        },
+      });
+      streams[kind] = handle;
     };
 
     const pollRunning = () => {

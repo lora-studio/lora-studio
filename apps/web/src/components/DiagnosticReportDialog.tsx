@@ -33,9 +33,11 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { api, type DiagnosticReportResponse } from "@/lib/api";
 import { openExternalUrl } from "@/lib/external-links";
 import { formatFileSize } from "@/lib/format";
+import { getErrorMessage } from "@/lib/utils";
 
 interface DiagnosticReportDialogProps {
   open: boolean;
@@ -72,7 +74,10 @@ function DiagnosticReportDialogContent({
   const [includeJobLogs, setIncludeJobLogs] = useState(true);
   const [downloadZipWithIssue, setDownloadZipWithIssue] = useState(Boolean(jobId || datasetRunId));
   const [showPreview, setShowPreview] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard({
+    resetMs: 2000,
+    successMessage: "Sanitized diagnostic report copied to clipboard",
+  });
   const [downloading, setDownloading] = useState(false);
   const [openingIssue, setOpeningIssue] = useState(false);
 
@@ -98,7 +103,7 @@ function DiagnosticReportDialogContent({
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to collect diagnostics");
+        setError(getErrorMessage(err, "Failed to collect diagnostics"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -122,12 +127,9 @@ function DiagnosticReportDialogContent({
     try {
       const fresh = await api.generateDiagnosticReport(buildRequest());
       setReport(fresh);
-      await navigator.clipboard.writeText(fresh.summary_markdown);
-      setCopied(true);
-      toast.success("Sanitized diagnostic report copied to clipboard");
-      window.setTimeout(() => setCopied(false), 2000);
+      await copy(fresh.summary_markdown);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to copy diagnostic report");
+      toast.error(getErrorMessage(err, "Failed to copy diagnostic report"));
     }
   };
 
@@ -137,7 +139,7 @@ function DiagnosticReportDialogContent({
       const { filename, size } = await api.downloadDiagnosticBundle(buildRequest());
       toast.success(`Saved ${filename} (${formatFileSize(size)})`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to export diagnostic bundle");
+      toast.error(getErrorMessage(err, "Failed to export diagnostic bundle"));
     } finally {
       setDownloading(false);
     }

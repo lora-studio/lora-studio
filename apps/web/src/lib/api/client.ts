@@ -1,3 +1,5 @@
+import { triggerBlobDownload } from "@/lib/utils";
+
 let apiBaseUrl =
   import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://127.0.0.1:8000" : "");
 
@@ -144,14 +146,7 @@ export async function downloadBlobResponse(
     }
   }
   const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  triggerBlobDownload(blob, filename);
   return { filename, size: blob.size };
 }
 

@@ -37,12 +37,14 @@ import { InputGroup } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { TelegramSpoiler } from "@/components/ui/telegram-spoiler";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import {
   api,
   type HostAccessStatusResponse,
   setApiAuthToken,
   type SystemInfoResponse,
 } from "@/lib/api";
+import { getErrorMessage } from "@/lib/utils";
 import {
   buildQuickPickUrls,
   downloadPairingFile,
@@ -63,7 +65,10 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
   const [serverLabel, setServerLabel] = useState("");
   const [loading, setLoading] = useState(backendReady);
   const [mutating, setMutating] = useState(false);
-  const [copiedPairing, setCopiedPairing] = useState(false);
+  const { copied: copiedPairing, copy: copyPairing } = useCopyToClipboard({
+    resetMs: 2500,
+    successMessage: "Pairing code copied — paste it in your client's Remote GPU settings",
+  });
   const [confirmAction, setConfirmAction] = useState<"rotate" | "revoke" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -152,7 +157,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
       setConfirmAction(null);
       toast.info("Revoked host access key (server is now open without Bearer auth)");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to revoke host access key");
+      setError(getErrorMessage(err, "Failed to revoke host access key"));
     } finally {
       setMutating(false);
     }
@@ -182,12 +187,9 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
     try {
       const bundle = await resolvePairingBundle();
       const code = encodePairingCode(bundle);
-      await navigator.clipboard.writeText(code);
-      setCopiedPairing(true);
-      toast.success("Pairing code copied — paste it in your client's Remote GPU settings");
-      window.setTimeout(() => setCopiedPairing(false), 2500);
+      await copyPairing(code);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create pairing code");
+      setError(getErrorMessage(err, "Failed to create pairing code"));
     }
   };
 
@@ -198,7 +200,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
       const filename = downloadPairingFile(bundle);
       toast.success(`Downloaded ${filename}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to export pairing file");
+      setError(getErrorMessage(err, "Failed to export pairing file"));
     }
   };
 

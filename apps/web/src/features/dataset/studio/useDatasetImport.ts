@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { PendingImportSetup } from "@/features/dataset/EditDatasetDialog";
 import { api, type CollectionImportResult, type ImportResult } from "@/lib/api";
 import { extractDroppedFiles, isTauriRuntime, type UploadFileEntry } from "@/lib/file-drop";
+import { getErrorMessage } from "@/lib/utils";
 
 interface UseDatasetImportParams {
   activeDatasetId: string | null;
@@ -59,7 +60,7 @@ export function useDatasetImport({
         await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
         reportImportResult(res);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Import failed");
+        toast.error(getErrorMessage(err, "Import failed"));
       } finally {
         setImporting(false);
       }
@@ -76,7 +77,7 @@ export function useDatasetImport({
         await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
         reportImportResult(res);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Upload failed");
+        toast.error(getErrorMessage(err, "Upload failed"));
       } finally {
         setImporting(false);
       }
@@ -117,7 +118,7 @@ export function useDatasetImport({
         const res = await api.importCollection(entries);
         await finalizeCollectionImport(res);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Collection import failed");
+        toast.error(getErrorMessage(err, "Collection import failed"));
       } finally {
         setImporting(false);
       }
@@ -133,7 +134,7 @@ export function useDatasetImport({
         const res = await api.importCollectionPaths(paths);
         await finalizeCollectionImport(res);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Collection import failed");
+        toast.error(getErrorMessage(err, "Collection import failed"));
       } finally {
         setImporting(false);
       }

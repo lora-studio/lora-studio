@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type ModelStorageResponse } from "@/lib/api";
 import { pickNativeFolder } from "@/lib/folder-picker";
+import { getErrorMessage } from "@/lib/utils";
 
 export function useModelsStorage(backendReady: boolean) {
   const [storage, setStorage] = useState<ModelStorageResponse | null>(null);
@@ -42,7 +43,7 @@ export function useModelsStorage(backendReady: boolean) {
       })
       .catch((err) => {
         if (!active || !mountedRef.current || seq !== storageSeqRef.current) return;
-        setError(err instanceof Error ? err.message : "Failed to load model registry");
+        setError(getErrorMessage(err, "Failed to load model registry"));
       })
       .finally(() => {
         if (active && mountedRef.current && seq === storageSeqRef.current) {
@@ -66,7 +67,7 @@ export function useModelsStorage(backendReady: boolean) {
         setNewPathInput(selected);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to open folder picker");
+      toast.error(getErrorMessage(err, "Failed to open folder picker"));
     }
   };
 
@@ -85,7 +86,7 @@ export function useModelsStorage(backendReady: boolean) {
       }
       toast.success("Model folder added and indexed");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to add folder";
+      const msg = getErrorMessage(err, "Failed to add folder");
       if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
@@ -113,7 +114,7 @@ export function useModelsStorage(backendReady: boolean) {
         toast.info(`No new folders found (${res.scanned_models ?? 0} models indexed)`);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Auto-detection failed";
+      const msg = getErrorMessage(err, "Auto-detection failed");
       if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
@@ -135,7 +136,7 @@ export function useModelsStorage(backendReady: boolean) {
       }
       toast.success(`Indexed ${updated.total_models ?? 0} local models`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Rescan failed";
+      const msg = getErrorMessage(err, "Rescan failed");
       if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
@@ -155,7 +156,7 @@ export function useModelsStorage(backendReady: boolean) {
         setStorage(updated);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update folder");
+      toast.error(getErrorMessage(err, "Failed to update folder"));
     } finally {
       busyPathIdsRef.current.delete(pathId);
       if (mountedRef.current) {
@@ -180,7 +181,7 @@ export function useModelsStorage(backendReady: boolean) {
       }
       toast.success("Model folder removed from registry");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to remove folder");
+      toast.error(getErrorMessage(err, "Failed to remove folder"));
     } finally {
       busyPathIdsRef.current.delete(pathId);
       if (mountedRef.current) {

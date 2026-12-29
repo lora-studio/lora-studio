@@ -1,8 +1,9 @@
 import type { Update } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api, resolveApiUrl, type HeadlessUpdateStatus } from "@/lib/api";
+import { api, type HeadlessUpdateStatus } from "@/lib/api";
 import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
 import {
   readStoredBoolean,
   readStoredString,
@@ -110,7 +111,7 @@ export function useAppUpdater({
   const [error, setError] = useState<string | null>(null);
 
   const pendingUpdateRef = useRef<Update | null>(null);
-  const sseRef = useRef<EventSource | null>(null);
+  const sseRef = useRef<JsonEventSourceHandle | null>(null);
   const inFlightRef = useRef(false);
   const restartingRef = useRef(false);
   const mountedRef = useRef(true);
@@ -368,62 +369,57 @@ export function useAppUpdater({
         applyHeadlessSnapshot(initial);
         closeHeadlessStream();
 
-        const es = new EventSource(resolveApiUrl("/api/system/update/stream"));
-        sseRef.current = es;
-        es.onmessage = (event) => {
-          if (!mountedRef.current) {
-            es.close();
-            if (sseRef.current === es) sseRef.current = null;
-            return;
-          }
-          try {
-            const msg = JSON.parse(event.data) as {
-              type: string;
-              status?: HeadlessUpdateStatus;
-            };
+        const handle = openJsonEventSource<{
+          type: string;
+          status?: HeadlessUpdateStatus;
+        }>("/api/system/update/stream", {
+          onMessage: (msg, current) => {
+            if (!mountedRef.current) {
+              current.close();
+              if (sseRef.current === current) sseRef.current = null;
+              return;
+            }
             if (!msg.status) return;
             applyHeadlessSnapshot(msg.status);
             if (msg.type === "done" || msg.status.status === "ready-to-restart") {
-              es.close();
-              sseRef.current = null;
+              current.close();
+              if (sseRef.current === current) sseRef.current = null;
               inFlightRef.current = false;
               toast.success(`Update v${msg.status.available_version ?? ""} installed`.trim(), {
                 description: "Restart LoRA Studio to finish applying the update.",
               });
             } else if (msg.type === "error" || msg.status.status === "error") {
-              es.close();
-              sseRef.current = null;
+              current.close();
+              if (sseRef.current === current) sseRef.current = null;
               inFlightRef.current = false;
               toast.error("Failed to install update", {
                 description: msg.status.error ?? msg.status.message,
               });
             }
-          } catch {
-            // ignore keepalive frames
-          }
-        };
-        es.onerror = () => {
-          es.close();
-          sseRef.current = null;
-          inFlightRef.current = false;
-          if (!mountedRef.current) return;
-          void api
-            .getHeadlessUpdateStatus()
-            .then((snap) => {
-              if (!mountedRef.current) return;
-              if (snap.status !== "downloading" && snap.status !== "syncing") {
-                applyHeadlessSnapshot(snap);
-              } else {
+          },
+          onError: (current) => {
+            if (sseRef.current === current) sseRef.current = null;
+            inFlightRef.current = false;
+            if (!mountedRef.current) return;
+            void api
+              .getHeadlessUpdateStatus()
+              .then((snap) => {
+                if (!mountedRef.current) return;
+                if (snap.status !== "downloading" && snap.status !== "syncing") {
+                  applyHeadlessSnapshot(snap);
+                } else {
+                  setError("Update progress stream disconnected.");
+                  setStatus("error");
+                }
+              })
+              .catch(() => {
+                if (!mountedRef.current) return;
                 setError("Update progress stream disconnected.");
                 setStatus("error");
-              }
-            })
-            .catch(() => {
-              if (!mountedRef.current) return;
-              setError("Update progress stream disconnected.");
-              setStatus("error");
-            });
-        };
+              });
+          },
+        });
+        sseRef.current = handle;
       } catch (err) {
         inFlightRef.current = false;
         if (!mountedRef.current) return;

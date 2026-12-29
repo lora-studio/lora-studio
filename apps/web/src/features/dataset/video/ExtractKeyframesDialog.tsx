@@ -33,6 +33,7 @@ import {
 } from "@/lib/api";
 import { formatDurationSec } from "@/lib/format";
 import { KeyframeDestinationTabs } from "./KeyframeDestinationTabs";
+import { getErrorMessage } from "@/lib/utils";
 
 const FRAME_COUNT_OPTIONS = [4, 6, 8, 12, 16] as const;
 
@@ -115,7 +116,7 @@ export function ExtractKeyframesDialog({
         setSelectedIndices(new Set(res.frames.map((f) => f.index)));
       } catch (err) {
         if (!mountedRef.current || reqId !== previewReqIdRef.current) return;
-        toast.error(err instanceof Error ? err.message : "Failed to extract keyframes");
+        toast.error(getErrorMessage(err, "Failed to extract keyframes"));
       } finally {
         if (mountedRef.current && reqId === previewReqIdRef.current) {
           setLoading(false);
@@ -200,7 +201,7 @@ export function ExtractKeyframesDialog({
       );
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to add keyframes to project");
+      toast.error(getErrorMessage(err, "Failed to add keyframes to project"));
     } finally {
       setSubmitting(false);
     }
@@ -216,7 +217,7 @@ export function ExtractKeyframesDialog({
       });
       toast.success(`Downloaded ${res.filename}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to download keyframes ZIP");
+      toast.error(getErrorMessage(err, "Failed to download keyframes ZIP"));
     } finally {
       setSubmitting(false);
     }
@@ -237,7 +238,7 @@ export function ExtractKeyframesDialog({
       });
       toast.success(`Exported ${res.exported_count} frame(s) to ${res.output_path}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to export keyframes to folder");
+      toast.error(getErrorMessage(err, "Failed to export keyframes to folder"));
     } finally {
       setSubmitting(false);
     }

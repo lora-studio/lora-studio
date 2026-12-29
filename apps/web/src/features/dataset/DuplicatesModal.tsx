@@ -25,6 +25,7 @@ import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { api, type DuplicateGroup, type DuplicatesResponse, resolveApiUrl } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
+import { getErrorMessage } from "@/lib/utils";
 
 interface DuplicatesModalProps {
   open: boolean;
@@ -60,7 +61,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
         setData(res);
       } catch (err) {
         if (!mountedRef.current || seq !== scanSeqRef.current) return;
-        toast.error(err instanceof Error ? err.message : "Failed to scan duplicates");
+        toast.error(getErrorMessage(err, "Failed to scan duplicates"));
       } finally {
         if (mountedRef.current && seq === scanSeqRef.current) {
           setLoading(false);
@@ -86,7 +87,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
         setData(res);
       } catch (err) {
         if (!active || !mountedRef.current || seq !== scanSeqRef.current) return;
-        toast.error(err instanceof Error ? err.message : "Failed to scan duplicates");
+        toast.error(getErrorMessage(err, "Failed to scan duplicates"));
       } finally {
         if (active && mountedRef.current && seq === scanSeqRef.current) {
           setLoading(false);
@@ -116,7 +117,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
       await scan(threshold);
       onChanged();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to exclude duplicates");
+      toast.error(getErrorMessage(err, "Failed to exclude duplicates"));
     } finally {
       if (mountedRef.current) setApplying(false);
     }
@@ -146,7 +147,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
       await scan(threshold);
       onChanged();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to exclude duplicates");
+      toast.error(getErrorMessage(err, "Failed to exclude duplicates"));
     } finally {
       if (mountedRef.current) setApplying(false);
     }

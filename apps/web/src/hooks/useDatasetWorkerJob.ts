@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRuntimeInstallStream } from "@/hooks/useRuntimeInstallStream";
 import {
   api,
   type AutotagJobStatus,
   type DatasetItem,
   type RuntimeInstallStatus,
-  resolveApiUrl,
   type SystemInfoResponse,
 } from "@/lib/api";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { getErrorMessage } from "@/lib/utils";
 
 export type WorkerJobStatus = AutotagJobStatus;
 
@@ -41,8 +43,7 @@ export function useDatasetWorkerJob({
   const [installStatus, setInstallStatus] = useState<RuntimeInstallStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const sseRef = useRef<EventSource | null>(null);
-  const installSseRef = useRef<EventSource | null>(null);
+  const sseRef = useRef<JsonEventSourceHandle | null>(null);
   const mountedRef = useRef(true);
   const datasetIdRef = useRef(datasetId);
   const installingRef = useRef(false);
@@ -66,12 +67,27 @@ export function useDatasetWorkerJob({
     onCompletedRef.current = onCompleted;
   });
 
+  const installStream = useRuntimeInstallStream({
+    canConnect: () => mountedRef.current && openRef.current,
+    onStatus: (status) => setInstallStatus(status),
+    onReady: () => {
+      setRuntimeReady(true);
+      void api
+        .getSystemInfo()
+        .then((freshSys) => {
+          if (mountedRef.current && openRef.current) setSystemInfo(freshSys);
+        })
+        .catch(() => {});
+    },
+  });
+  const connectInstallStream = installStream.connect;
+  const closeInstallStream = installStream.close;
+
   const closeStreams = useCallback(() => {
     sseRef.current?.close();
     sseRef.current = null;
-    installSseRef.current?.close();
-    installSseRef.current = null;
-  }, []);
+    closeInstallStream();
+  }, [closeInstallStream]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -84,21 +100,17 @@ export function useDatasetWorkerJob({
   const connectStream = useCallback(() => {
     if (!mountedRef.current || !openRef.current) return;
     sseRef.current?.close();
-    const es = new EventSource(resolveApiUrl(streamPath));
-    sseRef.current = es;
-
-    es.onmessage = (event) => {
-      if (!mountedRef.current || !openRef.current) {
-        es.close();
-        if (sseRef.current === es) sseRef.current = null;
-        return;
-      }
-      try {
-        const parsed = JSON.parse(event.data) as {
-          type: string;
-          status?: WorkerJobStatus;
-          item?: DatasetItem | null;
-        };
+    const handle = openJsonEventSource<{
+      type: string;
+      status?: WorkerJobStatus;
+      item?: DatasetItem | null;
+    }>(streamPath, {
+      onMessage: (parsed, current) => {
+        if (!mountedRef.current || !openRef.current) {
+          current.close();
+          if (sseRef.current === current) sseRef.current = null;
+          return;
+        }
         if (parsed.status) setJobStatus(parsed.status);
         if (parsed.type === "item" && parsed.item) {
           onItemUpdatedRef.current(parsed.item);
@@ -110,77 +122,31 @@ export function useDatasetWorkerJob({
           parsed.status?.status === "cancelled" ||
           parsed.status?.status === "failed"
         ) {
-          es.close();
-          sseRef.current = null;
+          current.close();
+          if (sseRef.current === current) sseRef.current = null;
           onCompletedRef.current();
         }
-      } catch {
-        // ignore keepalive frames
-      }
-    };
-
-    es.onerror = () => {
-      es.close();
-      sseRef.current = null;
-      if (pollStatusOnStreamError && mountedRef.current && openRef.current) {
-        void getStatusRef
-          .current(datasetId)
-          .then((latest) => {
-            if (!mountedRef.current || !openRef.current || datasetIdRef.current !== datasetId) {
-              return;
-            }
-            setJobStatus(latest);
-            if (latest.status !== "running") {
-              onCompletedRef.current();
-            }
-          })
-          .catch(() => {});
-      }
-    };
-  }, [datasetId, streamPath, pollStatusOnStreamError]);
-
-  const connectInstallStream = useCallback(() => {
-    if (!mountedRef.current || !openRef.current) return;
-    installSseRef.current?.close();
-    const es = new EventSource(resolveApiUrl("/api/system/runtime/stream"));
-    installSseRef.current = es;
-    es.onmessage = (event) => {
-      if (!mountedRef.current || !openRef.current) {
-        es.close();
-        if (installSseRef.current === es) installSseRef.current = null;
-        return;
-      }
-      try {
-        const parsed = JSON.parse(event.data) as {
-          type: string;
-          status?: RuntimeInstallStatus;
-        };
-        if (parsed.status) {
-          setInstallStatus(parsed.status);
-          if (parsed.status.status === "ready") {
-            setRuntimeReady(true);
-            void api
-              .getSystemInfo()
-              .then((freshSys) => {
-                if (mountedRef.current && openRef.current) setSystemInfo(freshSys);
-              })
-              .catch(() => {});
-            es.close();
-            installSseRef.current = null;
-          } else if (parsed.status.status === "failed") {
-            es.close();
-            installSseRef.current = null;
-          }
+      },
+      onError: (current) => {
+        if (sseRef.current === current) sseRef.current = null;
+        if (pollStatusOnStreamError && mountedRef.current && openRef.current) {
+          void getStatusRef
+            .current(datasetId)
+            .then((latest) => {
+              if (!mountedRef.current || !openRef.current || datasetIdRef.current !== datasetId) {
+                return;
+              }
+              setJobStatus(latest);
+              if (latest.status !== "running") {
+                onCompletedRef.current();
+              }
+            })
+            .catch(() => {});
         }
-      } catch {
-        // ignore keepalive frames
-      }
-    };
-    es.onerror = () => {
-      es.close();
-      installSseRef.current = null;
-    };
-  }, []);
+      },
+    });
+    sseRef.current = handle;
+  }, [datasetId, streamPath, pollStatusOnStreamError]);
 
   useEffect(() => {
     if (!open) {
@@ -231,7 +197,7 @@ export function useDatasetWorkerJob({
         connectInstallStream();
       } catch (err) {
         if (!mountedRef.current || !openRef.current) return;
-        setError(err instanceof Error ? err.message : fallbackErr);
+        setError(getErrorMessage(err, fallbackErr));
       } finally {
         installingRef.current = false;
       }

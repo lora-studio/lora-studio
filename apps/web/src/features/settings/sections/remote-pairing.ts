@@ -1,5 +1,6 @@
 import type { DetectedHostUrl, HostAccessStatusResponse } from "@/lib/api";
 import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { triggerBlobDownload } from "@/lib/utils";
 
 export interface RemotePairingBundle {
   v: 1;
@@ -126,14 +127,7 @@ export function downloadPairingFile(bundle: RemotePairingBundle): string {
   const blob = new Blob([`${JSON.stringify(clean, null, 2)}\n`], {
     type: "application/json",
   });
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = objectUrl;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+  triggerBlobDownload(blob, filename);
   return filename;
 }
 
