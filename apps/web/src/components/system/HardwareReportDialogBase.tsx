@@ -12,10 +12,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { api } from "@/lib/api";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -68,6 +71,7 @@ export function HardwareReportDialogBase<TPreview extends HardwareReportPreviewB
   const [preview, setPreview] = useState<TPreview | null>(null);
   const [autoShareEnabled, setAutoShareEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedPending(loading);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [enableAutoShare, setEnableAutoShare] = useState(false);
@@ -178,10 +182,25 @@ export function HardwareReportDialogBase<TPreview extends HardwareReportPreviewB
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {loading ? (
-            <div className="flex items-center justify-center py-12 text-xs text-muted-foreground">
-              <Spinner className="mr-2 size-4" />
-              Preparing anonymous compatibility report...
-            </div>
+            showSkeleton ? (
+              <SkeletonRegion
+                label="Preparing anonymous compatibility report..."
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/25 px-3 py-2">
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                  <Skeleton className="h-5 w-28 rounded-full" />
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                </div>
+                <div className="space-y-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                  <Skeleton className="h-3.5 w-2/3" />
+                  <Skeleton className="h-3 w-full" />
+                </div>
+                <Skeleton className="h-44 w-full rounded-lg" />
+              </SkeletonRegion>
+            ) : (
+              <div className="min-h-60" />
+            )
           ) : error ? (
             <Alert variant="destructive">
               <AlertDescription className="text-xs">{error}</AlertDescription>

@@ -31,11 +31,14 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { api, type DiagnosticReportResponse } from "@/lib/api";
 import { openExternalUrl } from "@/lib/runtime/external-links";
 import { formatFileSize } from "@/lib/format";
@@ -70,6 +73,7 @@ function DiagnosticReportDialogContent({
 }: DiagnosticReportDialogProps) {
   const [report, setReport] = useState<DiagnosticReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedPending(loading);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState(initialTitle ?? "");
   const [description, setDescription] = useState(initialDescription ?? "");
@@ -195,10 +199,32 @@ function DiagnosticReportDialogContent({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {loading ? (
-            <div className="flex items-center justify-center py-12 text-xs text-muted-foreground">
-              <Spinner className="mr-2 size-4" />
-              Collecting sanitized system diagnostics...
-            </div>
+            showSkeleton ? (
+              <SkeletonRegion
+                label="Collecting sanitized system diagnostics..."
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/25 px-3 py-2">
+                  <Skeleton className="h-5 w-14 rounded-full" />
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                  <Skeleton className="h-4 w-48" />
+                </div>
+                <div className="space-y-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                  <Skeleton className="h-3.5 w-3/4" />
+                  <Skeleton className="h-3 w-full" />
+                </div>
+                <div className="space-y-1.5">
+                  <Skeleton className="h-3.5 w-24" />
+                  <Skeleton className="h-8 w-full rounded-md" />
+                </div>
+                <div className="space-y-1.5">
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-24 w-full rounded-md" />
+                </div>
+              </SkeletonRegion>
+            ) : (
+              <div className="min-h-60" />
+            )
           ) : error ? (
             <Alert variant="destructive">
               <AlertDescription className="text-xs">{error}</AlertDescription>

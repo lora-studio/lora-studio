@@ -21,6 +21,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { api, type DuplicateGroup, type DuplicatesResponse, resolveApiUrl } from "@/lib/api";
@@ -240,10 +242,33 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-width:thin]">
           {loading ? (
-            <div className="flex h-48 items-center justify-center gap-2 text-xs text-muted-foreground">
-              <Spinner className="size-4 text-primary" />
-              Scanning perceptual hashes &amp; sharpness...
-            </div>
+            <SkeletonRegion
+              label="Scanning perceptual hashes and sharpness..."
+              className="space-y-4"
+            >
+              <p className="text-xs text-muted-foreground">
+                Scanning perceptual hashes &amp; sharpness...
+              </p>
+              {[0, 1].map((groupIdx) => (
+                <div key={groupIdx} className="space-y-3 rounded-lg border bg-muted/15 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-6 w-24 rounded-md" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {[0, 1, 2].map((cardIdx) => (
+                      <div key={cardIdx} className="overflow-hidden rounded-md border bg-card">
+                        <Skeleton className="aspect-square w-full rounded-none" />
+                        <div className="space-y-1 p-2">
+                          <Skeleton className="h-3 w-3/4" />
+                          <Skeleton className="h-2.5 w-1/2" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </SkeletonRegion>
           ) : !data || data.groups.length === 0 ? (
             <Empty className="my-4 border border-dashed border-border/70 p-8">
               <EmptyHeader>

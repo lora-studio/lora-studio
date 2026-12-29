@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
 import {
   Select,
   SelectContent,
@@ -22,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
   api,
@@ -369,9 +371,14 @@ export function ExtractKeyframesDialog({
               </div>
 
               {loading && !preview ? (
-                <div className="flex h-44 items-center justify-center rounded-lg border border-dashed border-border">
-                  <Spinner className="size-6 text-primary" />
-                </div>
+                <SkeletonRegion
+                  label="Extracting keyframe candidates..."
+                  className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                >
+                  {Array.from({ length: 8 }, (_, idx) => (
+                    <Skeleton key={idx} className="aspect-video w-full rounded-lg" />
+                  ))}
+                </SkeletonRegion>
               ) : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {(preview?.frames ?? []).map((frame) => {
