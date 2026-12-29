@@ -1,7 +1,8 @@
 import { AlertCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FieldGroup, FieldSeparator } from "@/components/ui/field";
-import { Spinner } from "@/components/ui/spinner";
+import { ModelsRegistrySkeleton } from "@/features/settings/SettingsSkeletons";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { ExternalModelFoldersField } from "./models-storage/ExternalModelFoldersField";
 import { IndexedModelsListField } from "./models-storage/IndexedModelsListField";
 import { ModelCatalogField } from "./models-storage/ModelCatalogField";
@@ -29,6 +30,7 @@ export function ModelsSection({ backendReady }: ModelsSectionProps) {
     handleTogglePath,
     handleRemovePath,
   } = useModelsStorage(backendReady);
+  const showRegistrySkeleton = useDelayedPending(loading && !storage);
 
   if (!backendReady) {
     return (
@@ -41,47 +43,46 @@ export function ModelsSection({ backendReady }: ModelsSectionProps) {
     );
   }
 
-  if (loading && !storage) {
-    return (
-      <div className="flex items-center justify-center py-10 text-xs text-muted-foreground">
-        <Spinner className="mr-2 size-4" />
-        Loading model registry...
-      </div>
-    );
-  }
-
   return (
     <FieldGroup>
-      {/* 1. Declarative Model Catalog & Community Registry */}
+      {/* 1. Declarative Model Catalog & Community Registry (loads in parallel, no waterfall) */}
       <ModelCatalogField backendReady={backendReady} />
 
       <FieldSeparator />
 
-      {/* 2. External Search Paths (Hybrid Virtual Registry — no symlinks) */}
-      <ExternalModelFoldersField
-        paths={storage?.paths ?? []}
-        newPathInput={newPathInput}
-        onNewPathInputChange={setNewPathInput}
-        addingPath={addingPath}
-        discovering={discovering}
-        scanning={scanning}
-        busyPathIds={busyPathIds}
-        onDiscover={() => void handleDiscover()}
-        onRescan={() => void handleRescan()}
-        onAddPath={() => void handleAddPath()}
-        onBrowsePath={() => void handleBrowseExternalPath()}
-        onTogglePath={(pathId, enabled) => void handleTogglePath(pathId, enabled)}
-        onRemovePath={(pathId) => void handleRemovePath(pathId)}
-      />
+      {loading && !storage ? (
+        showRegistrySkeleton ? (
+          <ModelsRegistrySkeleton />
+        ) : null
+      ) : (
+        <>
+          {/* 2. External Search Paths (Hybrid Virtual Registry — no symlinks) */}
+          <ExternalModelFoldersField
+            paths={storage?.paths ?? []}
+            newPathInput={newPathInput}
+            onNewPathInputChange={setNewPathInput}
+            addingPath={addingPath}
+            discovering={discovering}
+            scanning={scanning}
+            busyPathIds={busyPathIds}
+            onDiscover={() => void handleDiscover()}
+            onRescan={() => void handleRescan()}
+            onAddPath={() => void handleAddPath()}
+            onBrowsePath={() => void handleBrowseExternalPath()}
+            onTogglePath={(pathId, enabled) => void handleTogglePath(pathId, enabled)}
+            onRemovePath={(pathId) => void handleRemovePath(pathId)}
+          />
 
-      <FieldSeparator />
+          <FieldSeparator />
 
-      {/* 3. Virtual Model Registry (Header-indexed models) */}
-      <IndexedModelsListField
-        models={storage?.models ?? []}
-        totalModels={storage?.total_models ?? 0}
-        totalSizeBytes={storage?.total_size_bytes ?? 0}
-      />
+          {/* 3. Virtual Model Registry (Header-indexed models) */}
+          <IndexedModelsListField
+            models={storage?.models ?? []}
+            totalModels={storage?.total_models ?? 0}
+            totalSizeBytes={storage?.total_size_bytes ?? 0}
+          />
+        </>
+      )}
 
       {error && (
         <Alert variant="destructive">

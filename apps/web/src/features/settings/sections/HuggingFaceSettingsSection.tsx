@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { HuggingFaceSettingsSkeleton } from "@/features/settings/SettingsSkeletons";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import type { AppSettingsResponse } from "@/lib/api";
 import { SavedTokenSpoilerField, SecretTokenInput } from "./TokenFieldPrimitives";
 import type { useHuggingFaceSettings } from "./useHuggingFaceSettings";
@@ -42,6 +44,8 @@ export function HuggingFaceSettingsSection({
   error,
   hf,
 }: HuggingFaceSettingsSectionProps) {
+  const showSkeleton = useDelayedPending(loading);
+
   if (!backendReady) {
     return (
       <Alert>
@@ -54,12 +58,7 @@ export function HuggingFaceSettingsSection({
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-10 text-xs text-muted-foreground">
-        <Spinner className="mr-2 size-4" />
-        Loading Hugging Face settings...
-      </div>
-    );
+    return showSkeleton ? <HuggingFaceSettingsSkeleton /> : null;
   }
 
   return (

@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
@@ -225,7 +226,7 @@ export function TrainingPreflightCard({
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2 text-xs">
                 {loading && !preflight ? (
-                  <Spinner className="size-4 shrink-0 text-primary" />
+                  <ShieldCheck className="size-4 shrink-0 text-muted-foreground" />
                 ) : blockerCount > 0 ? (
                   <XCircle className="size-4 shrink-0 text-destructive" />
                 ) : warningCount > 0 ? (
@@ -282,6 +283,12 @@ export function TrainingPreflightCard({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {loading && !preflight && (
+                <>
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                  <Skeleton className="h-5 w-28 rounded-full" />
+                </>
+              )}
               {preflight && (
                 <Badge
                   variant={blockerCount > 0 ? "destructive" : "secondary"}
@@ -336,7 +343,7 @@ export function TrainingPreflightCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
               {loading && !preflight ? (
-                <Spinner className="size-4 text-primary" />
+                <ShieldCheck className="size-4 shrink-0 text-muted-foreground" />
               ) : blockerCount > 0 ? (
                 <XCircle className="size-4 shrink-0 text-destructive" />
               ) : warningCount > 0 ? (
@@ -346,6 +353,13 @@ export function TrainingPreflightCard({
               )}
 
               <span className="font-semibold text-foreground">Pre-flight Readiness</span>
+
+              {loading && !preflight && (
+                <>
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                  <Skeleton className="h-5 w-28 rounded-full" />
+                </>
+              )}
 
               {preflight && (
                 <Badge
@@ -424,6 +438,17 @@ export function TrainingPreflightCard({
                 </Button>
               )}
             </div>
+          </div>
+        )}
+
+        {isSidebar && loading && !preflight && (
+          <div className="min-w-0 space-y-1.5 border-t border-border/60 pt-2.5 pr-1">
+            {[0, 1].map((idx) => (
+              <div key={idx} className="space-y-1 rounded-md bg-background/60 px-2.5 py-2">
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-3 w-full" />
+              </div>
+            ))}
           </div>
         )}
 

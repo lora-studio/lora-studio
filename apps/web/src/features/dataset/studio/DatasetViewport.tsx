@@ -1,6 +1,10 @@
 import { lazy, Suspense } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
+import {
+  DatasetGallerySkeleton,
+  DatasetPrepareSkeleton,
+} from "@/features/dataset/studio/DatasetSkeletons";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { type PhotoOpenMode, VirtualGallery } from "@/features/dataset/gallery/VirtualGallery";
 import type {
   GalleryAspectMode,
@@ -123,11 +127,27 @@ export function DatasetViewport({
   displayMode,
   aspectMode,
 }: DatasetViewportProps) {
+  const showItemsSkeleton = useDelayedPending(loadingItems && items.length === 0);
+
   if (loadingItems && items.length === 0) {
+    if (!showItemsSkeleton) {
+      return <div className="min-h-0 flex-1" />;
+    }
+    if (viewMode === "gallery") {
+      return (
+        <DatasetGallerySkeleton
+          modality={activeDataset?.modality ?? "image"}
+          tileSize={tileSize}
+          displayMode={displayMode}
+        />
+      );
+    }
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <Spinner className="size-6 text-primary" />
-      </div>
+      <ScrollArea className="h-full">
+        <div className="p-3 sm:p-4">
+          <DatasetPrepareSkeleton />
+        </div>
+      </ScrollArea>
     );
   }
 
@@ -173,13 +193,7 @@ export function DatasetViewport({
       ) : (
         <ScrollArea className="h-full">
           <div className="p-3 sm:p-4">
-            <Suspense
-              fallback={
-                <div className="flex h-48 items-center justify-center">
-                  <Spinner className="size-6 text-primary" />
-                </div>
-              }
-            >
+            <Suspense fallback={<DatasetPrepareSkeleton />}>
               {activeDataset?.modality === "video" ? (
                 <VideoHealthView
                   activeDataset={activeDataset}

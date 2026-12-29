@@ -32,6 +32,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { RemoteClientSkeleton } from "@/features/settings/SettingsSkeletons";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import type { SystemInfoResponse } from "@/lib/api";
 import { RemoteProbeResultCard } from "./RemoteProbeResultCard";
 import { SavedTokenSpoilerField, SecretTokenInput } from "./TokenFieldPrimitives";
@@ -51,14 +53,12 @@ interface RemoteClientPanelProps {
 export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const client = useRemoteClientSettings(backendReady);
+  const showSkeleton = useDelayedPending(client.loading);
 
   if (client.loading) {
-    return (
-      <div className="flex items-center justify-center py-8 text-xs text-muted-foreground">
-        <Spinner className="mr-2 size-4" />
-        Loading remote GPU configuration...
-      </div>
-    );
+    return showSkeleton ? (
+      <RemoteClientSkeleton showWsl2Card={isWindowsSystem(systemInfo)} />
+    ) : null;
   }
 
   const showingSavedSpoiler = client.hasSavedToken && !client.editingToken;

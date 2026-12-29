@@ -21,6 +21,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { api, type DuplicateGroup, type DuplicatesResponse, resolveApiUrl } from "@/lib/api";
@@ -240,10 +242,40 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-width:thin]">
           {loading ? (
-            <div className="flex h-48 items-center justify-center gap-2 text-xs text-muted-foreground">
-              <Spinner className="size-4 text-primary" />
-              Scanning perceptual hashes &amp; sharpness...
-            </div>
+            <SkeletonRegion
+              label="Scanning perceptual hashes and sharpness..."
+              className="space-y-3"
+            >
+              <p className="text-xs text-muted-foreground">
+                Scanning perceptual hashes &amp; sharpness...
+              </p>
+              {[0, 1].map((groupIdx) => (
+                <Card key={groupIdx} size="sm">
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-4.5 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className="h-6 w-28 rounded-md" />
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+                    {[0, 1, 2, 3].map((cardIdx) => (
+                      <div key={cardIdx} className="min-w-0 overflow-hidden rounded-lg border">
+                        <Skeleton className="aspect-square w-full rounded-none" />
+                        <div className="space-y-1 p-2">
+                          <Skeleton className="h-3.5 w-3/4" />
+                          <div className="flex items-center justify-between gap-2">
+                            <Skeleton className="h-3 w-12" />
+                            <Skeleton className="h-3 w-10" />
+                          </div>
+                          <Skeleton className="h-3 w-16" />
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              ))}
+            </SkeletonRegion>
           ) : !data || data.groups.length === 0 ? (
             <Empty className="my-4 border border-dashed border-border/70 p-8">
               <EmptyHeader>

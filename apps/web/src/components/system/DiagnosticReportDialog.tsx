@@ -31,11 +31,14 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { api, type DiagnosticReportResponse } from "@/lib/api";
 import { openExternalUrl } from "@/lib/runtime/external-links";
 import { formatFileSize } from "@/lib/format";
@@ -70,6 +73,7 @@ function DiagnosticReportDialogContent({
 }: DiagnosticReportDialogProps) {
   const [report, setReport] = useState<DiagnosticReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedPending(loading);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState(initialTitle ?? "");
   const [description, setDescription] = useState(initialDescription ?? "");
@@ -195,10 +199,51 @@ function DiagnosticReportDialogContent({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {loading ? (
-            <div className="flex items-center justify-center py-12 text-xs text-muted-foreground">
-              <Spinner className="mr-2 size-4" />
-              Collecting sanitized system diagnostics...
-            </div>
+            showSkeleton ? (
+              <SkeletonRegion label="Collecting sanitized system diagnostics...">
+                <FieldGroup className="gap-4">
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/25 px-3 py-2">
+                    <Skeleton className="h-5 w-14 rounded-full" />
+                    <Skeleton className="h-5 w-24 rounded-full" />
+                    <Skeleton className="h-4 w-48" />
+                  </div>
+                  <div className="space-y-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3.5 w-full" />
+                  </div>
+                  <Field>
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-8 w-full rounded-lg" />
+                  </Field>
+                  <Field>
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-[74px] w-full rounded-lg" />
+                  </Field>
+                  <div className="space-y-2.5 rounded-lg border bg-muted/15 p-3">
+                    <Field orientation="horizontal" className="items-center justify-between gap-3">
+                      <FieldContent>
+                        <Skeleton className="h-4 w-48" />
+                        <Skeleton className="mt-1 h-3.5 w-11/12" />
+                      </FieldContent>
+                      <Skeleton className="h-4 w-7 shrink-0 rounded-full" />
+                    </Field>
+                    <Field orientation="horizontal" className="items-center justify-between gap-3">
+                      <FieldContent>
+                        <Skeleton className="h-4 w-56" />
+                        <Skeleton className="mt-1 h-3.5 w-4/5" />
+                      </FieldContent>
+                      <Skeleton className="h-4 w-7 shrink-0 rounded-full" />
+                    </Field>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border bg-muted/10 px-3 py-2">
+                    <Skeleton className="h-4 w-56" />
+                    <Skeleton className="size-3.5 rounded-sm" />
+                  </div>
+                </FieldGroup>
+              </SkeletonRegion>
+            ) : (
+              <div className="min-h-[420px]" aria-hidden="true" />
+            )
           ) : error ? (
             <Alert variant="destructive">
               <AlertDescription className="text-xs">{error}</AlertDescription>

@@ -21,6 +21,7 @@ import {
 import { type BackendLifecycleStatus, isHeadlessWebRuntime } from "@/lib/runtime/backend-lifecycle";
 import type { ResolvedTheme, ThemeMode } from "@/lib/theme/theme";
 import type { AppUpdaterState } from "@/lib/runtime/updater";
+import { CACHE_KEYS, fetchWithCache, getCachedValue, setCachedValue } from "@/lib/app/query-cache";
 import { GeneralSettingsSection } from "./sections/GeneralSettingsSection";
 import { HuggingFaceSettingsSection } from "./sections/HuggingFaceSettingsSection";
 import { RemoteServerSettingsSection } from "./sections/RemoteServerSettingsSection";
@@ -71,14 +72,25 @@ function SettingsModalContent({
   onRestartBackend,
 }: SettingsModalProps) {
   const [activeScope, setActiveScope] = useState<SettingsScope>(initialScope);
-  const [settings, setSettings] = useState<AppSettingsResponse | null>(null);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [loading, setLoading] = useState(backendStatus.state === "ready");
+  const [settings, setSettings] = useState<AppSettingsResponse | null>(
+    () => getCachedValue<AppSettingsResponse>(CACHE_KEYS.appSettings) ?? null,
+  );
+  const [health, setHealth] = useState<HealthResponse | null>(
+    () => getCachedValue<HealthResponse>(CACHE_KEYS.health) ?? null,
+  );
+  const [loading, setLoading] = useState(
+    () => backendStatus.state === "ready" && !getCachedValue(CACHE_KEYS.appSettings),
+  );
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const handleSettingsChange = (updated: AppSettingsResponse) => {
+    setCachedValue(CACHE_KEYS.appSettings, updated);
+    setSettings(updated);
+  };
 
   const hf = useHuggingFaceSettings({
     settings,
-    onSettingsChange: setSettings,
+    onSettingsChange: handleSettingsChange,
   });
   const { syncFromSettings } = hf;
 
@@ -98,7 +110,12 @@ function SettingsModalContent({
   useEffect(() => {
     if (!backendReady) return;
     let active = true;
-    Promise.all([api.getAppSettings(), api.getHealth().catch(() => null)])
+    Promise.all([
+      fetchWithCache(CACHE_KEYS.appSettings, () => api.getAppSettings(), { staleMs: 5_000 }),
+      fetchWithCache(CACHE_KEYS.health, () => api.getHealth(), { staleMs: 5_000 }).catch(
+        () => getCachedValue<HealthResponse>(CACHE_KEYS.health) ?? null,
+      ),
+    ])
       .then(([data, healthData]) => {
         if (!active) return;
         setSettings(data);
@@ -117,6 +134,35 @@ function SettingsModalContent({
       active = false;
     };
   }, [backendReady, syncFromSettings]);
+
+  const prefetchScope = (scope: SettingsScope) => {
+    if (!backendReady) return;
+    if (scope === "models") {
+      void fetchWithCache(CACHE_KEYS.modelStorage, () => api.getModelStorage(), {
+        staleMs: 15_000,
+      }).catch(() => {});
+      void fetchWithCache(CACHE_KEYS.catalogStatus, () => api.getTrainingCatalogStatus(), {
+        staleMs: 15_000,
+      }).catch(() => {});
+    } else if (scope === "storage") {
+      void fetchWithCache(CACHE_KEYS.storageOverview, () => api.getStorageOverview(), {
+        staleMs: 15_000,
+      }).catch(() => {});
+      void fetchWithCache(CACHE_KEYS.modelStorage, () => api.getModelStorage(), {
+        staleMs: 15_000,
+      }).catch(() => {});
+    } else if (scope === "remote") {
+      if (headlessWeb) {
+        void fetchWithCache(CACHE_KEYS.hostAccess, () => api.getHostAccessStatus(), {
+          staleMs: 15_000,
+        }).catch(() => {});
+      } else {
+        void fetchWithCache(CACHE_KEYS.remoteConfig, () => api.getRemoteServerConfig(), {
+          staleMs: 15_000,
+        }).catch(() => {});
+      }
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
@@ -147,6 +193,8 @@ function SettingsModalContent({
                   type="button"
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveScope(scope.id)}
+                  onPointerEnter={() => prefetchScope(scope.id)}
+                  onFocus={() => prefetchScope(scope.id)}
                   className={cn(
                     "flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
@@ -188,7 +236,7 @@ function SettingsModalContent({
                   onThemeChange={onThemeChange}
                   backendReady={backendReady}
                   settings={settings}
-                  onSettingsChange={setSettings}
+                  onSettingsChange={handleSettingsChange}
                 />
               )}
 
@@ -199,7 +247,7 @@ function SettingsModalContent({
                   backendReady={backendReady}
                   health={health}
                   settings={settings}
-                  onSettingsChange={setSettings}
+                  onSettingsChange={handleSettingsChange}
                   initialTab={initialStorageTab}
                 />
               )}
@@ -224,7 +272,7 @@ function SettingsModalContent({
                   backendStatus={backendStatus}
                   updater={updater}
                   settings={settings}
-                  onSettingsChange={setSettings}
+                  onSettingsChange={handleSettingsChange}
                   onRestartBackend={onRestartBackend}
                   initialTab={initialSystemTab}
                 />

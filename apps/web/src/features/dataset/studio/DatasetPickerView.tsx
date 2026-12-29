@@ -37,7 +37,9 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ProjectsGridSkeleton } from "@/features/dataset/studio/DatasetSkeletons";
 import { ProjectCard } from "@/features/project/ProjectCard";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import {
   countProjectsByModality,
   countProjectsByStatus,
@@ -56,6 +58,7 @@ import { readStoredString, UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/
 interface DatasetPickerViewProps {
   datasets: DatasetSummary[];
   trash: TrashListResponse | null;
+  loading?: boolean;
   importing: boolean;
   pinningIds: ReadonlySet<string>;
   onTogglePinDataset: (ds: DatasetSummary) => void;
@@ -76,6 +79,7 @@ interface DatasetPickerViewProps {
 export function DatasetPickerView({
   datasets,
   trash,
+  loading = false,
   importing,
   pinningIds,
   onTogglePinDataset,
@@ -161,6 +165,8 @@ export function DatasetPickerView({
     />
   );
 
+  const showLoadingSkeleton = useDelayedPending(loading && datasets.length === 0);
+
   if (viewTrash) {
     return (
       <ProjectTrashView
@@ -177,7 +183,13 @@ export function DatasetPickerView({
   return (
     <ContextMenu>
       <ContextMenuTrigger className="flex min-h-0 flex-1 flex-col">
-        {datasets.length === 0 ? (
+        {loading && datasets.length === 0 ? (
+          showLoadingSkeleton ? (
+            <ProjectsGridSkeleton />
+          ) : (
+            <div className="flex-1" />
+          )
+        ) : datasets.length === 0 ? (
           <Empty className="flex-1 p-8">
             <EmptyHeader>
               <EmptyMedia variant="icon">

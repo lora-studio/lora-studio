@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { ManagedModelsDirSkeleton } from "@/features/settings/SettingsSkeletons";
 import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
+import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { canPickNativeFolder } from "@/lib/runtime/folder-picker";
 import { useManagedModelsDir } from "./useManagedModelsDir";
 
@@ -34,6 +36,7 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
   const showBrowse = canPickNativeFolder();
   const isProbingSelected = managedDirty && Boolean(managedInput.trim());
   const controlsDisabled = !backendReady || loading || savingManaged;
+  const showSkeleton = useDelayedPending(loading && !effectiveHfHome);
 
   return (
     <Field>
@@ -46,10 +49,11 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
           Connect to the local backend to configure the managed Hugging Face model cache folder.
         </FieldDescription>
       ) : loading && !effectiveHfHome ? (
-        <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-          <Spinner className="size-3.5" />
-          Loading model cache location...
-        </div>
+        showSkeleton ? (
+          <ManagedModelsDirSkeleton />
+        ) : (
+          <div className="min-h-[168px]" aria-hidden="true" />
+        )
       ) : (
         <>
           <div className="flex items-center gap-1.5">

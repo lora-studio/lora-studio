@@ -17,6 +17,7 @@ import {
   getDataDirInfo,
   listenDataDirMigrationProgress,
 } from "@/lib/runtime/data-dir";
+import { CACHE_KEYS, fetchWithCache, getCachedValue, invalidateCache } from "@/lib/app/query-cache";
 import { formatFileSize } from "@/lib/format";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -31,7 +32,12 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
   const [diskProbeState, setDiskProbeState] = useState<{
     path: string;
     usage: DiskUsageInfo | null;
-  } | null>(null);
+  } | null>(() => {
+    const path = health?.data_dir;
+    if (!path) return null;
+    const cached = getCachedValue<DiskUsageInfo>(CACHE_KEYS.diskUsage(path));
+    return cached ? { path, usage: cached } : null;
+  });
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -97,8 +103,11 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
       return;
     }
     let active = true;
-    api
-      .probeDiskUsage({ path: activeDataDir })
+    fetchWithCache(
+      CACHE_KEYS.diskUsage(activeDataDir),
+      () => api.probeDiskUsage({ path: activeDataDir }),
+      { staleMs: 20_000 },
+    )
       .then((usage) => {
         if (active) setDiskProbeState({ path: activeDataDir, usage });
       })
@@ -161,6 +170,8 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
         migrationUnlistenRef.current = unlisten;
 
         const result = await changeDataDir(targetDir, mode);
+        invalidateCache(CACHE_KEYS.diskUsagePrefix);
+        invalidateCache(CACHE_KEYS.storageOverview);
         await refreshDataDirInfo();
         if (!mountedRef.current) return;
         if (result.requiresManualDevRestart) {
@@ -199,6 +210,8 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
     setCleaningUp(true);
     try {
       const reclaimed = await cleanupPreviousDataDir();
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
+      invalidateCache(CACHE_KEYS.storageOverview);
       await refreshDataDirInfo();
       toast.success(`Freed ${formatFileSize(reclaimed)} from previous Data Directory`);
     } catch (err) {
