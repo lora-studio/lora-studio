@@ -1,12 +1,11 @@
 import { Check, Copy, FolderSync, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import type { DiskUsageInfo } from "@/lib/api";
 import type { DataDirInfo } from "@/lib/data-dir";
 import { formatFileSize } from "@/lib/format";
@@ -38,17 +37,14 @@ export function DataDirCard({
   onCleanupPrevious,
   onDismissPrevious,
 }: DataDirCardProps) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard({
+    resetMs: 1800,
+    successMessage: "Data Directory copied",
+    errorMessage: "Failed to copy path",
+  });
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(dataDir);
-      setCopied(true);
-      toast.success("Data Directory copied");
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error("Failed to copy path");
-    }
+  const handleCopy = () => {
+    void copy(dataDir);
   };
 
   const lockedByEnv = Boolean(dataDirInfo?.envOverride);

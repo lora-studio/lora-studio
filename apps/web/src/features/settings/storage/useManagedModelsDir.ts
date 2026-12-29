@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, type DiskUsageInfo, type ModelStorageResponse } from "@/lib/api";
 import { pickNativeFolder } from "@/lib/folder-picker";
+import { getErrorMessage } from "@/lib/utils";
 
 interface UseManagedModelsDirOptions {
   backendReady: boolean;
@@ -34,7 +35,7 @@ export function useManagedModelsDir({ backendReady, onSaved }: UseManagedModelsD
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load model cache settings");
+        setError(getErrorMessage(err, "Failed to load model cache settings"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -89,7 +90,7 @@ export function useManagedModelsDir({ backendReady, onSaved }: UseManagedModelsD
         setManagedInput(selected);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to open folder picker");
+      toast.error(getErrorMessage(err, "Failed to open folder picker"));
     }
   };
 
@@ -109,7 +110,7 @@ export function useManagedModelsDir({ backendReady, onSaved }: UseManagedModelsD
           : "Managed model cache reset to system HF cache",
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to update managed model cache";
+      const msg = getErrorMessage(err, "Failed to update managed model cache");
       setError(msg);
       toast.error(msg);
     } finally {
@@ -127,7 +128,7 @@ export function useManagedModelsDir({ backendReady, onSaved }: UseManagedModelsD
       onSaved?.();
       toast.success("Using system Hugging Face cache");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to reset managed model cache";
+      const msg = getErrorMessage(err, "Failed to reset managed model cache");
       setError(msg);
       toast.error(msg);
     } finally {

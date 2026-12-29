@@ -1,5 +1,33 @@
 import type { ProjectModality } from "@/lib/api";
 
+export interface ResolutionOption {
+  value: string;
+  label: string;
+}
+
+const IMAGE_RESOLUTION_OPTIONS: readonly ResolutionOption[] = [
+  { value: "512", label: "512px" },
+  { value: "768", label: "768px" },
+  { value: "1024", label: "1024px (SDXL / Flux)" },
+];
+
+const VIDEO_RESOLUTION_OPTIONS: readonly ResolutionOption[] = [
+  { value: "480", label: "480px (Wan / LTX Fast)" },
+  { value: "720", label: "720px (Wan / Hunyuan HD)" },
+  { value: "1024", label: "1024px" },
+];
+
+export function getResolutionOptionsForModality(
+  modality: ProjectModality,
+  currentResolution?: number,
+): readonly ResolutionOption[] {
+  const base = modality === "video" ? VIDEO_RESOLUTION_OPTIONS : IMAGE_RESOLUTION_OPTIONS;
+  if (currentResolution === undefined) return base;
+  const cur = String(currentResolution);
+  if (base.some((opt) => opt.value === cur)) return base;
+  return [...base, { value: cur, label: `${cur}px` }];
+}
+
 const TRIGGER_WORD_MAX_LENGTH = 60;
 const TRIGGER_WORD_SOFT_MAX_WORDS = 3;
 

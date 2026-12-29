@@ -18,6 +18,7 @@ import {
   listenDataDirMigrationProgress,
 } from "@/lib/data-dir";
 import { formatFileSize } from "@/lib/format";
+import { getErrorMessage } from "@/lib/utils";
 
 interface UseDataDirSettingsOptions {
   health: HealthResponse | null;
@@ -124,7 +125,7 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
       setPrep(prepRes);
     } catch (err) {
       if (mountedRef.current && seq === prepSeqRef.current) {
-        setMigrationError(err instanceof Error ? err.message : "Failed to prepare migration");
+        setMigrationError(getErrorMessage(err, "Failed to prepare migration"));
       }
     } finally {
       if (mountedRef.current && seq === prepSeqRef.current) {
@@ -201,7 +202,7 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
       await refreshDataDirInfo();
       toast.success(`Freed ${formatFileSize(reclaimed)} from previous Data Directory`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to clean up previous folder");
+      toast.error(getErrorMessage(err, "Failed to clean up previous folder"));
     } finally {
       setCleaningUp(false);
     }
@@ -213,7 +214,7 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
       await dismissPreviousDataDir();
       await refreshDataDirInfo();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to dismiss notice");
+      toast.error(getErrorMessage(err, "Failed to dismiss notice"));
     } finally {
       setDismissing(false);
     }

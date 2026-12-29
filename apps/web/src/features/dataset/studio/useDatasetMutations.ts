@@ -12,6 +12,7 @@ import {
 } from "@/lib/api";
 import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
 import { projectRoute, type StudioRoute } from "@/lib/router";
+import { getErrorMessage } from "@/lib/utils";
 
 interface UseDatasetMutationsParams {
   activeDatasetId: string | null;
@@ -77,7 +78,7 @@ export function useDatasetMutations({
         notifyProjectSummaryChanged(dataset.id);
         toast.success(updated.pinned ? `Pinned "${updated.name}"` : `Unpinned "${updated.name}"`);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to update project pin state");
+        toast.error(getErrorMessage(err, "Failed to update project pin state"));
       } finally {
         pinningIdsRef.current.delete(dataset.id);
         setPinningIds(new Set(pinningIdsRef.current));
@@ -103,7 +104,7 @@ export function useDatasetMutations({
       navigateToDataset(created.id);
       toast.success(`Created dataset "${created.name}"`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create dataset");
+      toast.error(getErrorMessage(err, "Failed to create dataset"));
       throw err;
     }
   };
@@ -119,7 +120,7 @@ export function useDatasetMutations({
       navigateToDataset(updated.id);
       toast.success(`Imported "${updated.name}" · ${importedCount} image(s)`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save collection metadata");
+      toast.error(getErrorMessage(err, "Failed to save collection metadata"));
       throw err;
     }
   };
@@ -130,7 +131,7 @@ export function useDatasetMutations({
       await loadDatasets();
       toast.info("Discarded collection import");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to discard collection import");
+      toast.error(getErrorMessage(err, "Failed to discard collection import"));
       throw err;
     }
   };
@@ -144,7 +145,7 @@ export function useDatasetMutations({
       }
       toast.success(`Updated dataset "${updated.name}"`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update dataset");
+      toast.error(getErrorMessage(err, "Failed to update dataset"));
       throw err;
     }
   };
@@ -157,7 +158,7 @@ export function useDatasetMutations({
         notifyProjectSummaryChanged(datasetId);
         toast.success(`Restored "${name}"`);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to restore project");
+        toast.error(getErrorMessage(err, "Failed to restore project"));
       }
     },
     [loadDatasets, loadTrash],
@@ -171,7 +172,7 @@ export function useDatasetMutations({
         notifyProjectSummaryChanged(datasetId);
         toast.success(`Permanently deleted "${name}"`);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to permanently delete project");
+        toast.error(getErrorMessage(err, "Failed to permanently delete project"));
       }
     },
     [loadDatasets, loadTrash],
@@ -188,7 +189,7 @@ export function useDatasetMutations({
           : `Emptied Trash (${result.purged_count} projects removed)`,
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to empty Trash");
+      toast.error(getErrorMessage(err, "Failed to empty Trash"));
     }
   }, [loadDatasets, loadTrash]);
 
@@ -218,7 +219,7 @@ export function useDatasetMutations({
         toast.success(`Deleted project "${name}" permanently`);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete project");
+      toast.error(getErrorMessage(err, "Failed to delete project"));
     }
   };
 
@@ -238,7 +239,7 @@ export function useDatasetMutations({
         toast.success("Caption saved");
         return true;
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to save caption");
+        toast.error(getErrorMessage(err, "Failed to save caption"));
         return false;
       }
     },
@@ -258,7 +259,7 @@ export function useDatasetMutations({
       replaceUpdatedItem(updated);
       void Promise.all([loadDatasets(), loadDatasetMeta(activeDatasetId, tagMode)]).catch(() => {});
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update image status");
+      toast.error(getErrorMessage(err, "Failed to update image status"));
     }
   };
 
@@ -300,7 +301,7 @@ export function useDatasetMutations({
       }
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update item status");
+      toast.error(getErrorMessage(err, "Failed to update item status"));
     }
   };
 
@@ -318,7 +319,7 @@ export function useDatasetMutations({
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success(crop ? "Crop frame saved" : "Crop cleared");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save crop frame");
+      toast.error(getErrorMessage(err, "Failed to save crop frame"));
     }
   };
 
@@ -335,7 +336,7 @@ export function useDatasetMutations({
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Trim range saved");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save trim range");
+      toast.error(getErrorMessage(err, "Failed to save trim range"));
     }
   };
 
@@ -350,7 +351,7 @@ export function useDatasetMutations({
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Trim range reset");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to reset trim range");
+      toast.error(getErrorMessage(err, "Failed to reset trim range"));
     }
   };
 
@@ -366,7 +367,7 @@ export function useDatasetMutations({
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Clip trimmed permanently (original backed up)");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to apply video trim");
+      toast.error(getErrorMessage(err, "Failed to apply video trim"));
     }
   };
 
@@ -379,7 +380,7 @@ export function useDatasetMutations({
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Reverted to original clip");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to revert video clip");
+      toast.error(getErrorMessage(err, "Failed to revert video clip"));
     }
   };
 
@@ -392,7 +393,7 @@ export function useDatasetMutations({
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success(TRANSFORM_SUCCESS_LABELS[req.operation]);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Image transform failed");
+      toast.error(getErrorMessage(err, "Image transform failed"));
     }
   };
 
@@ -413,7 +414,7 @@ export function useDatasetMutations({
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
       toast.success(`Updated ${res.updated_count} caption(s)`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update trigger word");
+      toast.error(getErrorMessage(err, "Failed to update trigger word"));
     }
   };
 
@@ -442,7 +443,7 @@ export function useDatasetMutations({
         preview_samples: res.preview_samples ?? [],
       };
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Find & replace failed");
+      toast.error(getErrorMessage(err, "Find & replace failed"));
       return undefined;
     }
   };
@@ -473,7 +474,7 @@ export function useDatasetMutations({
         preview_samples: res.preview_samples ?? [],
       };
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Caption cleanup failed");
+      toast.error(getErrorMessage(err, "Caption cleanup failed"));
       return undefined;
     }
   };
@@ -485,7 +486,7 @@ export function useDatasetMutations({
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
       toast.success(`Reverted ${res.updated_count} caption(s)`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to undo batch edit");
+      toast.error(getErrorMessage(err, "Failed to undo batch edit"));
     }
   };
 
@@ -496,7 +497,7 @@ export function useDatasetMutations({
       await loadDatasetContents(activeDatasetId);
       toast.success(`Analyzed ${res.analyzed_count} image(s) for sharpness & duplicates`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Quality scan failed");
+      toast.error(getErrorMessage(err, "Quality scan failed"));
     }
   };
 
@@ -518,7 +519,7 @@ export function useDatasetMutations({
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
       toast.success(`Removed ${res.updated_count} image(s)`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to remove images");
+      toast.error(getErrorMessage(err, "Failed to remove images"));
     }
   };
 
@@ -548,7 +549,7 @@ export function useDatasetMutations({
         { replace: true },
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to remove image");
+      toast.error(getErrorMessage(err, "Failed to remove image"));
     }
   };
 

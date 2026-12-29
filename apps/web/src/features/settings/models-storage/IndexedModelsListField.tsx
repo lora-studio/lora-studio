@@ -1,18 +1,14 @@
 import { Boxes, Check, Copy, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import type { IndexedModelInfo } from "@/lib/api";
-import {
-  ARCH_LABELS,
-  COMPONENT_LABELS,
-  filterIndexedModels,
-  formatGbOrMb,
-} from "./models-storage-helpers";
+import { formatFileSize } from "@/lib/format";
+import { ARCH_LABELS, COMPONENT_LABELS, filterIndexedModels } from "./models-storage-helpers";
 
 interface IndexedModelsListFieldProps {
   models: IndexedModelInfo[];
@@ -26,22 +22,19 @@ export function IndexedModelsListField({
   totalSizeBytes,
 }: IndexedModelsListFieldProps) {
   const [modelFilter, setModelFilter] = useState("");
-  const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
+  const { copiedKey: copiedModelId, copy } = useCopyToClipboard({
+    resetMs: 1800,
+    successMessage: "Model path copied",
+    errorMessage: "Failed to copy model path",
+  });
 
   const filteredModels = useMemo(
     () => filterIndexedModels(models, modelFilter),
     [modelFilter, models],
   );
 
-  const handleCopyModelPath = async (model: IndexedModelInfo) => {
-    try {
-      await navigator.clipboard.writeText(model.path);
-      setCopiedModelId(model.id);
-      toast.success("Model path copied");
-      window.setTimeout(() => setCopiedModelId(null), 1800);
-    } catch {
-      toast.error("Failed to copy model path");
-    }
+  const handleCopyModelPath = (model: IndexedModelInfo) => {
+    void copy(model.path, { key: model.id });
   };
 
   return (
@@ -53,7 +46,7 @@ export function IndexedModelsListField({
             Indexed Local Models
           </FieldTitle>
           <Badge variant="secondary" className="text-[10px] tabular-nums">
-            {totalModels} · {formatGbOrMb(totalSizeBytes)}
+            {totalModels} · {formatFileSize(totalSizeBytes)}
           </Badge>
         </div>
         {totalModels > 4 && (
@@ -108,7 +101,7 @@ export function IndexedModelsListField({
                       </Badge>
                     )}
                     <span className="text-[10px] tabular-nums text-muted-foreground">
-                      {formatGbOrMb(model.size_bytes)}
+                      {formatFileSize(model.size_bytes)}
                     </span>
                   </div>
                 </div>

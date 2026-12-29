@@ -16,6 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import {
   Empty,
   EmptyDescription,
@@ -327,12 +328,12 @@ export function VideoHealthView({
                       {entry.count} clip(s) ({entry.percentage}%)
                     </span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={cn("h-full rounded-full", videoTheme.barFillClass)}
-                      style={{ width: `${Math.max(2, entry.percentage)}%` }}
-                    />
-                  </div>
+                  <Progress
+                    value={Math.max(2, entry.percentage)}
+                    className="w-full"
+                    trackClassName="h-2"
+                    indicatorClassName={videoTheme.barFillClass}
+                  />
                 </div>
               ))
             )}
@@ -372,12 +373,12 @@ export function VideoHealthView({
                         {b.count} clip(s) ({pct}%)
                       </span>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className={cn("h-full rounded-full", videoTheme.barFillClass)}
-                        style={{ width: `${Math.max(2, pct)}%` }}
-                      />
-                    </div>
+                    <Progress
+                      value={Math.max(2, pct)}
+                      className="w-full"
+                      trackClassName="h-1.5"
+                      indicatorClassName={videoTheme.barFillClass}
+                    />
                   </div>
                 );
               })}

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BaseModelOption, TrainingConfig } from "@/lib/api";
 import { getModalityTheme } from "@/lib/modality-theme";
 import { VIDEO_FPS_PRESETS, VIDEO_FRAME_PRESETS } from "./trainingConfigHelpers";
@@ -81,25 +82,37 @@ export function VideoTrainingParamsCard({
                   }));
                 }}
               />
-              <div className="mt-1.5 flex flex-wrap gap-1">
+              <ToggleGroup
+                variant="outline"
+                size="sm"
+                spacing={1}
+                aria-label="Video frame count presets"
+                value={VIDEO_FRAME_PRESETS.some((p) => p === numFrames) ? [String(numFrames)] : []}
+                onValueChange={(next) => {
+                  const val = Number(next[0]);
+                  if (Number.isFinite(val) && val > 0) {
+                    setConfig((c) => ({ ...c, video_num_frames: val }));
+                  }
+                }}
+                className="mt-1.5 w-full flex-wrap"
+              >
                 {VIDEO_FRAME_PRESETS.map((preset) => {
                   const active = numFrames === preset;
                   return (
-                    <button
+                    <ToggleGroupItem
                       key={preset}
-                      type="button"
-                      onClick={() => setConfig((c) => ({ ...c, video_num_frames: preset }))}
-                      className={`cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-medium tabular-nums transition ${
+                      value={String(preset)}
+                      className={`h-auto rounded border px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
                         active
                           ? videoTheme.chipActiveClass
                           : "border-border bg-muted/40 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
                       }`}
                     >
                       {preset}f
-                    </button>
+                    </ToggleGroupItem>
                   );
                 })}
-              </div>
+              </ToggleGroup>
               <FieldDescription className="text-[10px]">
                 Use 4n+1 / 8n+1 (e.g. 17, 33, 49, 81) for temporal VAEs.
               </FieldDescription>
@@ -126,27 +139,37 @@ export function VideoTrainingParamsCard({
                   }));
                 }}
               />
-              <div className="mt-1.5 flex flex-wrap gap-1">
+              <ToggleGroup
+                variant="outline"
+                size="sm"
+                spacing={1}
+                aria-label="Video FPS presets"
+                value={VIDEO_FPS_PRESETS.some((p) => p === targetFps) ? [String(targetFps)] : []}
+                onValueChange={(next) => {
+                  const val = Number(next[0]);
+                  if (Number.isFinite(val) && val > 0) {
+                    setConfig((c) => ({ ...c, video_fps: val, sample_fps: val }));
+                  }
+                }}
+                className="mt-1.5 w-full flex-wrap"
+              >
                 {VIDEO_FPS_PRESETS.map((preset) => {
                   const active = targetFps === preset;
                   return (
-                    <button
+                    <ToggleGroupItem
                       key={preset}
-                      type="button"
-                      onClick={() =>
-                        setConfig((c) => ({ ...c, video_fps: preset, sample_fps: preset }))
-                      }
-                      className={`cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-medium tabular-nums transition ${
+                      value={String(preset)}
+                      className={`h-auto rounded border px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
                         active
                           ? videoTheme.chipActiveClass
                           : "border-border bg-muted/40 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
                       }`}
                     >
                       {preset} fps
-                    </button>
+                    </ToggleGroupItem>
                   );
                 })}
-              </div>
+              </ToggleGroup>
               <FieldDescription className="text-[10px]">
                 Wan 2.1 uses 16 fps; LTX / Hunyuan use 24 fps.
               </FieldDescription>

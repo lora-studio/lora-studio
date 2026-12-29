@@ -1,4 +1,5 @@
 import type { BaseModelOption, IndexedModelInfo, TrainingPreflightResponse } from "@/lib/api";
+import { formatFileSize } from "@/lib/format";
 import { isIndexedModelCompatibleWithModality } from "./trainingConfigHelpers";
 
 const WEIGHT_EXTENSIONS = [".safetensors", ".ckpt", ".pt", ".bin"] as const;
@@ -22,15 +23,11 @@ const GENERIC_MODEL_TOKENS = new Set([
   "checkpoint",
 ]);
 
-export function formatBytesGb(bytes: number): string {
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-}
-
 export function formatIndexedLabel(m: IndexedModelInfo): string {
   const arch =
     m.architecture && m.architecture !== "unknown" ? m.architecture.toUpperCase() : "MODEL";
   const prec = m.precision && m.precision !== "unknown" ? ` · ${m.precision.toUpperCase()}` : "";
-  return `${m.filename} (${arch}${prec} · ${formatBytesGb(m.size_bytes)})`;
+  return `${m.filename} (${arch}${prec} · ${formatFileSize(m.size_bytes)})`;
 }
 
 export function isHfCachePath(localPath: string): boolean {

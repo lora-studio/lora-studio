@@ -33,23 +33,23 @@ import {
   FieldSeparator,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputGroup } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { TelegramSpoiler } from "@/components/ui/telegram-spoiler";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import {
   api,
   type HostAccessStatusResponse,
   setApiAuthToken,
   type SystemInfoResponse,
 } from "@/lib/api";
+import { getErrorMessage } from "@/lib/utils";
 import {
   buildQuickPickUrls,
   downloadPairingFile,
   encodePairingCode,
-  formatMaskedRemoteToken,
   suggestHostUrl,
 } from "./remote-pairing";
+import { formatMaskedToken } from "./settings-helpers";
+import { SavedTokenSpoilerField } from "./TokenFieldPrimitives";
 import { useTokenSpoiler } from "./useTokenSpoiler";
 
 interface RemoteHostPanelProps {
@@ -63,7 +63,10 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
   const [serverLabel, setServerLabel] = useState("");
   const [loading, setLoading] = useState(backendReady);
   const [mutating, setMutating] = useState(false);
-  const [copiedPairing, setCopiedPairing] = useState(false);
+  const { copied: copiedPairing, copy: copyPairing } = useCopyToClipboard({
+    resetMs: 2500,
+    successMessage: "Pairing code copied — paste it in your client's Remote GPU settings",
+  });
   const [confirmAction, setConfirmAction] = useState<"rotate" | "revoke" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -152,7 +155,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
       setConfirmAction(null);
       toast.info("Revoked host access key (server is now open without Bearer auth)");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to revoke host access key");
+      setError(getErrorMessage(err, "Failed to revoke host access key"));
     } finally {
       setMutating(false);
     }
@@ -182,12 +185,9 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
     try {
       const bundle = await resolvePairingBundle();
       const code = encodePairingCode(bundle);
-      await navigator.clipboard.writeText(code);
-      setCopiedPairing(true);
-      toast.success("Pairing code copied — paste it in your client's Remote GPU settings");
-      window.setTimeout(() => setCopiedPairing(false), 2500);
+      await copyPairing(code);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create pairing code");
+      setError(getErrorMessage(err, "Failed to create pairing code"));
     }
   };
 
@@ -198,7 +198,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
       const filename = downloadPairingFile(bundle);
       toast.success(`Downloaded ${filename}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to export pairing file");
+      setError(getErrorMessage(err, "Failed to export pairing file"));
     }
   };
 
@@ -213,7 +213,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
 
   const tokenConfigured = Boolean(status?.token_configured);
   const isEnvPinned = status?.token_source === "env";
-  const maskedToken = formatMaskedRemoteToken(status?.token_preview);
+  const maskedToken = formatMaskedToken(status?.token_preview, "lsr_");
   const quickPickUrls = buildQuickPickUrls(status);
   const normalizedAdvertised = advertisedUrl.trim().replace(/\/+$/, "");
 
@@ -259,33 +259,15 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
 
           {tokenConfigured ? (
             <div className="flex items-center gap-1.5">
-              <InputGroup className="flex-1">
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <div className="flex min-w-0 flex-1 items-center overflow-hidden px-2.5" />
-                    }
-                  >
-                    <TelegramSpoiler
-                      revealed={spoiler.revealed}
-                      onReveal={() => void spoiler.handleReveal()}
-                      onRevealedClick={() => void spoiler.handleCopy()}
-                      revealedLabel={spoiler.copied ? "Copied" : "Click to copy access key"}
-                      maskText={maskedToken}
-                      className="w-full font-mono text-xs"
-                    >
-                      {spoiler.revealedToken ?? maskedToken}
-                    </TelegramSpoiler>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {spoiler.revealed
-                      ? spoiler.copied
-                        ? "Copied!"
-                        : "Click to copy access key"
-                      : "Click to reveal access key"}
-                  </TooltipContent>
-                </Tooltip>
-              </InputGroup>
+              <SavedTokenSpoilerField
+                revealed={spoiler.revealed}
+                revealedToken={spoiler.revealedToken}
+                maskedToken={maskedToken}
+                copied={spoiler.copied}
+                itemLabel="access key"
+                onReveal={() => void spoiler.handleReveal()}
+                onCopy={() => void spoiler.handleCopy()}
+              />
 
               {!isEnvPinned && (
                 <>

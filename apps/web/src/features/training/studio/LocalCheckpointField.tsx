@@ -27,8 +27,8 @@ import type {
   TrainingConfig,
   TrainingPreflightResponse,
 } from "@/lib/api";
+import { formatFileSize } from "@/lib/format";
 import {
-  formatBytesGb,
   formatCompactPath,
   formatIndexedLabel,
   isHfCachePath,
@@ -285,7 +285,7 @@ export function LocalCheckpointField({
                 <span>{statusLabel}</span>
                 {matchedOverride && (
                   <Badge variant="outline" className="h-4 px-1.5 text-[10px] font-normal">
-                    {matchedOverride.filename} · {formatBytesGb(matchedOverride.size_bytes)}
+                    {matchedOverride.filename} · {formatFileSize(matchedOverride.size_bytes)}
                   </Badge>
                 )}
               </div>
@@ -359,7 +359,7 @@ export function LocalCheckpointField({
                   <span className="text-muted-foreground">Found locally:</span>
                   <span className="truncate font-medium">{topMatch.filename}</span>
                   <span className="text-[11px] text-muted-foreground">
-                    ({formatBytesGb(topMatch.size_bytes)})
+                    ({formatFileSize(topMatch.size_bytes)})
                   </span>
                 </div>
               ) : (

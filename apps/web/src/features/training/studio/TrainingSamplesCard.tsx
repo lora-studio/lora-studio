@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { OptionCapability, TrainingConfig, TrainingPreviewMode } from "@/lib/api";
 import {
   CHECKPOINT_COUNT_PRESETS,
@@ -163,25 +164,41 @@ export function TrainingSamplesCard({
                   }
                 }}
               />
-              <div className="mt-1.5 flex flex-wrap gap-1">
+              <ToggleGroup
+                variant="outline"
+                size="sm"
+                spacing={1}
+                aria-label="Checkpoint count presets"
+                value={
+                  CHECKPOINT_COUNT_PRESETS.some((p) => p === currentCount)
+                    ? [String(currentCount)]
+                    : []
+                }
+                onValueChange={(next) => {
+                  const val = Number(next[0]);
+                  if (Number.isFinite(val) && val > 0) {
+                    setConfig((c) => ({ ...c, checkpoint_count: val }));
+                  }
+                }}
+                className="mt-1.5 w-full flex-wrap"
+              >
                 {CHECKPOINT_COUNT_PRESETS.map((preset) => {
                   const active = currentCount === preset;
                   return (
-                    <button
+                    <ToggleGroupItem
                       key={preset}
-                      type="button"
-                      onClick={() => setConfig((c) => ({ ...c, checkpoint_count: preset }))}
-                      className={`cursor-pointer rounded border px-2 py-0.5 text-[10px] font-medium tabular-nums transition ${
+                      value={String(preset)}
+                      className={`h-auto rounded border px-2 py-0.5 text-[10px] font-medium tabular-nums ${
                         active
-                          ? "border-primary bg-primary/15 text-primary"
+                          ? "border-primary bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary aria-pressed:bg-primary/15 aria-pressed:text-primary"
                           : "border-border bg-muted/40 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
                       }`}
                     >
                       {preset}
-                    </button>
+                    </ToggleGroupItem>
                   );
                 })}
-              </div>
+              </ToggleGroup>
               <FieldDescription className="text-[11px]">
                 Saves every {schedule.saveEvery} steps · Keeps all {schedule.plannedSteps.length}{" "}
                 checkpoint{schedule.plannedSteps.length === 1 ? "" : "s"} ({stepsLabel}).

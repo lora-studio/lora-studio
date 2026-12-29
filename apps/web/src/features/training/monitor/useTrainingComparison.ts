@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   api,
-  resolveApiUrl,
   type ComparisonItem,
   type TrainingComparisonState,
   type TrainingJob,
 } from "@/lib/api";
 import { notifyActiveJobsChanged } from "@/lib/jobs-events";
+import { openJsonEventSource } from "@/lib/sse";
+import { getErrorMessage } from "@/lib/utils";
 
 interface ComparisonStreamEvent {
   type: "snapshot" | "item" | "status" | "log" | "error";
@@ -108,67 +109,61 @@ export function useTrainingComparison(job: TrainingJob) {
     if (!isRunning && streamNonce === 0) return;
     if (state?.status !== "running") return;
     const targetJobId = job.id;
-    const es = new EventSource(resolveApiUrl(`/api/training/jobs/${targetJobId}/compare/stream`));
-
-    es.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data) as ComparisonStreamEvent;
-        if (msg.type === "snapshot" && msg.state) {
-          setState(msg.state);
-        } else if (msg.type === "item" && msg.item) {
-          const updatedItem = msg.item;
-          setState((prev) => {
-            if (!prev) return prev;
-            const nextItems = (prev.items ?? []).map((it) =>
-              it.id === updatedItem.id ? updatedItem : it,
-            );
-            return {
-              ...prev,
-              items: nextItems,
-              completed_items: msg.completed_items ?? prev.completed_items,
-              total_items: msg.total_items ?? prev.total_items,
-              progress: msg.progress ?? prev.progress,
-              message: msg.message ?? prev.message,
-            };
-          });
-        } else if (msg.type === "status" && msg.status) {
-          const nextStatus = msg.status;
-          const isTerminal =
-            nextStatus === "completed" || nextStatus === "stopped" || nextStatus === "failed";
-          if (isTerminal) {
-            setState((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    status: nextStatus,
-                    message: msg.message ?? prev.message,
-                    error: msg.error ?? prev.error,
-                  }
-                : prev,
-            );
-            notifyActiveJobsChanged();
-            es.close();
+    const handle = openJsonEventSource<ComparisonStreamEvent>(
+      `/api/training/jobs/${targetJobId}/compare/stream`,
+      {
+        onMessage: (msg, current) => {
+          if (msg.type === "snapshot" && msg.state) {
+            setState(msg.state);
+          } else if (msg.type === "item" && msg.item) {
+            const updatedItem = msg.item;
+            setState((prev) => {
+              if (!prev) return prev;
+              const nextItems = (prev.items ?? []).map((it) =>
+                it.id === updatedItem.id ? updatedItem : it,
+              );
+              return {
+                ...prev,
+                items: nextItems,
+                completed_items: msg.completed_items ?? prev.completed_items,
+                total_items: msg.total_items ?? prev.total_items,
+                progress: msg.progress ?? prev.progress,
+                message: msg.message ?? prev.message,
+              };
+            });
+          } else if (msg.type === "status" && msg.status) {
+            const nextStatus = msg.status;
+            const isTerminal =
+              nextStatus === "completed" || nextStatus === "stopped" || nextStatus === "failed";
+            if (isTerminal) {
+              setState((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      status: nextStatus,
+                      message: msg.message ?? prev.message,
+                      error: msg.error ?? prev.error,
+                    }
+                  : prev,
+              );
+              notifyActiveJobsChanged();
+              current.close();
+            }
+            void api
+              .getTrainingComparison(targetJobId)
+              .then((fresh) => {
+                if (mountedRef.current && jobIdRef.current === targetJobId) {
+                  setState(fresh);
+                }
+              })
+              .catch(() => {});
           }
-          void api
-            .getTrainingComparison(targetJobId)
-            .then((fresh) => {
-              if (mountedRef.current && jobIdRef.current === targetJobId) {
-                setState(fresh);
-              }
-            })
-            .catch(() => {});
-        }
-      } catch {
-        // ignore keepalive
-      }
-    };
-
-    es.onerror = () => {
-      es.close();
-    };
+        },
+      },
+    );
 
     return () => {
-      es.close();
+      handle.close();
     };
   }, [isRunning, job.id, state?.status, streamNonce]);
 
@@ -219,7 +214,7 @@ export function useTrainingComparison(job: TrainingJob) {
       }
       toast.info("Generating checkpoint comparison previews...");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to start comparison");
+      toast.error(getErrorMessage(err, "Failed to start comparison"));
     } finally {
       if (mountedRef.current) setStarting(false);
     }
@@ -245,7 +240,7 @@ export function useTrainingComparison(job: TrainingJob) {
       }
       toast.info("Stopped checkpoint comparison.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to stop comparison");
+      toast.error(getErrorMessage(err, "Failed to stop comparison"));
     } finally {
       if (mountedRef.current) setStopping(false);
     }

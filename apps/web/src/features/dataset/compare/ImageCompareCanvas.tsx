@@ -11,6 +11,7 @@ import {
   type WheelEvent,
 } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Slider } from "@/components/ui/slider";
 import {
   DualSplitLoupe,
   type LoupeMagnification,
@@ -226,7 +227,7 @@ export function ImageCompareCanvas({
     panDragRef.current = null;
   }, []);
 
-  const handleSliderKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>) => {
+  const handleSliderKeyDown = useCallback((e: KeyboardEvent<HTMLElement>) => {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
       e.stopPropagation();
     }
@@ -477,19 +478,22 @@ export function ImageCompareCanvas({
           <label htmlFor={sliderInputId} className="sr-only">
             Comparison split position
           </label>
-          <input
+          <Slider
             id={sliderInputId}
-            type="range"
             min={0}
             max={100}
             step={0.5}
-            value={splitPct}
+            value={[splitPct]}
+            aria-label="Comparison split position"
             aria-valuetext={`${Math.round(splitPct)}% ${left.label}, ${Math.round(100 - splitPct)}% ${right.label}`}
-            onChange={(e) => setSplitPct(Number(e.target.value))}
+            onValueChange={(next) => {
+              const val = Array.isArray(next) ? next[0] : next;
+              if (typeof val === "number") setSplitPct(val);
+            }}
             onKeyDown={handleSliderKeyDown}
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
-            className="h-1.5 w-full cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            className="w-full"
           />
           <span className="w-9 shrink-0 text-right text-[10px] font-medium tabular-nums text-zinc-200">
             {Math.round(splitPct)}%

@@ -68,10 +68,13 @@ export function validateTokenFormat(raw: string): string | null {
   return null;
 }
 
-export function formatMaskedSavedToken(preview: string | null | undefined): string {
+export function formatMaskedToken(
+  preview: string | null | undefined,
+  fallbackPrefix = "hf_",
+): string {
   const trimmed = preview?.trim();
   if (!trimmed) {
-    return "hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    return `${fallbackPrefix}xxxxxxxxxxxxxxxxxxxxxxxxxxxx`;
   }
   if (trimmed.includes("…") || trimmed.includes("...")) {
     return trimmed.replace(/…|\.{3}/, "xxxxxxxxxxxxxxxxxxxxxxxx");

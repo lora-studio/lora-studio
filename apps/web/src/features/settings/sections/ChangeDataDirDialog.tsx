@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
 import { api, type DataDirMigrationPrepResponse, type DiskUsageInfo } from "@/lib/api";
@@ -215,17 +216,27 @@ export function ChangeDataDirDialog({
 
             <div className="space-y-2">
               <Label className="text-xs">Migration Mode</Label>
-              <div className="grid gap-2">
-                <button
-                  type="button"
-                  disabled={migrating}
-                  onClick={() => setMode("move")}
-                  className={`rounded-lg border p-2.5 text-left text-xs transition-colors ${
+              <RadioGroup
+                value={mode}
+                disabled={migrating}
+                aria-label="Migration Mode"
+                onValueChange={(next) => {
+                  if (next === "move" || next === "switch") {
+                    setMode(next);
+                  }
+                }}
+                className="grid gap-2"
+              >
+                <label
+                  className={`rounded-lg border p-2.5 text-left text-xs transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring ${
+                    migrating ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                  } ${
                     mode === "move"
                       ? "border-primary bg-primary/5"
                       : "border-border hover:bg-muted/40"
                   }`}
                 >
+                  <RadioGroupItem value="move" className="sr-only" />
                   <div className="font-medium">
                     Move existing data (Recommended)
                     {prep && (prep.estimated_copy_bytes ?? 0) > 0
@@ -235,23 +246,23 @@ export function ChangeDataDirDialog({
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     Copies your database, datasets, thumbnails, and training runs to the new folder.
                   </div>
-                </button>
-                <button
-                  type="button"
-                  disabled={migrating}
-                  onClick={() => setMode("switch")}
-                  className={`rounded-lg border p-2.5 text-left text-xs transition-colors ${
+                </label>
+                <label
+                  className={`rounded-lg border p-2.5 text-left text-xs transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring ${
+                    migrating ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                  } ${
                     mode === "switch"
                       ? "border-primary bg-primary/5"
                       : "border-border hover:bg-muted/40"
                   }`}
                 >
+                  <RadioGroupItem value="switch" className="sr-only" />
                   <div className="font-medium">Switch without copying</div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     Starts fresh or connects to an existing LoRA Studio folder at that path.
                   </div>
-                </button>
-              </div>
+                </label>
+              </RadioGroup>
             </div>
 
             {hasEnvs && (

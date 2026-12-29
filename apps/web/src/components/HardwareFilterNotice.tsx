@@ -1,4 +1,5 @@
 import { EyeOff, Settings, SlidersHorizontal } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -132,8 +133,9 @@ export function HardwareFilterNotice({
   }
 
   return (
-    <div
-      className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 ${
+    <Alert
+      variant="warning"
+      className={`flex flex-wrap items-center justify-between gap-2 bg-amber-500/5 border-amber-500/30 ${
         compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2 text-xs"
       }`}
     >
@@ -162,6 +164,6 @@ export function HardwareFilterNotice({
           Settings
         </Button>
       )}
-    </div>
+    </Alert>
   );
 }

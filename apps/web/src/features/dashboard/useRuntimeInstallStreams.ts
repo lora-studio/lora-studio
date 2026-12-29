@@ -1,19 +1,9 @@
-import {
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  api,
-  type RuntimeInstallStatus,
-  resolveApiUrl,
-  type TrainingEngineInstallStatus,
-} from "@/lib/api";
+import { useRuntimeInstallStream } from "@/hooks/useRuntimeInstallStream";
+import { api, type RuntimeInstallStatus, type TrainingEngineInstallStatus } from "@/lib/api";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { getErrorMessage } from "@/lib/utils";
 
 export function isEngineStatusAutoHideable(status: TrainingEngineInstallStatus): boolean {
   return status.status === "ready" || status.stage === "cancelled" || status.error === "Cancelled";
@@ -24,8 +14,7 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
   const [engineInstallStatus, setEngineInstallStatus] =
     useState<TrainingEngineInstallStatus | null>(null);
 
-  const sseRef = useRef<EventSource | null>(null);
-  const engineSseRef = useRef<EventSource | null>(null);
+  const engineStreamRef = useRef<JsonEventSourceHandle | null>(null);
   const mountedRef = useRef(true);
   const startingVlmRef = useRef(false);
   const startingEngineRef = useRef(false);
@@ -36,54 +25,41 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
     onRefreshRef.current = onRefresh;
   });
 
-  const connectInstallStream = useCallback(
-    <T extends { status: string }>(
-      path: string,
-      ref: RefObject<EventSource | null>,
-      setStatus: Dispatch<SetStateAction<T | null>>,
-    ) => {
-      if (!mountedRef.current) return;
-      ref.current?.close();
-      const es = new EventSource(resolveApiUrl(path));
-      ref.current = es;
-      es.onmessage = (event) => {
-        if (!mountedRef.current) {
-          es.close();
-          if (ref.current === es) ref.current = null;
-          return;
-        }
-        try {
-          const parsed = JSON.parse(event.data) as {
-            type: string;
-            status?: T;
-          };
-          if (parsed.status) {
-            setStatus(parsed.status);
-            if (parsed.status.status === "ready" || parsed.status.status === "failed") {
-              es.close();
-              ref.current = null;
-              onRefreshRef.current();
-            }
-          }
-        } catch {
-          // ignore keepalive
-        }
-      };
-      es.onerror = () => {
-        es.close();
-        ref.current = null;
-      };
-    },
-    [],
-  );
-
-  const connectVlmStream = useCallback(() => {
-    connectInstallStream("/api/system/runtime/stream", sseRef, setInstallStatus);
-  }, [connectInstallStream]);
+  const vlmStream = useRuntimeInstallStream({
+    onStatus: (status) => setInstallStatus(status),
+    onReady: () => onRefreshRef.current(),
+    onFailed: () => onRefreshRef.current(),
+  });
+  const connectVlmStream = vlmStream.connect;
+  const closeVlmStream = vlmStream.close;
 
   const connectEngineStream = useCallback(() => {
-    connectInstallStream("/api/training/engine/stream", engineSseRef, setEngineInstallStatus);
-  }, [connectInstallStream]);
+    if (!mountedRef.current) return;
+    engineStreamRef.current?.close();
+    const handle = openJsonEventSource<{ type: string; status?: TrainingEngineInstallStatus }>(
+      "/api/training/engine/stream",
+      {
+        onMessage: (parsed, current) => {
+          if (!mountedRef.current) {
+            current.close();
+            if (engineStreamRef.current === current) engineStreamRef.current = null;
+            return;
+          }
+          if (!parsed.status) return;
+          setEngineInstallStatus(parsed.status);
+          if (parsed.status.status === "ready" || parsed.status.status === "failed") {
+            current.close();
+            if (engineStreamRef.current === current) engineStreamRef.current = null;
+            onRefreshRef.current();
+          }
+        },
+        onError: (current) => {
+          if (engineStreamRef.current === current) engineStreamRef.current = null;
+        },
+      },
+    );
+    engineStreamRef.current = handle;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -113,12 +89,11 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
     return () => {
       active = false;
       mountedRef.current = false;
-      sseRef.current?.close();
-      sseRef.current = null;
-      engineSseRef.current?.close();
-      engineSseRef.current = null;
+      closeVlmStream();
+      engineStreamRef.current?.close();
+      engineStreamRef.current = null;
     };
-  }, [connectEngineStream, connectVlmStream]);
+  }, [closeVlmStream, connectEngineStream, connectVlmStream]);
 
   const handleInstallVlm = useCallback(async () => {
     if (startingVlmRef.current) return;
@@ -130,7 +105,7 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
       connectVlmStream();
     } catch (err) {
       if (mountedRef.current) {
-        toast.error(err instanceof Error ? err.message : "Failed to start ML runtime install");
+        toast.error(getErrorMessage(err, "Failed to start ML runtime install"));
       }
     } finally {
       startingVlmRef.current = false;
@@ -147,7 +122,7 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
       connectEngineStream();
     } catch (err) {
       if (mountedRef.current) {
-        toast.error(err instanceof Error ? err.message : "Failed to start training engine install");
+        toast.error(getErrorMessage(err, "Failed to start training engine install"));
       }
     } finally {
       startingEngineRef.current = false;
@@ -161,14 +136,12 @@ export function useRuntimeInstallStreams(onRefresh: () => void) {
       const status = await api.stopTrainingEngineInstall();
       if (!mountedRef.current) return;
       setEngineInstallStatus(status);
-      engineSseRef.current?.close();
-      engineSseRef.current = null;
+      engineStreamRef.current?.close();
+      engineStreamRef.current = null;
       toast.info("Training engine installation cancelled");
     } catch (err) {
       if (mountedRef.current) {
-        toast.error(
-          err instanceof Error ? err.message : "Failed to cancel training engine install",
-        );
+        toast.error(getErrorMessage(err, "Failed to cancel training engine install"));
       }
     } finally {
       stoppingEngineRef.current = false;

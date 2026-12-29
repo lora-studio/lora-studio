@@ -14,6 +14,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { type AppSettingsResponse, api, type SystemInfoResponse } from "@/lib/api";
 import { type BackendLifecycleStatus, isTauriRuntime } from "@/lib/backend-lifecycle";
 import { formatFileSize } from "@/lib/format";
@@ -23,17 +24,14 @@ import type { SystemSettingsTab } from "./settings-helpers";
 import { UpdatesSettingsSection } from "./UpdatesSettingsSection";
 
 function PathCopyRow({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard({
+    resetMs: 1800,
+    successMessage: `${label} copied`,
+    errorMessage: "Failed to copy path",
+  });
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      toast.success(`${label} copied`);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error("Failed to copy path");
-    }
+  const handleCopy = () => {
+    void copy(value);
   };
 
   return (

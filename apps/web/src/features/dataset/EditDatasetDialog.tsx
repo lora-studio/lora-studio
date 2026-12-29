@@ -9,29 +9,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
+import { DatasetMetadataFields } from "@/features/dataset/DatasetMetadataFields";
 import {
-  getProjectFormPlaceholders,
+  getResolutionOptionsForModality,
   validateTriggerWord,
 } from "@/features/dataset/projectFormHelpers";
-import { TriggerWordField } from "@/features/dataset/TriggerWordField";
 import type { DatasetSummary, DatasetUpdate } from "@/lib/api";
-
-const BASE_RESOLUTION_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "512", label: "512px" },
-  { value: "768", label: "768px" },
-  { value: "1024", label: "1024px (SDXL / Flux)" },
-];
 
 export interface PendingImportSetup {
   dataset: DatasetSummary;
@@ -76,15 +61,11 @@ function EditDatasetForm({
   const [description, setDescription] = useState(dataset.description);
   const [actionKind, setActionKind] = useState<"save" | "discard" | null>(null);
 
-  const resolutionOptions = useMemo(() => {
-    const cur = String(dataset.target_resolution);
-    if (BASE_RESOLUTION_OPTIONS.some((o) => o.value === cur)) {
-      return BASE_RESOLUTION_OPTIONS;
-    }
-    return [...BASE_RESOLUTION_OPTIONS, { value: cur, label: `${cur}px` }];
-  }, [dataset.target_resolution]);
+  const resolutionOptions = useMemo(
+    () => getResolutionOptionsForModality(dataset.modality, dataset.target_resolution),
+    [dataset.modality, dataset.target_resolution],
+  );
 
-  const placeholders = getProjectFormPlaceholders(dataset.modality);
   const trimmedName = name.trim();
   const trimmedTrigger = triggerWord.trim();
   const trimmedDescription = description.trim();
@@ -144,79 +125,24 @@ function EditDatasetForm({
   return (
     <form onSubmit={(e) => void handleSubmit(e)}>
       <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="edit-dataset-name" className="text-xs">
-            Dataset Name
-          </FieldLabel>
-          <Input
-            id="edit-dataset-name"
-            name="name"
-            type="text"
-            required
-            maxLength={120}
-            autoFocus={!focusTriggerFirst}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={placeholders.name}
-          />
-        </Field>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TriggerWordField
-            id="edit-dataset-trigger"
-            modality={dataset.modality}
-            value={triggerWord}
-            onChange={setTriggerWord}
-            autoFocus={focusTriggerFirst}
-            disabled={busy}
-            helperText="Default token synced to VLM Auto-Tag, Batch Edit, Export, and Training Studio."
-          />
-
-          <Field>
-            <FieldLabel htmlFor="edit-dataset-res" className="text-xs">
-              Target Base Resolution
-            </FieldLabel>
-            <Select
-              value={String(targetResolution)}
-              onValueChange={(v) => {
-                if (v) setTargetResolution(Number(v));
-              }}
-            >
-              <SelectTrigger id="edit-dataset-res" className="w-full">
-                <SelectValue>
-                  {resolutionOptions.find((o) => o.value === String(targetResolution))?.label ??
-                    `${targetResolution}px`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {resolutionOptions.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldDescription className="text-[11px]">
-              Controls aspect-ratio buckets and low-resolution checks.
-            </FieldDescription>
-          </Field>
-        </div>
-
-        <Field>
-          <FieldLabel htmlFor="edit-dataset-description" className="text-xs">
-            Description (optional)
-          </FieldLabel>
-          <Textarea
-            id="edit-dataset-description"
-            name="description"
-            rows={2}
-            maxLength={500}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder={placeholders.description}
-            className="text-xs"
-          />
-        </Field>
+        <DatasetMetadataFields
+          idPrefix="edit-dataset"
+          modality={dataset.modality}
+          nameLabel="Dataset Name"
+          name={name}
+          onNameChange={setName}
+          nameAutoFocus={!focusTriggerFirst}
+          triggerWord={triggerWord}
+          onTriggerWordChange={setTriggerWord}
+          triggerAutoFocus={focusTriggerFirst}
+          triggerHelperText="Default token synced to VLM Auto-Tag, Batch Edit, Export, and Training Studio."
+          targetResolution={targetResolution}
+          onTargetResolutionChange={setTargetResolution}
+          resolutionOptions={resolutionOptions}
+          description={description}
+          onDescriptionChange={setDescription}
+          disabled={busy}
+        />
 
         <DialogFooter>
           <Button

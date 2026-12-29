@@ -208,15 +208,21 @@ export function UpscaleModelPickerPanel({
           </Select>
 
           {healthEval.passesHealthCheck ? (
-            <div className="flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
+            <Alert
+              variant="success"
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px]"
+            >
               <CheckCircle2 className="size-3 shrink-0" />
               <span className="truncate tabular-nums">
                 {healthEval.outWidth}×{healthEval.outHeight} · Passes health check (≥
                 {healthEval.neededThreshold}px)
               </span>
-            </div>
+            </Alert>
           ) : (
-            <div className="flex items-center justify-between gap-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-800 dark:text-amber-300">
+            <Alert
+              variant="warning"
+              className="flex items-center justify-between gap-1.5 rounded-md px-2 py-1 text-[11px]"
+            >
               <div className="flex min-w-0 items-center gap-1.5">
                 <AlertTriangle className="size-3 shrink-0" />
                 <span className="truncate tabular-nums">
@@ -235,7 +241,7 @@ export function UpscaleModelPickerPanel({
                   Use {recommendedScale}×
                 </Button>
               )}
-            </div>
+            </Alert>
           )}
         </Field>
 

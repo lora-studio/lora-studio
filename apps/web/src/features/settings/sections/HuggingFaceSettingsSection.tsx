@@ -1,12 +1,4 @@
-import {
-  AlertCircle,
-  CheckCircle2,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Trash2,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, ExternalLink, KeyRound, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -29,18 +21,10 @@ import {
   FieldLabel,
   FieldSeparator,
 } from "@/components/ui/field";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { TelegramSpoiler } from "@/components/ui/telegram-spoiler";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AppSettingsResponse } from "@/lib/api";
+import { SavedTokenSpoilerField, SecretTokenInput } from "./TokenFieldPrimitives";
 import type { useHuggingFaceSettings } from "./useHuggingFaceSettings";
 
 interface HuggingFaceSettingsSectionProps {
@@ -104,74 +88,27 @@ export function HuggingFaceSettingsSection({
 
           <div className="flex items-center gap-1.5">
             {hf.hasSavedToken ? (
-              <InputGroup className="flex-1">
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <div className="flex min-w-0 flex-1 items-center overflow-hidden px-2.5" />
-                    }
-                  >
-                    <TelegramSpoiler
-                      revealed={hf.tokenRevealed}
-                      onReveal={() => void hf.handleRevealToken()}
-                      onRevealedClick={() => void hf.handleCopyToken()}
-                      revealedLabel={hf.copied ? "Copied" : "Click to copy token"}
-                      maskText={hf.maskedSavedToken}
-                      className="w-full font-mono text-xs"
-                    >
-                      {hf.revealedToken ?? hf.maskedSavedToken}
-                    </TelegramSpoiler>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {hf.tokenRevealed
-                      ? hf.copied
-                        ? "Copied!"
-                        : "Click to copy token"
-                      : "Click to reveal token"}
-                  </TooltipContent>
-                </Tooltip>
-              </InputGroup>
+              <SavedTokenSpoilerField
+                revealed={hf.tokenRevealed}
+                revealedToken={hf.revealedToken}
+                maskedToken={hf.maskedSavedToken}
+                copied={hf.copied}
+                onReveal={() => void hf.handleRevealToken()}
+                onCopy={() => void hf.handleCopyToken()}
+              />
             ) : (
-              <InputGroup className="flex-1">
-                <InputGroupInput
-                  id="settings-hf-token"
-                  type={hf.showNewToken ? "text" : "password"}
-                  value={hf.tokenInput}
-                  aria-invalid={Boolean(hf.tokenError)}
-                  onChange={(e) => {
-                    hf.setTokenInput(e.target.value);
-                    if (hf.tokenServerError) hf.setTokenServerError(null);
-                  }}
-                  placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxx"
-                  className="font-mono text-xs"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                />
-                <InputGroupAddon align="inline-end" className="gap-1.5">
-                  <Separator orientation="vertical" className="h-4 self-center" />
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <InputGroupButton
-                          size="icon-xs"
-                          aria-pressed={hf.showNewToken}
-                          aria-label={hf.showNewToken ? "Hide token" : "Show token"}
-                          onClick={() => hf.setShowNewToken((prev) => !prev)}
-                        />
-                      }
-                    >
-                      {hf.showNewToken ? (
-                        <EyeOff className="size-3.5" />
-                      ) : (
-                        <Eye className="size-3.5" />
-                      )}
-                    </TooltipTrigger>
-                    <TooltipContent>{hf.showNewToken ? "Hide token" : "Show token"}</TooltipContent>
-                  </Tooltip>
-                </InputGroupAddon>
-              </InputGroup>
+              <SecretTokenInput
+                id="settings-hf-token"
+                value={hf.tokenInput}
+                show={hf.showNewToken}
+                ariaInvalid={Boolean(hf.tokenError)}
+                onChange={(value) => {
+                  hf.setTokenInput(value);
+                  if (hf.tokenServerError) hf.setTokenServerError(null);
+                }}
+                onToggleShow={() => hf.setShowNewToken((prev) => !prev)}
+                placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxx"
+              />
             )}
 
             {settings?.hf_token_source === "settings" && (

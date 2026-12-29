@@ -33,12 +33,9 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
-import {
-  api,
-  resolveApiUrl,
-  type TrainingEngineHealth,
-  type TrainingEngineInstallStatus,
-} from "@/lib/api";
+import { api, type TrainingEngineHealth, type TrainingEngineInstallStatus } from "@/lib/api";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { getErrorMessage } from "@/lib/utils";
 
 interface TrainingEngineCardProps {
   initialHealth: TrainingEngineHealth | null;
@@ -71,7 +68,7 @@ export function TrainingEngineCard({
   const [starting, setStarting] = useState(false);
   const [stopping, setStopping] = useState(false);
 
-  const sseRef = useRef<EventSource | null>(null);
+  const sseRef = useRef<JsonEventSourceHandle | null>(null);
   const mountedRef = useRef(true);
   const statusSeqRef = useRef(0);
   const startingRef = useRef(false);
@@ -113,7 +110,7 @@ export function TrainingEngineCard({
       } catch (err) {
         if (!mountedRef.current || seq !== statusSeqRef.current) return null;
         if (!options?.silent) {
-          toast.error(err instanceof Error ? err.message : "Failed to inspect training engine");
+          toast.error(getErrorMessage(err, "Failed to inspect training engine"));
         }
         return null;
       } finally {
@@ -128,24 +125,19 @@ export function TrainingEngineCard({
   const connectStream = useCallback(() => {
     if (!mountedRef.current) return;
     closeStream();
-    const es = new EventSource(resolveApiUrl("/api/training/engine/stream"));
-    sseRef.current = es;
-
-    es.onmessage = (event) => {
-      if (!mountedRef.current) {
-        es.close();
-        if (sseRef.current === es) sseRef.current = null;
-        return;
-      }
-      try {
-        const msg = JSON.parse(event.data) as {
-          type: string;
-          status?: TrainingEngineInstallStatus;
-          health?: TrainingEngineHealth;
-          logs?: string[];
-          line?: string;
-        };
-
+    const handle = openJsonEventSource<{
+      type: string;
+      status?: TrainingEngineInstallStatus;
+      health?: TrainingEngineHealth;
+      logs?: string[];
+      line?: string;
+    }>("/api/training/engine/stream", {
+      onMessage: (msg, current) => {
+        if (!mountedRef.current) {
+          current.close();
+          if (sseRef.current === current) sseRef.current = null;
+          return;
+        }
         if (msg.type === "snapshot") {
           if (msg.status) setInstall(msg.status);
           if (msg.logs) setLogs(msg.logs);
@@ -156,8 +148,8 @@ export function TrainingEngineCard({
           setInstall(msg.status);
         } else if (msg.type === "done") {
           if (msg.status) setInstall(msg.status);
-          es.close();
-          sseRef.current = null;
+          current.close();
+          if (sseRef.current === current) sseRef.current = null;
           if (msg.health) {
             setHealth(msg.health);
             onHealthChangedRef.current(msg.health, { fromInstall: true });
@@ -171,19 +163,16 @@ export function TrainingEngineCard({
           );
         } else if (msg.type === "error") {
           if (msg.status) setInstall(msg.status);
-          es.close();
-          sseRef.current = null;
+          current.close();
+          if (sseRef.current === current) sseRef.current = null;
           void refreshStatus({ silent: true });
         }
-      } catch {
-        // ignore keepalive comments
-      }
-    };
-
-    es.onerror = () => {
-      es.close();
-      sseRef.current = null;
-    };
+      },
+      onError: (current) => {
+        if (sseRef.current === current) sseRef.current = null;
+      },
+    });
+    sseRef.current = handle;
   }, [closeStream, refreshStatus]);
 
   useEffect(() => {

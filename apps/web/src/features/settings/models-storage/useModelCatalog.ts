@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type CatalogStatusResponse } from "@/lib/api";
 import { notifyModelCatalogChanged } from "@/lib/jobs-events";
+import { getErrorMessage } from "@/lib/utils";
 
 const MAX_IMPORT_BYTES = 1_048_576;
 
@@ -48,7 +49,7 @@ export function useModelCatalog(backendReady: boolean) {
         setError(null);
       } catch (err) {
         if (!mountedRef.current || seq !== loadSeqRef.current) return;
-        setError(err instanceof Error ? err.message : "Failed to load model catalog status.");
+        setError(getErrorMessage(err, "Failed to load model catalog status."));
       } finally {
         if (mountedRef.current && seq === loadSeqRef.current) {
           setLoading(false);
@@ -72,7 +73,7 @@ export function useModelCatalog(backendReady: boolean) {
       })
       .catch((err) => {
         if (!active || !mountedRef.current || seq !== loadSeqRef.current) return;
-        setError(err instanceof Error ? err.message : "Failed to load model catalog status.");
+        setError(getErrorMessage(err, "Failed to load model catalog status."));
       })
       .finally(() => {
         if (active && mountedRef.current && seq === loadSeqRef.current) {
@@ -102,7 +103,7 @@ export function useModelCatalog(backendReady: boolean) {
       }
       await loadCatalog({ syncUrlInput: false });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Catalog sync failed.";
+      const msg = getErrorMessage(err, "Catalog sync failed.");
       if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
@@ -121,7 +122,7 @@ export function useModelCatalog(backendReady: boolean) {
         });
         await loadCatalog({ syncUrlInput: false });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Failed to update sync setting.";
+        const msg = getErrorMessage(err, "Failed to update sync setting.");
         if (mountedRef.current) setError(msg);
         toast.error(msg);
       } finally {
@@ -142,7 +143,7 @@ export function useModelCatalog(backendReady: boolean) {
       toast.success("Model registry URL updated.");
       await loadCatalog({ syncUrlInput: true });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Invalid registry URL.";
+      const msg = getErrorMessage(err, "Invalid registry URL.");
       if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
@@ -161,7 +162,7 @@ export function useModelCatalog(backendReady: boolean) {
       toast.success("Reset model registry URL to default.");
       await loadCatalog({ syncUrlInput: true });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to reset registry URL.";
+      const msg = getErrorMessage(err, "Failed to reset registry URL.");
       if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
@@ -193,7 +194,7 @@ export function useModelCatalog(backendReady: boolean) {
         notifyModelCatalogChanged();
         await loadCatalog({ syncUrlInput: false });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Failed to import custom JSON pack.";
+        const msg = getErrorMessage(err, "Failed to import custom JSON pack.");
         if (mountedRef.current) setError(msg);
         toast.error(msg);
       } finally {
@@ -217,7 +218,7 @@ export function useModelCatalog(backendReady: boolean) {
       toast.success(`Removed ${filename}.`);
       notifyModelCatalogChanged();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to remove custom JSON pack.";
+      const msg = getErrorMessage(err, "Failed to remove custom JSON pack.");
       if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {

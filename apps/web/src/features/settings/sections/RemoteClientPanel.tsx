@@ -1,8 +1,6 @@
 import {
   CheckCircle2,
   ClipboardPaste,
-  Eye,
-  EyeOff,
   FileUp,
   KeyRound,
   Pencil,
@@ -32,19 +30,11 @@ import {
   FieldSeparator,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { TelegramSpoiler } from "@/components/ui/telegram-spoiler";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SystemInfoResponse } from "@/lib/api";
 import { RemoteProbeResultCard } from "./RemoteProbeResultCard";
+import { SavedTokenSpoilerField, SecretTokenInput } from "./TokenFieldPrimitives";
 import { useRemoteClientSettings } from "./useRemoteClientSettings";
 import {
   isWindowsSystem,
@@ -237,72 +227,23 @@ export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPane
 
           <div className="flex items-center gap-1.5">
             {showingSavedSpoiler ? (
-              <InputGroup className="flex-1">
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <div className="flex min-w-0 flex-1 items-center overflow-hidden px-2.5" />
-                    }
-                  >
-                    <TelegramSpoiler
-                      revealed={client.spoiler.revealed}
-                      onReveal={() => void client.spoiler.handleReveal()}
-                      onRevealedClick={() => void client.spoiler.handleCopy()}
-                      revealedLabel={client.spoiler.copied ? "Copied" : "Click to copy token"}
-                      maskText={client.maskedToken}
-                      className="w-full font-mono text-xs"
-                    >
-                      {client.spoiler.revealedToken ?? client.maskedToken}
-                    </TelegramSpoiler>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {client.spoiler.revealed
-                      ? client.spoiler.copied
-                        ? "Copied!"
-                        : "Click to copy token"
-                      : "Click to reveal token"}
-                  </TooltipContent>
-                </Tooltip>
-              </InputGroup>
+              <SavedTokenSpoilerField
+                revealed={client.spoiler.revealed}
+                revealedToken={client.spoiler.revealedToken}
+                maskedToken={client.maskedToken}
+                copied={client.spoiler.copied}
+                onReveal={() => void client.spoiler.handleReveal()}
+                onCopy={() => void client.spoiler.handleCopy()}
+              />
             ) : (
-              <InputGroup className="flex-1">
-                <InputGroupInput
-                  id="remote-server-token"
-                  type={client.showNewToken ? "text" : "password"}
-                  value={client.tokenInput}
-                  onChange={(e) => client.setTokenInput(e.target.value)}
-                  placeholder="lsr_xxxxxxxxxxxxxxxxxxxxxxxx (optional if server is open)"
-                  className="font-mono text-xs"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                />
-                <InputGroupAddon align="inline-end" className="gap-1.5">
-                  <Separator orientation="vertical" className="h-4 self-center" />
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <InputGroupButton
-                          size="icon-xs"
-                          aria-pressed={client.showNewToken}
-                          aria-label={client.showNewToken ? "Hide token" : "Show token"}
-                          onClick={() => client.setShowNewToken((prev) => !prev)}
-                        />
-                      }
-                    >
-                      {client.showNewToken ? (
-                        <EyeOff className="size-3.5" />
-                      ) : (
-                        <Eye className="size-3.5" />
-                      )}
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {client.showNewToken ? "Hide token" : "Show token"}
-                    </TooltipContent>
-                  </Tooltip>
-                </InputGroupAddon>
-              </InputGroup>
+              <SecretTokenInput
+                id="remote-server-token"
+                value={client.tokenInput}
+                show={client.showNewToken}
+                onChange={client.setTokenInput}
+                onToggleShow={() => client.setShowNewToken((prev) => !prev)}
+                placeholder="lsr_xxxxxxxxxxxxxxxxxxxxxxxx (optional if server is open)"
+              />
             )}
 
             {showingSavedSpoiler ? (

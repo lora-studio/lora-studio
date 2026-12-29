@@ -217,14 +217,21 @@ export function TrainingComparisonGrid({
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-6 text-sm">
               <span>{activeLightboxItem?.checkpoint_label ?? "Preview"}</span>
               {lightboxCheckpoint && (
-                <a
-                  href={resolveApiUrl(lightboxCheckpoint.download_url)}
-                  download={lightboxCheckpoint.filename}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-[11px] font-medium hover:bg-muted"
+                <Button
+                  variant="outline"
+                  size="xs"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={resolveApiUrl(lightboxCheckpoint.download_url)}
+                      download={lightboxCheckpoint.filename}
+                    />
+                  }
+                  className="text-[11px]"
                 >
                   <Download className="size-3" />
                   Download .safetensors
-                </a>
+                </Button>
               )}
             </DialogTitle>
           </DialogHeader>

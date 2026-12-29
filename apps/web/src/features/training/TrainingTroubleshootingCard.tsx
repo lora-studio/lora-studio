@@ -12,12 +12,12 @@ import {
   Wrench,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { DiagnosticReportDialog } from "@/components/DiagnosticReportDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import type { DiagnosisAction, TrainingDiagnosis, TrainingJob } from "@/lib/api";
 
 export type TrainingQuickFix = "lower_vram" | "switch_sdxl" | "repair_engine";
@@ -54,7 +54,11 @@ export function TrainingTroubleshootingCard({
   onOpenSettings,
   onApplyQuickFix,
 }: TrainingTroubleshootingCardProps) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard({
+    resetMs: 2000,
+    successMessage: "Diagnostic summary copied to clipboard",
+    errorMessage: "Failed to copy diagnostics",
+  });
   const [reportOpen, setReportOpen] = useState(false);
   const isWarningOnly = diagnosis.code === "interrupted";
 
@@ -73,14 +77,7 @@ export function TrainingTroubleshootingCard({
       .filter(Boolean)
       .join("\n");
 
-    try {
-      await navigator.clipboard.writeText(report);
-      setCopied(true);
-      toast.success("Diagnostic summary copied to clipboard");
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error("Failed to copy diagnostics");
-    }
+    await copy(report);
   };
 
   const handleAction = (action: DiagnosisAction) => {

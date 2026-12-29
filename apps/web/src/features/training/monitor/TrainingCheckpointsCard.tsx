@@ -136,14 +136,21 @@ export function TrainingCheckpointsCard({
                   </div>
                 </label>
 
-                <a
-                  href={resolveApiUrl(cp.download_url)}
-                  download={cp.filename || `${jobName}.safetensors`}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:bg-muted"
+                <Button
+                  variant="outline"
+                  size="xs"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={resolveApiUrl(cp.download_url)}
+                      download={cp.filename || `${jobName}.safetensors`}
+                    />
+                  }
+                  className="shrink-0 text-[11px]"
                 >
                   <Download className="size-3" aria-hidden="true" />
                   Download
-                </a>
+                </Button>
               </div>
             );
           })}

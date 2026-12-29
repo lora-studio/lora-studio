@@ -11,9 +11,11 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -33,9 +35,11 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { api, type DiagnosticReportResponse } from "@/lib/api";
 import { openExternalUrl } from "@/lib/external-links";
 import { formatFileSize } from "@/lib/format";
+import { getErrorMessage } from "@/lib/utils";
 
 interface DiagnosticReportDialogProps {
   open: boolean;
@@ -72,7 +76,10 @@ function DiagnosticReportDialogContent({
   const [includeJobLogs, setIncludeJobLogs] = useState(true);
   const [downloadZipWithIssue, setDownloadZipWithIssue] = useState(Boolean(jobId || datasetRunId));
   const [showPreview, setShowPreview] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard({
+    resetMs: 2000,
+    successMessage: "Sanitized diagnostic report copied to clipboard",
+  });
   const [downloading, setDownloading] = useState(false);
   const [openingIssue, setOpeningIssue] = useState(false);
 
@@ -98,7 +105,7 @@ function DiagnosticReportDialogContent({
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to collect diagnostics");
+        setError(getErrorMessage(err, "Failed to collect diagnostics"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -122,12 +129,9 @@ function DiagnosticReportDialogContent({
     try {
       const fresh = await api.generateDiagnosticReport(buildRequest());
       setReport(fresh);
-      await navigator.clipboard.writeText(fresh.summary_markdown);
-      setCopied(true);
-      toast.success("Sanitized diagnostic report copied to clipboard");
-      window.setTimeout(() => setCopied(false), 2000);
+      await copy(fresh.summary_markdown);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to copy diagnostic report");
+      toast.error(getErrorMessage(err, "Failed to copy diagnostic report"));
     }
   };
 
@@ -137,7 +141,7 @@ function DiagnosticReportDialogContent({
       const { filename, size } = await api.downloadDiagnosticBundle(buildRequest());
       toast.success(`Saved ${filename} (${formatFileSize(size)})`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to export diagnostic bundle");
+      toast.error(getErrorMessage(err, "Failed to export diagnostic bundle"));
     } finally {
       setDownloading(false);
     }
@@ -216,17 +220,15 @@ function DiagnosticReportDialogContent({
                 </div>
 
                 {/* Privacy guarantee */}
-                <div className="flex items-start gap-2.5 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5 text-xs">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                  <div className="space-y-1">
-                    <div className="font-medium text-foreground">
-                      Nothing is sent automatically — you review everything before posting
-                    </div>
-                    <p className="text-[11px] leading-snug text-muted-foreground">
-                      Automatically scrubbed: {(report.redacted_items ?? []).join(" · ")}.
-                    </p>
-                  </div>
-                </div>
+                <Alert variant="success" className="border-emerald-500/25 bg-emerald-500/5 text-xs">
+                  <ShieldCheck className="size-4" />
+                  <AlertTitle className="text-xs text-foreground">
+                    Nothing is sent automatically — you review everything before posting
+                  </AlertTitle>
+                  <AlertDescription className="text-[11px] leading-snug text-muted-foreground">
+                    Automatically scrubbed: {(report.redacted_items ?? []).join(" · ")}.
+                  </AlertDescription>
+                </Alert>
 
                 <Field>
                   <FieldLabel htmlFor="diag-title" className="text-xs">
@@ -298,12 +300,12 @@ function DiagnosticReportDialogContent({
                 </div>
 
                 {/* Collapsible preview */}
-                <div className="min-w-0 overflow-hidden rounded-lg border bg-muted/10">
-                  <button
-                    type="button"
-                    onClick={() => setShowPreview((prev) => !prev)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
-                  >
+                <Collapsible
+                  open={showPreview}
+                  onOpenChange={setShowPreview}
+                  className="min-w-0 overflow-hidden rounded-lg border bg-muted/10"
+                >
+                  <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
                     <span className="flex items-center gap-1.5">
                       <FileArchive className="size-3.5" />
                       Inspect sanitized report &amp; bundle contents (
@@ -314,27 +316,27 @@ function DiagnosticReportDialogContent({
                     ) : (
                       <ChevronDown className="size-3.5" />
                     )}
-                  </button>
+                  </CollapsibleTrigger>
 
-                  {showPreview && (
-                    <div className="min-w-0 space-y-2 border-t px-3 py-2.5">
-                      <div className="flex flex-wrap gap-1">
-                        {(report.bundle_files ?? []).map((fname) => (
-                          <Badge
-                            key={fname}
-                            variant="outline"
-                            className="h-5 px-1.5 font-mono text-[10px]"
-                          >
-                            {fname}
-                          </Badge>
-                        ))}
-                      </div>
-                      <pre className="max-h-48 w-full overflow-auto rounded-md border border-border/60 bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-300">
-                        {report.summary_markdown}
-                      </pre>
+                  <CollapsibleContent className="min-w-0 space-y-2 border-t px-3 py-2.5">
+                    <div className="flex flex-wrap gap-1">
+                      {(report.bundle_files ?? []).map((fname) => (
+                        <Badge
+                          key={fname}
+                          variant="outline"
+                          className="h-5 px-1.5 font-mono text-[10px]"
+                        >
+                          {fname}
+                        </Badge>
+                      ))}
                     </div>
-                  )}
-                </div>
+                    <CodeBlock size="sm" className="border-border/60 bg-zinc-950 text-zinc-300">
+                      <CodeBlockContent className="max-h-48 text-[11px]" wrap>
+                        {report.summary_markdown}
+                      </CodeBlockContent>
+                    </CodeBlock>
+                  </CollapsibleContent>
+                </Collapsible>
               </FieldGroup>
             )
           )}
