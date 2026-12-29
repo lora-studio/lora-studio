@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { HardwareProfile, OptionCapability, TrainingConfig } from "@/lib/api";
 import { DTYPE_OPTIONS, OPTIMIZER_OPTIONS, STEP_PRESETS } from "./trainingConfigHelpers";
 import {
@@ -320,25 +321,37 @@ export function TrainingHyperparamsCard({
                   }));
                 }}
               />
-              <div className="mt-1.5 flex flex-wrap gap-1">
+              <ToggleGroup
+                variant="outline"
+                size="sm"
+                spacing={1}
+                aria-label="Training steps presets"
+                value={STEP_PRESETS.some((p) => p === config.steps) ? [String(config.steps)] : []}
+                onValueChange={(next) => {
+                  const val = Number(next[0]);
+                  if (Number.isFinite(val) && val > 0) {
+                    setConfig((c) => ({ ...c, steps: val }));
+                  }
+                }}
+                className="mt-1.5 w-full flex-wrap"
+              >
                 {STEP_PRESETS.map((preset) => {
                   const active = config.steps === preset;
                   return (
-                    <button
+                    <ToggleGroupItem
                       key={preset}
-                      type="button"
-                      onClick={() => setConfig((c) => ({ ...c, steps: preset }))}
-                      className={`cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-medium tabular-nums transition ${
+                      value={String(preset)}
+                      className={`h-auto rounded border px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
                         active
-                          ? "border-primary bg-primary/15 text-primary"
+                          ? "border-primary bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary aria-pressed:bg-primary/15 aria-pressed:text-primary"
                           : "border-border bg-muted/40 text-muted-foreground hover:border-foreground/30 hover:text-foreground"
                       }`}
                     >
                       {preset}
-                    </button>
+                    </ToggleGroupItem>
                   );
                 })}
-              </div>
+              </ToggleGroup>
               <p
                 className={`mt-1.5 text-[11px] leading-snug ${
                   stepStatus === "good"

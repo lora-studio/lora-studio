@@ -18,6 +18,7 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
 } from "@/components/ui/code-block";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import type { RemoteServerProbeResponse, SystemInfoResponse } from "@/lib/api";
 
@@ -115,15 +116,11 @@ export function Wsl2LocalServerCard({
         </Alert>
       )}
 
-      <details
-        open={open}
-        onToggle={(event) => setOpen(event.currentTarget.open)}
-        className={containerClassName}
-      >
-        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+      <Collapsible open={open} onOpenChange={setOpen} className={containerClassName}>
+        <CollapsibleTrigger className="flex w-full cursor-pointer flex-wrap items-center gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <ChevronRight
             aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 [[open]>&]:rotate-90 motion-reduce:transition-none"
+            className={`size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
           />
           <Terminal aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
           <span className="font-medium text-foreground">{summaryLabel}</span>
@@ -148,9 +145,9 @@ export function Wsl2LocalServerCard({
               </Badge>
             )
           )}
-        </summary>
+        </CollapsibleTrigger>
 
-        <div className="space-y-3 border-t border-border/60 px-3.5 pt-3 pb-3.5 text-xs">
+        <CollapsibleContent className="space-y-3 border-t border-border/60 px-3.5 pt-3 pb-3.5 text-xs">
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Running LoRA Studio Headless inside Ubuntu WSL2 lets this Windows app connect over
             localhost with native Linux ROCm and fast Linux ext4 storage.
@@ -243,8 +240,8 @@ export function Wsl2LocalServerCard({
               </>
             )}
           </div>
-        </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

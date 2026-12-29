@@ -11,9 +11,11 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -218,17 +220,15 @@ function DiagnosticReportDialogContent({
                 </div>
 
                 {/* Privacy guarantee */}
-                <div className="flex items-start gap-2.5 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5 text-xs">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                  <div className="space-y-1">
-                    <div className="font-medium text-foreground">
-                      Nothing is sent automatically — you review everything before posting
-                    </div>
-                    <p className="text-[11px] leading-snug text-muted-foreground">
-                      Automatically scrubbed: {(report.redacted_items ?? []).join(" · ")}.
-                    </p>
-                  </div>
-                </div>
+                <Alert variant="success" className="border-emerald-500/25 bg-emerald-500/5 text-xs">
+                  <ShieldCheck className="size-4" />
+                  <AlertTitle className="text-xs text-foreground">
+                    Nothing is sent automatically — you review everything before posting
+                  </AlertTitle>
+                  <AlertDescription className="text-[11px] leading-snug text-muted-foreground">
+                    Automatically scrubbed: {(report.redacted_items ?? []).join(" · ")}.
+                  </AlertDescription>
+                </Alert>
 
                 <Field>
                   <FieldLabel htmlFor="diag-title" className="text-xs">
@@ -300,12 +300,12 @@ function DiagnosticReportDialogContent({
                 </div>
 
                 {/* Collapsible preview */}
-                <div className="min-w-0 overflow-hidden rounded-lg border bg-muted/10">
-                  <button
-                    type="button"
-                    onClick={() => setShowPreview((prev) => !prev)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
-                  >
+                <Collapsible
+                  open={showPreview}
+                  onOpenChange={setShowPreview}
+                  className="min-w-0 overflow-hidden rounded-lg border bg-muted/10"
+                >
+                  <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
                     <span className="flex items-center gap-1.5">
                       <FileArchive className="size-3.5" />
                       Inspect sanitized report &amp; bundle contents (
@@ -316,27 +316,27 @@ function DiagnosticReportDialogContent({
                     ) : (
                       <ChevronDown className="size-3.5" />
                     )}
-                  </button>
+                  </CollapsibleTrigger>
 
-                  {showPreview && (
-                    <div className="min-w-0 space-y-2 border-t px-3 py-2.5">
-                      <div className="flex flex-wrap gap-1">
-                        {(report.bundle_files ?? []).map((fname) => (
-                          <Badge
-                            key={fname}
-                            variant="outline"
-                            className="h-5 px-1.5 font-mono text-[10px]"
-                          >
-                            {fname}
-                          </Badge>
-                        ))}
-                      </div>
-                      <pre className="max-h-48 w-full overflow-auto rounded-md border border-border/60 bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-300">
-                        {report.summary_markdown}
-                      </pre>
+                  <CollapsibleContent className="min-w-0 space-y-2 border-t px-3 py-2.5">
+                    <div className="flex flex-wrap gap-1">
+                      {(report.bundle_files ?? []).map((fname) => (
+                        <Badge
+                          key={fname}
+                          variant="outline"
+                          className="h-5 px-1.5 font-mono text-[10px]"
+                        >
+                          {fname}
+                        </Badge>
+                      ))}
                     </div>
-                  )}
-                </div>
+                    <CodeBlock size="sm" className="border-border/60 bg-zinc-950 text-zinc-300">
+                      <CodeBlockContent className="max-h-48 text-[11px]" wrap>
+                        {report.summary_markdown}
+                      </CodeBlockContent>
+                    </CodeBlock>
+                  </CollapsibleContent>
+                </Collapsible>
               </FieldGroup>
             )
           )}

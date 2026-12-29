@@ -9,8 +9,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -186,12 +188,8 @@ export function UpdateReleaseCard({
           ))}
 
           {parsed.secondarySections.length > 0 && (
-            <div className="pt-0.5">
-              <button
-                type="button"
-                onClick={() => setShowTechnical((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
-              >
+            <Collapsible open={showTechnical} onOpenChange={setShowTechnical} className="pt-0.5">
+              <CollapsibleTrigger className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground">
                 {showTechnical ? (
                   <ChevronDown className="size-3" />
                 ) : (
@@ -202,15 +200,13 @@ export function UpdateReleaseCard({
                     ? "Hide technical changes"
                     : `+ ${parsed.secondaryCount} technical ${parsed.secondaryCount === 1 ? "change" : "changes"}`}
                 </span>
-              </button>
-              {showTechnical && (
-                <div className="mt-2 space-y-3">
-                  {parsed.secondarySections.map((section) => (
-                    <ReleaseSectionBlock key={section.title} section={section} />
-                  ))}
-                </div>
-              )}
-            </div>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="mt-2 space-y-3">
+                {parsed.secondarySections.map((section) => (
+                  <ReleaseSectionBlock key={section.title} section={section} />
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </div>
       ) : (
@@ -230,15 +226,11 @@ export function UpdateReleaseCard({
 
       {/* Zone 3: Active Tasks Warning */}
       {activeTasks.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="min-w-0 space-y-0.5">
-            <div className="truncate font-medium">{activeTaskSummary}</div>
-            <div className="text-[11px] text-amber-700/90 dark:text-amber-300/90">
-              {activeTaskNote}
-            </div>
-          </div>
-        </div>
+        <Alert variant="warning" className="rounded-md text-xs">
+          <AlertTriangle className="size-3.5" />
+          <AlertTitle className="truncate text-xs">{activeTaskSummary}</AlertTitle>
+          <AlertDescription className="text-[11px]">{activeTaskNote}</AlertDescription>
+        </Alert>
       )}
 
       {/* Zone 4: Progress & Action Footer */}

@@ -1,8 +1,9 @@
 import { BarChart3, Check, Copy, Send, ShieldCheck } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import {
   Dialog,
   DialogContent,
@@ -196,36 +197,36 @@ export function HardwareReportDialogBase<TPreview extends HardwareReportPreviewB
             payload && (
               <>
                 {alreadySubmitted && (
-                  <div className="flex items-start gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs">
-                    <Check className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                    <div className="space-y-0.5">
-                      <div className="font-medium text-foreground">Report already submitted</div>
-                      <p className="text-[11px] text-muted-foreground">
-                        {preview.report_id
-                          ? `Report ID: ${preview.report_id}`
-                          : "Deduplicated on server"}
-                        {preview.submitted_at
-                          ? ` · ${new Date(preview.submitted_at).toLocaleString()}`
-                          : ""}
-                      </p>
-                    </div>
-                  </div>
+                  <Alert variant="success" className="text-xs">
+                    <Check className="size-4" />
+                    <AlertTitle className="text-xs text-foreground">
+                      Report already submitted
+                    </AlertTitle>
+                    <AlertDescription className="text-[11px] text-muted-foreground">
+                      {preview.report_id
+                        ? `Report ID: ${preview.report_id}`
+                        : "Deduplicated on server"}
+                      {preview.submitted_at
+                        ? ` · ${new Date(preview.submitted_at).toLocaleString()}`
+                        : ""}
+                    </AlertDescription>
+                  </Alert>
                 )}
 
                 <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/25 px-3 py-2 text-[11px]">
                   {renderSummaryBadges(payload)}
                 </div>
 
-                <div className="flex items-start gap-2.5 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5 text-xs">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                  <div className="space-y-0.5">
-                    <div className="font-medium text-foreground">Strict anonymous metrics only</div>
-                    <p className="text-[11px] leading-snug text-muted-foreground">
-                      {privacyDescription} Destination:{" "}
-                      <span className="font-mono">{preview.api_url}</span>
-                    </p>
-                  </div>
-                </div>
+                <Alert variant="success" className="border-emerald-500/25 bg-emerald-500/5 text-xs">
+                  <ShieldCheck className="size-4" />
+                  <AlertTitle className="text-xs text-foreground">
+                    Strict anonymous metrics only
+                  </AlertTitle>
+                  <AlertDescription className="text-[11px] leading-snug text-muted-foreground">
+                    {privacyDescription} Destination:{" "}
+                    <span className="font-mono">{preview.api_url}</span>
+                  </AlertDescription>
+                </Alert>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -247,9 +248,11 @@ export function HardwareReportDialogBase<TPreview extends HardwareReportPreviewB
                       {copied ? "Copied" : "Copy JSON"}
                     </Button>
                   </div>
-                  <pre className="max-h-60 w-full overflow-auto rounded-md border border-border/60 bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-300">
-                    {payloadJson}
-                  </pre>
+                  <CodeBlock size="sm" className="border-border/60 bg-zinc-950 text-zinc-300">
+                    <CodeBlockContent className="max-h-60 text-[11px]">
+                      {payloadJson}
+                    </CodeBlockContent>
+                  </CodeBlock>
                 </div>
 
                 {!autoShareEnabled && !alreadySubmitted && (

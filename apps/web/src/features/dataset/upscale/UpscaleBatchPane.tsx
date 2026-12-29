@@ -118,20 +118,25 @@ export function UpscaleBatchPane({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <FieldGroup className="gap-4">
           {handoffNotice && (
-            <div className="flex items-start justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200">
+            <Alert
+              variant="success"
+              className="flex items-start justify-between gap-2 px-3 py-2 text-xs"
+            >
               <div className="flex min-w-0 items-start gap-2">
                 <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-500" />
                 <span className="leading-snug">{handoffNotice}</span>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 aria-label="Dismiss notice"
                 onClick={onDismissHandoffNotice}
-                className="shrink-0 cursor-pointer rounded p-0.5 opacity-70 hover:opacity-100"
+                className="shrink-0 opacity-70 hover:opacity-100"
               >
                 <X className="size-3.5" />
-              </button>
-            </div>
+              </Button>
+            </Alert>
           )}
 
           {shared.hideUnsupported && (

@@ -112,7 +112,10 @@ export function WorkerEmptyTargetsNotice({
   onAction?: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+    <Alert
+      variant="warning"
+      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+    >
       <div className="flex min-w-0 flex-1 items-start gap-2">
         <Info className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
         <span className="leading-snug">{message}</span>
@@ -122,7 +125,7 @@ export function WorkerEmptyTargetsNotice({
           {actionLabel}
         </Button>
       )}
-    </div>
+    </Alert>
   );
 }
 

@@ -220,7 +220,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
                 disabled={loading || applying}
                 onClick={() => void scan(threshold)}
               >
-                <RefreshCw className={`size-3 ${loading ? "animate-spin" : ""}`} />
+                {loading ? <Spinner className="size-3" /> : <RefreshCw className="size-3" />}
                 Rescan
               </Button>
               {actionableExtraCount > 0 && (

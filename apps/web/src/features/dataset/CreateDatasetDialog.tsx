@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { DatasetMetadataFields } from "@/features/dataset/DatasetMetadataFields";
 import {
@@ -100,24 +101,31 @@ export function CreateDatasetDialog({ open, onOpenChange, onCreate }: CreateData
           <FieldGroup>
             <Field>
               <FieldLabel className="text-xs">Project Type</FieldLabel>
-              <div className="grid grid-cols-2 gap-2.5">
+              <RadioGroup
+                value={modality}
+                aria-label="Project Type"
+                onValueChange={(next) => {
+                  if (next === "image" || next === "video") {
+                    handleModalityChange(next);
+                  }
+                }}
+                className="grid grid-cols-2 gap-2.5"
+              >
                 {PROJECT_MODALITY_ORDER.map((mod) => {
                   const theme = getModalityTheme(mod);
                   const Icon = theme.icon;
                   const isSelected = modality === mod;
                   return (
-                    <button
+                    <label
                       key={mod}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => handleModalityChange(mod)}
                       className={cn(
-                        "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-left transition has-focus-visible:ring-2 has-focus-visible:ring-ring",
                         isSelected
                           ? theme.selectorActiveClass
                           : "border-border bg-muted/20 hover:border-foreground/25 hover:bg-muted/40",
                       )}
                     >
+                      <RadioGroupItem value={mod} className="sr-only" />
                       <Icon
                         className={cn(
                           "mt-0.5 size-4 shrink-0",
@@ -131,10 +139,10 @@ export function CreateDatasetDialog({ open, onOpenChange, onCreate }: CreateData
                           {theme.selectorDescription}
                         </div>
                       </div>
-                    </button>
+                    </label>
                   );
                 })}
-              </div>
+              </RadioGroup>
             </Field>
 
             <DatasetMetadataFields

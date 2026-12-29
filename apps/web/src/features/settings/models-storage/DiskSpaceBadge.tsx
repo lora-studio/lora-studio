@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { AlertTriangle, HardDrive } from "lucide-react";
 import { useState } from "react";
+import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DiskUsageInfo, StorageCategoryId } from "@/lib/api";
@@ -115,9 +116,11 @@ export function DiskSpaceBadge({ disk, label, loading = false }: DiskSpaceBadgeP
             );
           })
         ) : (
-          <div
-            className={cn("h-full rounded-full", isLow ? "bg-amber-500" : "bg-primary/70")}
-            style={{ width: `${Math.min(100, Math.max(0, disk.percent_used))}%` }}
+          <Progress
+            value={Math.min(100, Math.max(0, disk.percent_used))}
+            className="h-full w-full"
+            trackClassName="h-full"
+            indicatorClassName={isLow ? "bg-amber-500" : "bg-primary/70"}
           />
         )}
       </div>

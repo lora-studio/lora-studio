@@ -16,6 +16,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   type ModalityFilter,
   SORT_OPTIONS,
@@ -62,38 +63,41 @@ export function ProjectsFilterBar({
 
   return (
     <div className="flex flex-col gap-3">
-      <div
-        role="group"
+      <ToggleGroup
+        variant="outline"
+        size="sm"
+        spacing={1.5}
         aria-label="Filter by project type"
-        className="flex flex-wrap items-center gap-1.5"
+        value={[modalityFilter]}
+        onValueChange={(next) => {
+          const val = next[0] as ModalityFilter | undefined;
+          if (val) onModalityFilterChange(val);
+        }}
+        className="w-full flex-wrap"
       >
-        <button
-          type="button"
-          aria-pressed={modalityFilter === "all"}
-          onClick={() => onModalityFilterChange("all")}
+        <ToggleGroupItem
+          value="all"
           className={cn(
-            "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "h-8 gap-1.5 rounded-lg border px-2.5 text-xs font-medium",
             modalityFilter === "all"
-              ? "border-primary bg-primary/15 text-primary"
+              ? "border-primary bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary aria-pressed:bg-primary/15 aria-pressed:text-primary"
               : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground",
           )}
         >
           <span>All</span>
           <span className="text-[11px] tabular-nums opacity-75">{modalityCounts.all ?? 0}</span>
-        </button>
+        </ToggleGroupItem>
 
         {availableModalities.map((modality) => {
           const meta = getModalityFilterMeta(modality);
           const Icon = meta.icon;
           const isSelected = modalityFilter === modality;
           return (
-            <button
+            <ToggleGroupItem
               key={modality}
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() => onModalityFilterChange(modality)}
+              value={modality}
               className={cn(
-                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "h-8 gap-1.5 rounded-lg border px-2.5 text-xs font-medium",
                 isSelected
                   ? meta.chipActiveClass
                   : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -107,10 +111,10 @@ export function ProjectsFilterBar({
               <span className="text-[11px] tabular-nums opacity-75">
                 {modalityCounts[modality] ?? 0}
               </span>
-            </button>
+            </ToggleGroupItem>
           );
         })}
-      </div>
+      </ToggleGroup>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <InputGroup className="h-8 w-full sm:w-72">

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { type RefObject, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { estimateFrame, formatTimecode } from "./timecode";
 import { useVideoPlayer, type VideoTrimRange } from "./useVideoPlayer";
@@ -280,15 +281,17 @@ export function VideoPlayer({
                   >
                     <VolumeIcon className="size-3.5" aria-hidden="true" />
                   </Button>
-                  <input
-                    type="range"
+                  <Slider
                     min={0}
                     max={1}
                     step={0.05}
-                    value={effectiveVolume}
+                    value={[effectiveVolume]}
                     aria-label="Volume"
-                    onChange={(e) => player.setVolume(Number(e.target.value))}
-                    className="hidden h-1 w-14 cursor-pointer accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:block"
+                    onValueChange={(next) => {
+                      const val = Array.isArray(next) ? next[0] : next;
+                      if (typeof val === "number") player.setVolume(val);
+                    }}
+                    className="hidden w-14 sm:block"
                   />
                 </div>
 

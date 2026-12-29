@@ -1,5 +1,6 @@
 import { Play, RefreshCw, Shuffle, Square } from "lucide-react";
 import { useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { TrainingJob } from "@/lib/api";
 import { formatCheckpointLabel } from "./trainingMonitorHelpers";
 import { TrainingComparisonGrid } from "./TrainingComparisonGrid";
@@ -149,38 +151,58 @@ export function TrainingComparisonCard({ job }: TrainingComparisonCardProps) {
 
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-foreground">Checkpoints to Compare</p>
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
+          <ToggleGroup
+            multiple
+            variant="outline"
+            size="sm"
+            spacing={1.5}
+            aria-label="Checkpoints to compare"
+            value={[...(cmp.includeBase ? ["__base__"] : []), ...cmp.selectedCheckpoints]}
+            onValueChange={(next) => {
+              const nextIncludeBase = next.includes("__base__");
+              if (nextIncludeBase !== cmp.includeBase) {
+                cmp.setIncludeBase(nextIncludeBase);
+              }
+              const nextSet = new Set(next.filter((v) => v !== "__base__"));
+              for (const cp of checkpoints) {
+                const wasSelected = cmp.selectedCheckpoints.includes(cp.filename);
+                const isSelected = nextSet.has(cp.filename);
+                if (wasSelected !== isSelected) {
+                  cmp.toggleCheckpoint(cp.filename);
+                }
+              }
+            }}
+            className="w-full flex-wrap"
+          >
+            <ToggleGroupItem
+              value="__base__"
               disabled={cmp.isRunning}
-              onClick={() => cmp.setIncludeBase((v) => !v)}
-              className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
+              className={`h-auto rounded-md border px-2.5 py-1 text-[11px] font-medium ${
                 cmp.includeBase
-                  ? "border-primary bg-primary/15 text-primary"
+                  ? "border-primary bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary aria-pressed:bg-primary/15 aria-pressed:text-primary"
                   : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
               }`}
             >
               Base (No LoRA)
-            </button>
+            </ToggleGroupItem>
             {checkpoints.map((cp) => {
               const active = cmp.selectedCheckpoints.includes(cp.filename);
               return (
-                <button
+                <ToggleGroupItem
                   key={cp.filename}
-                  type="button"
+                  value={cp.filename}
                   disabled={cmp.isRunning}
-                  onClick={() => cmp.toggleCheckpoint(cp.filename)}
-                  className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`h-auto rounded-md border px-2.5 py-1 text-[11px] font-medium ${
                     active
-                      ? "border-primary bg-primary/15 text-primary"
+                      ? "border-primary bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary aria-pressed:bg-primary/15 aria-pressed:text-primary"
                       : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {formatCheckpointLabel(cp)}
-                </button>
+                </ToggleGroupItem>
               );
             })}
-          </div>
+          </ToggleGroup>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -189,15 +211,17 @@ export function TrainingComparisonCard({ job }: TrainingComparisonCardProps) {
               <FieldLabel htmlFor={`cmp-seed-${job.id}`} className="text-[11px]">
                 Seed
               </FieldLabel>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 disabled={cmp.isRunning}
                 aria-label="Randomize seed"
                 onClick={() => cmp.setSeed(Math.floor(Math.random() * 1_000_000))}
-                className="cursor-pointer text-muted-foreground hover:text-foreground"
+                className="size-5 text-muted-foreground hover:text-foreground"
               >
                 <Shuffle className="size-3" />
-              </button>
+              </Button>
             </div>
             <Input
               id={`cmp-seed-${job.id}`}
@@ -300,9 +324,11 @@ export function TrainingComparisonCard({ job }: TrainingComparisonCardProps) {
         )}
 
         {cmp.state?.error && (
-          <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-            {cmp.state.error}
-          </p>
+          <Alert variant="destructive" className="rounded-md px-3 py-2 text-xs">
+            <AlertDescription className="text-xs text-destructive">
+              {cmp.state.error}
+            </AlertDescription>
+          </Alert>
         )}
 
         <TrainingComparisonGrid

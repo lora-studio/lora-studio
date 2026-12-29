@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { Repeat, RotateCcw, Scissors } from "lucide-react";
 import { type RefObject, useState } from "react";
 import { getModalityTheme } from "@/lib/modality-theme";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
@@ -274,7 +275,7 @@ export function VideoTrimControls({
       )}
 
       {confirmApply && (
-        <div className="space-y-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 p-2 text-[11px]">
+        <Alert variant="warning" className="block space-y-1.5 rounded-md p-2 text-[11px]">
           <p className="text-amber-700 dark:text-amber-300">
             Re-encode clip to {formatDurationSec(draftDuration)}? Your original clip is backed up
             and can be reverted.
@@ -294,7 +295,7 @@ export function VideoTrimControls({
               Confirm Apply
             </Button>
           </div>
-        </div>
+        </Alert>
       )}
 
       {activeItem.has_original_backup && (

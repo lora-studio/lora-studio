@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldDescription, FieldTitle } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import type {
@@ -138,12 +139,8 @@ export function JobArtifactsCleanCard({
             </div>
 
             {jobs.length > 0 && (
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setExpanded((prev) => !prev)}
-                  className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                >
+              <Collapsible open={expanded} onOpenChange={setExpanded}>
+                <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground">
                   {expanded ? (
                     <ChevronDown className="size-3.5" />
                   ) : (
@@ -151,31 +148,27 @@ export function JobArtifactsCleanCard({
                   )}
                   {expanded ? "Hide" : "Show"} {jobs.length} affected run
                   {jobs.length === 1 ? "" : "s"}
-                </button>
-                {expanded && (
-                  <div className="mt-1.5 max-h-40 divide-y overflow-y-auto rounded-lg border bg-background/60">
-                    {jobs.map((job) => (
-                      <div
-                        key={job.job_id}
-                        className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
-                      >
-                        <div className="min-w-0">
-                          <span className="truncate font-medium text-foreground">
-                            {job.job_name}
-                          </span>
-                          <span className="ml-1.5 text-muted-foreground">({job.dataset_name})</span>
-                        </div>
-                        <span className="shrink-0 text-muted-foreground tabular-nums">
-                          {job.export_bytes > 0 && `export ${formatFileSize(job.export_bytes)}`}
-                          {job.export_bytes > 0 && job.intermediate_checkpoint_bytes > 0 && " · "}
-                          {job.intermediate_checkpoint_bytes > 0 &&
-                            `${job.intermediate_checkpoint_count} ckpt (${formatFileSize(job.intermediate_checkpoint_bytes)})`}
-                        </span>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="mt-1.5 max-h-40 divide-y overflow-y-auto rounded-lg border bg-background/60">
+                  {jobs.map((job) => (
+                    <div
+                      key={job.job_id}
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <span className="truncate font-medium text-foreground">{job.job_name}</span>
+                        <span className="ml-1.5 text-muted-foreground">({job.dataset_name})</span>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                      <span className="shrink-0 text-muted-foreground tabular-nums">
+                        {job.export_bytes > 0 && `export ${formatFileSize(job.export_bytes)}`}
+                        {job.export_bytes > 0 && job.intermediate_checkpoint_bytes > 0 && " · "}
+                        {job.intermediate_checkpoint_bytes > 0 &&
+                          `${job.intermediate_checkpoint_count} ckpt (${formatFileSize(job.intermediate_checkpoint_bytes)})`}
+                      </span>
+                    </div>
+                  ))}
+                </CollapsibleContent>
+              </Collapsible>
             )}
           </div>
         )}
