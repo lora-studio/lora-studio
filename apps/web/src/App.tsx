@@ -48,6 +48,11 @@ const SystemDiagnosticsDrawer = lazy(() =>
     default: m.SystemDiagnosticsDrawer,
   })),
 );
+const DiagnosticReportDialog = lazy(() =>
+  import("@/components/system/DiagnosticReportDialog").then((m) => ({
+    default: m.DiagnosticReportDialog,
+  })),
+);
 
 function WorkspaceFallback() {
   const showSkeleton = useDelayedPending(true, 120);
@@ -99,6 +104,7 @@ export default function App() {
   const [systemDrawerOpen, setSystemDrawerOpen] = useState<boolean>(() =>
     hadInitialLegacySystemRoute(),
   );
+  const [diagnosticDialogOpen, setDiagnosticDialogOpen] = useState(false);
   const [datasetTaskAction, setDatasetTaskAction] = useState<DatasetTaskAction | null>(null);
   const [datasetVisited, setDatasetVisited] = useState(() => isDatasetViewport);
   const [trainingVisited, setTrainingVisited] = useState(() => isTrainingViewport);
@@ -415,8 +421,17 @@ export default function App() {
           }}
           onOpenRemoteSettings={() => openSettings("remote")}
           onOpenStorageLocations={() => openSettings("storage", { storageTab: "locations" })}
+          onOpenDiagnostics={() => setDiagnosticDialogOpen(true)}
         />
       </Suspense>
+      {diagnosticDialogOpen && (
+        <Suspense fallback={null}>
+          <DiagnosticReportDialog
+            open={diagnosticDialogOpen}
+            onOpenChange={setDiagnosticDialogOpen}
+          />
+        </Suspense>
+      )}
       {settingsOpen && (
         <Suspense fallback={null}>
           <SettingsModal

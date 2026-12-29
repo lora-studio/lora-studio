@@ -3,7 +3,7 @@ import { Boxes, Cpu, HardDrive, KeyRound, Server, SlidersHorizontal } from "luci
 export type SettingsScope = "general" | "models" | "storage" | "huggingface" | "remote" | "system";
 
 export type StorageSettingsTab = "cleanup" | "locations";
-export type SystemSettingsTab = "engine" | "updates" | "privacy";
+export type SystemSettingsTab = "engine" | "diagnostics" | "updates" | "privacy";
 
 export const AUTO_HIDE_REVEALED_MS = 10_000;
 export const AUTO_HIDE_AFTER_COPY_MS = 4_000;

@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
+import type { WorkerDiagnosticReportRequest } from "@/features/dataset/shared/WorkerModalShared";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
 
@@ -32,6 +33,16 @@ const VideoResampleFpsModal = lazy(() =>
 const VideoCaptionModal = lazy(() =>
   import("@/features/dataset/video/VideoCaptionModal").then((m) => ({
     default: m.VideoCaptionModal,
+  })),
+);
+const DiagnosticReportDialog = lazy(() =>
+  import("@/components/system/DiagnosticReportDialog").then((m) => ({
+    default: m.DiagnosticReportDialog,
+  })),
+);
+const DatasetHardwareReportDialog = lazy(() =>
+  import("@/features/dataset/shared/DatasetHardwareReportDialog").then((m) => ({
+    default: m.DatasetHardwareReportDialog,
   })),
 );
 
@@ -106,6 +117,28 @@ export function DatasetModalsHost({
   onCompletedWithDatasets,
   onCompletedContentsOnly,
 }: DatasetModalsHostProps) {
+  const [diagnosticRequest, setDiagnosticRequest] = useState<WorkerDiagnosticReportRequest | null>(
+    null,
+  );
+  const [hwReportRunId, setHwReportRunId] = useState<string | null>(null);
+
+  const handoff = (closeModal: () => void) => ({
+    onOpenSettings: onOpenSettings
+      ? (scope?: SettingsScope) => {
+          closeModal();
+          onOpenSettings(scope);
+        }
+      : undefined,
+    onOpenDiagnosticReport: (req: WorkerDiagnosticReportRequest) => {
+      closeModal();
+      setDiagnosticRequest(req);
+    },
+    onOpenHardwareReport: (runId: string) => {
+      closeModal();
+      setHwReportRunId(runId);
+    },
+  });
+
   const singleUpscaleId =
     upscaleOverrideIds && upscaleOverrideIds.length === 1 ? upscaleOverrideIds[0] : null;
   const singleUpscaleItem = singleUpscaleId
@@ -151,7 +184,7 @@ export function DatasetModalsHost({
           selectedIds={autoCropOverrideIds ?? selectedIds}
           defaultOnlySelected={Boolean(autoCropOverrideIds && autoCropOverrideIds.length > 0)}
           onClose={onCloseAutoCrop}
-          onOpenSettings={onOpenSettings}
+          {...handoff(onCloseAutoCrop)}
           onItemUpdated={onItemUpdated}
           onCompleted={onCompletedContentsOnly}
         />
@@ -172,7 +205,7 @@ export function DatasetModalsHost({
           initialMode={singleUpscaleItem ? "compare" : "batch"}
           initialCompareItemId={singleUpscaleItem?.id ?? sampleCompareItem?.id ?? null}
           onClose={onCloseUpscale}
-          onOpenSettings={onOpenSettings}
+          {...handoff(onCloseUpscale)}
           onItemUpdated={onUpscaleItemUpdated}
           onCompleted={onCompletedWithDatasets}
         />
@@ -188,7 +221,7 @@ export function DatasetModalsHost({
           selectedIds={autotagOverrideIds ?? selectedIds}
           defaultOnlySelected={Boolean(autotagOverrideIds && autotagOverrideIds.length > 0)}
           onClose={onCloseAutotag}
-          onOpenSettings={onOpenSettings}
+          {...handoff(onCloseAutotag)}
           onItemUpdated={onItemUpdated}
           onCompleted={onCompletedWithDatasets}
         />
@@ -203,6 +236,8 @@ export function DatasetModalsHost({
           selectedIds={videoSplitOverrideIds ?? selectedIds}
           defaultOnlySelected={Boolean(videoSplitOverrideIds && videoSplitOverrideIds.length > 0)}
           onClose={onCloseVideoSplit}
+          onOpenDiagnosticReport={handoff(onCloseVideoSplit).onOpenDiagnosticReport}
+          onOpenHardwareReport={handoff(onCloseVideoSplit).onOpenHardwareReport}
           onItemUpdated={onItemUpdated}
           onCompleted={onCompletedWithDatasets}
         />
@@ -217,6 +252,8 @@ export function DatasetModalsHost({
           selectedIds={videoFpsOverrideIds ?? selectedIds}
           defaultOnlySelected={Boolean(videoFpsOverrideIds && videoFpsOverrideIds.length > 0)}
           onClose={onCloseVideoFps}
+          onOpenDiagnosticReport={handoff(onCloseVideoFps).onOpenDiagnosticReport}
+          onOpenHardwareReport={handoff(onCloseVideoFps).onOpenHardwareReport}
           onItemUpdated={onUpscaleItemUpdated}
           onCompleted={onCompletedWithDatasets}
         />
@@ -234,9 +271,31 @@ export function DatasetModalsHost({
             videoCaptionOverrideIds && videoCaptionOverrideIds.length > 0,
           )}
           onClose={onCloseVideoCaption}
-          onOpenSettings={onOpenSettings}
+          {...handoff(onCloseVideoCaption)}
           onItemUpdated={onItemUpdated}
           onCompleted={onCompletedWithDatasets}
+        />
+      )}
+
+      {diagnosticRequest && (
+        <DiagnosticReportDialog
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setDiagnosticRequest(null);
+          }}
+          datasetRunId={diagnosticRequest.datasetRunId}
+          initialTitle={diagnosticRequest.initialTitle}
+          initialDescription={diagnosticRequest.initialDescription}
+        />
+      )}
+
+      {hwReportRunId && (
+        <DatasetHardwareReportDialog
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setHwReportRunId(null);
+          }}
+          runId={hwReportRunId}
         />
       )}
     </Suspense>

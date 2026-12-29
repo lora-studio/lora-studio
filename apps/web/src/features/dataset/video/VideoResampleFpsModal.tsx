@@ -15,6 +15,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
+  type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
@@ -37,6 +38,8 @@ interface VideoResampleFpsModalProps {
   selectedIds: string[];
   defaultOnlySelected?: boolean;
   onClose: () => void;
+  onOpenDiagnosticReport?: (request: WorkerDiagnosticReportRequest) => void;
+  onOpenHardwareReport?: (runId: string) => void;
   onItemUpdated: (item: DatasetItem) => void;
   onCompleted: () => void;
 }
@@ -48,6 +51,8 @@ export function VideoResampleFpsModal({
   selectedIds,
   defaultOnlySelected = false,
   onClose,
+  onOpenDiagnosticReport,
+  onOpenHardwareReport,
   onItemUpdated,
   onCompleted,
 }: VideoResampleFpsModalProps) {
@@ -253,6 +258,8 @@ export function VideoResampleFpsModal({
               jobStatus={jobStatus}
               taskKind="video_fps"
               runningIndicatorClass={getModalityTheme("video").progressIndicatorClass}
+              onOpenDiagnosticReport={onOpenDiagnosticReport}
+              onOpenHardwareReport={onOpenHardwareReport}
             />
           )}
 

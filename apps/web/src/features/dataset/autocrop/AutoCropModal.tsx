@@ -28,6 +28,7 @@ import {
   writeDatasetWorkerPrefs,
 } from "@/features/dataset/shared/workerPrefsStorage";
 import {
+  type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
@@ -52,6 +53,8 @@ interface AutoCropModalProps {
   defaultOnlySelected?: boolean;
   onClose: () => void;
   onOpenSettings?: (scope?: SettingsScope) => void;
+  onOpenDiagnosticReport?: (request: WorkerDiagnosticReportRequest) => void;
+  onOpenHardwareReport?: (runId: string) => void;
   onItemUpdated: (item: DatasetItem) => void;
   onCompleted: () => void;
 }
@@ -64,6 +67,8 @@ export function AutoCropModal({
   defaultOnlySelected = false,
   onClose,
   onOpenSettings,
+  onOpenDiagnosticReport,
+  onOpenHardwareReport,
   onItemUpdated,
   onCompleted,
 }: AutoCropModalProps) {
@@ -410,6 +415,8 @@ export function AutoCropModal({
               jobStatus={jobStatus}
               taskKind="autocrop"
               runningIndicatorClass={imageTheme.progressIndicatorClass}
+              onOpenDiagnosticReport={onOpenDiagnosticReport}
+              onOpenHardwareReport={onOpenHardwareReport}
             />
           )}
 

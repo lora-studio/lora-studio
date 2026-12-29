@@ -1,5 +1,5 @@
 import { Eraser, FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { StorageSettingsTab } from "@/features/settings/sections/settings-helpers";
 import { StorageCleanupSection } from "@/features/settings/storage-cleanup/StorageCleanupSection";
@@ -13,6 +13,7 @@ interface StorageSettingsSectionProps {
   settings: AppSettingsResponse | null;
   onSettingsChange: (updated: AppSettingsResponse) => void;
   initialTab?: StorageSettingsTab;
+  onBusyChange?: (busy: boolean) => void;
 }
 
 export function StorageSettingsSection({
@@ -21,20 +22,31 @@ export function StorageSettingsSection({
   settings,
   onSettingsChange,
   initialTab = "cleanup",
+  onBusyChange,
 }: StorageSettingsSectionProps) {
   const [activeTab, setActiveTab] = useState<StorageSettingsTab>(initialTab);
+  const [locationsBusy, setLocationsBusy] = useState(false);
   const storageOverview = useStorageOverview(backendReady);
+
+  const handleBusyChange = useCallback(
+    (busy: boolean) => {
+      setLocationsBusy(busy);
+      onBusyChange?.(busy);
+    },
+    [onBusyChange],
+  );
 
   return (
     <Tabs
       value={activeTab}
       onValueChange={(next) => {
+        if (locationsBusy) return;
         if (next === "cleanup" || next === "locations") setActiveTab(next);
       }}
       className="space-y-4"
     >
       <TabsList aria-label="Storage sections" className="grid w-full grid-cols-2">
-        <TabsTrigger value="cleanup" className="gap-1.5 text-xs">
+        <TabsTrigger value="cleanup" disabled={locationsBusy} className="gap-1.5 text-xs">
           <Eraser className="size-3.5" aria-hidden="true" />
           Cleanup
         </TabsTrigger>
@@ -54,6 +66,7 @@ export function StorageSettingsSection({
           health={health}
           settings={settings}
           onSettingsChange={onSettingsChange}
+          onBusyChange={handleBusyChange}
           onLocationsChanged={() => {
             if (backendReady) void storageOverview.refresh();
           }}

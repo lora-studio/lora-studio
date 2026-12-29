@@ -17,6 +17,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { persistMissingProjectTrigger } from "@/features/dataset/shared/persistProjectTrigger";
 import {
+  type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
@@ -49,6 +50,8 @@ interface VideoCaptionModalProps {
   defaultOnlySelected?: boolean;
   onClose: () => void;
   onOpenSettings?: (scope?: SettingsScope) => void;
+  onOpenDiagnosticReport?: (request: WorkerDiagnosticReportRequest) => void;
+  onOpenHardwareReport?: (runId: string) => void;
   onItemUpdated: (item: DatasetItem) => void;
   onCompleted: () => void;
 }
@@ -62,6 +65,8 @@ export function VideoCaptionModal({
   defaultOnlySelected = false,
   onClose,
   onOpenSettings,
+  onOpenDiagnosticReport,
+  onOpenHardwareReport,
   onItemUpdated,
   onCompleted,
 }: VideoCaptionModalProps) {
@@ -386,6 +391,8 @@ export function VideoCaptionModal({
               taskKind="video_caption"
               runningIndicatorClass={getModalityTheme("video").progressIndicatorClass}
               onOpenSettings={onOpenSettings ? () => onOpenSettings("huggingface") : undefined}
+              onOpenDiagnosticReport={onOpenDiagnosticReport}
+              onOpenHardwareReport={onOpenHardwareReport}
             />
           )}
 

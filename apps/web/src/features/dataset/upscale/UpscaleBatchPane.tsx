@@ -28,6 +28,7 @@ import type {
   useUpscaleSharedSettings,
 } from "@/features/dataset/upscale/useUpscaleSharedSettings";
 import {
+  type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
@@ -68,6 +69,8 @@ interface UpscaleBatchPaneProps {
   canCompare: boolean;
   onSwitchToCompare: () => void;
   onOpenSettings?: (scope?: SettingsScope) => void;
+  onOpenDiagnosticReport?: (request: WorkerDiagnosticReportRequest) => void;
+  onOpenHardwareReport?: (runId: string) => void;
   onInstallRuntime: () => void;
   onClose: () => void;
   onStart: () => void;
@@ -97,6 +100,8 @@ export function UpscaleBatchPane({
   canCompare,
   onSwitchToCompare,
   onOpenSettings,
+  onOpenDiagnosticReport,
+  onOpenHardwareReport,
   onInstallRuntime,
   onClose,
   onStart,
@@ -401,6 +406,8 @@ export function UpscaleBatchPane({
                 jobStatus={jobStatus}
                 taskKind="upscale"
                 runningIndicatorClass={imageTheme.progressIndicatorClass}
+                onOpenDiagnosticReport={onOpenDiagnosticReport}
+                onOpenHardwareReport={onOpenHardwareReport}
               />
             )}
 

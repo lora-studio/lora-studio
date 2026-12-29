@@ -14,6 +14,7 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { persistMissingProjectTrigger } from "@/features/dataset/shared/persistProjectTrigger";
 import {
+  type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
@@ -38,6 +39,8 @@ interface AutotagModalProps {
   defaultOnlySelected?: boolean;
   onClose: () => void;
   onOpenSettings?: (scope?: SettingsScope) => void;
+  onOpenDiagnosticReport?: (request: WorkerDiagnosticReportRequest) => void;
+  onOpenHardwareReport?: (runId: string) => void;
   onItemUpdated: (item: DatasetItem) => void;
   onCompleted: () => void;
 }
@@ -51,6 +54,8 @@ export function AutotagModal({
   defaultOnlySelected = false,
   onClose,
   onOpenSettings,
+  onOpenDiagnosticReport,
+  onOpenHardwareReport,
   onItemUpdated,
   onCompleted,
 }: AutotagModalProps) {
@@ -309,6 +314,8 @@ export function AutotagModal({
               taskKind="autotag"
               runningIndicatorClass={imageTheme.progressIndicatorClass}
               onOpenSettings={onOpenSettings ? () => onOpenSettings("huggingface") : undefined}
+              onOpenDiagnosticReport={onOpenDiagnosticReport}
+              onOpenHardwareReport={onOpenHardwareReport}
             />
           )}
 
