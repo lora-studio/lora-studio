@@ -46,10 +46,8 @@ export function TrainingMonitor({
   onOpenSettings,
   onRequestDelete,
 }: TrainingMonitorProps) {
-  const { liveJob, setLiveJob, logs, resuming, handleStop, handleResume } = useTrainingJobStream(
-    job,
-    onJobUpdated,
-  );
+  const { liveJob, setLiveJob, logs, stopping, resuming, handleStop, handleResume } =
+    useTrainingJobStream(job, onJobUpdated);
   const handleLocalJobUpdated = (fresh: TrainingJob) => {
     setLiveJob(fresh);
     onJobUpdated(fresh);
@@ -93,6 +91,7 @@ export function TrainingMonitor({
         statusBadgeLabel={viewState.statusBadgeLabel}
         isRunning={viewState.isRunning}
         canResume={viewState.canResume}
+        stopping={stopping}
         resuming={resuming}
         onResume={() => void handleResume()}
         onStop={() => void handleStop()}

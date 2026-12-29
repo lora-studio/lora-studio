@@ -93,12 +93,18 @@ export function DatasetInspector({
     onBatchClean,
   });
 
-  const handleRemoveTagEverywhere = async (tagText: string) => {
+  const handleRemoveTagEverywhere = async (tagText: string): Promise<boolean> => {
     const escaped = escapeRegexLiteral(tagText);
-    await onBatchReplace(escaped, "", { caseSensitive: false, useRegex: true, dryRun: false });
+    const res = await onBatchReplace(escaped, "", {
+      caseSensitive: false,
+      useRegex: true,
+      dryRun: false,
+    });
+    if (!res) return false;
     if (activeTagFilter === tagText) {
       onToggleTagFilter(null);
     }
+    return true;
   };
 
   const handleSendTagToReplace = (tagText: string) => {

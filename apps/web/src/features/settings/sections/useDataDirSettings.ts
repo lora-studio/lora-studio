@@ -27,8 +27,10 @@ interface UseDataDirSettingsOptions {
 export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsOptions) {
   const isDesktop = isTauriRuntime();
   const [dataDirInfo, setDataDirInfo] = useState<DataDirInfo | null>(null);
-  const [diskUsage, setDiskUsage] = useState<DiskUsageInfo | null>(null);
-  const [loadingDisk, setLoadingDisk] = useState(false);
+  const [diskProbeState, setDiskProbeState] = useState<{
+    path: string;
+    usage: DiskUsageInfo | null;
+  } | null>(null);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -67,32 +69,43 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
 
   useEffect(() => {
     if (!isDesktop) return;
-    void refreshDataDirInfo();
-  }, [isDesktop, backendReady, refreshDataDirInfo]);
-
-  const activeDataDir = dataDirInfo?.currentDir ?? health?.data_dir ?? null;
-
-  useEffect(() => {
-    if (!backendReady || !activeDataDir) {
-      setDiskUsage(null);
-      return;
-    }
     let active = true;
-    setLoadingDisk(true);
-    api
-      .probeDiskUsage({ path: activeDataDir })
-      .then((usage) => {
-        if (active) setDiskUsage(usage);
+    void getDataDirInfo()
+      .then((info) => {
+        if (active && mountedRef.current) setDataDirInfo(info);
       })
       .catch(() => {
-        if (active) setDiskUsage(null);
-      })
-      .finally(() => {
-        if (active) setLoadingDisk(false);
+        // keep existing state if Tauri command fails transiently
       });
     return () => {
       active = false;
-      setLoadingDisk(false);
+    };
+  }, [isDesktop, backendReady]);
+
+  const activeDataDir = dataDirInfo?.currentDir ?? health?.data_dir ?? null;
+  const diskUsage =
+    backendReady && activeDataDir && diskProbeState?.path === activeDataDir
+      ? diskProbeState.usage
+      : null;
+  const loadingDisk = Boolean(
+    backendReady && activeDataDir && diskProbeState?.path !== activeDataDir,
+  );
+
+  useEffect(() => {
+    if (!backendReady || !activeDataDir) {
+      return;
+    }
+    let active = true;
+    api
+      .probeDiskUsage({ path: activeDataDir })
+      .then((usage) => {
+        if (active) setDiskProbeState({ path: activeDataDir, usage });
+      })
+      .catch(() => {
+        if (active) setDiskProbeState({ path: activeDataDir, usage: null });
+      });
+    return () => {
+      active = false;
     };
   }, [backendReady, activeDataDir]);
 

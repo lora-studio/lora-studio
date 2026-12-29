@@ -217,7 +217,6 @@ export function RuntimeReadinessCard({
 
   useEffect(() => {
     if (!checkLowDisk) {
-      setLowDisk(null);
       return;
     }
     let active = true;
@@ -234,6 +233,8 @@ export function RuntimeReadinessCard({
       active = false;
     };
   }, [checkLowDisk]);
+
+  const visibleLowDisk = checkLowDisk ? lowDisk : null;
 
   return (
     <Card>
@@ -300,14 +301,15 @@ export function RuntimeReadinessCard({
       </CardHeader>
 
       <CardContent className="space-y-3">
-        {lowDisk && (
+        {visibleLowDisk && (
           <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
             <AlertTriangle className="size-3.5 text-amber-500" />
             <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span>
-                Low disk space on <strong>{lowDisk.drive_label || lowDisk.probe_path}</strong> (
-                {formatFileSize(lowDisk.free_bytes)} free). Move Data Directory to another drive
-                before installing ML runtimes.
+                Low disk space on{" "}
+                <strong>{visibleLowDisk.drive_label || visibleLowDisk.probe_path}</strong> (
+                {formatFileSize(visibleLowDisk.free_bytes)} free). Move Data Directory to another
+                drive before installing ML runtimes.
               </span>
               {onOpenStorageLocations && (
                 <Button type="button" size="xs" variant="outline" onClick={onOpenStorageLocations}>

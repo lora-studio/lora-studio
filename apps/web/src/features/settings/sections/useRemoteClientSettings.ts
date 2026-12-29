@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { notifyRemoteServerChanged } from "@/hooks/useRemoteServerStatus";
 import { api, type RemoteServerConfigResponse, type RemoteServerProbeResponse } from "@/lib/api";
@@ -16,12 +16,31 @@ export function useRemoteClientSettings(backendReady: boolean) {
   const [pairingInput, setPairingInput] = useState("");
   const [loading, setLoading] = useState(backendReady);
   const [saving, setSaving] = useState(false);
+  const [togglingEnabled, setTogglingEnabled] = useState(false);
   const [probing, setProbing] = useState(false);
   const [updatingRemote, setUpdatingRemote] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const [probe, setProbe] = useState<RemoteServerProbeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const mountedRef = useRef(true);
+  const postUpdateTimerRef = useRef<number | null>(null);
+  const probeSeqRef = useRef(0);
+  const togglingEnabledRef = useRef(false);
+  const latestTestConnectionRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      probeSeqRef.current += 1;
+      if (postUpdateTimerRef.current !== null) {
+        window.clearTimeout(postUpdateTimerRef.current);
+        postUpdateTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const spoiler = useTokenSpoiler({
     fetchToken: async () => {
@@ -45,31 +64,38 @@ export function useRemoteClientSettings(backendReady: boolean) {
     api
       .getRemoteServerConfig()
       .then((res) => {
-        if (!active) return;
+        if (!active || !mountedRef.current) return;
         syncFromConfig(res);
         if (res.url) {
+          const probeSeq = ++probeSeqRef.current;
           void api
             .probeRemoteServer({})
             .then((p) => {
-              if (active) setProbe(p);
+              if (active && mountedRef.current && probeSeq === probeSeqRef.current) {
+                setProbe(p);
+              }
             })
             .catch(() => {});
         }
       })
       .catch((err) => {
-        if (active) {
+        if (active && mountedRef.current) {
           setError(err instanceof Error ? err.message : "Failed to load remote server settings");
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && mountedRef.current) setLoading(false);
       });
     return () => {
       active = false;
+      probeSeqRef.current += 1;
     };
   }, [backendReady, syncFromConfig]);
 
   const handleToggleEnabled = async (nextEnabled: boolean) => {
+    if (togglingEnabledRef.current) return;
+    togglingEnabledRef.current = true;
+    setTogglingEnabled(true);
     setEnabled(nextEnabled);
     setError(null);
     try {
@@ -77,11 +103,16 @@ export function useRemoteClientSettings(backendReady: boolean) {
         enabled: nextEnabled,
         clear_token: false,
       });
+      if (!mountedRef.current) return;
       setConfig(updated);
       notifyRemoteServerChanged();
     } catch (err) {
+      if (!mountedRef.current) return;
       setEnabled(!nextEnabled);
       setError(err instanceof Error ? err.message : "Failed to update setting");
+    } finally {
+      togglingEnabledRef.current = false;
+      if (mountedRef.current) setTogglingEnabled(false);
     }
   };
 
@@ -108,6 +139,10 @@ export function useRemoteClientSettings(backendReady: boolean) {
         clear_token: nextClearToken,
         ...(nextToken ? { token: nextToken } : {}),
       });
+      if (!mountedRef.current) {
+        notifyRemoteServerChanged();
+        return;
+      }
       syncFromConfig(updated);
       setTokenInput("");
       setEditingToken(false);
@@ -116,7 +151,9 @@ export function useRemoteClientSettings(backendReady: boolean) {
       notifyRemoteServerChanged();
 
       if (updated.url) {
+        const probeSeq = ++probeSeqRef.current;
         const probeRes = await api.probeRemoteServer({});
+        if (!mountedRef.current || probeSeq !== probeSeqRef.current) return;
         setProbe(probeRes);
         if (probeRes.reachable && probeRes.auth_ok) {
           toast.success(`Saved and connected to ${updated.name || probeRes.url}`);
@@ -124,13 +161,16 @@ export function useRemoteClientSettings(backendReady: boolean) {
           toast.warning(probeRes.error ?? "Settings saved, but remote check failed");
         }
       } else {
+        probeSeqRef.current += 1;
         setProbe(null);
         toast.success("Remote GPU settings saved");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save remote server settings");
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to save remote server settings");
+      }
     } finally {
-      setSaving(false);
+      if (mountedRef.current) setSaving(false);
     }
   };
 
@@ -190,6 +230,9 @@ export function useRemoteClientSettings(backendReady: boolean) {
         name: "",
         clear_token: true,
       });
+      probeSeqRef.current += 1;
+      notifyRemoteServerChanged();
+      if (!mountedRef.current) return;
       syncFromConfig(updated);
       setTokenInput("");
       setEditingToken(false);
@@ -198,12 +241,13 @@ export function useRemoteClientSettings(backendReady: boolean) {
       setProbe(null);
       resetSpoiler();
       setConfirmRemoveOpen(false);
-      notifyRemoteServerChanged();
       toast.success("Remote GPU configuration removed");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove remote configuration");
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to remove remote configuration");
+      }
     } finally {
-      setSaving(false);
+      if (mountedRef.current) setSaving(false);
     }
   };
 
@@ -213,6 +257,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
       setError("Enter a remote server URL or import a pairing config first.");
       return;
     }
+    const probeSeq = ++probeSeqRef.current;
     setError(null);
     setProbing(true);
     try {
@@ -220,6 +265,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
         ...(trimmedUrl ? { url: trimmedUrl } : {}),
         ...(tokenInput.trim() ? { token: tokenInput.trim() } : {}),
       });
+      if (!mountedRef.current || probeSeq !== probeSeqRef.current) return;
       setProbe(res);
       if (res.reachable && res.auth_ok) {
         toast.success(`Connected to ${res.url}`);
@@ -227,13 +273,20 @@ export function useRemoteClientSettings(backendReady: boolean) {
         toast.error(res.error ?? "Remote connection check failed");
       }
     } catch (err) {
+      if (!mountedRef.current || probeSeq !== probeSeqRef.current) return;
       const msg = err instanceof Error ? err.message : "Failed to probe remote server";
       setError(msg);
       toast.error(msg);
     } finally {
-      setProbing(false);
+      if (mountedRef.current && probeSeq === probeSeqRef.current) {
+        setProbing(false);
+      }
     }
   };
+
+  useEffect(() => {
+    latestTestConnectionRef.current = handleTestConnection;
+  });
 
   const handleRemoteUpdate = async (action: "install" | "restart") => {
     const trimmedUrl = urlInput.trim();
@@ -246,18 +299,25 @@ export function useRemoteClientSettings(backendReady: boolean) {
         ...(tokenInput.trim() ? { token: tokenInput.trim() } : {}),
       });
       toast.success(res.message);
-      window.setTimeout(
+      if (!mountedRef.current) return;
+      if (postUpdateTimerRef.current !== null) {
+        window.clearTimeout(postUpdateTimerRef.current);
+      }
+      postUpdateTimerRef.current = window.setTimeout(
         () => {
-          void handleTestConnection();
+          postUpdateTimerRef.current = null;
+          if (mountedRef.current) {
+            void latestTestConnectionRef.current();
+          }
         },
         action === "restart" ? 3000 : 1200,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to update remote server";
-      setError(msg);
+      if (mountedRef.current) setError(msg);
       toast.error(msg);
     } finally {
-      setUpdatingRemote(false);
+      if (mountedRef.current) setUpdatingRemote(false);
     }
   };
 
@@ -287,6 +347,7 @@ export function useRemoteClientSettings(backendReady: boolean) {
     setPairingInput,
     loading,
     saving,
+    togglingEnabled,
     probing,
     updatingRemote,
     confirmClearOpen,

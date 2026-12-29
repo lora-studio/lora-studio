@@ -73,6 +73,7 @@ export function TrainingEngineCard({
 
   const sseRef = useRef<EventSource | null>(null);
   const mountedRef = useRef(true);
+  const statusSeqRef = useRef(0);
   const startingRef = useRef(false);
   const stoppingRef = useRef(false);
   const logRef = useRef<HTMLPreElement>(null);
@@ -100,20 +101,25 @@ export function TrainingEngineCard({
 
   const refreshStatus = useCallback(
     async (options?: { fromInstall?: boolean; silent?: boolean }) => {
+      const seq = ++statusSeqRef.current;
       if (!options?.silent) setChecking(true);
       try {
         const res = await api.getTrainingEngineStatus(customPath);
+        if (!mountedRef.current || seq !== statusSeqRef.current) return null;
         setHealth(res.health);
         setInstall(res.install);
         onHealthChangedRef.current(res.health, { fromInstall: options?.fromInstall });
         return res;
       } catch (err) {
+        if (!mountedRef.current || seq !== statusSeqRef.current) return null;
         if (!options?.silent) {
           toast.error(err instanceof Error ? err.message : "Failed to inspect training engine");
         }
         return null;
       } finally {
-        if (!options?.silent) setChecking(false);
+        if (!options?.silent && mountedRef.current && seq === statusSeqRef.current) {
+          setChecking(false);
+        }
       }
     },
     [customPath],
@@ -182,12 +188,14 @@ export function TrainingEngineCard({
 
   useEffect(() => {
     let cancelled = false;
+    statusSeqRef.current += 1;
     const delayMs = customPath?.trim() ? 350 : 0;
     const timer = window.setTimeout(() => {
+      const seq = ++statusSeqRef.current;
       void api
         .getTrainingEngineStatus(customPath)
         .then((res) => {
-          if (cancelled) return;
+          if (cancelled || !mountedRef.current || seq !== statusSeqRef.current) return;
           setHealth(res.health);
           setInstall(res.install);
           onHealthChangedRef.current(res.health);
@@ -203,6 +211,7 @@ export function TrainingEngineCard({
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      statusSeqRef.current += 1;
     };
   }, [connectStream, customPath]);
 
@@ -210,6 +219,7 @@ export function TrainingEngineCard({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      statusSeqRef.current += 1;
       closeStream();
     };
   }, [closeStream]);

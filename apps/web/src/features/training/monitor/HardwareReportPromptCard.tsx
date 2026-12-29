@@ -1,5 +1,5 @@
 import { BarChart3 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,8 +50,19 @@ export function HardwareReportPromptCard({
   onDismiss,
 }: HardwareReportPromptCardProps) {
   const [enabling, setEnabling] = useState(false);
+  const mountedRef = useRef(true);
+  const enablingRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleAlwaysShare = async () => {
+    if (enablingRef.current) return;
+    enablingRef.current = true;
     setEnabling(true);
     try {
       await api.updateAppSettings({
@@ -67,11 +78,16 @@ export function HardwareReportPromptCard({
         toast.info("Auto-sharing enabled for future eligible runs");
       }
       const fresh = await api.getTrainingJob(job.id).catch(() => null);
-      onAlwaysShareComplete(fresh);
+      if (mountedRef.current) {
+        onAlwaysShareComplete(fresh);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to enable hardware reporting");
     } finally {
-      setEnabling(false);
+      enablingRef.current = false;
+      if (mountedRef.current) {
+        setEnabling(false);
+      }
     }
   };
 

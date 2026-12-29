@@ -21,7 +21,7 @@ export function ModelsSection({ backendReady }: ModelsSectionProps) {
     addingPath,
     discovering,
     scanning,
-    busyPathId,
+    busyPathIds,
     handleBrowseExternalPath,
     handleAddPath,
     handleDiscover,
@@ -65,7 +65,7 @@ export function ModelsSection({ backendReady }: ModelsSectionProps) {
         addingPath={addingPath}
         discovering={discovering}
         scanning={scanning}
-        busyPathId={busyPathId}
+        busyPathIds={busyPathIds}
         onDiscover={() => void handleDiscover()}
         onRescan={() => void handleRescan()}
         onAddPath={() => void handleAddPath()}

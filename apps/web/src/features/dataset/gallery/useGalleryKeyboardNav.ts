@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { DatasetItem } from "@/lib/api";
 
 interface UseGalleryKeyboardNavParams {
@@ -56,11 +56,17 @@ export function useGalleryKeyboardNav({
   onToggleExcludeItems,
   onDeleteItems,
 }: UseGalleryKeyboardNavParams) {
+  const focusRafRef = useRef<number | null>(null);
+
   useEffect(() => {
     if (!enabled || items.length === 0) return;
 
     const focusItem = (itemId: string) => {
-      requestAnimationFrame(() => {
+      if (focusRafRef.current !== null) {
+        window.cancelAnimationFrame(focusRafRef.current);
+      }
+      focusRafRef.current = window.requestAnimationFrame(() => {
+        focusRafRef.current = null;
         const container = scrollRef.current;
         if (!container) return;
         const el = container.querySelector<HTMLElement>(
@@ -175,7 +181,13 @@ export function useGalleryKeyboardNav({
     };
 
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (focusRafRef.current !== null) {
+        window.cancelAnimationFrame(focusRafRef.current);
+        focusRafRef.current = null;
+      }
+    };
   }, [
     activeItemId,
     columns,

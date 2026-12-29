@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CompareControlsBar } from "@/features/dataset/compare/CompareControlsBar";
@@ -105,17 +105,19 @@ export function PhotoDetailView({
   const [showCropOverlay, setShowCropOverlay] = useState(true);
   const [showFilmstrip, setShowFilmstrip] = useState(true);
   const [activePreview, setActivePreview] = useState<UpscalePreviewSessionStatus | null>(null);
+  const previewReqSeqRef = useRef(0);
 
   useEffect(() => {
     let active = true;
     const loadPreview = () => {
+      const seq = ++previewReqSeqRef.current;
       void api
         .getActiveUpscalePreview(dataset.id, item.id)
         .then((res) => {
-          if (active) setActivePreview(res);
+          if (active && seq === previewReqSeqRef.current) setActivePreview(res);
         })
         .catch(() => {
-          if (active) setActivePreview(null);
+          if (active && seq === previewReqSeqRef.current) setActivePreview(null);
         });
     };
     loadPreview();
@@ -123,6 +125,7 @@ export function PhotoDetailView({
     window.addEventListener(PROJECT_SUMMARY_CHANGED_EVENT, loadPreview);
     return () => {
       active = false;
+      previewReqSeqRef.current += 1;
       window.removeEventListener(ACTIVE_JOBS_CHANGED_EVENT, loadPreview);
       window.removeEventListener(PROJECT_SUMMARY_CHANGED_EVENT, loadPreview);
     };
@@ -132,10 +135,11 @@ export function PhotoDetailView({
     if (activePreview?.status !== "running" || !isActiveTab || isExternalModalOpen) return;
     let active = true;
     const timer = window.setInterval(() => {
+      const seq = ++previewReqSeqRef.current;
       void api
         .getActiveUpscalePreview(dataset.id, item.id)
         .then((res) => {
-          if (active) setActivePreview(res);
+          if (active && seq === previewReqSeqRef.current) setActivePreview(res);
         })
         .catch(() => {});
     }, 2000);

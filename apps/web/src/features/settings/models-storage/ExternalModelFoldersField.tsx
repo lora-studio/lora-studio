@@ -17,7 +17,7 @@ interface ExternalModelFoldersFieldProps {
   addingPath: boolean;
   discovering: boolean;
   scanning: boolean;
-  busyPathId: string | null;
+  busyPathIds: Set<string>;
   onDiscover: () => void;
   onRescan: () => void;
   onAddPath: () => void;
@@ -33,7 +33,7 @@ export function ExternalModelFoldersField({
   addingPath,
   discovering,
   scanning,
-  busyPathId,
+  busyPathIds,
   onDiscover,
   onRescan,
   onAddPath,
@@ -84,7 +84,9 @@ export function ExternalModelFoldersField({
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              onAddPath();
+              if (!addingPath && newPathInput.trim()) {
+                onAddPath();
+              }
             }
           }}
           placeholder="Add folder path (e.g. D:\ComfyUI\models)"
@@ -124,7 +126,7 @@ export function ExternalModelFoldersField({
       ) : (
         <div className="mt-2 space-y-1.5">
           {paths.map((item) => {
-            const busy = busyPathId === item.id;
+            const busy = busyPathIds.has(item.id);
             return (
               <div
                 key={item.id}

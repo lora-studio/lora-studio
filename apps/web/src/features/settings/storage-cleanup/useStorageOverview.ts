@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   api,
@@ -16,7 +16,19 @@ export function useStorageOverview(backendReady: boolean) {
   const [error, setError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadSeqRef.current += 1;
+    };
+  }, []);
+
   const loadOverview = useCallback(async (isRefresh = false) => {
+    const seq = ++loadSeqRef.current;
     if (isRefresh) {
       setRefreshing(true);
     } else {
@@ -25,19 +37,45 @@ export function useStorageOverview(backendReady: boolean) {
     setError(null);
     try {
       const data = await api.getStorageOverview();
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setOverview(data);
     } catch (err) {
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to load storage overview");
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (mountedRef.current && seq === loadSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (!backendReady) return;
-    void loadOverview(false);
-  }, [backendReady, loadOverview]);
+    let active = true;
+    const seq = ++loadSeqRef.current;
+    void api
+      .getStorageOverview()
+      .then((data) => {
+        if (!active || !mountedRef.current || seq !== loadSeqRef.current) return;
+        setOverview(data);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active || !mountedRef.current || seq !== loadSeqRef.current) return;
+        setError(err instanceof Error ? err.message : "Failed to load storage overview");
+      })
+      .finally(() => {
+        if (active && mountedRef.current && seq === loadSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      });
+    return () => {
+      active = false;
+      loadSeqRef.current += 1;
+    };
+  }, [backendReady]);
 
   const refresh = useCallback(() => loadOverview(true), [loadOverview]);
 
@@ -60,7 +98,7 @@ export function useStorageOverview(backendReady: boolean) {
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to clean caches");
       } finally {
-        setBusyAction(null);
+        if (mountedRef.current) setBusyAction(null);
       }
     },
     [loadOverview],
@@ -84,7 +122,7 @@ export function useStorageOverview(backendReady: boolean) {
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to clean run artifacts");
       } finally {
-        setBusyAction(null);
+        if (mountedRef.current) setBusyAction(null);
       }
     },
     [loadOverview],
@@ -112,7 +150,7 @@ export function useStorageOverview(backendReady: boolean) {
         toast.error(err instanceof Error ? err.message : "Failed to delete cached models");
         return false;
       } finally {
-        setBusyAction(null);
+        if (mountedRef.current) setBusyAction(null);
       }
     },
     [loadOverview],
@@ -134,7 +172,7 @@ export function useStorageOverview(backendReady: boolean) {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to empty Trash");
     } finally {
-      setBusyAction(null);
+      if (mountedRef.current) setBusyAction(null);
     }
   }, [loadOverview]);
 

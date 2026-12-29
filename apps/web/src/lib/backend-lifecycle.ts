@@ -33,16 +33,35 @@ export function useBackendLifecycle() {
     progress: 15,
   });
   const checkingAuthRef = useRef(false);
+  const mountedRef = useRef(true);
+  const probeSeqRef = useRef(0);
+  const probingRef = useRef(false);
 
-  const probeHealth = useCallback(async () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      probeSeqRef.current += 1;
+    };
+  }, []);
+
+  const probeHealth = useCallback(async ({ force = false }: { force?: boolean } = {}) => {
+    if (!force && probingRef.current) {
+      return false;
+    }
+    const seq = ++probeSeqRef.current;
+    probingRef.current = true;
     try {
       const health = await api.getHealth();
+      if (!mountedRef.current || seq !== probeSeqRef.current) return false;
       if (health.auth_required) {
         const session = await api.getAuthSession();
+        if (!mountedRef.current || seq !== probeSeqRef.current) return false;
         if (session.authenticated) {
           const localToken = getApiAuthToken();
           if (!session.cookie_active && localToken) {
             await api.createAuthSession(localToken).catch(() => {});
+            if (!mountedRef.current || seq !== probeSeqRef.current) return false;
           }
           setStatus((prev) => ({
             ...prev,
@@ -74,6 +93,10 @@ export function useBackendLifecycle() {
       return true;
     } catch {
       return false;
+    } finally {
+      if (seq === probeSeqRef.current) {
+        probingRef.current = false;
+      }
     }
   }, []);
 
@@ -84,6 +107,7 @@ export function useBackendLifecycle() {
     }
     await api.createAuthSession(trimmed);
     setApiAuthToken(trimmed);
+    if (!mountedRef.current) return;
     setStatus((prev) => ({
       ...prev,
       state: "ready",
@@ -94,10 +118,12 @@ export function useBackendLifecycle() {
   }, []);
 
   const retry = useCallback(async () => {
+    probeSeqRef.current += 1;
     if (isTauriRuntime()) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
         const next = await invoke<BackendLifecycleStatus>("restart_backend");
+        if (!mountedRef.current) return;
         if (next.baseUrl) setApiBaseUrl(next.baseUrl);
         setStatus(next);
         return;
@@ -105,13 +131,15 @@ export function useBackendLifecycle() {
         // fall through to HTTP probe
       }
     }
+    if (!mountedRef.current) return;
     setStatus((prev) => ({
       ...prev,
       state: "starting",
       message: "Reconnecting to backend...",
       progress: 40,
     }));
-    const ok = await probeHealth();
+    const ok = await probeHealth({ force: true });
+    if (!mountedRef.current) return;
     if (!ok) {
       setStatus((prev) => ({
         ...prev,
@@ -187,6 +215,7 @@ export function useBackendLifecycle() {
       void api
         .getAuthSession()
         .then((session) => {
+          if (!mountedRef.current) return;
           if (session.auth_required && !session.authenticated) {
             setApiAuthToken(null);
             setStatus((prev) => ({
@@ -211,11 +240,20 @@ export function useBackendLifecycle() {
 
   // Keep polling periodically when in error state (dev/web) so starting the backend auto-recovers
   useEffect(() => {
-    if (status.state !== "error" || status.mode === "prod" || !status.baseUrl) return;
+    if (
+      status.state !== "error" ||
+      status.mode === "prod" ||
+      (status.mode !== "web" && !status.baseUrl)
+    ) {
+      return;
+    }
     const id = window.setInterval(() => {
       void probeHealth();
     }, 3000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      probeSeqRef.current += 1;
+    };
   }, [status.state, status.mode, status.baseUrl, probeHealth]);
 
   return { status, retry, unlock };

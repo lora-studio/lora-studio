@@ -22,7 +22,7 @@ interface InspectorTagsTabProps {
   activeTagFilter: string | null;
   onToggleTagFilter: (tag: string | null) => void;
   onSendTagToReplace: (tag: string) => void;
-  onRemoveTagEverywhere: (tag: string) => Promise<void>;
+  onRemoveTagEverywhere: (tag: string) => Promise<boolean | void>;
 }
 
 export function InspectorTagsTab({
