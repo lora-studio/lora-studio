@@ -86,11 +86,23 @@ export function ExtractKeyframesDialog({
   const [folderPath, setFolderPath] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const mountedRef = useRef(true);
+  const previewReqIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      previewReqIdRef.current += 1;
+    };
+  }, []);
+
   const fetchPreview = useCallback(
     async (
       clip: DatasetItem,
       opts: { count: number; strategy: KeyframeStrategy; useTrimRange: boolean },
     ) => {
+      const reqId = ++previewReqIdRef.current;
       setLoading(true);
       try {
         const res = await api.previewVideoKeyframes(clip.dataset_id, clip.id, {
@@ -98,12 +110,16 @@ export function ExtractKeyframesDialog({
           strategy: opts.strategy,
           use_trim_range: opts.useTrimRange,
         });
+        if (!mountedRef.current || reqId !== previewReqIdRef.current) return;
         setPreview(res);
         setSelectedIndices(new Set(res.frames.map((f) => f.index)));
       } catch (err) {
+        if (!mountedRef.current || reqId !== previewReqIdRef.current) return;
         toast.error(err instanceof Error ? err.message : "Failed to extract keyframes");
       } finally {
-        setLoading(false);
+        if (mountedRef.current && reqId === previewReqIdRef.current) {
+          setLoading(false);
+        }
       }
     },
     [],
@@ -112,6 +128,7 @@ export function ExtractKeyframesDialog({
   useEffect(() => {
     const current = itemRef.current;
     if (!itemId || !current) {
+      previewReqIdRef.current += 1;
       setPreview(null);
       setSelectedIndices(new Set());
       return;
@@ -120,6 +137,8 @@ export function ExtractKeyframesDialog({
     setCount(8);
     setStrategy("uniform");
     setUseTrimRange(useTrim);
+    setPreview(null);
+    setSelectedIndices(new Set());
     setNewName(defaultProjectName(current.filename));
     setTriggerWord("");
     setCopyCaption(false);
@@ -127,6 +146,9 @@ export function ExtractKeyframesDialog({
     setProjectMode("new");
     setExistingDatasetId(imageDatasetsRef.current[0]?.id ?? "");
     void fetchPreview(current, { count: 8, strategy: "uniform", useTrimRange: useTrim });
+    return () => {
+      previewReqIdRef.current += 1;
+    };
   }, [itemId, fetchPreview]);
 
   const toggleIndex = (idx: number) => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   api,
@@ -40,11 +40,26 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
   const [cleaningUp, setCleaningUp] = useState(false);
   const [dismissing, setDismissing] = useState(false);
 
+  const mountedRef = useRef(true);
+  const prepSeqRef = useRef(0);
+  const migratingRef = useRef(false);
+  const migrationUnlistenRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      prepSeqRef.current += 1;
+      migrationUnlistenRef.current?.();
+      migrationUnlistenRef.current = null;
+    };
+  }, []);
+
   const refreshDataDirInfo = useCallback(async () => {
     if (!isDesktop) return;
     try {
       const info = await getDataDirInfo();
-      setDataDirInfo(info);
+      if (mountedRef.current) setDataDirInfo(info);
     } catch {
       // keep existing state if Tauri command fails transiently
     }
@@ -77,11 +92,13 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
       });
     return () => {
       active = false;
+      setLoadingDisk(false);
     };
   }, [backendReady, activeDataDir]);
 
   const openChangeDialog = useCallback(async () => {
     if (!isDesktop || !backendReady) return;
+    const seq = ++prepSeqRef.current;
     setDialogOpen(true);
     setPreparing(true);
     setMigrationError(null);
@@ -89,17 +106,24 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
     setPrep(null);
     try {
       const [info, prepRes] = await Promise.all([getDataDirInfo(), api.prepareDataDirMigration()]);
+      if (!mountedRef.current || seq !== prepSeqRef.current) return;
       setDataDirInfo(info);
       setPrep(prepRes);
     } catch (err) {
-      setMigrationError(err instanceof Error ? err.message : "Failed to prepare migration");
+      if (mountedRef.current && seq === prepSeqRef.current) {
+        setMigrationError(err instanceof Error ? err.message : "Failed to prepare migration");
+      }
     } finally {
-      setPreparing(false);
+      if (mountedRef.current && seq === prepSeqRef.current) {
+        setPreparing(false);
+      }
     }
   }, [isDesktop, backendReady]);
 
   const runMigration = useCallback(
     async (targetDir: string, mode: DataDirMigrationMode) => {
+      if (migratingRef.current) return;
+      migratingRef.current = true;
       setMigrating(true);
       setMigrationError(null);
       setProgress({
@@ -110,13 +134,21 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
         percent: 5,
       });
 
-      const unlisten = await listenDataDirMigrationProgress((ev) => {
-        setProgress(ev);
-      });
-
+      let unlisten: (() => void) | null = null;
       try {
+        unlisten = await listenDataDirMigrationProgress((ev) => {
+          if (mountedRef.current) setProgress(ev);
+        });
+        if (!mountedRef.current) {
+          unlisten();
+          unlisten = null;
+          return;
+        }
+        migrationUnlistenRef.current = unlisten;
+
         const result = await changeDataDir(targetDir, mode);
         await refreshDataDirInfo();
+        if (!mountedRef.current) return;
         if (result.requiresManualDevRestart) {
           toast.info(
             "Data Directory updated. Restart your dev backend with the new LORA_STUDIO_DATA_DIR.",
@@ -131,12 +163,19 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
         setDialogOpen(false);
         setProgress(null);
       } catch (err) {
+        if (!mountedRef.current) return;
         const msg = err instanceof Error ? err.message : String(err);
         setMigrationError(msg);
         toast.error(msg);
       } finally {
-        unlisten();
-        setMigrating(false);
+        if (unlisten) {
+          unlisten();
+          if (migrationUnlistenRef.current === unlisten) {
+            migrationUnlistenRef.current = null;
+          }
+        }
+        migratingRef.current = false;
+        if (mountedRef.current) setMigrating(false);
       }
     },
     [prep?.estimated_copy_bytes, refreshDataDirInfo],

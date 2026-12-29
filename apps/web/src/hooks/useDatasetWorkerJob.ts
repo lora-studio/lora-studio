@@ -43,6 +43,10 @@ export function useDatasetWorkerJob({
 
   const sseRef = useRef<EventSource | null>(null);
   const installSseRef = useRef<EventSource | null>(null);
+  const mountedRef = useRef(true);
+  const datasetIdRef = useRef(datasetId);
+  const installingRef = useRef(false);
+  const stoppingRef = useRef(false);
   const openRef = useRef(open);
   const getStatusRef = useRef(getStatus);
   const stopJobRef = useRef(stopJob);
@@ -53,6 +57,7 @@ export function useDatasetWorkerJob({
 
   useEffect(() => {
     openRef.current = open;
+    datasetIdRef.current = datasetId;
     getStatusRef.current = getStatus;
     stopJobRef.current = stopJob;
     isRuntimeReadyRef.current = isRuntimeReady;
@@ -68,12 +73,26 @@ export function useDatasetWorkerJob({
     installSseRef.current = null;
   }, []);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      closeStreams();
+    };
+  }, [closeStreams]);
+
   const connectStream = useCallback(() => {
+    if (!mountedRef.current || !openRef.current) return;
     sseRef.current?.close();
     const es = new EventSource(resolveApiUrl(streamPath));
     sseRef.current = es;
 
     es.onmessage = (event) => {
+      if (!mountedRef.current || !openRef.current) {
+        es.close();
+        if (sseRef.current === es) sseRef.current = null;
+        return;
+      }
       try {
         const parsed = JSON.parse(event.data) as {
           type: string;
@@ -103,11 +122,13 @@ export function useDatasetWorkerJob({
     es.onerror = () => {
       es.close();
       sseRef.current = null;
-      if (pollStatusOnStreamError && openRef.current) {
+      if (pollStatusOnStreamError && mountedRef.current && openRef.current) {
         void getStatusRef
           .current(datasetId)
           .then((latest) => {
-            if (!openRef.current) return;
+            if (!mountedRef.current || !openRef.current || datasetIdRef.current !== datasetId) {
+              return;
+            }
             setJobStatus(latest);
             if (latest.status !== "running") {
               onCompletedRef.current();
@@ -119,11 +140,16 @@ export function useDatasetWorkerJob({
   }, [datasetId, streamPath, pollStatusOnStreamError]);
 
   const connectInstallStream = useCallback(() => {
-    if (!openRef.current) return;
+    if (!mountedRef.current || !openRef.current) return;
     installSseRef.current?.close();
     const es = new EventSource(resolveApiUrl("/api/system/runtime/stream"));
     installSseRef.current = es;
     es.onmessage = (event) => {
+      if (!mountedRef.current || !openRef.current) {
+        es.close();
+        if (installSseRef.current === es) installSseRef.current = null;
+        return;
+      }
       try {
         const parsed = JSON.parse(event.data) as {
           type: string;
@@ -136,7 +162,7 @@ export function useDatasetWorkerJob({
             void api
               .getSystemInfo()
               .then((freshSys) => {
-                if (openRef.current) setSystemInfo(freshSys);
+                if (mountedRef.current && openRef.current) setSystemInfo(freshSys);
               })
               .catch(() => {});
             es.close();
@@ -195,29 +221,41 @@ export function useDatasetWorkerJob({
 
   const handleInstallRuntime = useCallback(
     async (fallbackErr = "Failed to start ML runtime install") => {
+      if (installingRef.current) return;
+      installingRef.current = true;
       setError(null);
       try {
         const status = await api.installVlmRuntime();
-        if (!openRef.current) return;
+        if (!mountedRef.current || !openRef.current) return;
         setInstallStatus(status);
         connectInstallStream();
       } catch (err) {
-        if (!openRef.current) return;
+        if (!mountedRef.current || !openRef.current) return;
         setError(err instanceof Error ? err.message : fallbackErr);
+      } finally {
+        installingRef.current = false;
       }
     },
     [connectInstallStream],
   );
 
   const handleStop = useCallback(async () => {
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
+    const reqDatasetId = datasetId;
     try {
-      const status = await stopJobRef.current(datasetId);
+      const status = await stopJobRef.current(reqDatasetId);
+      if (!mountedRef.current || !openRef.current || datasetIdRef.current !== reqDatasetId) {
+        return;
+      }
       setJobStatus(status);
       sseRef.current?.close();
       sseRef.current = null;
       onCompletedRef.current();
     } catch {
       // ignore
+    } finally {
+      stoppingRef.current = false;
     }
   }, [datasetId]);
 
