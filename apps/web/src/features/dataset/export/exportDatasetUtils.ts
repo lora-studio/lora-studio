@@ -155,6 +155,47 @@ export function resolveExportBaseName(customName: string, defaultName: string): 
   return slugifyPreview(raw, "dataset_export");
 }
 
+function slugifyFolderName(name: string, fallback = "dataset", { lowercase = false } = {}): string {
+  const translit = name
+    .trim()
+    .split("")
+    .map((ch) => {
+      const low = ch.toLowerCase();
+      if (low in CYRILLIC_MAP) {
+        const mapped = CYRILLIC_MAP[low];
+        return ch === ch.toUpperCase() && mapped
+          ? mapped[0].toUpperCase() + mapped.slice(1)
+          : mapped;
+      }
+      return ch;
+    })
+    .join("");
+  let cleaned = translit
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[._-]+|[._-]+$/g, "");
+  if (cleaned.length > 48) {
+    cleaned = cleaned.slice(0, 48).replace(/[._-]+$/, "");
+  }
+  if (lowercase) cleaned = cleaned.toLowerCase();
+  if (!cleaned) return fallback;
+  if (WINDOWS_RESERVED_NAME_RE.test(cleaned.split(".")[0])) {
+    return `${cleaned}_export`;
+  }
+  return cleaned;
+}
+
+export function buildDefaultFolderName(dataset: DatasetSummary): string {
+  const fallback = slugifyFolderName(dataset.trigger_word, dataset.id, { lowercase: true });
+  return slugifyFolderName(dataset.name, fallback, { lowercase: true });
+}
+
+export function resolveExportFolderName(customName: string, defaultFolderName: string): string {
+  if (!customName.trim()) return defaultFolderName;
+  const raw = customName.trim().replace(/\.zip$/i, "");
+  return slugifyFolderName(raw, "dataset-export");
+}
+
 export function joinExportFolderPath(parentDir: string, folderName: string): string {
   const sep = parentDir.includes("\\") ? "\\" : "/";
   const trimmed = parentDir.trim().replace(/[\\/]+$/, "");

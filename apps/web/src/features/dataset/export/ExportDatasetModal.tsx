@@ -34,13 +34,13 @@ export function ExportDatasetModal({
   selectedIds,
   onClose,
 }: ExportDatasetModalProps) {
-  const form = useExportDatasetForm({ open, dataset, items, analytics, selectedIds, onClose });
+  const form = useExportDatasetForm({ dataset, items, analytics, selectedIds, onClose });
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && !form.busy) onClose();
+        if (!next) form.handleClose();
       }}
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
@@ -73,7 +73,9 @@ export function ExportDatasetModal({
             maxResChoice={form.maxResChoice}
             kohyaRepeats={form.kohyaRepeats}
             customFilename={form.customFilename}
-            defaultExportName={form.defaultExportName}
+            defaultExportName={
+              form.canExportToFolder ? form.defaultFolderName : form.defaultExportName
+            }
             canExportToFolder={form.canExportToFolder}
             applyCrops={form.applyCrops}
             croppedCount={form.croppedCount}
@@ -104,7 +106,7 @@ export function ExportDatasetModal({
                   <div className="text-[11px] text-muted-foreground">Output preview</div>
                   <div className="truncate font-mono text-[11px] font-medium text-primary">
                     {form.canExportToFolder
-                      ? `${form.resolvedExportName} (.zip / folder)`
+                      ? `${form.resolvedFolderName}/`
                       : form.resolvedZipPreview}
                   </div>
                   <div className="truncate font-mono text-[11px] text-foreground">
@@ -156,7 +158,13 @@ export function ExportDatasetModal({
         </FieldGroup>
 
         <DialogFooter>
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={form.busy}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={form.handleClose}
+            disabled={form.busy}
+          >
             {form.lastFolderResult ? "Done" : "Cancel"}
           </Button>
           {form.canExportToFolder && (

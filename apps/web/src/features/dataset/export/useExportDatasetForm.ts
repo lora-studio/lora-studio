@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   api,
@@ -15,6 +15,7 @@ import {
 } from "@/lib/runtime/folder-picker";
 import {
   buildDefaultExportName,
+  buildDefaultFolderName,
   buildPreviewLayout,
   countCroppedExportItems,
   countMatchingExportItems,
@@ -23,10 +24,10 @@ import {
   type ExportTarget,
   joinExportFolderPath,
   resolveExportBaseName,
+  resolveExportFolderName,
 } from "./exportDatasetUtils";
 
 interface UseExportDatasetFormParams {
-  open: boolean;
   dataset: DatasetSummary;
   items: DatasetItem[];
   analytics: DatasetAnalyticsResponse | null;
@@ -35,7 +36,6 @@ interface UseExportDatasetFormParams {
 }
 
 export function useExportDatasetForm({
-  open,
   dataset,
   items,
   analytics,
@@ -63,12 +63,12 @@ export function useExportDatasetForm({
   const exporting = exportingTarget !== null;
   const busy = exporting || pickingFolder;
 
-  useEffect(() => {
-    if (!open) {
-      setError(null);
-      setLastFolderResult(null);
-    }
-  }, [open]);
+  const handleClose = () => {
+    if (busy) return;
+    setError(null);
+    setLastFolderResult(null);
+    onClose();
+  };
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -93,9 +93,16 @@ export function useExportDatasetForm({
     [dataset, exportDateStr, format, matchingCount],
   );
 
+  const defaultFolderName = useMemo(() => buildDefaultFolderName(dataset), [dataset]);
+
   const resolvedExportName = useMemo(
     () => resolveExportBaseName(customFilename, defaultExportName),
     [customFilename, defaultExportName],
+  );
+
+  const resolvedFolderName = useMemo(
+    () => resolveExportFolderName(customFilename, defaultFolderName),
+    [customFilename, defaultFolderName],
   );
 
   const resolvedZipPreview = `${resolvedExportName}.zip`;
@@ -186,7 +193,7 @@ export function useExportDatasetForm({
     }
     if (!parentDir) return;
 
-    const destinationPath = joinExportFolderPath(parentDir, resolvedExportName);
+    const destinationPath = joinExportFolderPath(parentDir, resolvedFolderName);
     setExportingTarget("folder");
     try {
       const res = await api.exportDatasetFolder(dataset.id, {
@@ -244,10 +251,13 @@ export function useExportDatasetForm({
     matchingCount,
     croppedCount,
     defaultExportName,
+    defaultFolderName,
     resolvedExportName,
+    resolvedFolderName,
     resolvedZipPreview,
     previewLayout,
     preflightWarnings,
+    handleClose,
     handleExportZip,
     handleExportFolder,
     handleRevealFolder,
