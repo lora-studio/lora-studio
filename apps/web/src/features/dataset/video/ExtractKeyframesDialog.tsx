@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { Check, CheckSquare, Images, RefreshCw, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getModalityTheme } from "@/lib/theme/modality-theme";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import { toast } from "sonner";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +71,7 @@ export function ExtractKeyframesDialog({
     itemRef.current = item;
   }, [item]);
   const itemId = item?.id ?? null;
+  const displayItem = useRetainedValue(item);
 
   const [count, setCount] = useState<number>(8);
   const [strategy, setStrategy] = useState<KeyframeStrategy>("uniform");
@@ -132,8 +134,6 @@ export function ExtractKeyframesDialog({
     const current = itemRef.current;
     if (!itemId || !current) {
       previewReqIdRef.current += 1;
-      setPreview(null);
-      setSelectedIndices(new Set());
       return;
     }
     const useTrim = Boolean(current.is_trimmed);
@@ -254,6 +254,12 @@ export function ExtractKeyframesDialog({
       onOpenChange={(open) => {
         if (!open && !submitting) onClose();
       }}
+      onOpenChangeComplete={(nextOpen) => {
+        if (!nextOpen) {
+          setPreview(null);
+          setSelectedIndices(new Set());
+        }
+      }}
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
@@ -262,14 +268,14 @@ export function ExtractKeyframesDialog({
               className={cn("size-4", getModalityTheme("video").iconClass)}
               aria-hidden="true"
             />
-            <span className="truncate">Extract Keyframes — {item?.filename ?? "Clip"}</span>
+            <span className="truncate">Extract Keyframes — {displayItem?.filename ?? "Clip"}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">
             Sample representative frames for VLM tagging, an Image LoRA project, or local export.
           </DialogDescription>
         </DialogHeader>
 
-        {item && (
+        {displayItem && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border/70 bg-muted/20 p-3">
               <div className="space-y-1">
@@ -313,7 +319,7 @@ export function ExtractKeyframesDialog({
                 </div>
               </div>
 
-              {item.is_trimmed && (
+              {displayItem.is_trimmed && (
                 <label className="flex h-8 cursor-pointer items-center gap-1.5 px-1 text-xs">
                   <Checkbox
                     checked={useTrimRange}
@@ -330,7 +336,9 @@ export function ExtractKeyframesDialog({
                 variant="outline"
                 className="ml-auto h-8 text-xs"
                 disabled={loading || submitting}
-                onClick={() => void fetchPreview(item, { count, strategy, useTrimRange })}
+                onClick={() => {
+                  if (item) void fetchPreview(item, { count, strategy, useTrimRange });
+                }}
               >
                 {loading ? <Spinner className="size-3.5" /> : <RefreshCw className="size-3.5" />}
                 Re-extract
@@ -442,7 +450,7 @@ export function ExtractKeyframesDialog({
               onTargetResolutionChange={setTargetResolution}
               existingDatasetId={existingDatasetId}
               onExistingDatasetIdChange={setExistingDatasetId}
-              hasClipCaption={Boolean(item.caption.trim())}
+              hasClipCaption={Boolean(displayItem.caption.trim())}
               copyCaption={copyCaption}
               onCopyCaptionChange={setCopyCaption}
               folderPath={folderPath}

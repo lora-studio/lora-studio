@@ -43,7 +43,6 @@ export function ActiveJobsDock({
 
   const closeInspectDialog = () => {
     setInspectedTaskKey(null);
-    setInspectedSnapshot(null);
   };
 
   const liveInspectedTask = inspectedTaskKey
@@ -59,12 +58,13 @@ export function ActiveJobsDock({
       isFinished={isInspectedFinished}
       isStopping={dialogTask ? stoppingKeys.has(taskKey(dialogTask)) : false}
       onClose={closeInspectDialog}
+      onCloseComplete={() => setInspectedSnapshot(null)}
       onNavigate={navigateToTask}
       onStop={(task) => void handleStopTask(task)}
     />
   );
 
-  if (!connected || (tasks.length === 0 && !inspectedTaskKey)) {
+  if (!connected || (tasks.length === 0 && !inspectedTaskKey && !inspectedSnapshot)) {
     return null;
   }
 

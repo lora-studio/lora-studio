@@ -15,6 +15,7 @@ import {
   EditDatasetDialog,
   type PendingImportSetup,
 } from "@/features/dataset/shared/EditDatasetDialog";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import type { DatasetSummary, DatasetUpdate } from "@/lib/api";
 import {
   acceptedMediaTypesForModality,
@@ -120,7 +121,11 @@ export function DatasetConfirmDialogs({
   onImportCollectionEntries,
   children,
 }: DatasetConfirmDialogsProps) {
-  const deleteCount = deleteItemTargets?.length ?? 0;
+  const displayDeleteDataset = useRetainedValue(deleteDatasetTarget);
+  const displayDeleteItems = useRetainedValue(
+    deleteItemTargets && deleteItemTargets.length > 0 ? deleteItemTargets : null,
+  );
+  const deleteCount = displayDeleteItems?.length ?? 0;
   const isVideo = activeDatasetModality === "video";
   const singularItem = isVideo ? "clip" : "image";
   const pluralItem = isVideo ? "clips" : "images";
@@ -161,9 +166,9 @@ export function DatasetConfirmDialogs({
             <AlertDialogDescription>
               {trashEnabled
                 ? trashRetentionDays > 0
-                  ? `"${deleteDatasetTarget?.name}" will be moved to Trash and kept for ${trashRetentionDays} days before permanent removal.`
-                  : `"${deleteDatasetTarget?.name}" will be moved to Trash until you restore or delete it forever.`
-                : `This will permanently remove "${deleteDatasetTarget?.name}" and its managed files from LoRA Studio. External folders on disk will not be touched.`}
+                  ? `"${displayDeleteDataset?.name}" will be moved to Trash and kept for ${trashRetentionDays} days before permanent removal.`
+                  : `"${displayDeleteDataset?.name}" will be moved to Trash until you restore or delete it forever.`
+                : `This will permanently remove "${displayDeleteDataset?.name}" and its managed files from LoRA Studio. External folders on disk will not be touched.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

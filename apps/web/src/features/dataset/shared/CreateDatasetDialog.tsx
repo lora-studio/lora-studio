@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -39,6 +39,16 @@ export function CreateDatasetDialog({ open, onOpenChange, onCreate }: CreateData
   const [resolution, setResolution] = useState(1024);
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const resetOnCloseRef = useRef(false);
+
+  const resetForm = () => {
+    setModality("image");
+    setName("");
+    setNameTouched(false);
+    setTrigger("");
+    setResolution(1024);
+    setDescription("");
+  };
 
   const resolutionOptions = getResolutionOptionsForModality(modality);
   const nameInvalid = nameTouched && !name.trim();
@@ -46,8 +56,9 @@ export function CreateDatasetDialog({ open, onOpenChange, onCreate }: CreateData
   const canSubmit = Boolean(name.trim()) && !triggerError && !submitting;
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      setNameTouched(false);
+    if (nextOpen && resetOnCloseRef.current) {
+      resetOnCloseRef.current = false;
+      resetForm();
     }
     onOpenChange(nextOpen);
   };
@@ -74,12 +85,7 @@ export function CreateDatasetDialog({ open, onOpenChange, onCreate }: CreateData
         description: description.trim(),
         modality,
       });
-      setModality("image");
-      setName("");
-      setNameTouched(false);
-      setTrigger("");
-      setResolution(1024);
-      setDescription("");
+      resetOnCloseRef.current = true;
       onOpenChange(false);
     } finally {
       setSubmitting(false);
@@ -87,7 +93,20 @@ export function CreateDatasetDialog({ open, onOpenChange, onCreate }: CreateData
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      onOpenChangeComplete={(nextOpen) => {
+        if (!nextOpen) {
+          if (resetOnCloseRef.current) {
+            resetOnCloseRef.current = false;
+            resetForm();
+          } else {
+            setNameTouched(false);
+          }
+        }
+      }}
+    >
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>New LoRA Project</DialogTitle>

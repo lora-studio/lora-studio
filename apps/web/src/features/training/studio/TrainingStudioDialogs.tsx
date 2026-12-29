@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { EditDatasetDialog } from "@/features/dataset/shared/EditDatasetDialog";
 import { YamlCodeBlock } from "@/features/training/YamlCodeBlock";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import type { DatasetSummary, DatasetUpdate, TrainingJob, YamlPreviewResponse } from "@/lib/api";
 
 interface TrainingStudioDialogsProps {
@@ -44,6 +45,8 @@ export function TrainingStudioDialogs({
   onCloseEditDataset,
   onUpdateDataset,
 }: TrainingStudioDialogsProps) {
+  const displayDeleteJob = useRetainedValue(deleteJobTarget);
+
   return (
     <>
       {/* YAML Preview Modal */}
@@ -82,7 +85,7 @@ export function TrainingStudioDialogs({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete training run?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will remove &ldquo;{deleteJobTarget?.name}&rdquo; and its run history from LoRA
+              This will remove &ldquo;{displayDeleteJob?.name}&rdquo; and its run history from LoRA
               Studio.
             </AlertDialogDescription>
           </AlertDialogHeader>
