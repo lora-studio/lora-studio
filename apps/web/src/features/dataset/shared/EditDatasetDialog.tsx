@@ -176,6 +176,20 @@ export function EditDatasetDialog({
   const [busy, setBusy] = useState(false);
   const isImportSetup = Boolean(importSetup);
 
+  const [retained, setRetained] = useState<{
+    dataset: DatasetSummary;
+    importSetup: PendingImportSetup | null;
+  } | null>(dataset ? { dataset, importSetup: importSetup ?? null } : null);
+  if (
+    dataset &&
+    (retained?.dataset !== dataset || retained.importSetup !== (importSetup ?? null))
+  ) {
+    setRetained({ dataset, importSetup: importSetup ?? null });
+  }
+  const displayDataset = dataset ?? retained?.dataset ?? null;
+  const displayImportSetup = dataset ? (importSetup ?? null) : (retained?.importSetup ?? null);
+  const displayIsImportSetup = Boolean(displayImportSetup);
+
   const handleOpenChange = (open: boolean) => {
     if (open || busy) return;
     if (isImportSetup && dataset && onDiscardImport) {
@@ -198,25 +212,29 @@ export function EditDatasetDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
-            <span>{isImportSetup ? "Complete Collection Setup" : "Edit Dataset Collection"}</span>
-            {dataset && <ModalityBadge modality={dataset.modality} />}
+            <span>
+              {displayIsImportSetup ? "Complete Collection Setup" : "Edit Dataset Collection"}
+            </span>
+            {displayDataset && <ModalityBadge modality={displayDataset.modality} />}
           </DialogTitle>
           <DialogDescription>
-            {importSetup
-              ? `Imported ${importSetup.importedCount} image(s) without complete collection metadata. Confirm the name, trigger word, and target base resolution before opening.`
+            {displayImportSetup
+              ? `Imported ${displayImportSetup.importedCount} image(s) without complete collection metadata. Confirm the name, trigger word, and target base resolution before opening.`
               : "Update the collection name, trigger word, target resolution, or notes."}
           </DialogDescription>
         </DialogHeader>
-        {dataset && (
+        {displayDataset && (
           <EditDatasetForm
-            key={`${dataset.id}:${isImportSetup ? "import" : "edit"}`}
-            dataset={dataset}
-            isImportSetup={isImportSetup}
+            key={`${displayDataset.id}:${displayIsImportSetup ? "import" : "edit"}`}
+            dataset={displayDataset}
+            isImportSetup={displayIsImportSetup}
             focusTrigger={focusTrigger}
             onClose={onClose}
             onUpdate={onUpdate}
             onDiscard={
-              isImportSetup && onDiscardImport ? () => onDiscardImport(dataset.id) : undefined
+              displayIsImportSetup && onDiscardImport
+                ? () => onDiscardImport(displayDataset.id)
+                : undefined
             }
             busy={busy}
             setBusy={setBusy}

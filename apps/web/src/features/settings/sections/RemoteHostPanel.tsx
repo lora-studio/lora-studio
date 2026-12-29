@@ -37,6 +37,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { RemoteHostSkeleton } from "@/features/settings/SettingsSkeletons";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useDelayedPending } from "@/hooks/useDelayedPending";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import {
   api,
   type HostAccessStatusResponse,
@@ -83,6 +84,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
     successMessage: "Pairing code copied — paste it in your client's Remote GPU settings",
   });
   const [confirmAction, setConfirmAction] = useState<"rotate" | "revoke" | null>(null);
+  const displayConfirmAction = useRetainedValue(confirmAction);
   const [error, setError] = useState<string | null>(null);
 
   const spoiler = useTokenSpoiler({
@@ -433,10 +435,12 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirmAction === "rotate" ? "Rotate host access key?" : "Revoke host access key?"}
+              {displayConfirmAction === "rotate"
+                ? "Rotate host access key?"
+                : "Revoke host access key?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmAction === "rotate"
+              {displayConfirmAction === "rotate"
                 ? "Generating a new key immediately invalidates the old key. Paired clients will need the updated pairing code or key."
                 : "Removing the key disables Bearer token protection until a new key is generated."}
             </AlertDialogDescription>
@@ -454,7 +458,7 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
               }
             >
               {mutating && <Spinner className="size-3.5" />}
-              {confirmAction === "rotate" ? "Rotate key" : "Revoke key"}
+              {displayConfirmAction === "rotate" ? "Rotate key" : "Revoke key"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

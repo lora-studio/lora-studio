@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { VideoPlayer } from "@/components/video-player";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import { resolveApiUrl, type ComparisonItem, type TrainingCheckpoint } from "@/lib/api";
 
 interface TrainingComparisonGridProps {
@@ -64,17 +65,18 @@ export function TrainingComparisonGrid({
   }, [items]);
 
   const activeLightboxItem = items.find((it) => it.id === lightboxId) ?? null;
+  const displayLightboxItem = useRetainedValue(activeLightboxItem);
   const lightboxSiblings = useMemo(() => {
-    if (!activeLightboxItem) return [];
+    if (!displayLightboxItem) return [];
     return items.filter(
-      (it) => it.prompt_index === activeLightboxItem.prompt_index && it.status === "ready",
+      (it) => it.prompt_index === displayLightboxItem.prompt_index && it.status === "ready",
     );
-  }, [activeLightboxItem, items]);
-  const lightboxIdx = activeLightboxItem
-    ? lightboxSiblings.findIndex((it) => it.id === activeLightboxItem.id)
+  }, [displayLightboxItem, items]);
+  const lightboxIdx = displayLightboxItem
+    ? lightboxSiblings.findIndex((it) => it.id === displayLightboxItem.id)
     : -1;
-  const lightboxCheckpoint = activeLightboxItem?.checkpoint_filename
-    ? checkpoints.find((c) => c.filename === activeLightboxItem.checkpoint_filename)
+  const lightboxCheckpoint = displayLightboxItem?.checkpoint_filename
+    ? checkpoints.find((c) => c.filename === displayLightboxItem.checkpoint_filename)
     : undefined;
 
   return (
@@ -215,7 +217,7 @@ export function TrainingComparisonGrid({
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-6 text-sm">
-              <span>{activeLightboxItem?.checkpoint_label ?? "Preview"}</span>
+              <span>{displayLightboxItem?.checkpoint_label ?? "Preview"}</span>
               {lightboxCheckpoint && (
                 <Button
                   variant="outline"
@@ -235,26 +237,26 @@ export function TrainingComparisonGrid({
               )}
             </DialogTitle>
           </DialogHeader>
-          {activeLightboxItem?.url && (
+          {displayLightboxItem?.url && (
             <div className="space-y-3">
-              {activeLightboxItem.media_type === "video" ? (
+              {displayLightboxItem.media_type === "video" ? (
                 <VideoPlayer
-                  key={activeLightboxItem.url}
-                  src={resolveApiUrl(activeLightboxItem.url)}
+                  key={displayLightboxItem.url}
+                  src={resolveApiUrl(displayLightboxItem.url)}
                   autoPlay
                   defaultLoop
                   videoClassName="max-h-[62vh]"
                 />
               ) : (
                 <img
-                  src={resolveApiUrl(activeLightboxItem.url)}
-                  alt={activeLightboxItem.prompt}
+                  src={resolveApiUrl(displayLightboxItem.url)}
+                  alt={displayLightboxItem.prompt}
                   className="mx-auto max-h-[65vh] rounded-lg object-contain"
                 />
               )}
               <div className="flex items-center justify-between gap-3">
                 <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  {activeLightboxItem.prompt} · seed {activeLightboxItem.seed}
+                  {displayLightboxItem.prompt} · seed {displayLightboxItem.seed}
                 </p>
                 {lightboxSiblings.length > 1 && (
                   <div className="flex shrink-0 items-center gap-1.5">

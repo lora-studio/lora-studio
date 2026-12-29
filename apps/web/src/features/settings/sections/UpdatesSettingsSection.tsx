@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import { type ActiveTaskInfo, api } from "@/lib/api";
 import type { AppUpdaterState } from "@/lib/runtime/updater";
 import { getReleaseTagUrl } from "./release-notes";
@@ -46,6 +47,7 @@ const ACTIVE_TASKS_POLL_MS = 5_000;
 export function UpdatesSettingsSection({ updater }: UpdatesSettingsSectionProps) {
   const [activeTasks, setActiveTasks] = useState<ActiveTaskInfo[]>([]);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
+  const displayConfirmAction = useRetainedValue(confirmAction);
 
   useEffect(() => {
     let active = true;
@@ -282,7 +284,7 @@ export function UpdatesSettingsSection({ updater }: UpdatesSettingsSectionProps)
           <AlertDialogHeader>
             <AlertDialogTitle>Active tasks are still running</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmAction === "install"
+              {displayConfirmAction === "install"
                 ? "Installing this update will stop active training, video processing, auto-tagging, or runtime installation tasks and restart LoRA Studio."
                 : "Restarting now to apply the update will stop active training, video processing, auto-tagging, or runtime installation tasks."}
             </AlertDialogDescription>
@@ -294,7 +296,7 @@ export function UpdatesSettingsSection({ updater }: UpdatesSettingsSectionProps)
               size="sm"
               onClick={() => void handleForceConfirm()}
             >
-              {confirmAction === "install" ? "Stop Tasks & Install" : "Stop Tasks & Restart"}
+              {displayConfirmAction === "install" ? "Stop Tasks & Install" : "Stop Tasks & Restart"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

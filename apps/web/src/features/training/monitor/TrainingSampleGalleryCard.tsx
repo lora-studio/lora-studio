@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
 import { VideoPlayer } from "@/components/video-player";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import { resolveApiUrl, type SampleImage, type TrainingPreviewMode } from "@/lib/api";
 
 function isVideoSample(sample: SampleImage): boolean {
@@ -26,6 +27,7 @@ export function TrainingSampleGalleryCard({
   previewMode = "during",
 }: TrainingSampleGalleryCardProps) {
   const [lightboxSample, setLightboxSample] = useState<SampleImage | null>(null);
+  const displayLightboxSample = useRetainedValue(lightboxSample);
 
   return (
     <>
@@ -126,16 +128,16 @@ export function TrainingSampleGalleryCard({
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
-              {lightboxSample?.step !== null && lightboxSample?.step !== undefined
-                ? `Sample · Step ${lightboxSample.step}`
-                : (lightboxSample?.filename ?? "Sample Preview")}
+              {displayLightboxSample?.step !== null && displayLightboxSample?.step !== undefined
+                ? `Sample · Step ${displayLightboxSample.step}`
+                : (displayLightboxSample?.filename ?? "Sample Preview")}
             </DialogTitle>
           </DialogHeader>
-          {lightboxSample &&
-            (isVideoSample(lightboxSample) ? (
+          {displayLightboxSample &&
+            (isVideoSample(displayLightboxSample) ? (
               <VideoPlayer
-                key={lightboxSample.url}
-                src={resolveApiUrl(lightboxSample.url)}
+                key={displayLightboxSample.url}
+                src={resolveApiUrl(displayLightboxSample.url)}
                 width={832}
                 height={480}
                 autoPlay
@@ -144,8 +146,8 @@ export function TrainingSampleGalleryCard({
               />
             ) : (
               <img
-                src={resolveApiUrl(lightboxSample.url)}
-                alt={lightboxSample.filename}
+                src={resolveApiUrl(displayLightboxSample.url)}
+                alt={displayLightboxSample.filename}
                 className="mx-auto max-h-[70vh] rounded-lg object-contain"
               />
             ))}

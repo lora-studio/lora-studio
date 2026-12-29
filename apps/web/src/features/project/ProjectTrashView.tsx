@@ -25,6 +25,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import type { TrashedDatasetSummary, TrashListResponse } from "@/lib/api";
 import { formatFileSize, formatRelativeDate } from "@/lib/format";
 
@@ -61,6 +62,7 @@ export function ProjectTrashView({
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<TrashedDatasetSummary | null>(
     null,
   );
+  const displayDeleteTarget = useRetainedValue(confirmDeleteTarget);
   const busyIdsRef = useRef<Set<string>>(new Set());
   const mountedRef = useRef(true);
 
@@ -324,8 +326,8 @@ export function ProjectTrashView({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete project forever?</AlertDialogTitle>
             <AlertDialogDescription>
-              &ldquo;{confirmDeleteTarget?.name}&rdquo; and its managed uploads, thumbnails, and
-              training artifacts ({formatFileSize(confirmDeleteTarget?.size_bytes ?? 0)}) will be
+              &ldquo;{displayDeleteTarget?.name}&rdquo; and its managed uploads, thumbnails, and
+              training artifacts ({formatFileSize(displayDeleteTarget?.size_bytes ?? 0)}) will be
               permanently removed. External folders on disk will not be touched.
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -27,6 +27,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { ExportDatasetModal } from "@/features/dataset/export/ExportDatasetModal";
 import { useDelayedPending } from "@/hooks/useDelayedPending";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
 import {
   api,
   type DatasetAnalyticsResponse,
@@ -121,6 +122,7 @@ export function ProjectExportView({
     jobName: string;
     sample: SampleImage;
   } | null>(null);
+  const displayPreviewSample = useRetainedValue(previewSample);
 
   const mountedRef = useRef(true);
   const loadSeqRef = useRef(0);
@@ -464,21 +466,24 @@ export function ProjectExportView({
         }}
       >
         <DialogContent className="sm:max-w-3xl">
-          {previewSample && (
+          {displayPreviewSample && (
             <>
               <DialogHeader>
-                <DialogTitle className="truncate text-sm">{previewSample.jobName}</DialogTitle>
+                <DialogTitle className="truncate text-sm">
+                  {displayPreviewSample.jobName}
+                </DialogTitle>
                 <DialogDescription className="truncate text-xs tabular-nums">
-                  {previewSample.sample.filename}
-                  {previewSample.sample.step !== null && previewSample.sample.step !== undefined
-                    ? ` · Step ${previewSample.sample.step}`
+                  {displayPreviewSample.sample.filename}
+                  {displayPreviewSample.sample.step !== null &&
+                  displayPreviewSample.sample.step !== undefined
+                    ? ` · Step ${displayPreviewSample.sample.step}`
                     : ""}
                 </DialogDescription>
               </DialogHeader>
               <div className="overflow-hidden rounded-lg border bg-black/50">
                 <img
-                  src={resolveApiUrl(previewSample.sample.url)}
-                  alt={previewSample.sample.filename}
+                  src={resolveApiUrl(displayPreviewSample.sample.url)}
+                  alt={displayPreviewSample.sample.filename}
                   className="max-h-[70dvh] w-full object-contain"
                 />
               </div>
