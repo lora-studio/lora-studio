@@ -51,7 +51,9 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
       ) : loading && !effectiveHfHome ? (
         showSkeleton ? (
           <ManagedModelsDirSkeleton />
-        ) : null
+        ) : (
+          <div className="min-h-[168px]" aria-hidden="true" />
+        )
       ) : (
         <>
           <div className="flex items-center gap-1.5">

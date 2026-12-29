@@ -375,8 +375,12 @@ export function ExtractKeyframesDialog({
                   label="Extracting keyframe candidates..."
                   className="grid grid-cols-2 gap-2 sm:grid-cols-4"
                 >
-                  {Array.from({ length: 8 }, (_, idx) => (
-                    <Skeleton key={idx} className="aspect-video w-full rounded-lg" />
+                  {Array.from({ length: Math.min(Math.max(count, 4), 16) }, (_, idx) => (
+                    <div key={idx} className="overflow-hidden rounded-lg border border-border">
+                      <AspectRatio ratio={16 / 9}>
+                        <Skeleton className="size-full rounded-none" />
+                      </AspectRatio>
+                    </div>
                   ))}
                 </SkeletonRegion>
               ) : (

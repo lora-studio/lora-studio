@@ -56,7 +56,9 @@ export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPane
   const showSkeleton = useDelayedPending(client.loading);
 
   if (client.loading) {
-    return showSkeleton ? <RemoteClientSkeleton /> : null;
+    return showSkeleton ? (
+      <RemoteClientSkeleton showWsl2Card={isWindowsSystem(systemInfo)} />
+    ) : null;
   }
 
   const showingSavedSpoiler = client.hasSavedToken && !client.editingToken;

@@ -49,7 +49,11 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
   };
 
   if (loading && !catalog) {
-    return showSkeleton ? <ModelCatalogSkeleton /> : null;
+    return showSkeleton ? (
+      <ModelCatalogSkeleton />
+    ) : (
+      <div className="min-h-[214px]" aria-hidden="true" />
+    );
   }
 
   const customPacks = catalog?.custom_packs ?? [];

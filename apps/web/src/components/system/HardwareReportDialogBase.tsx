@@ -192,14 +192,31 @@ export function HardwareReportDialogBase<TPreview extends HardwareReportPreviewB
                   <Skeleton className="h-5 w-28 rounded-full" />
                   <Skeleton className="h-5 w-24 rounded-full" />
                 </div>
-                <div className="space-y-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
-                  <Skeleton className="h-3.5 w-2/3" />
-                  <Skeleton className="h-3 w-full" />
+                <div className="space-y-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3.5 w-full" />
+                  <Skeleton className="h-3.5 w-4/5" />
                 </div>
-                <Skeleton className="h-44 w-full rounded-lg" />
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-7 w-24 rounded-lg" />
+                  </div>
+                  <Skeleton className="h-60 w-full rounded-lg" />
+                </div>
+                <div className="rounded-lg border bg-muted/15 p-3">
+                  <Field orientation="horizontal" className="items-center justify-between gap-3">
+                    <FieldContent>
+                      <Skeleton className="h-4 w-56" />
+                      <Skeleton className="mt-1 h-3.5 w-full" />
+                      <Skeleton className="h-3.5 w-3/4" />
+                    </FieldContent>
+                    <Skeleton className="h-[18px] w-8 shrink-0 rounded-full" />
+                  </Field>
+                </div>
               </SkeletonRegion>
             ) : (
-              <div className="min-h-60" />
+              <div className="min-h-[400px]" aria-hidden="true" />
             )
           ) : error ? (
             <Alert variant="destructive">

@@ -244,29 +244,36 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
           {loading ? (
             <SkeletonRegion
               label="Scanning perceptual hashes and sharpness..."
-              className="space-y-4"
+              className="space-y-3"
             >
               <p className="text-xs text-muted-foreground">
                 Scanning perceptual hashes &amp; sharpness...
               </p>
               {[0, 1].map((groupIdx) => (
-                <div key={groupIdx} className="space-y-3 rounded-lg border bg-muted/15 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <Skeleton className="h-4 w-36" />
-                    <Skeleton className="h-6 w-24 rounded-md" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {[0, 1, 2].map((cardIdx) => (
-                      <div key={cardIdx} className="overflow-hidden rounded-md border bg-card">
+                <Card key={groupIdx} size="sm">
+                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-4.5 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className="h-6 w-28 rounded-md" />
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+                    {[0, 1, 2, 3].map((cardIdx) => (
+                      <div key={cardIdx} className="min-w-0 overflow-hidden rounded-lg border">
                         <Skeleton className="aspect-square w-full rounded-none" />
                         <div className="space-y-1 p-2">
-                          <Skeleton className="h-3 w-3/4" />
-                          <Skeleton className="h-2.5 w-1/2" />
+                          <Skeleton className="h-3.5 w-3/4" />
+                          <div className="flex items-center justify-between gap-2">
+                            <Skeleton className="h-3 w-12" />
+                            <Skeleton className="h-3 w-10" />
+                          </div>
+                          <Skeleton className="h-3 w-16" />
                         </div>
                       </div>
                     ))}
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
               ))}
             </SkeletonRegion>
           ) : !data || data.groups.length === 0 ? (

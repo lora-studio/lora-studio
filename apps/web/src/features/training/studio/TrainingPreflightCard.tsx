@@ -441,6 +441,17 @@ export function TrainingPreflightCard({
           </div>
         )}
 
+        {isSidebar && loading && !preflight && (
+          <div className="min-w-0 space-y-1.5 border-t border-border/60 pt-2.5 pr-1">
+            {[0, 1].map((idx) => (
+              <div key={idx} className="space-y-1 rounded-md bg-background/60 px-2.5 py-2">
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-3 w-full" />
+              </div>
+            ))}
+          </div>
+        )}
+
         {isExpanded && checks.length > 0 && (
           <div
             className={

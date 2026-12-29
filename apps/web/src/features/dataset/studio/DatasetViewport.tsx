@@ -134,7 +134,13 @@ export function DatasetViewport({
       return <div className="min-h-0 flex-1" />;
     }
     if (viewMode === "gallery") {
-      return <DatasetGallerySkeleton tileSize={tileSize} aspectMode={aspectMode} />;
+      return (
+        <DatasetGallerySkeleton
+          modality={activeDataset?.modality ?? "image"}
+          tileSize={tileSize}
+          displayMode={displayMode}
+        />
+      );
     }
     return (
       <ScrollArea className="h-full">

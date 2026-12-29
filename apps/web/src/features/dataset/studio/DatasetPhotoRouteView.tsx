@@ -100,7 +100,7 @@ export function DatasetPhotoRouteView({
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {loadingDirectItem && !detailItem ? (
         showDirectSkeleton ? (
-          <PhotoDetailSkeleton />
+          <PhotoDetailSkeleton isVideo={isVideoDataset} />
         ) : (
           <div className="flex-1" />
         )
@@ -120,7 +120,7 @@ export function DatasetPhotoRouteView({
           </EmptyContent>
         </Empty>
       ) : (
-        <Suspense fallback={<PhotoDetailSkeleton />}>
+        <Suspense fallback={<PhotoDetailSkeleton isVideo={isVideoDataset} />}>
           {detailItem.media_type === "video" ? (
             <VideoDetailView
               dataset={dataset}

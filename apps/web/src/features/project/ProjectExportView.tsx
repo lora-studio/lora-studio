@@ -61,20 +61,28 @@ function ExportRunsSkeleton() {
         <Card key={idx}>
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Skeleton className="h-4 w-44" />
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Skeleton className="h-5 w-44" />
                   <Skeleton className="h-5 w-20 rounded-full" />
                 </div>
-                <Skeleton className="h-3 w-64 max-w-full" />
+                <Skeleton className="h-4 w-64 max-w-full" />
               </div>
-              <Skeleton className="h-8 w-32 rounded-md" />
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Skeleton className="h-7 w-24 rounded-lg" />
+                <Skeleton className="h-7 w-40 rounded-lg" />
+              </div>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-0">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {[0, 1, 2, 3].map((thumb) => (
-                <Skeleton key={thumb} className="aspect-square w-full rounded-lg" />
+                <div
+                  key={thumb}
+                  className="overflow-hidden rounded-lg border border-border/80 bg-muted/30"
+                >
+                  <Skeleton className="aspect-square w-full rounded-none" />
+                </div>
               ))}
             </div>
           </CardContent>
