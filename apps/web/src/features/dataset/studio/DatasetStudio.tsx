@@ -143,16 +143,19 @@ export function DatasetStudio({
     loadDatasetContents: data.loadDatasetContents,
   });
 
+  const { clearDatasetContents, resetFilters } = data;
+  const { clearSelection } = selection;
+
   const navigateToDataset = useCallback(
     (datasetId: string, nextView: DatasetViewMode = "gallery") => {
       if (datasetId !== activeDatasetId) {
-        data.clearDatasetContents();
-        selection.clearSelection();
-        data.resetFilters(true);
+        clearDatasetContents();
+        clearSelection();
+        resetFilters(true);
       }
       onNavigateRoute(projectRoute(datasetId, nextView === "buckets" ? "prepare" : "data"));
     },
-    [activeDatasetId, data, onNavigateRoute, selection],
+    [activeDatasetId, clearDatasetContents, clearSelection, onNavigateRoute, resetFilters],
   );
 
   const navigateDatasetView = useCallback(
