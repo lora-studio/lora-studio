@@ -1,6 +1,6 @@
 export type LoupeMagnification = 2 | 4 | 6;
 
-export interface LoupeImageSource {
+interface LoupeImageSource {
   label: string;
   url: string;
 }

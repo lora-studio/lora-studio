@@ -8,7 +8,7 @@ import {
 } from "react";
 import { clampNumber } from "./timecode";
 
-export const PLAYBACK_RATES = [0.25, 0.5, 1, 1.5, 2] as const;
+const PLAYBACK_RATES = [0.25, 0.5, 1, 1.5, 2] as const;
 
 export interface VideoTrimRange {
   start: number;

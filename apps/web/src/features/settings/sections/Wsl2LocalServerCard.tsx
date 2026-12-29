@@ -22,13 +22,13 @@ import { Spinner } from "@/components/ui/spinner";
 import type { RemoteServerProbeResponse, SystemInfoResponse } from "@/lib/api";
 
 export const WSL2_LOCAL_URL = "http://127.0.0.1:8420";
-export const WSL2_DEFAULT_NAME = "WSL2 Local GPU";
-export const AMD_ROCM_WSL_GUIDE_URL =
+const WSL2_DEFAULT_NAME = "WSL2 Local GPU";
+const AMD_ROCM_WSL_GUIDE_URL =
   "https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/wsl/howto_wsl.html";
-export const WSL2_SETUP_COMMANDS =
+const WSL2_SETUP_COMMANDS =
   "curl -fsSL https://github.com/lora-studio/lora-studio/releases/latest/download/install.sh | bash\nlora-studio --host 127.0.0.1 --port 8420";
 
-export type WindowsGpuMode =
+type WindowsGpuMode =
   | { kind: "amd_wsl2"; gpuName: string; arch: string | null }
   | { kind: "amd_rdna2_or_older"; gpuName: string; arch: string | null }
   | { kind: "windows_other" };
@@ -41,9 +41,7 @@ export function normalizeRemoteEndpoint(raw: string): string {
   return raw.trim().replace(/\/+$/, "").toLowerCase();
 }
 
-export function resolveWindowsGpuMode(
-  systemInfo: SystemInfoResponse | null,
-): WindowsGpuMode | null {
+function resolveWindowsGpuMode(systemInfo: SystemInfoResponse | null): WindowsGpuMode | null {
   if (!isWindowsSystem(systemInfo)) {
     return null;
   }

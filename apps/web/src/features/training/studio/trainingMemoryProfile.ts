@@ -63,7 +63,7 @@ export function resolveTrainingHardwareContext({
   };
 }
 
-export function resolveEffectiveArch(
+function resolveEffectiveArch(
   model: BaseModelOption | undefined,
   customArch: string | null | undefined,
   modality: "image" | "video",

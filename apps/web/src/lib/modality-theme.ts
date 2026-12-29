@@ -40,7 +40,7 @@ export interface ModalityTheme {
   barFillClass: string;
 }
 
-export const MODALITY_THEMES: Record<ProjectModality, ModalityTheme> = {
+const MODALITY_THEMES: Record<ProjectModality, ModalityTheme> = {
   image: {
     id: "image",
     label: "Image LoRA",
@@ -85,7 +85,7 @@ export const MODALITY_THEMES: Record<ProjectModality, ModalityTheme> = {
 
 export const PROJECT_MODALITY_ORDER: readonly ProjectModality[] = ["image", "video"];
 
-export function isKnownModality(value: string): value is ProjectModality {
+function isKnownModality(value: string): value is ProjectModality {
   return Object.hasOwn(MODALITY_THEMES, value);
 }
 

@@ -5,7 +5,7 @@ import type { PhotoOpenMode } from "@/features/dataset/VirtualGallery";
 import type { DatasetItem, DatasetSummary } from "@/lib/api";
 import type { DatasetViewMode } from "@/lib/router";
 
-export type PendingDatasetModalKind =
+type PendingDatasetModalKind =
   | "autotag"
   | "autocrop"
   | "upscale"

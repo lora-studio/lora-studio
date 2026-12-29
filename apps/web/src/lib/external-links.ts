@@ -13,7 +13,7 @@ function resolveApiOrigin(): string | null {
   }
 }
 
-export function resolveExternalHref(anchor: HTMLAnchorElement): string | null {
+function resolveExternalHref(anchor: HTMLAnchorElement): string | null {
   if (anchor.hasAttribute("download")) return null;
 
   const rawHref = anchor.getAttribute("href")?.trim();

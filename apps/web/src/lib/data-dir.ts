@@ -28,7 +28,7 @@ export interface DataDirMigrationResult {
   requiresManualDevRestart: boolean;
 }
 
-export const DATA_DIR_MIGRATION_PROGRESS_EVENT = "data-dir-migration-progress";
+const DATA_DIR_MIGRATION_PROGRESS_EVENT = "data-dir-migration-progress";
 
 export async function getDataDirInfo(): Promise<DataDirInfo | null> {
   if (!isTauriRuntime()) return null;

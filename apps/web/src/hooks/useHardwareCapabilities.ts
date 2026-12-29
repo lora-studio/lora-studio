@@ -7,7 +7,7 @@ import {
   type OptionCapability,
 } from "@/lib/api";
 
-export const HW_CAPABILITIES_CHANGED_EVENT = "lora-studio:hw-capabilities-changed";
+const HW_CAPABILITIES_CHANGED_EVENT = "lora-studio:hw-capabilities-changed";
 
 export function notifyHardwareCapabilitiesChanged(): void {
   if (typeof window !== "undefined") {

@@ -70,7 +70,7 @@ export function countProjectsByStatus(
   return counts;
 }
 
-export function compareProjects(a: DatasetSummary, b: DatasetSummary, sortBy: SortOption): number {
+function compareProjects(a: DatasetSummary, b: DatasetSummary, sortBy: SortOption): number {
   let primary = 0;
   switch (sortBy) {
     case "created":

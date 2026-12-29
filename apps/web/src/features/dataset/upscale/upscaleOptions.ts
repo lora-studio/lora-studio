@@ -263,7 +263,7 @@ export function evaluateItemUpscaleHealth(
   };
 }
 
-export function computeRecommendedUpscaleScale(
+function computeRecommendedUpscaleScale(
   targetItems: DatasetItem[],
   threshold: number,
   defaultThreshold: number,

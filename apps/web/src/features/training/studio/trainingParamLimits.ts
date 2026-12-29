@@ -1,6 +1,6 @@
 export const MIN_LORA_DIMENSION = 4;
 export const MAX_LORA_DIMENSION = 128;
-export const SMART_MAX_LORA_DIMENSION = 32;
+const SMART_MAX_LORA_DIMENSION = 32;
 export const LORA_DIMENSION_STEP = 4;
 
 export const DEFAULT_LEARNING_RATE = 1e-4;

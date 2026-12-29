@@ -19,7 +19,7 @@ import { estimateFrame, formatTimecode } from "./timecode";
 import { useVideoPlayer, type VideoTrimRange } from "./useVideoPlayer";
 import { VideoTimeline } from "./VideoTimeline";
 
-export interface VideoPlayerProps {
+interface VideoPlayerProps {
   src: string;
   poster?: string;
   width?: number | null;

@@ -36,7 +36,7 @@ const KNOWN_ARCH_MODALITY = new Map<string, "image" | "video">([
   ["qwen", "image"],
 ]);
 
-export function defaultCustomArchForModality(modality: "image" | "video"): string {
+function defaultCustomArchForModality(modality: "image" | "video"): string {
   return modality === "video" ? "wan21" : "sdxl";
 }
 
@@ -80,14 +80,9 @@ export function normalizeIndexedArchToCustomArch(
   return match.value;
 }
 
-export const DEFAULT_SAMPLE_PROMPTS = [
+const DEFAULT_SAMPLE_PROMPTS = [
   "studio portrait photo, natural lighting, sharp focus",
   "candid outdoor photograph, golden hour, 85mm lens",
-] as const;
-
-export const DEFAULT_VIDEO_SAMPLE_PROMPTS = [
-  "smooth cinematic tracking shot, natural motion, film lighting",
-  "slow camera pan across a sunlit scene, detailed motion",
 ] as const;
 
 export const OPTIMIZER_OPTIONS: ReadonlyArray<{
@@ -391,7 +386,7 @@ export function buildQuickFixResult(
   };
 }
 
-export function isActiveTrainingJob(job: Pick<TrainingJob, "status">): boolean {
+function isActiveTrainingJob(job: Pick<TrainingJob, "status">): boolean {
   return job.status === "pending" || job.status === "exporting" || job.status === "running";
 }
 

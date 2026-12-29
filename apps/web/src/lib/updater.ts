@@ -11,7 +11,7 @@ import {
   writeStoredString,
 } from "@/lib/ui-state";
 
-export type UpdateStatus =
+type UpdateStatus =
   | "idle"
   | "unsupported"
   | "checking"
@@ -21,9 +21,9 @@ export type UpdateStatus =
   | "ready-to-restart"
   | "error";
 
-export type UpdaterMode = "desktop" | "headless" | "web";
+type UpdaterMode = "desktop" | "headless" | "web";
 
-export interface AvailableUpdateInfo {
+interface AvailableUpdateInfo {
   version: string;
   currentVersion: string;
   date?: string;
@@ -34,7 +34,7 @@ export interface AvailableUpdateInfo {
   releaseInfoFailed?: boolean;
 }
 
-export interface UpdateDownloadProgress {
+interface UpdateDownloadProgress {
   downloaded: number;
   total: number | null;
   percent: number | null;

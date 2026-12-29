@@ -50,7 +50,7 @@ export function resolveApiUrl(path: string): string {
   return `${apiBaseUrl}${path}`;
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   status: number;
   detail: string;
 
@@ -61,7 +61,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function parseErrorDetail(response: Response): Promise<string> {
+async function parseErrorDetail(response: Response): Promise<string> {
   const fallback = `HTTP ${response.status}`;
   try {
     const data = (await response.json()) as {
