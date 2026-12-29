@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProjectHeaderBreadcrumb } from "@/features/project/ProjectHeaderBreadcrumb";
-import { ProjectStepper } from "@/features/project/ProjectStepper";
+import { ProjectStepper, type ProjectStep } from "@/features/project/ProjectStepper";
 import type {
   SettingsScope,
   StorageSettingsTab,
@@ -32,6 +32,7 @@ interface AppHeaderProps {
     options?: { storageTab?: StorageSettingsTab; systemTab?: SystemSettingsTab },
   ) => void;
   onPrefetchSettings?: () => void;
+  onPrefetchStep?: (step: ProjectStep) => void;
 }
 
 export function AppHeader({
@@ -47,6 +48,7 @@ export function AppHeader({
   onToggleSystemDrawer,
   onOpenSettings,
   onPrefetchSettings,
+  onPrefetchStep,
 }: AppHeaderProps) {
   const primaryGpu = systemInfo?.gpus?.[0] ?? null;
   const gpuTheme = getGpuVendorTheme(primaryGpu?.vendor);
@@ -57,7 +59,7 @@ export function AppHeader({
   return (
     <header
       className={cn(
-        "h-12 shrink-0 items-center gap-2 border-b border-border bg-card/80 px-3 backdrop-blur sm:gap-3 sm:px-4",
+        "vt-studio-header h-12 shrink-0 items-center gap-2 border-b border-border bg-card/80 px-3 backdrop-blur sm:gap-3 sm:px-4",
         route.view === "project"
           ? "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
           : "flex justify-between",
@@ -104,6 +106,7 @@ export function AppHeader({
             activeStep={route.step}
             project={currentProjectSummary}
             onSelectStep={(step) => onNavigate(projectRoute(route.projectId, step))}
+            onPrefetchStep={onPrefetchStep}
           />
         </div>
       )}

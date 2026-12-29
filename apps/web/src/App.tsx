@@ -25,20 +25,27 @@ import {
   type ProjectSummaryChangedDetail,
 } from "@/lib/app/jobs-events";
 import { CACHE_KEYS, clearQueryCache, fetchWithCache } from "@/lib/app/query-cache";
-import { hadInitialLegacySystemRoute, projectRoute, useStudioRoute } from "@/lib/app/router";
+import {
+  hadInitialLegacySystemRoute,
+  projectRoute,
+  type ProjectStep,
+  useStudioRoute,
+} from "@/lib/app/router";
 import { isHeadlessWebRuntime, useBackendLifecycle } from "@/lib/runtime/backend-lifecycle";
 import { useTauriExternalLinks } from "@/lib/runtime/external-links";
 import { useAppUpdater } from "@/lib/runtime/updater";
 import { useTheme } from "@/lib/theme/theme";
 
-const DatasetStudio = lazy(() =>
-  import("@/features/dataset/studio/DatasetStudio").then((m) => ({ default: m.DatasetStudio })),
-);
+const loadDatasetStudio = () => import("@/features/dataset/studio/DatasetStudio");
+const loadTrainingStudio = () => import("@/features/training/studio/TrainingStudio");
+const loadProjectExportView = () => import("@/features/project/ProjectExportView");
+
+const DatasetStudio = lazy(() => loadDatasetStudio().then((m) => ({ default: m.DatasetStudio })));
 const TrainingStudio = lazy(() =>
-  import("@/features/training/studio/TrainingStudio").then((m) => ({ default: m.TrainingStudio })),
+  loadTrainingStudio().then((m) => ({ default: m.TrainingStudio })),
 );
 const ProjectExportView = lazy(() =>
-  import("@/features/project/ProjectExportView").then((m) => ({ default: m.ProjectExportView })),
+  loadProjectExportView().then((m) => ({ default: m.ProjectExportView })),
 );
 const SettingsModal = lazy(() =>
   import("@/features/settings/SettingsModal").then((m) => ({ default: m.SettingsModal })),
@@ -283,6 +290,16 @@ export default function App() {
     [],
   );
 
+  const prefetchStep = useCallback((step: ProjectStep) => {
+    if (step === "data" || step === "prepare") {
+      void loadDatasetStudio();
+    } else if (step === "train") {
+      void loadTrainingStudio();
+    } else if (step === "export") {
+      void loadProjectExportView();
+    }
+  }, []);
+
   const prefetchSettings = useCallback(() => {
     void import("@/features/settings/SettingsModal");
     if (backendStatus.state !== "ready") return;
@@ -332,10 +349,15 @@ export default function App() {
           onToggleSystemDrawer={() => setSystemDrawerOpen((v) => !v)}
           onOpenSettings={openSettings}
           onPrefetchSettings={prefetchSettings}
+          onPrefetchStep={prefetchStep}
         />
 
         {/* Main Workspace Viewport */}
-        <main className="relative min-h-0 flex-1 overflow-hidden">
+        <main
+          id="studio-main"
+          tabIndex={-1}
+          className="vt-studio-main relative min-h-0 flex-1 overflow-hidden outline-none"
+        >
           {backendStatus.state === "auth_required" ? (
             <AuthUnlockCard message={backendStatus.message} onUnlock={unlock} />
           ) : backendStatus.state !== "ready" ? (
