@@ -34,7 +34,7 @@ export function WindowResizeHandles({ enabled, onStartResize }: WindowResizeHand
           aria-hidden="true"
           data-tauri-drag-region="false"
           onMouseDown={handleMouseDown(direction)}
-          className={`fixed z-40 select-none ${className}`}
+          className={`fixed z-[60] select-none ${className}`}
         />
       ))}
     </>

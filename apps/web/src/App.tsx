@@ -289,6 +289,7 @@ export default function App() {
         storageTab: options?.storageTab,
         systemTab: options?.systemTab,
       });
+      setSystemDrawerOpen(false);
       setSettingsOpen(true);
     },
     [],

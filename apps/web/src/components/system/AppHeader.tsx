@@ -65,15 +65,16 @@ export function AppHeader({
       data-tauri-drag-region={showCustomTitlebar ? "deep" : undefined}
       className={cn(
         "vt-studio-header h-12 shrink-0 items-center gap-2 border-b border-border bg-card/80 backdrop-blur select-none sm:gap-3",
-        showCustomTitlebar ? "pl-3 pr-0 sm:pl-4" : "px-3 sm:px-4",
+        showCustomTitlebar ? "relative z-[45] pr-0 pl-3 sm:pl-4" : "px-3 sm:px-4",
         route.view === "project"
           ? "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
           : "flex justify-between",
       )}
     >
       <div
+        data-header-app-controls=""
         className={cn(
-          "flex min-w-0 items-center gap-2 sm:gap-2.5",
+          "flex min-w-0 items-center gap-2 transition-opacity duration-150 sm:gap-2.5",
           route.view === "project" && "justify-self-start",
         )}
       >
@@ -112,8 +113,9 @@ export function AppHeader({
 
       {route.view === "project" && (
         <div
+          data-header-app-controls=""
           data-tauri-drag-region={showCustomTitlebar ? "false" : undefined}
-          className="justify-self-center"
+          className="justify-self-center transition-opacity duration-150"
         >
           <ProjectStepper
             activeStep={route.step}
@@ -131,67 +133,74 @@ export function AppHeader({
           route.view === "project" && "justify-self-end",
         )}
       >
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant={systemDrawerOpen ? "secondary" : "ghost"}
-                size="icon-sm"
-                className="relative"
-                aria-label="Open System & Diagnostics"
-                aria-expanded={systemDrawerOpen}
-                onClick={onToggleSystemDrawer}
-              />
-            }
-          >
-            <Activity className="size-4" />
-            <span
-              className={cn(
-                "absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2 ring-card",
-                backendStatus.state === "ready" && primaryGpu ? gpuTheme.dotClass : "bg-amber-500",
-              )}
-              aria-hidden="true"
-            />
-          </TooltipTrigger>
-          <TooltipContent>
-            {tierLabel ? `System & Diagnostics · Tier: ${tierLabel}` : "System & Diagnostics"}
-          </TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="relative"
-                aria-label="Open Studio Settings"
-                onPointerEnter={onPrefetchSettings}
-                onFocus={onPrefetchSettings}
-                onClick={() =>
-                  onOpenSettings(
-                    hasUpdateAvailable ? "system" : "general",
-                    hasUpdateAvailable ? { systemTab: "updates" } : undefined,
-                  )
-                }
-              />
-            }
-          >
-            <Settings className="size-4" />
-            {hasUpdateAvailable && (
+        <div
+          data-header-app-controls=""
+          className="flex items-center gap-1.5 transition-opacity duration-150"
+        >
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant={systemDrawerOpen ? "secondary" : "ghost"}
+                  size="icon-sm"
+                  className="relative"
+                  aria-label="Open System & Diagnostics"
+                  aria-expanded={systemDrawerOpen}
+                  onClick={onToggleSystemDrawer}
+                />
+              }
+            >
+              <Activity className="size-4" />
               <span
-                className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-card"
+                className={cn(
+                  "absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2 ring-card",
+                  backendStatus.state === "ready" && primaryGpu
+                    ? gpuTheme.dotClass
+                    : "bg-amber-500",
+                )}
                 aria-hidden="true"
               />
-            )}
-          </TooltipTrigger>
-          <TooltipContent>
-            {hasUpdateAvailable && availableUpdateVersion
-              ? `Studio Settings · Update v${availableUpdateVersion} available`
-              : "Studio Settings (Ctrl/⌘ + ,)"}
-          </TooltipContent>
-        </Tooltip>
+            </TooltipTrigger>
+            <TooltipContent>
+              {tierLabel ? `System & Diagnostics · Tier: ${tierLabel}` : "System & Diagnostics"}
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="relative"
+                  aria-label="Open Studio Settings"
+                  onPointerEnter={onPrefetchSettings}
+                  onFocus={onPrefetchSettings}
+                  onClick={() =>
+                    onOpenSettings(
+                      hasUpdateAvailable ? "system" : "general",
+                      hasUpdateAvailable ? { systemTab: "updates" } : undefined,
+                    )
+                  }
+                />
+              }
+            >
+              <Settings className="size-4" />
+              {hasUpdateAvailable && (
+                <span
+                  className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-card"
+                  aria-hidden="true"
+                />
+              )}
+            </TooltipTrigger>
+            <TooltipContent>
+              {hasUpdateAvailable && availableUpdateVersion
+                ? `Studio Settings · Update v${availableUpdateVersion} available`
+                : "Studio Settings (Ctrl/⌘ + ,)"}
+            </TooltipContent>
+          </Tooltip>
+        </div>
         {showCustomTitlebar && windowChrome && (
           <>
             <span className="ml-1 h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />

@@ -78,7 +78,7 @@ export function ActiveJobsDock({
     const distinctKinds = Array.from(new Set(tasks.map((t) => t.kind)));
     return (
       <>
-        <div className="fixed right-3 bottom-10 z-40">
+        <div className="fixed right-3 bottom-10 z-[35]">
           <button
             type="button"
             onClick={() => setCollapsed(false)}
@@ -113,7 +113,7 @@ export function ActiveJobsDock({
     <>
       <aside
         aria-label="Active background jobs"
-        className="fixed right-3 bottom-10 z-40 w-84 overflow-hidden rounded-xl border border-border/90 bg-card/95 shadow-2xl backdrop-blur-md sm:w-96"
+        className="fixed right-3 bottom-10 z-[35] w-84 overflow-hidden rounded-xl border border-border/90 bg-card/95 shadow-2xl backdrop-blur-md sm:w-96"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-muted/35 px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">

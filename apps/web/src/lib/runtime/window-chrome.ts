@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 
 export type DesktopPlatform = "windows" | "linux" | "macos" | "other" | "web";
@@ -49,6 +49,18 @@ export function useWindowChrome(): WindowChromeState {
   const [isMaximized, setIsMaximized] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isFocused, setIsFocused] = useState(true);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (info.customTitlebar) {
+      root.dataset.customTitlebar = "true";
+    } else {
+      delete root.dataset.customTitlebar;
+    }
+    return () => {
+      delete root.dataset.customTitlebar;
+    };
+  }, [info.customTitlebar]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
