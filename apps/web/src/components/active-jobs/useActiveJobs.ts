@@ -28,6 +28,15 @@ export function useActiveJobs(
   const manuallyStoppedRef = useRef<Set<string>>(new Set());
   const fetchSeqRef = useRef(0);
   const mountedRef = useRef(true);
+  const onNavigateRouteRef = useRef(onNavigateRoute);
+  const onOpenDatasetTaskActionRef = useRef(onOpenDatasetTaskAction);
+  const onOpenSystemDrawerRef = useRef(onOpenSystemDrawer);
+
+  useEffect(() => {
+    onNavigateRouteRef.current = onNavigateRoute;
+    onOpenDatasetTaskActionRef.current = onOpenDatasetTaskAction;
+    onOpenSystemDrawerRef.current = onOpenSystemDrawer;
+  });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -36,21 +45,18 @@ export function useActiveJobs(
     };
   }, []);
 
-  const navigateToTask = useCallback(
-    (task: ActiveTaskInfo) => {
-      const targetRoute = taskToStudioRoute(task);
-      if (targetRoute) {
-        onNavigateRoute(targetRoute);
-      } else {
-        onOpenSystemDrawer?.();
-      }
-      const action = taskToDatasetAction(task);
-      if (action) {
-        onOpenDatasetTaskAction?.(action);
-      }
-    },
-    [onNavigateRoute, onOpenDatasetTaskAction, onOpenSystemDrawer],
-  );
+  const navigateToTask = useCallback((task: ActiveTaskInfo) => {
+    const targetRoute = taskToStudioRoute(task);
+    if (targetRoute) {
+      onNavigateRouteRef.current(targetRoute);
+    } else {
+      onOpenSystemDrawerRef.current?.();
+    }
+    const action = taskToDatasetAction(task);
+    if (action) {
+      onOpenDatasetTaskActionRef.current?.(action);
+    }
+  }, []);
 
   const notifyTaskEnded = useCallback(
     async (task: ActiveTaskInfo) => {

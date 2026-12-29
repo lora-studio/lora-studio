@@ -210,6 +210,14 @@ export default function App() {
     setDatasetTaskAction(null);
   }, []);
 
+  const handleOpenDatasetTaskAction = useCallback((action: Omit<DatasetTaskAction, "nonce">) => {
+    setDatasetTaskAction({ ...action, nonce: Date.now() });
+  }, []);
+
+  const handleOpenSystemDrawer = useCallback(() => {
+    setSystemDrawerOpen(true);
+  }, []);
+
   const openSettings = useCallback(
     (
       scope: SettingsScope = "general",
@@ -586,6 +594,7 @@ export default function App() {
                 <div className="h-full overflow-hidden">
                   <Suspense fallback={<WorkspaceFallback />}>
                     <ProjectExportView
+                      key={activeProjectId}
                       projectId={activeProjectId}
                       project={currentProjectSummary}
                       onOpenTrainStep={(jobId) =>
@@ -648,8 +657,8 @@ export default function App() {
       <ActiveJobsDock
         connected={backendStatus.state === "ready"}
         onNavigateRoute={navigate}
-        onOpenDatasetTaskAction={(action) => setDatasetTaskAction({ ...action, nonce: Date.now() })}
-        onOpenSystemDrawer={() => setSystemDrawerOpen(true)}
+        onOpenDatasetTaskAction={handleOpenDatasetTaskAction}
+        onOpenSystemDrawer={handleOpenSystemDrawer}
       />
       <CloseGuardDialog backendStatus={backendStatus} />
       <Toaster theme={resolvedTheme} position="top-right" offset={{ top: 56, right: 16 }} />

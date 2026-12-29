@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { Download, Flame, Package, PackageCheck, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { ModalityBadge } from "@/components/ModalityBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -60,33 +61,65 @@ export function ProjectExportView({
     sample: SampleImage;
   } | null>(null);
 
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
+  const activeProjectIdRef = useRef(projectId);
+
+  useEffect(() => {
+    activeProjectIdRef.current = projectId;
+  }, [projectId]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadSeqRef.current += 1;
+    };
+  }, []);
+
   const handleOpenExport = async () => {
+    if (exportLoading) return;
+    const reqProjectId = projectId;
     setExportLoading(true);
     try {
       const [itemList, analyticsData] = await Promise.all([
-        api.listItems(projectId),
-        api.getDatasetAnalytics(projectId).catch(() => null),
+        api.listItems(reqProjectId),
+        api.getDatasetAnalytics(reqProjectId).catch(() => null),
       ]);
+      if (!mountedRef.current || activeProjectIdRef.current !== reqProjectId) return;
       setExportItems(itemList);
       setExportAnalytics(analyticsData);
       setExportOpen(true);
+    } catch (err) {
+      if (mountedRef.current) {
+        toast.error(err instanceof Error ? err.message : "Failed to load dataset items for export");
+      }
     } finally {
-      setExportLoading(false);
+      if (mountedRef.current) setExportLoading(false);
     }
   };
 
-  const resolvedProject = project ?? loadedProject;
+  const resolvedProject = project ?? (loadedProject?.id === projectId ? loadedProject : null);
   const modalityTheme = getModalityTheme(resolvedProject?.modality);
 
   const loadData = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    const reqProjectId = projectId;
     setLoading(true);
     try {
       const [allJobs, ds] = await Promise.all([
         api.listTrainingJobs(),
-        api.getDataset(projectId).catch(() => null),
+        api.getDataset(reqProjectId).catch(() => null),
       ]);
+      if (
+        !mountedRef.current ||
+        seq !== loadSeqRef.current ||
+        activeProjectIdRef.current !== reqProjectId
+      ) {
+        return;
+      }
       const filtered = allJobs
-        .filter((j) => j.dataset_id === projectId)
+        .filter((j) => j.dataset_id === reqProjectId)
         .sort((a, b) => {
           const aArt = a.has_artifact ? 1 : 0;
           const bArt = b.has_artifact ? 1 : 0;
@@ -96,21 +129,30 @@ export function ProjectExportView({
       setJobs(filtered);
       if (ds) setLoadedProject(ds);
     } finally {
-      setLoading(false);
+      if (mountedRef.current && seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [projectId]);
 
   useEffect(() => {
-    let cancelled = false;
+    const seq = ++loadSeqRef.current;
+    const reqProjectId = projectId;
     void (async () => {
       try {
         const [allJobs, ds] = await Promise.all([
           api.listTrainingJobs(),
-          api.getDataset(projectId).catch(() => null),
+          api.getDataset(reqProjectId).catch(() => null),
         ]);
-        if (cancelled) return;
+        if (
+          !mountedRef.current ||
+          seq !== loadSeqRef.current ||
+          activeProjectIdRef.current !== reqProjectId
+        ) {
+          return;
+        }
         const filtered = allJobs
-          .filter((j) => j.dataset_id === projectId)
+          .filter((j) => j.dataset_id === reqProjectId)
           .sort((a, b) => {
             const aArt = a.has_artifact ? 1 : 0;
             const bArt = b.has_artifact ? 1 : 0;
@@ -120,11 +162,13 @@ export function ProjectExportView({
         setJobs(filtered);
         if (ds) setLoadedProject(ds);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (mountedRef.current && seq === loadSeqRef.current) {
+          setLoading(false);
+        }
       }
     })();
     return () => {
-      cancelled = true;
+      loadSeqRef.current += 1;
     };
   }, [projectId]);
 

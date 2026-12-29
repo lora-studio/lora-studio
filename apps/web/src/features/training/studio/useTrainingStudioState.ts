@@ -86,6 +86,9 @@ export function useTrainingStudioState({
   const explicitConfigureRef = useRef(false);
   const isActiveTabRef = useRef(isActiveTab);
   const routeJobIdRef = useRef(routeJobId);
+  const activeProjectIdRef = useRef(projectId);
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
   const lastNavStateRef = useRef({ isActiveTab, routeJobId, projectId });
   const prevProjectModalityRef = useRef<"image" | "video" | null>(null);
 
@@ -93,7 +96,16 @@ export function useTrainingStudioState({
     selectedJobIdRef.current = selectedJobId;
     isActiveTabRef.current = isActiveTab;
     routeJobIdRef.current = routeJobId;
+    activeProjectIdRef.current = projectId;
   });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadSeqRef.current += 1;
+    };
+  }, []);
 
   // Synchronize external routeJobId/isActiveTab changes without resetting when hidden
   const [prevRouteSync, setPrevRouteSync] = useState({ isActiveTab, routeJobId });
@@ -225,6 +237,8 @@ export function useTrainingStudioState({
   );
 
   const loadAll = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    const reqProjectId = projectId;
     try {
       const [dsList, presetRes, jobList, storageRes, remoteRes] = await Promise.all([
         api.listDatasets(),
@@ -233,6 +247,13 @@ export function useTrainingStudioState({
         api.getModelStorage().catch(() => null),
         api.getRemoteServerConfig().catch(() => null),
       ]);
+      if (
+        !mountedRef.current ||
+        seq !== loadSeqRef.current ||
+        activeProjectIdRef.current !== reqProjectId
+      ) {
+        return;
+      }
       setDatasets(dsList);
       setPresetsData(presetRes);
       setJobs(jobList);
@@ -241,7 +262,7 @@ export function useTrainingStudioState({
         setIndexedModels(filterTrainableIndexedModels(storageRes.models ?? []));
       }
 
-      const projectJobList = jobList.filter((j) => j.dataset_id === projectId);
+      const projectJobList = jobList.filter((j) => j.dataset_id === reqProjectId);
       if (
         selectedJobIdRef.current &&
         !projectJobList.some((j) => j.id === selectedJobIdRef.current)
@@ -253,11 +274,11 @@ export function useTrainingStudioState({
         !routeJobIdRef.current &&
         !explicitConfigureRef.current
       ) {
-        const activeJob = findActiveProjectJob(jobList, projectId);
+        const activeJob = findActiveProjectJob(jobList, reqProjectId);
         if (activeJob) {
           setSelectedJobId(activeJob.id);
           setMode("monitor");
-          onNavigateRoute(projectRoute(projectId, "train", { jobId: activeJob.id }), {
+          onNavigateRoute(projectRoute(reqProjectId, "train", { jobId: activeJob.id }), {
             replace: true,
           });
         }
@@ -271,7 +292,7 @@ export function useTrainingStudioState({
       }
 
       setConfig((prev) => {
-        const chosenDs = dsList.find((d) => d.id === projectId);
+        const chosenDs = dsList.find((d) => d.id === reqProjectId);
         const targetModality = chosenDs?.modality ?? "image";
         const modalityChanged =
           prevProjectModalityRef.current !== null &&
@@ -300,7 +321,7 @@ export function useTrainingStudioState({
         return {
           ...updated,
           name: resolveDefaultRunName(prev.name, targetModality),
-          dataset_id: projectId,
+          dataset_id: reqProjectId,
           trigger_word: chosenDs ? chosenDs.trigger_word : (prev.trigger_word ?? ""),
         };
       });
@@ -356,7 +377,10 @@ export function useTrainingStudioState({
     const id = window.setTimeout(() => {
       void loadAll();
     }, 0);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      loadSeqRef.current += 1;
+    };
   }, [loadAll, settingsVersion]);
 
   useCatalogAutoSync(
@@ -431,13 +455,16 @@ export function useTrainingStudioState({
     async (datasetId: string, payload: DatasetUpdate) => {
       try {
         const updated = await api.updateDataset(datasetId, payload);
+        if (!mountedRef.current) return;
         setDatasets((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-        setConfig((prev) => ({
-          ...prev,
-          dataset_id: updated.id,
-          trigger_word: updated.trigger_word,
-        }));
-        setEngineRefreshNonce((n) => n + 1);
+        if (updated.id === activeProjectIdRef.current) {
+          setConfig((prev) => ({
+            ...prev,
+            dataset_id: updated.id,
+            trigger_word: updated.trigger_word,
+          }));
+          setEngineRefreshNonce((n) => n + 1);
+        }
         notifyProjectSummaryChanged(updated.id);
         toast.success(`Updated project "${updated.name}"`);
       } catch (err) {
