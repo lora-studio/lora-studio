@@ -104,6 +104,8 @@ class TrainingComparisonManager:
 
     def _update_item(self, active: _ActiveComparison, updated: ComparisonItem) -> None:
         with active.lock:
+            if active.finalized:
+                return
             items = list(active.state.items)
             for idx, existing in enumerate(items):
                 if existing.id == updated.id:
@@ -184,10 +186,13 @@ class TrainingComparisonManager:
                     "updated_at": utc_now_iso(),
                 }
             )
-            active.state = snap
-        persist_manifest(active.work_dir, snap)
-        if snap.run_id:
-            cleanup_old_runs(active.work_dir, snap.run_id)
+        try:
+            persist_manifest(active.work_dir, snap)
+            if snap.run_id:
+                cleanup_old_runs(active.work_dir, snap.run_id)
+        finally:
+            with active.lock:
+                active.state = snap
         self._broadcast_threadsafe(
             active,
             {"type": "status", "status": status, "message": message, "error": error},

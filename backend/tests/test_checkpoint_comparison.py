@@ -855,3 +855,63 @@ def test_concurrent_start_comparison_rejects_second_caller(
     successes = [r for r in results if not isinstance(r, BaseException)]
     assert len(successes) == 1
     assert len(errors) == 1
+
+
+def test_finalize_persists_manifest_and_cleans_old_runs_before_publishing_terminal_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.runners.compare import manager as compare_manager_mod
+    from backend.runners.compare.manager import (
+        TrainingComparisonManager,
+        TrainingComparisonState,
+        _ActiveComparison,
+    )
+
+    work_dir = tmp_path / "job"
+    old_dir = work_dir / "comparisons" / "old-run"
+    new_dir = work_dir / "comparisons" / "new-run"
+    old_dir.mkdir(parents=True)
+    (old_dir / "stale.png").write_bytes(b"stale")
+    new_dir.mkdir(parents=True)
+
+    active = _ActiveComparison(
+        work_dir=work_dir,
+        state=TrainingComparisonState(
+            job_id="job-1",
+            run_id="new-run",
+            status="running",
+            checkpoint_filenames=[],
+            prompts=["p1"],
+            items=[],
+        ),
+    )
+
+    real_persist = compare_manager_mod.persist_manifest
+    real_cleanup = compare_manager_mod.cleanup_old_runs
+    persist_observed_statuses: list[str] = []
+    cleanup_observed_statuses: list[str] = []
+
+    def _wrapped_persist(wd: Path, st: TrainingComparisonState) -> None:
+        persist_observed_statuses.append(active.state.status)
+        real_persist(wd, st)
+
+    def _wrapped_cleanup(wd: Path, keep_run_id: str) -> None:
+        cleanup_observed_statuses.append(active.state.status)
+        real_cleanup(wd, keep_run_id)
+
+    monkeypatch.setattr(compare_manager_mod, "persist_manifest", _wrapped_persist)
+    monkeypatch.setattr(compare_manager_mod, "cleanup_old_runs", _wrapped_cleanup)
+
+    TrainingComparisonManager()._finalize(active, "completed", message="Done")
+
+    assert persist_observed_statuses == ["running"]
+    assert cleanup_observed_statuses == ["running"]
+    assert active.state.status == "completed"
+    assert not old_dir.exists()
+    assert new_dir.is_dir()
+    manifest = work_dir / "comparisons" / "manifest.json"
+    assert manifest.is_file()
+    assert (
+        TrainingComparisonState.model_validate_json(manifest.read_text(encoding="utf-8")).status
+        == "completed"
+    )
