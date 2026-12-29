@@ -40,6 +40,15 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
   const [applying, setApplying] = useState(false);
   const [data, setData] = useState<DuplicatesResponse | null>(null);
   const scanSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      scanSeqRef.current += 1;
+    };
+  }, []);
 
   const scan = useCallback(
     async (dist: number) => {
@@ -47,13 +56,13 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
       setLoading(true);
       try {
         const res = await api.getDatasetDuplicates(datasetId, dist);
-        if (seq !== scanSeqRef.current) return;
+        if (!mountedRef.current || seq !== scanSeqRef.current) return;
         setData(res);
       } catch (err) {
-        if (seq !== scanSeqRef.current) return;
+        if (!mountedRef.current || seq !== scanSeqRef.current) return;
         toast.error(err instanceof Error ? err.message : "Failed to scan duplicates");
       } finally {
-        if (seq === scanSeqRef.current) {
+        if (mountedRef.current && seq === scanSeqRef.current) {
           setLoading(false);
         }
       }
@@ -62,7 +71,10 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      scanSeqRef.current += 1;
+      return;
+    }
     let active = true;
     const seq = ++scanSeqRef.current;
 
@@ -70,13 +82,13 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
       setLoading(true);
       try {
         const res = await api.getDatasetDuplicates(datasetId, appliedThreshold);
-        if (!active || seq !== scanSeqRef.current) return;
+        if (!active || !mountedRef.current || seq !== scanSeqRef.current) return;
         setData(res);
       } catch (err) {
-        if (!active || seq !== scanSeqRef.current) return;
+        if (!active || !mountedRef.current || seq !== scanSeqRef.current) return;
         toast.error(err instanceof Error ? err.message : "Failed to scan duplicates");
       } finally {
-        if (active && seq === scanSeqRef.current) {
+        if (active && mountedRef.current && seq === scanSeqRef.current) {
           setLoading(false);
         }
       }
@@ -85,6 +97,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
     void runScan();
     return () => {
       active = false;
+      scanSeqRef.current += 1;
     };
   }, [open, datasetId, appliedThreshold]);
 
@@ -105,7 +118,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to exclude duplicates");
     } finally {
-      setApplying(false);
+      if (mountedRef.current) setApplying(false);
     }
   };
 
@@ -135,7 +148,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to exclude duplicates");
     } finally {
-      setApplying(false);
+      if (mountedRef.current) setApplying(false);
     }
   };
 

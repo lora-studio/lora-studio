@@ -161,6 +161,7 @@ export function TrainingStudio({
         config={studio.config}
         remoteProbe={remoteStatus?.probe ?? null}
         starting={studio.starting}
+        previewingYaml={studio.previewingYaml}
         canStart={canStart}
         onNewRun={studio.openConfigureMode}
         onSelectJob={studio.openMonitorJob}
@@ -406,6 +407,7 @@ export function TrainingStudio({
                 availableVramMb={availableVramMb}
                 targetLabel={targetLabel}
                 starting={studio.starting}
+                previewingYaml={studio.previewingYaml}
                 canStart={canStart}
                 onPreflightChange={studio.setPreflight}
                 onOpenSettings={onOpenSettings}

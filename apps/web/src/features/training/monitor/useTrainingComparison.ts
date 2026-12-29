@@ -35,6 +35,19 @@ export function useTrainingComparison(job: TrainingJob) {
   const [stopping, setStopping] = useState(false);
   const [streamNonce, setStreamNonce] = useState(0);
   const hydratedRef = useRef(false);
+  const mountedRef = useRef(true);
+  const jobIdRef = useRef(job.id);
+
+  useEffect(() => {
+    jobIdRef.current = job.id;
+  }, [job.id]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const hydrateFormFromState = useCallback((next: TrainingComparisonState) => {
     setPromptsText((next.prompts ?? []).join("\n"));
@@ -94,8 +107,8 @@ export function useTrainingComparison(job: TrainingJob) {
   useEffect(() => {
     if (!isRunning && streamNonce === 0) return;
     if (state?.status !== "running") return;
-    let cancelled = false;
-    const es = new EventSource(resolveApiUrl(`/api/training/jobs/${job.id}/compare/stream`));
+    const targetJobId = job.id;
+    const es = new EventSource(resolveApiUrl(`/api/training/jobs/${targetJobId}/compare/stream`));
 
     es.onmessage = (event) => {
       try {
@@ -119,16 +132,31 @@ export function useTrainingComparison(job: TrainingJob) {
             };
           });
         } else if (msg.type === "status" && msg.status) {
-          void api
-            .getTrainingComparison(job.id)
-            .then((fresh) => {
-              if (!cancelled) setState(fresh);
-            })
-            .catch(() => {});
-          if (msg.status === "completed" || msg.status === "stopped" || msg.status === "failed") {
+          const nextStatus = msg.status;
+          const isTerminal =
+            nextStatus === "completed" || nextStatus === "stopped" || nextStatus === "failed";
+          if (isTerminal) {
+            setState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    status: nextStatus,
+                    message: msg.message ?? prev.message,
+                    error: msg.error ?? prev.error,
+                  }
+                : prev,
+            );
             notifyActiveJobsChanged();
             es.close();
           }
+          void api
+            .getTrainingComparison(targetJobId)
+            .then((fresh) => {
+              if (mountedRef.current && jobIdRef.current === targetJobId) {
+                setState(fresh);
+              }
+            })
+            .catch(() => {});
         }
       } catch {
         // ignore keepalive
@@ -140,7 +168,6 @@ export function useTrainingComparison(job: TrainingJob) {
     };
 
     return () => {
-      cancelled = true;
       es.close();
     };
   }, [isRunning, job.id, state?.status, streamNonce]);
@@ -173,9 +200,10 @@ export function useTrainingComparison(job: TrainingJob) {
       toast.error("Select at least one checkpoint or include Base (No LoRA).");
       return;
     }
+    const reqJobId = job.id;
     setStarting(true);
     try {
-      const next = await api.startTrainingComparison(job.id, {
+      const next = await api.startTrainingComparison(reqJobId, {
         prompts,
         checkpoint_filenames: selectedCheckpoints,
         include_base: includeBase,
@@ -185,13 +213,15 @@ export function useTrainingComparison(job: TrainingJob) {
         num_frames: numFrames,
         fps,
       });
-      setState(next);
-      setStreamNonce((n) => n + 1);
+      if (mountedRef.current && jobIdRef.current === reqJobId) {
+        setState(next);
+        setStreamNonce((n) => n + 1);
+      }
       toast.info("Generating checkpoint comparison previews...");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to start comparison");
     } finally {
-      setStarting(false);
+      if (mountedRef.current) setStarting(false);
     }
   }, [
     fps,
@@ -206,15 +236,18 @@ export function useTrainingComparison(job: TrainingJob) {
   ]);
 
   const handleStop = useCallback(async () => {
+    const reqJobId = job.id;
     setStopping(true);
     try {
-      const next = await api.stopTrainingComparison(job.id);
-      setState(next);
+      const next = await api.stopTrainingComparison(reqJobId);
+      if (mountedRef.current && jobIdRef.current === reqJobId) {
+        setState(next);
+      }
       toast.info("Stopped checkpoint comparison.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to stop comparison");
     } finally {
-      setStopping(false);
+      if (mountedRef.current) setStopping(false);
     }
   }, [job.id]);
 

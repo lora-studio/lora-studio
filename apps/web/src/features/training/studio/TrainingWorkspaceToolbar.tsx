@@ -33,6 +33,7 @@ interface TrainingWorkspaceToolbarProps {
   config?: TrainingConfig;
   remoteProbe?: RemoteServerProbeResponse | null;
   starting: boolean;
+  previewingYaml?: boolean;
   canStart: boolean;
   onNewRun: () => void;
   onSelectJob: (jobId: string) => void;
@@ -48,6 +49,7 @@ export function TrainingWorkspaceToolbar({
   config,
   remoteProbe,
   starting,
+  previewingYaml = false,
   canStart,
   onNewRun,
   onSelectJob,
@@ -201,8 +203,18 @@ export function TrainingWorkspaceToolbar({
           </Button>
         ) : (
           <div className="flex items-center gap-1.5 lg:hidden">
-            <Button type="button" size="sm" variant="outline" onClick={onPreviewYaml}>
-              <FileCode2 className="size-3.5" />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={previewingYaml}
+              onClick={onPreviewYaml}
+            >
+              {previewingYaml ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <FileCode2 className="size-3.5" />
+              )}
               <span className="hidden sm:inline">Preview YAML</span>
               <span className="sm:hidden">YAML</span>
             </Button>

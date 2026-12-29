@@ -493,7 +493,6 @@ export function useTrainingStudioState({
   const actions = useTrainingJobActions({
     projectId,
     projectTriggerWord,
-    config,
     setConfig,
     effectivePromptsText,
     setCustomPromptsText,

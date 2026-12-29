@@ -25,6 +25,7 @@ interface TrainingLaunchSidebarProps {
   availableVramMb: number;
   targetLabel: string;
   starting: boolean;
+  previewingYaml?: boolean;
   canStart: boolean;
   onPreflightChange: (preflight: TrainingPreflightResponse | null) => void;
   onOpenSettings?: (scope: SettingsScope) => void;
@@ -50,6 +51,7 @@ export function TrainingLaunchSidebar({
   availableVramMb,
   targetLabel,
   starting,
+  previewingYaml = false,
   canStart,
   onPreflightChange,
   onOpenSettings,
@@ -172,9 +174,14 @@ export function TrainingLaunchSidebar({
               variant="outline"
               size="sm"
               className="w-full"
+              disabled={previewingYaml}
               onClick={onPreviewYaml}
             >
-              <FileCode2 className="size-3.5" />
+              {previewingYaml ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <FileCode2 className="size-3.5" />
+              )}
               Preview YAML
             </Button>
           </div>

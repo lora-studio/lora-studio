@@ -1,4 +1,12 @@
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useState } from "react";
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import type { TrainingQuickFix } from "@/features/training/TrainingTroubleshootingCard";
 import {
@@ -17,7 +25,6 @@ import type { TrainingTaskPresetId } from "./trainingTaskPresets";
 interface UseTrainingJobActionsParams {
   projectId: string;
   projectTriggerWord: string;
-  config: TrainingConfig;
   setConfig: Dispatch<SetStateAction<TrainingConfig>>;
   effectivePromptsText: string;
   setCustomPromptsText: Dispatch<SetStateAction<string | null>>;
@@ -36,7 +43,6 @@ interface UseTrainingJobActionsParams {
 export function useTrainingJobActions({
   projectId,
   projectTriggerWord,
-  config,
   setConfig,
   effectivePromptsText,
   setCustomPromptsText,
@@ -53,8 +59,26 @@ export function useTrainingJobActions({
 }: UseTrainingJobActionsParams) {
   const [yamlPreview, setYamlPreview] = useState<YamlPreviewResponse | null>(null);
   const [yamlOpen, setYamlOpen] = useState(false);
+  const [previewingYaml, setPreviewingYaml] = useState(false);
   const [deleteJobTarget, setDeleteJobTarget] = useState<TrainingJob | null>(null);
   const [starting, setStarting] = useState(false);
+
+  const mountedRef = useRef(true);
+  const activeProjectIdRef = useRef(projectId);
+  const yamlPreviewSeqRef = useRef(0);
+  const startingRef = useRef(false);
+
+  useEffect(() => {
+    activeProjectIdRef.current = projectId;
+  }, [projectId]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      yamlPreviewSeqRef.current += 1;
+    };
+  }, []);
 
   const handleEditJobConfig = useCallback(
     (sourceJob: TrainingJob) => {
@@ -163,41 +187,74 @@ export function useTrainingJobActions({
   );
 
   const handlePreviewYaml = async (effectiveConfig: TrainingConfig) => {
+    const seq = ++yamlPreviewSeqRef.current;
+    const reqProjectId = projectId;
     setError(null);
+    setPreviewingYaml(true);
     try {
       const res = await api.previewTrainingYaml(
         buildFinalTrainingConfig(effectiveConfig, effectivePromptsText),
       );
+      if (
+        !mountedRef.current ||
+        seq !== yamlPreviewSeqRef.current ||
+        activeProjectIdRef.current !== reqProjectId
+      ) {
+        return;
+      }
       setYamlPreview(res);
       setYamlOpen(true);
     } catch (err) {
+      if (
+        !mountedRef.current ||
+        seq !== yamlPreviewSeqRef.current ||
+        activeProjectIdRef.current !== reqProjectId
+      ) {
+        return;
+      }
       setError(err instanceof Error ? err.message : "Failed to generate YAML preview");
+    } finally {
+      if (mountedRef.current && seq === yamlPreviewSeqRef.current) {
+        setPreviewingYaml(false);
+      }
     }
   };
 
   const handleStartTraining = async (e: React.FormEvent, effectiveConfig: TrainingConfig) => {
     e.preventDefault();
+    if (startingRef.current) return;
     setError(null);
-    if (!config.dataset_id) {
+    if (!effectiveConfig.dataset_id) {
       setError("Select a dataset with at least one image first.");
       return;
     }
+    const reqProjectId = projectId;
+    startingRef.current = true;
     setStarting(true);
     try {
       const job = await api.startTrainingJob(
         buildFinalTrainingConfig(effectiveConfig, effectivePromptsText),
       );
-      setJobs((prev) => [job, ...prev]);
-      openMonitorJob(job.id);
+      if (mountedRef.current) {
+        setJobs((prev) => [job, ...prev]);
+        if (activeProjectIdRef.current === reqProjectId) {
+          openMonitorJob(job.id);
+        }
+      }
       notifyActiveJobsChanged();
-      notifyProjectSummaryChanged(projectId);
+      notifyProjectSummaryChanged(reqProjectId);
       toast.success(`Started training run "${job.name}"`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to launch training job";
-      setError(msg);
+      if (mountedRef.current && activeProjectIdRef.current === reqProjectId) {
+        setError(msg);
+      }
       toast.error(msg);
     } finally {
-      setStarting(false);
+      startingRef.current = false;
+      if (mountedRef.current) {
+        setStarting(false);
+      }
     }
   };
 
@@ -225,6 +282,7 @@ export function useTrainingJobActions({
     yamlPreview,
     yamlOpen,
     setYamlOpen,
+    previewingYaml,
     deleteJobTarget,
     setDeleteJobTarget,
     starting,

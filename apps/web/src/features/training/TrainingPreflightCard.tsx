@@ -125,8 +125,17 @@ export function TrainingPreflightCard({
     const timer = window.setTimeout(() => {
       void runCheck(latestConfigRef.current);
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      reqSeqRef.current += 1;
+    };
   }, [preflightKey, runCheck]);
+
+  useEffect(() => {
+    return () => {
+      reqSeqRef.current += 1;
+    };
+  }, []);
 
   if (!preflight && !loading) {
     return null;
