@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import type { ProjectModality } from "@/lib/api";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 
 interface ModalityIconProps {
   modality?: ProjectModality | string | null;

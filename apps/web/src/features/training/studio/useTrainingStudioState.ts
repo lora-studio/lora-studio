@@ -13,18 +13,20 @@ import {
   type TrainingPreflightResponse,
   type TrainingPresetsResponse,
 } from "@/lib/api";
-import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
-import { projectRoute, type StudioRoute } from "@/lib/router";
-import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
+import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { projectRoute, type StudioRoute } from "@/lib/app/router";
+import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
 import { buildCommunityPresetConfigPatch } from "./communityPresets";
 import {
-  applyBaseModelSelection,
   buildDefaultPromptsText,
   createInitialTrainingConfig,
   findActiveProjectJob,
-  resolveCustomModelArch,
 } from "./trainingConfigHelpers";
 import type { ModelMemoryProfile } from "./trainingMemoryProfile";
+import {
+  buildProjectSwitchConfigUpdate,
+  filterTrainableIndexedModels,
+} from "./trainingProjectSync";
 import type { TrainingTaskPresetId } from "./trainingTaskPresets";
 import { useCatalogAutoSync } from "./useCatalogAutoSync";
 import { useTrainingJobActions } from "./useTrainingJobActions";
@@ -36,20 +38,6 @@ interface UseTrainingStudioStateParams {
   settingsVersion?: number;
   onNavigateRoute: (route: StudioRoute, options?: { replace?: boolean }) => void;
   appliedSmartDefaultRef: RefObject<boolean>;
-}
-
-const TRAINABLE_COMPONENTS = new Set(["checkpoint", "transformer", "unet"]);
-
-function filterTrainableIndexedModels(models: IndexedModelInfo[]): IndexedModelInfo[] {
-  return models.filter(
-    (m) => m.format === "diffusers" || TRAINABLE_COMPONENTS.has(m.component ?? ""),
-  );
-}
-
-function resolveDefaultRunName(name: string, targetModality: "image" | "video"): string {
-  if (targetModality === "video" && name === "my-photo-lora-v1") return "my-video-lora-v1";
-  if (targetModality === "image" && name === "my-video-lora-v1") return "my-photo-lora-v1";
-  return name;
 }
 
 export function useTrainingStudioState({
@@ -148,35 +136,21 @@ export function useTrainingStudioState({
       (Boolean(curModel) &&
         curModel?.modality !== "both" &&
         (curModel?.modality ?? "image") !== targetModality);
-    const fallbackModel = needsModelSwitch
-      ? targetModality === "video"
-        ? (presetsData?.models.find((m) => m.id === "wan21-1.3b") ??
-          presetsData?.models.find((m) => m.modality === "video"))
-        : (presetsData?.models.find((m) => m.id === "sdxl") ??
-          presetsData?.models.find((m) => (m.modality ?? "image") === "image"))
-      : undefined;
     if (needsModelSwitch) {
       setActiveTaskPresetId(null);
       setActiveCommunityPresetId(null);
     }
     setCustomPromptsText(null);
-    setConfig((prev) => {
-      const next = fallbackModel
-        ? applyBaseModelSelection(prev, fallbackModel, fallbackModel.id, targetModality)
-        : prev.base_model === "custom"
-          ? {
-              ...prev,
-              custom_model_arch: resolveCustomModelArch(prev.custom_model_arch, targetModality),
-            }
-          : prev;
-      return {
-        ...next,
-        name: resolveDefaultRunName(prev.name, targetModality),
-        dataset_id: projectId,
-        trigger_word: ds?.trigger_word ?? "",
-        ...(needsModelSwitch ? { preset_id: null } : {}),
-      };
-    });
+    setConfig((prev) =>
+      buildProjectSwitchConfigUpdate({
+        prev,
+        projectId,
+        chosenDs: ds,
+        models: presetsData?.models ?? [],
+        modalityChanged,
+        clearPresetOnSwitch: true,
+      }),
+    );
     if (!routeJobId) {
       const activeJob = findActiveProjectJob(jobs, projectId);
       if (activeJob) {
@@ -297,33 +271,13 @@ export function useTrainingStudioState({
         const modalityChanged =
           prevProjectModalityRef.current !== null &&
           prevProjectModalityRef.current !== targetModality;
-        const curModel = presetRes.models.find((m) => m.id === prev.base_model);
-        const needsModelSwitch =
-          modalityChanged ||
-          (Boolean(curModel) &&
-            curModel?.modality !== "both" &&
-            (curModel?.modality ?? "image") !== targetModality);
-        const nextBase = needsModelSwitch
-          ? targetModality === "video"
-            ? (presetRes.models.find((m) => m.id === "wan21-1.3b") ??
-              presetRes.models.find((m) => m.modality === "video"))
-            : (presetRes.models.find((m) => m.id === "sdxl") ??
-              presetRes.models.find((m) => (m.modality ?? "image") === "image"))
-          : undefined;
-        const updated = nextBase
-          ? applyBaseModelSelection(prev, nextBase, nextBase.id, targetModality)
-          : prev.base_model === "custom"
-            ? {
-                ...prev,
-                custom_model_arch: resolveCustomModelArch(prev.custom_model_arch, targetModality),
-              }
-            : prev;
-        return {
-          ...updated,
-          name: resolveDefaultRunName(prev.name, targetModality),
-          dataset_id: reqProjectId,
-          trigger_word: chosenDs ? chosenDs.trigger_word : (prev.trigger_word ?? ""),
-        };
+        return buildProjectSwitchConfigUpdate({
+          prev,
+          projectId: reqProjectId,
+          chosenDs,
+          models: presetRes.models,
+          modalityChanged,
+        });
       });
     } catch {
       // handled globally

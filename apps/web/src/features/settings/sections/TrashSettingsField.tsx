@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { type AppSettingsResponse, api } from "@/lib/api";
-import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
+import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 
 const RETENTION_OPTIONS = [
   { value: "7", label: "After 7 days" },

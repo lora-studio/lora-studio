@@ -1,4 +1,4 @@
-import { HardwareFilterNotice } from "@/components/HardwareFilterNotice";
+import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,8 +11,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { withCapabilityChip } from "@/features/dataset/modelOptionHelpers";
-import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/ModelOptionRow";
+import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
+import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { AutoCropStartRequest, HardwareProfile, OptionCapability } from "@/lib/api";
 import {

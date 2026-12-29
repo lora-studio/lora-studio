@@ -5,7 +5,7 @@ import { DataDirCard } from "@/features/settings/sections/DataDirCard";
 import { TrashSettingsField } from "@/features/settings/sections/TrashSettingsField";
 import { useDataDirSettings } from "@/features/settings/sections/useDataDirSettings";
 import type { AppSettingsResponse, HealthResponse } from "@/lib/api";
-import type { DataDirMigrationMode } from "@/lib/data-dir";
+import type { DataDirMigrationMode } from "@/lib/runtime/data-dir";
 import { ManagedModelsDirField } from "./ManagedModelsDirField";
 
 interface StorageLocationsTabProps {

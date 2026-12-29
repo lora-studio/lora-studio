@@ -6,7 +6,7 @@ import {
   type DiskUsageInfo,
   type HealthResponse,
 } from "@/lib/api";
-import { isTauriRuntime } from "@/lib/backend-lifecycle";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 import {
   changeDataDir,
   cleanupPreviousDataDir,
@@ -16,7 +16,7 @@ import {
   dismissPreviousDataDir,
   getDataDirInfo,
   listenDataDirMigrationProgress,
-} from "@/lib/data-dir";
+} from "@/lib/runtime/data-dir";
 import { formatFileSize } from "@/lib/format";
 import { getErrorMessage } from "@/lib/utils";
 

@@ -1,6 +1,6 @@
 import { Activity, Bug, Flame, FolderKanban, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
-import { DiagnosticReportDialog } from "@/components/DiagnosticReportDialog";
+import { DiagnosticReportDialog } from "@/components/system/DiagnosticReportDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";

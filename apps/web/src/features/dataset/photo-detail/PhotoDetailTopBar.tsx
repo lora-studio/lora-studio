@@ -32,8 +32,8 @@ import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DatasetItem } from "@/lib/api";
 import { formatDurationSec, formatFps } from "@/lib/format";
-import { getModalityTheme } from "@/lib/modality-theme";
-import type { DatasetViewMode } from "@/lib/router";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
+import type { DatasetViewMode } from "@/lib/app/router";
 
 interface PhotoDetailTopBarProps {
   item: DatasetItem;

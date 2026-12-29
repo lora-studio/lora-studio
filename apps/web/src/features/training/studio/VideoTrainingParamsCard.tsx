@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BaseModelOption, TrainingConfig } from "@/lib/api";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { VIDEO_FPS_PRESETS, VIDEO_FRAME_PRESETS } from "./trainingConfigHelpers";
 
 interface VideoTrainingParamsCardProps {

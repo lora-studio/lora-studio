@@ -18,10 +18,10 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { notifyHardwareCapabilitiesChanged } from "@/hooks/useHardwareCapabilities";
 import { type AppSettingsResponse, api } from "@/lib/api";
-import { isTauriRuntime } from "@/lib/backend-lifecycle";
-import { isThemeMode, type ResolvedTheme, type ThemeMode } from "@/lib/theme";
-import { readStoredBoolean, UI_STORAGE_KEYS, writeStoredBoolean } from "@/lib/ui-state";
-import { resetWorkspaceLayout } from "@/lib/workspace-layout";
+import { isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
+import { isThemeMode, type ResolvedTheme, type ThemeMode } from "@/lib/theme/theme";
+import { readStoredBoolean, UI_STORAGE_KEYS, writeStoredBoolean } from "@/lib/app/ui-state";
+import { resetWorkspaceLayout } from "@/lib/app/workspace-layout";
 
 interface GeneralSettingsSectionProps {
   theme: ThemeMode;

@@ -3,7 +3,7 @@ import {
   finalizePipelineSteps,
   type PipelineSummaryBase,
   type RawPipelineStep,
-} from "../pipelineShared";
+} from "@/features/dataset/shared/pipelineShared";
 
 export type DatasetPipelineStepId = "clean" | "crop" | "upscale" | "caption";
 

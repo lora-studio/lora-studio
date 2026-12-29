@@ -2,7 +2,7 @@ import { KeyRound, Server } from "lucide-react";
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { SystemInfoResponse } from "@/lib/api";
-import { isHeadlessWebRuntime, isTauriRuntime } from "@/lib/backend-lifecycle";
+import { isHeadlessWebRuntime, isTauriRuntime } from "@/lib/runtime/backend-lifecycle";
 import { RemoteClientPanel } from "./RemoteClientPanel";
 import { RemoteHostPanel } from "./RemoteHostPanel";
 

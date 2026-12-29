@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { type AppSettingsResponse, api } from "@/lib/api";
-import { readStoredBoolean, UI_STORAGE_KEYS, writeStoredBoolean } from "@/lib/ui-state";
+import { readStoredBoolean, UI_STORAGE_KEYS, writeStoredBoolean } from "@/lib/app/ui-state";
 
 const COMPATIBILITY_MATRIX_URL = "https://lora-studio.rodio.sh";
 

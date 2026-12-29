@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { Scissors } from "lucide-react";
 import { useMemo, useState } from "react";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,8 +25,8 @@ import {
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
-} from "@/features/dataset/WorkerModalShared";
-import { filterWorkerScopeItems } from "@/features/dataset/workerScopeHelpers";
+} from "@/features/dataset/shared/WorkerModalShared";
+import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
 import { useDatasetWorkerJob } from "@/hooks/useDatasetWorkerJob";
 import { api, type DatasetItem, type VideoSceneSplitStartRequest } from "@/lib/api";
 

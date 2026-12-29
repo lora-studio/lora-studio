@@ -5,7 +5,7 @@ import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
-import { TrainingPreflightCard } from "@/features/training/TrainingPreflightCard";
+import { TrainingPreflightCard } from "@/features/training/studio/TrainingPreflightCard";
 import type {
   BaseModelOption,
   DatasetSummary,

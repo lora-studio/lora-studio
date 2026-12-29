@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { Repeat, RotateCcw, Scissors } from "lucide-react";
 import { type RefObject, useState } from "react";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";

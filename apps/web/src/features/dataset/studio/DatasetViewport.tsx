@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
-import { type PhotoOpenMode, VirtualGallery } from "@/features/dataset/VirtualGallery";
+import { type PhotoOpenMode, VirtualGallery } from "@/features/dataset/gallery/VirtualGallery";
 import type {
   GalleryAspectMode,
   GalleryDisplayMode,
@@ -13,10 +13,12 @@ import type {
   DatasetSummary,
   ImageTransformRequest,
 } from "@/lib/api";
-import type { DatasetViewMode } from "@/lib/router";
+import type { DatasetViewMode } from "@/lib/app/router";
 
 const BucketVisualizer = lazy(() =>
-  import("@/features/dataset/BucketVisualizer").then((m) => ({ default: m.BucketVisualizer })),
+  import("@/features/dataset/buckets/BucketVisualizer").then((m) => ({
+    default: m.BucketVisualizer,
+  })),
 );
 const VideoHealthView = lazy(() =>
   import("@/features/dataset/video/VideoHealthView").then((m) => ({ default: m.VideoHealthView })),

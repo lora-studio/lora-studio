@@ -31,7 +31,7 @@ import type {
   DatasetSummary,
 } from "@/lib/api";
 import { formatDurationSec, formatFps } from "@/lib/format";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { VideoGuidedPipelineCard } from "./VideoGuidedPipelineCard";
 import { buildVideoPipeline } from "./videoPipeline";
 

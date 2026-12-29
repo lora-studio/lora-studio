@@ -10,10 +10,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CreateDatasetDialog } from "@/features/dataset/CreateDatasetDialog";
-import { EditDatasetDialog, type PendingImportSetup } from "@/features/dataset/EditDatasetDialog";
+import { CreateDatasetDialog } from "@/features/dataset/shared/CreateDatasetDialog";
+import {
+  EditDatasetDialog,
+  type PendingImportSetup,
+} from "@/features/dataset/shared/EditDatasetDialog";
 import type { DatasetSummary, DatasetUpdate } from "@/lib/api";
-import { acceptedMediaTypesForModality, fromFileList, type UploadFileEntry } from "@/lib/file-drop";
+import {
+  acceptedMediaTypesForModality,
+  fromFileList,
+  type UploadFileEntry,
+} from "@/lib/runtime/file-drop";
 
 export function DatasetDragOverlay({
   activeDatasetName,

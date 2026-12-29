@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { EditDatasetDialog } from "@/features/dataset/EditDatasetDialog";
+import { EditDatasetDialog } from "@/features/dataset/shared/EditDatasetDialog";
 import { YamlCodeBlock } from "@/features/training/YamlCodeBlock";
 import type { DatasetSummary, DatasetUpdate, TrainingJob, YamlPreviewResponse } from "@/lib/api";
 

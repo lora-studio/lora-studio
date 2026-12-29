@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
-import { ExportDatasetModal } from "@/features/dataset/ExportDatasetModal";
+import { ExportDatasetModal } from "@/features/dataset/export/ExportDatasetModal";
 import {
   api,
   type DatasetAnalyticsResponse,
@@ -33,8 +33,11 @@ import {
   type SampleImage,
   type TrainingJob,
 } from "@/lib/api";
-import { PROJECT_SUMMARY_CHANGED_EVENT, type ProjectSummaryChangedDetail } from "@/lib/jobs-events";
-import { getModalityTheme } from "@/lib/modality-theme";
+import {
+  PROJECT_SUMMARY_CHANGED_EVENT,
+  type ProjectSummaryChangedDetail,
+} from "@/lib/app/jobs-events";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 
 interface ProjectExportViewProps {
   projectId: string;

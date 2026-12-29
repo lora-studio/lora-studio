@@ -1,5 +1,5 @@
 import { Gauge, Scissors, Sparkles } from "lucide-react";
-import { PipelineStrip } from "../PipelineStrip";
+import { PipelineStrip } from "@/features/dataset/shared/PipelineStrip";
 import type { VideoPipelineStepId, VideoPipelineSummary } from "./videoPipeline";
 
 interface VideoPipelineStripProps {

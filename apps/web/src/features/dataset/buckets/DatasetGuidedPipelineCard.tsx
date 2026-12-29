@@ -1,5 +1,5 @@
 import { Crop, Maximize2, ScanSearch, Sparkles } from "lucide-react";
-import { GuidedPipelineCard } from "../GuidedPipelineCard";
+import { GuidedPipelineCard } from "@/features/dataset/shared/GuidedPipelineCard";
 import type { DatasetPipelineStepId, DatasetPipelineSummary } from "../studio/datasetPipeline";
 
 interface DatasetGuidedPipelineCardProps {

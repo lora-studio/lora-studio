@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { HardwareFilterNotice } from "@/components/HardwareFilterNotice";
+import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/ModelOptionRow";
+import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { HardwareCapabilitiesResponse, KeyframeStrategy } from "@/lib/api";
 import {

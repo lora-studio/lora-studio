@@ -1,4 +1,4 @@
-import { notifyActiveJobsChanged } from "@/lib/jobs-events";
+import { notifyActiveJobsChanged } from "@/lib/app/jobs-events";
 import { downloadBlobResponse, request } from "./client";
 import type {
   ActiveTasksResponse,

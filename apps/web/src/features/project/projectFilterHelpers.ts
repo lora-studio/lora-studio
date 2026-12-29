@@ -1,6 +1,6 @@
 import { getProjectStatus, type ProjectStatus } from "@/features/project/projectStatus";
 import type { DatasetSummary } from "@/lib/api";
-import { PROJECT_MODALITY_ORDER } from "@/lib/modality-theme";
+import { PROJECT_MODALITY_ORDER } from "@/lib/theme/modality-theme";
 
 export type ModalityFilter = "all" | string;
 export type StatusFilter = "all" | ProjectStatus;

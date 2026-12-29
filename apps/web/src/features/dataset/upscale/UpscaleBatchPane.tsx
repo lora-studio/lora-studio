@@ -1,5 +1,5 @@
 import { CheckCircle2, Columns2, Maximize2, X } from "lucide-react";
-import { HardwareFilterNotice } from "@/components/HardwareFilterNotice";
+import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { withCapabilityChip } from "@/features/dataset/modelOptionHelpers";
-import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/ModelOptionRow";
+import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
+import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import {
   UPSCALE_GROUP_LABELS,
   UPSCALE_GROUP_ORDER,
@@ -32,12 +32,12 @@ import {
   WorkerJobProgressCard,
   WorkerModalFooter,
   WorkerRuntimeInstallAlert,
-} from "@/features/dataset/WorkerModalShared";
-import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
+} from "@/features/dataset/shared/WorkerModalShared";
+import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import type { WorkerJobStatus } from "@/hooks/useDatasetWorkerJob";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { RuntimeInstallStatus } from "@/lib/api";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 
 interface UpscaleBatchPaneProps {
   shared: ReturnType<typeof useUpscaleSharedSettings>;

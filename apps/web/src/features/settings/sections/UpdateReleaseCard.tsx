@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import type { ActiveTaskInfo } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
-import type { AppUpdaterState } from "@/lib/updater";
+import type { AppUpdaterState } from "@/lib/runtime/updater";
 import {
   getReleaseBadgeKind,
   getReleaseCompareUrl,

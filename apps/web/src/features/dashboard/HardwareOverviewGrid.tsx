@@ -14,7 +14,11 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SystemInfoResponse } from "@/lib/api";
 import { formatGb } from "@/lib/format";
-import { getGpuVendorTheme, getVramProgressIndicatorClass, getVramUsagePct } from "@/lib/gpu-theme";
+import {
+  getGpuVendorTheme,
+  getVramProgressIndicatorClass,
+  getVramUsagePct,
+} from "@/lib/theme/gpu-theme";
 
 interface HardwareOverviewGridProps {
   systemInfo: SystemInfoResponse | null;

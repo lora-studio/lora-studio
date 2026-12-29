@@ -25,7 +25,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { type ActiveTaskInfo, api } from "@/lib/api";
-import type { AppUpdaterState } from "@/lib/updater";
+import type { AppUpdaterState } from "@/lib/runtime/updater";
 import { getReleaseTagUrl } from "./release-notes";
 import {
   formatLastChecked,

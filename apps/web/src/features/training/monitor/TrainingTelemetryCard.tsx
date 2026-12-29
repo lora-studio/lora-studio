@@ -10,7 +10,7 @@ import { formatEta } from "@/lib/format";
 import { type MonitorViewState, PHASE_LABELS } from "./trainingMonitorHelpers";
 
 const LossChart = lazy(() =>
-  import("@/features/training/LossChart").then((m) => ({ default: m.LossChart })),
+  import("@/features/training/monitor/LossChart").then((m) => ({ default: m.LossChart })),
 );
 
 interface TrainingTelemetryCardProps {

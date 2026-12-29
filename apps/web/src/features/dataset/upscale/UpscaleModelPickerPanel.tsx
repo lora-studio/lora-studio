@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Play, Square } from "lucide-react";
 import { useMemo } from "react";
-import { HardwareFilterNotice } from "@/components/HardwareFilterNotice";
+import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +16,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { withCapabilityChip } from "@/features/dataset/modelOptionHelpers";
-import { ModelChips } from "@/features/dataset/ModelOptionRow";
-import { WorkerRuntimeInstallAlert } from "@/features/dataset/WorkerModalShared";
-import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
+import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
+import { ModelChips } from "@/features/dataset/shared/ModelOptionRow";
+import { WorkerRuntimeInstallAlert } from "@/features/dataset/shared/WorkerModalShared";
+import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
   type ItemUpscaleHealthEvaluation,
   UPSCALE_GROUP_LABELS,

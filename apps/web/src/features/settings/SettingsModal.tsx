@@ -18,9 +18,9 @@ import {
   type HealthResponse,
   type SystemInfoResponse,
 } from "@/lib/api";
-import { type BackendLifecycleStatus, isHeadlessWebRuntime } from "@/lib/backend-lifecycle";
-import type { ResolvedTheme, ThemeMode } from "@/lib/theme";
-import type { AppUpdaterState } from "@/lib/updater";
+import { type BackendLifecycleStatus, isHeadlessWebRuntime } from "@/lib/runtime/backend-lifecycle";
+import type { ResolvedTheme, ThemeMode } from "@/lib/theme/theme";
+import type { AppUpdaterState } from "@/lib/runtime/updater";
 import { GeneralSettingsSection } from "./sections/GeneralSettingsSection";
 import { HuggingFaceSettingsSection } from "./sections/HuggingFaceSettingsSection";
 import { RemoteServerSettingsSection } from "./sections/RemoteServerSettingsSection";

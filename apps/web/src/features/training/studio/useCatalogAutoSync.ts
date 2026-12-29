@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { api } from "@/lib/api";
-import { MODEL_CATALOG_CHANGED_EVENT, notifyModelCatalogChanged } from "@/lib/jobs-events";
+import { MODEL_CATALOG_CHANGED_EVENT, notifyModelCatalogChanged } from "@/lib/app/jobs-events";
 
 let sessionCatalogSyncAttempted = false;
 

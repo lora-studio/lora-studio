@@ -18,7 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { PipelineStrip } from "../PipelineStrip";
+import { PipelineStrip } from "@/features/dataset/shared/PipelineStrip";
 import type { DatasetPipelineStepId, DatasetPipelineSummary } from "./datasetPipeline";
 
 interface DatasetPipelineStripProps {

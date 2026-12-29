@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { type ActiveTaskInfo, api } from "@/lib/api";
-import { ACTIVE_JOBS_CHANGED_EVENT, notifyProjectSummaryChanged } from "@/lib/jobs-events";
-import type { StudioRoute } from "@/lib/router";
+import { ACTIVE_JOBS_CHANGED_EVENT, notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import type { StudioRoute } from "@/lib/app/router";
 import { taskKindLabel } from "@/lib/task-utils";
 import {
   type DatasetTaskAction,

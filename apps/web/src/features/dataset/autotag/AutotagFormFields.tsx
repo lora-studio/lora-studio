@@ -17,8 +17,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { withCapabilityChip } from "@/features/dataset/modelOptionHelpers";
-import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/ModelOptionRow";
+import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
+import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import type { AutotagStartRequest, OptionCapability } from "@/lib/api";
 import {
   AUTOTAG_GROUP_LABELS,

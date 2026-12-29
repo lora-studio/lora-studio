@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useRuntimeInstallStream } from "@/hooks/useRuntimeInstallStream";
 import { api, type RuntimeInstallStatus, type TrainingEngineInstallStatus } from "@/lib/api";
-import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/sse";
+import { type JsonEventSourceHandle, openJsonEventSource } from "@/lib/runtime/sse";
 import { getErrorMessage } from "@/lib/utils";
 
 export function isEngineStatusAutoHideable(status: TrainingEngineInstallStatus): boolean {

@@ -37,7 +37,7 @@ import type { ProjectStep } from "@/features/project/ProjectStepper";
 import { getProjectStatus } from "@/features/project/projectStatus";
 import type { DatasetSummary } from "@/lib/api";
 import { formatRelativeDate } from "@/lib/format";
-import { getModalityTheme } from "@/lib/modality-theme";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 
 interface ProjectCardProps {
   project: DatasetSummary;

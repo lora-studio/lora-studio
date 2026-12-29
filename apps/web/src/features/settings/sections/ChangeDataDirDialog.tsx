@@ -17,8 +17,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
 import { api, type DataDirMigrationPrepResponse, type DiskUsageInfo } from "@/lib/api";
-import type { DataDirInfo, DataDirMigrationMode, DataDirMigrationProgress } from "@/lib/data-dir";
-import { pickNativeFolder } from "@/lib/folder-picker";
+import type {
+  DataDirInfo,
+  DataDirMigrationMode,
+  DataDirMigrationProgress,
+} from "@/lib/runtime/data-dir";
+import { pickNativeFolder } from "@/lib/runtime/folder-picker";
 import { formatFileSize } from "@/lib/format";
 
 interface ChangeDataDirDialogProps {

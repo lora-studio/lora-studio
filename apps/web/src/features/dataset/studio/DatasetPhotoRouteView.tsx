@@ -8,7 +8,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
-import type { PhotoOpenMode } from "@/features/dataset/VirtualGallery";
+import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type {
   CropBox,
   DatasetItem,
@@ -16,10 +16,12 @@ import type {
   ImageTransformRequest,
   TagFrequency,
 } from "@/lib/api";
-import type { DatasetViewMode } from "@/lib/router";
+import type { DatasetViewMode } from "@/lib/app/router";
 
 const PhotoDetailView = lazy(() =>
-  import("@/features/dataset/PhotoDetailView").then((m) => ({ default: m.PhotoDetailView })),
+  import("@/features/dataset/photo-detail/PhotoDetailView").then((m) => ({
+    default: m.PhotoDetailView,
+  })),
 );
 const VideoDetailView = lazy(() =>
   import("@/features/dataset/video-detail/VideoDetailView").then((m) => ({

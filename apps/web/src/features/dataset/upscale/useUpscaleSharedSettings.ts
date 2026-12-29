@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { pickFirstVisibleModel } from "@/features/dataset/modelOptionHelpers";
+import { pickFirstVisibleModel } from "@/features/dataset/shared/modelOptionHelpers";
 import {
   UPSCALE_MODELS,
   UPSCALE_TASK_PRESETS,
@@ -8,7 +8,7 @@ import {
 import {
   readDatasetWorkerPrefs,
   writeDatasetWorkerPrefs,
-} from "@/features/dataset/workerPrefsStorage";
+} from "@/features/dataset/shared/workerPrefsStorage";
 import {
   filterOptionsByCapability,
   indexCapabilities,

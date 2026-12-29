@@ -7,7 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ModelSearchPath } from "@/lib/api";
-import { canPickNativeFolder } from "@/lib/folder-picker";
+import { canPickNativeFolder } from "@/lib/runtime/folder-picker";
 import { SOURCE_LABELS } from "./models-storage-helpers";
 
 interface ExternalModelFoldersFieldProps {

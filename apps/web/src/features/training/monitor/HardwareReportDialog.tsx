@@ -1,4 +1,4 @@
-import { HardwareReportDialogBase } from "@/components/HardwareReportDialogBase";
+import { HardwareReportDialogBase } from "@/components/system/HardwareReportDialogBase";
 import { Badge } from "@/components/ui/badge";
 import { api, type TrainingJob } from "@/lib/api";
 import { formatGb } from "@/lib/format";

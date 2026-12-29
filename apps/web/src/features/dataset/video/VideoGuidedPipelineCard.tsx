@@ -1,5 +1,5 @@
 import { Gauge, Scissors, Sparkles } from "lucide-react";
-import { GuidedPipelineCard } from "../GuidedPipelineCard";
+import { GuidedPipelineCard } from "@/features/dataset/shared/GuidedPipelineCard";
 import type { VideoPipelineStepId, VideoPipelineSummary } from "./videoPipeline";
 
 interface VideoGuidedPipelineCardProps {

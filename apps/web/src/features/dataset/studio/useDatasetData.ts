@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { InspectorTab } from "@/features/dataset/DatasetInspector";
+import type { InspectorTab } from "@/features/dataset/inspector/DatasetInspector";
 import {
   api,
   type BatchUndoStatus,
@@ -12,9 +12,10 @@ import {
   type TagFrequencyMode,
   type TrashListResponse,
 } from "@/lib/api";
-import { PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/jobs-events";
-import type { DatasetViewMode, StudioRoute } from "@/lib/router";
-import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/ui-state";
+import { PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/app/jobs-events";
+import type { DatasetViewMode, StudioRoute } from "@/lib/app/router";
+import { useDatasetFilters } from "./useDatasetFilters";
+import { useDatasetRouteSync } from "./useDatasetRouteSync";
 
 interface UseDatasetDataParams {
   routeDatasetId: string | null;
@@ -60,11 +61,7 @@ export function useDatasetData({
   });
   const [imageRevisions, setImageRevisions] = useState<Record<string, number>>({});
 
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
-  const [qualityFilter, setQualityFilter] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<string>("default");
+  const filters = useDatasetFilters();
 
   const [prevRouteDatasetId, setPrevRouteDatasetId] = useState<string | null>(routeDatasetId);
   if (routeDatasetId !== prevRouteDatasetId) {
@@ -79,19 +76,8 @@ export function useDatasetData({
     setLoadedDatasetId(null);
     setLoadedAllItemsDatasetId(null);
     setLoadingItems(Boolean(routeDatasetId));
-    setSearch("");
-    setDebouncedSearch("");
-    setActiveTagFilter(null);
-    setQualityFilter("all");
-    setSortBy("default");
+    filters.resetFiltersImmediate();
   }
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search);
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [search]);
 
   const activeDataset = useMemo(
     () => datasets.find((d) => d.id === routeDatasetId) ?? null,
@@ -174,29 +160,20 @@ export function useDatasetData({
     }
   }, []);
 
-  // Only reset URL to /datasets if the currently requested datasetId no longer exists
-  useEffect(() => {
-    if (!isActiveTab || !datasetsLoaded || routeDatasetId === null) return;
-    const exists = datasets.some((d) => d.id === routeDatasetId);
-    if (!exists) {
-      onNavigateRoute({ view: "projects" }, { replace: true });
-    }
-  }, [isActiveTab, datasetsLoaded, datasets, routeDatasetId, onNavigateRoute]);
-
   const queryRef = useRef({
-    debouncedSearch,
-    activeTagFilter,
-    qualityFilter,
-    sortBy,
+    debouncedSearch: filters.debouncedSearch,
+    activeTagFilter: filters.activeTagFilter,
+    qualityFilter: filters.qualityFilter,
+    sortBy: filters.sortBy,
     tagMode,
     loadedAllItemsDatasetId,
   });
   useEffect(() => {
     queryRef.current = {
-      debouncedSearch,
-      activeTagFilter,
-      qualityFilter,
-      sortBy,
+      debouncedSearch: filters.debouncedSearch,
+      activeTagFilter: filters.activeTagFilter,
+      qualityFilter: filters.qualityFilter,
+      sortBy: filters.sortBy,
       tagMode,
       loadedAllItemsDatasetId,
     };
@@ -347,30 +324,18 @@ export function useDatasetData({
     };
   }, [routeDatasetId, routeItemId, hasItemInList]);
 
-  useEffect(() => {
-    if (!isActiveTab) return;
-    if (routeItemId && activeDataset && detailItem) {
-      document.title = `${detailItem.filename} — ${activeDataset.name} — LoRA Studio`;
-    } else if (activeDataset && viewMode === "buckets") {
-      document.title = `${activeDataset.name} · Health — LoRA Studio`;
-    } else if (activeDataset) {
-      document.title = `${activeDataset.name} — LoRA Studio`;
-    } else {
-      document.title = "Dataset Studio — LoRA Studio";
-    }
-  }, [isActiveTab, routeItemId, activeDataset, detailItem, viewMode]);
-
-  useEffect(() => {
-    writeStoredString(UI_STORAGE_KEYS.datasetId, routeDatasetId);
-  }, [routeDatasetId]);
-
-  useEffect(() => {
-    writeStoredString(UI_STORAGE_KEYS.datasetViewMode, viewMode);
-  }, [viewMode]);
-
-  useEffect(() => {
-    writeStoredString(UI_STORAGE_KEYS.datasetInspectorTab, inspectorTab);
-  }, [inspectorTab]);
+  useDatasetRouteSync({
+    isActiveTab,
+    datasetsLoaded,
+    datasets,
+    routeDatasetId,
+    routeItemId,
+    activeDataset,
+    detailItem,
+    viewMode,
+    inspectorTab,
+    onNavigateRoute,
+  });
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -419,7 +384,14 @@ export function useDatasetData({
       window.clearTimeout(id);
       itemsReqIdRef.current += 1;
     };
-  }, [routeDatasetId, debouncedSearch, activeTagFilter, qualityFilter, sortBy, loadDatasetItems]);
+  }, [
+    routeDatasetId,
+    filters.debouncedSearch,
+    filters.activeTagFilter,
+    filters.qualityFilter,
+    filters.sortBy,
+    loadDatasetItems,
+  ]);
 
   const applyLiveItemUpdate = useCallback(
     (datasetId: string, updated: DatasetItem) => {
@@ -461,13 +433,6 @@ export function useDatasetData({
     [loadDatasets],
   );
 
-  const resetFilters = useCallback((clearSearch = false) => {
-    setActiveTagFilter(null);
-    setQualityFilter("all");
-    setSortBy("default");
-    if (clearSearch) setSearch("");
-  }, []);
-
   const clearDatasetContents = useCallback(() => {
     itemsReqIdRef.current += 1;
     metaReqIdRef.current += 1;
@@ -504,14 +469,14 @@ export function useDatasetData({
     analytics,
     undoStatus,
     imageRevisions,
-    search,
-    setSearch,
-    activeTagFilter,
-    setActiveTagFilter,
-    qualityFilter,
-    setQualityFilter,
-    sortBy,
-    setSortBy,
+    search: filters.search,
+    setSearch: filters.setSearch,
+    activeTagFilter: filters.activeTagFilter,
+    setActiveTagFilter: filters.setActiveTagFilter,
+    qualityFilter: filters.qualityFilter,
+    setQualityFilter: filters.setQualityFilter,
+    sortBy: filters.sortBy,
+    setSortBy: filters.setSortBy,
     setTags,
     setBuckets,
     setAnalytics,
@@ -522,7 +487,7 @@ export function useDatasetData({
     loadDatasetMeta,
     loadDatasetContents,
     applyLiveItemUpdate,
-    resetFilters,
+    resetFilters: filters.resetFilters,
     clearDatasetContents,
   };
 }

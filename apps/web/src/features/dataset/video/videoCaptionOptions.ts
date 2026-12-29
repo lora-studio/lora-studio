@@ -1,6 +1,6 @@
 import { Activity, Camera, Palette, User } from "lucide-react";
-import type { ModelChip } from "@/features/dataset/modelOptionHelpers";
-import type { WorkerTaskPresetItem } from "@/features/dataset/WorkerTaskPresets";
+import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
+import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
   filterOptionsByCapability,
   indexCapabilities,

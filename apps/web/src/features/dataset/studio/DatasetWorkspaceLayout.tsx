@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import type { useSyncedResizablePanel } from "@/lib/workspace-layout";
+import type { useSyncedResizablePanel } from "@/lib/app/workspace-layout";
 
 type ResizablePanelController = ReturnType<typeof useSyncedResizablePanel>;
 
