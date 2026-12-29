@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/ModelOptionRow";
+import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type {
   BaseModelOption,

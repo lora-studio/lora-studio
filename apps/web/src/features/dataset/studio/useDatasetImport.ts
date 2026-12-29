@@ -1,7 +1,7 @@
 import type { DragEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { PendingImportSetup } from "@/features/dataset/EditDatasetDialog";
+import type { PendingImportSetup } from "@/features/dataset/shared/EditDatasetDialog";
 import { api, type CollectionImportResult, type ImportResult } from "@/lib/api";
 import { extractDroppedFiles, isTauriRuntime, type UploadFileEntry } from "@/lib/file-drop";
 import { getErrorMessage } from "@/lib/utils";

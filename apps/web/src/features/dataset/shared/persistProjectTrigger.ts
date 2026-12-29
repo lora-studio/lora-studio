@@ -1,4 +1,4 @@
-import { validateTriggerWord } from "@/features/dataset/projectFormHelpers";
+import { validateTriggerWord } from "@/features/dataset/shared/projectFormHelpers";
 import { api } from "@/lib/api";
 import { notifyProjectSummaryChanged } from "@/lib/jobs-events";
 

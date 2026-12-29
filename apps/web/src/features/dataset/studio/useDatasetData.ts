@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { InspectorTab } from "@/features/dataset/DatasetInspector";
+import type { InspectorTab } from "@/features/dataset/inspector/DatasetInspector";
 import {
   api,
   type BatchUndoStatus,

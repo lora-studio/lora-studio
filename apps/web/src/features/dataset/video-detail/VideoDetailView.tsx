@@ -17,7 +17,7 @@ import {
   toggleTriggerInCaption,
 } from "@/features/dataset/photo-detail/photoCaptionUtils";
 import { usePhotoDetailShortcuts } from "@/features/dataset/photo-detail/usePhotoDetailShortcuts";
-import { PhotoFilmstrip } from "@/features/dataset/PhotoFilmstrip";
+import { PhotoFilmstrip } from "@/features/dataset/shared/PhotoFilmstrip";
 import { useMediaQuery } from "@/hooks/use-mobile";
 import { type DatasetItem, type DatasetSummary, resolveApiUrl, type TagFrequency } from "@/lib/api";
 import type { DatasetViewMode } from "@/lib/router";

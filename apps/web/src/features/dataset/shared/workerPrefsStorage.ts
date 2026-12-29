@@ -5,9 +5,9 @@ import type {
   UpscaleStartRequest,
 } from "@/lib/api";
 import { readStoredString, writeStoredString } from "@/lib/ui-state";
-import type { AutoCropTaskPresetId } from "./autocrop/autocropOptions";
-import type { AutotagTaskPresetId } from "./autotag/autotagOptions";
-import type { UpscaleTaskPresetId } from "./upscale/upscaleOptions";
+import type { AutoCropTaskPresetId } from "@/features/dataset/autocrop/autocropOptions";
+import type { AutotagTaskPresetId } from "@/features/dataset/autotag/autotagOptions";
+import type { UpscaleTaskPresetId } from "@/features/dataset/upscale/upscaleOptions";
 
 interface UpscaleDatasetPrefs {
   qualityTier?: QualitySpeedTier;

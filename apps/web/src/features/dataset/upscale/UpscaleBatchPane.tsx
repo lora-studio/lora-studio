@@ -15,8 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { withCapabilityChip } from "@/features/dataset/modelOptionHelpers";
-import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/ModelOptionRow";
+import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
+import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import {
   UPSCALE_GROUP_LABELS,
   UPSCALE_GROUP_ORDER,
@@ -32,8 +32,8 @@ import {
   WorkerJobProgressCard,
   WorkerModalFooter,
   WorkerRuntimeInstallAlert,
-} from "@/features/dataset/WorkerModalShared";
-import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
+} from "@/features/dataset/shared/WorkerModalShared";
+import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import type { WorkerJobStatus } from "@/hooks/useDatasetWorkerJob";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { RuntimeInstallStatus } from "@/lib/api";

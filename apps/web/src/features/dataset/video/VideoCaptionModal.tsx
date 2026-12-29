@@ -15,15 +15,15 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { persistMissingProjectTrigger } from "@/features/dataset/persistProjectTrigger";
+import { persistMissingProjectTrigger } from "@/features/dataset/shared/persistProjectTrigger";
 import {
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
   WorkerRuntimeInstallAlert,
-} from "@/features/dataset/WorkerModalShared";
-import { filterWorkerScopeItems } from "@/features/dataset/workerScopeHelpers";
-import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
+} from "@/features/dataset/shared/WorkerModalShared";
+import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
+import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import { useDatasetWorkerJob } from "@/hooks/useDatasetWorkerJob";
 import { useHardwareCapabilities } from "@/hooks/useHardwareCapabilities";

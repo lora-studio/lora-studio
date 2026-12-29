@@ -11,7 +11,7 @@ import {
   generateRareTriggerWord,
   getProjectFormPlaceholders,
   validateTriggerWord,
-} from "@/features/dataset/projectFormHelpers";
+} from "@/features/dataset/shared/projectFormHelpers";
 import type { ProjectModality } from "@/lib/api";
 
 interface TriggerWordFieldProps {

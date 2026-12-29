@@ -3,19 +3,21 @@ import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
 
 const AutoCropModal = lazy(() =>
-  import("@/features/dataset/AutoCropModal").then((m) => ({ default: m.AutoCropModal })),
+  import("@/features/dataset/autocrop/AutoCropModal").then((m) => ({ default: m.AutoCropModal })),
 );
 const AutotagModal = lazy(() =>
-  import("@/features/dataset/AutotagModal").then((m) => ({ default: m.AutotagModal })),
+  import("@/features/dataset/autotag/AutotagModal").then((m) => ({ default: m.AutotagModal })),
 );
 const DuplicatesModal = lazy(() =>
-  import("@/features/dataset/DuplicatesModal").then((m) => ({ default: m.DuplicatesModal })),
+  import("@/features/dataset/studio/DuplicatesModal").then((m) => ({ default: m.DuplicatesModal })),
 );
 const ExportDatasetModal = lazy(() =>
-  import("@/features/dataset/ExportDatasetModal").then((m) => ({ default: m.ExportDatasetModal })),
+  import("@/features/dataset/export/ExportDatasetModal").then((m) => ({
+    default: m.ExportDatasetModal,
+  })),
 );
 const UpscaleModal = lazy(() =>
-  import("@/features/dataset/UpscaleModal").then((m) => ({ default: m.UpscaleModal })),
+  import("@/features/dataset/upscale/UpscaleModal").then((m) => ({ default: m.UpscaleModal })),
 );
 const VideoSceneSplitModal = lazy(() =>
   import("@/features/dataset/video/VideoSceneSplitModal").then((m) => ({

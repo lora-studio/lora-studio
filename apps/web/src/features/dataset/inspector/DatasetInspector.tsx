@@ -7,11 +7,11 @@ import type {
   TagFrequency,
   TagFrequencyMode,
 } from "@/lib/api";
-import { InspectorBatchTab } from "./inspector/InspectorBatchTab";
-import { InspectorItemTab } from "./inspector/InspectorItemTab";
-import { InspectorTagsTab } from "./inspector/InspectorTagsTab";
-import { escapeRegexLiteral } from "./inspector/inspectorUtils";
-import { useInspectorBatchState } from "./inspector/useInspectorBatchState";
+import { InspectorBatchTab } from "./InspectorBatchTab";
+import { InspectorItemTab } from "./InspectorItemTab";
+import { InspectorTagsTab } from "./InspectorTagsTab";
+import { escapeRegexLiteral } from "./inspectorUtils";
+import { useInspectorBatchState } from "./useInspectorBatchState";
 
 export type InspectorTab = "item" | "batch" | "tags";
 

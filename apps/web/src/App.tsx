@@ -46,7 +46,7 @@ import { useAppUpdater } from "@/lib/updater";
 import { toggleRightInspector } from "@/lib/workspace-layout";
 
 const DatasetStudio = lazy(() =>
-  import("@/features/dataset/DatasetStudio").then((m) => ({ default: m.DatasetStudio })),
+  import("@/features/dataset/studio/DatasetStudio").then((m) => ({ default: m.DatasetStudio })),
 );
 const TrainingStudio = lazy(() =>
   import("@/features/training/TrainingStudio").then((m) => ({ default: m.TrainingStudio })),

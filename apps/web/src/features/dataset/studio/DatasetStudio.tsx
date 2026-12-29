@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpers";
 import { Spinner } from "@/components/ui/spinner";
-import { DatasetInspector, type InspectorTab } from "@/features/dataset/DatasetInspector";
-import { DatasetModalsHost } from "@/features/dataset/DatasetModalsHost";
+import { DatasetInspector, type InspectorTab } from "@/features/dataset/inspector/DatasetInspector";
+import { DatasetModalsHost } from "@/features/dataset/studio/DatasetModalsHost";
 import {
   GALLERY_ASPECT_MODES,
   GALLERY_DISPLAY_MODES,
@@ -27,7 +27,7 @@ import { useDatasetLiveStreams } from "@/features/dataset/studio/useDatasetLiveS
 import { useDatasetModalState } from "@/features/dataset/studio/useDatasetModalState";
 import { useDatasetMutations } from "@/features/dataset/studio/useDatasetMutations";
 import { useDatasetSelection } from "@/features/dataset/studio/useDatasetSelection";
-import type { PhotoOpenMode } from "@/features/dataset/VirtualGallery";
+import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import { useMediaQuery } from "@/hooks/use-mobile";
 import type { DatasetItem, DatasetSummary } from "@/lib/api";

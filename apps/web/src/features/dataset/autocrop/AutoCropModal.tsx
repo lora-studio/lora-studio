@@ -21,19 +21,19 @@ import {
   type AutoCropTaskPresetId,
   isYoloAutoCropModel,
 } from "@/features/dataset/autocrop/autocropOptions";
-import { pickFirstVisibleModel } from "@/features/dataset/modelOptionHelpers";
-import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
+import { pickFirstVisibleModel } from "@/features/dataset/shared/modelOptionHelpers";
+import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
   readDatasetWorkerPrefs,
   writeDatasetWorkerPrefs,
-} from "@/features/dataset/workerPrefsStorage";
+} from "@/features/dataset/shared/workerPrefsStorage";
 import {
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
   WorkerRuntimeInstallAlert,
-} from "@/features/dataset/WorkerModalShared";
-import { filterWorkerScopeItems } from "@/features/dataset/workerScopeHelpers";
+} from "@/features/dataset/shared/WorkerModalShared";
+import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import { useDatasetWorkerJob } from "@/hooks/useDatasetWorkerJob";
 import {

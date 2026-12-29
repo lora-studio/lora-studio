@@ -15,9 +15,9 @@ import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
-import type { ExportTarget } from "./export/exportDatasetUtils";
-import { ExportDatasetOptionsFields } from "./export/ExportDatasetOptionsFields";
-import { useExportDatasetForm } from "./export/useExportDatasetForm";
+import type { ExportTarget } from "./exportDatasetUtils";
+import { ExportDatasetOptionsFields } from "./ExportDatasetOptionsFields";
+import { useExportDatasetForm } from "./useExportDatasetForm";
 
 interface ExportDatasetModalProps {
   open: boolean;

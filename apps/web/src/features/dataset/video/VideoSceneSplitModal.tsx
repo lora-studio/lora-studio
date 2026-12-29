@@ -25,8 +25,8 @@ import {
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
-} from "@/features/dataset/WorkerModalShared";
-import { filterWorkerScopeItems } from "@/features/dataset/workerScopeHelpers";
+} from "@/features/dataset/shared/WorkerModalShared";
+import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
 import { useDatasetWorkerJob } from "@/hooks/useDatasetWorkerJob";
 import { api, type DatasetItem, type VideoSceneSplitStartRequest } from "@/lib/api";
 

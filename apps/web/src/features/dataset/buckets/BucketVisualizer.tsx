@@ -14,11 +14,11 @@ import type {
   DatasetItem,
   DatasetSummary,
 } from "@/lib/api";
-import { BucketActionableLists } from "./buckets/BucketActionableLists";
-import { BucketDistributionCharts } from "./buckets/BucketDistributionCharts";
-import { BucketHealthHeader } from "./buckets/BucketHealthHeader";
-import { DatasetGuidedPipelineCard } from "./buckets/DatasetGuidedPipelineCard";
-import { buildDatasetPipeline } from "./studio/datasetPipeline";
+import { BucketActionableLists } from "./BucketActionableLists";
+import { BucketDistributionCharts } from "./BucketDistributionCharts";
+import { BucketHealthHeader } from "./BucketHealthHeader";
+import { DatasetGuidedPipelineCard } from "./DatasetGuidedPipelineCard";
+import { buildDatasetPipeline } from "@/features/dataset/studio/datasetPipeline";
 
 interface BucketVisualizerProps {
   activeDataset?: DatasetSummary | null;

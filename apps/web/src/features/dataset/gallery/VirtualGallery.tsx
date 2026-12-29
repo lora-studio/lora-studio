@@ -6,17 +6,17 @@ import {
   GalleryBackgroundMenuContent,
   GalleryEmptyState,
   GalleryFilteredEmptyState,
-} from "./gallery/GalleryBackgroundMenu";
-import { GalleryPhotoCard } from "./gallery/GalleryPhotoCard";
+} from "./GalleryBackgroundMenu";
+import { GalleryPhotoCard } from "./GalleryPhotoCard";
 import {
   GALLERY_TILE_SIZE_BOUNDS,
   type GalleryAspectMode,
   type GalleryDisplayMode,
   getGalleryFooterHeight,
-} from "./gallery/galleryTypes";
-import { useGalleryKeyboardNav } from "./gallery/useGalleryKeyboardNav";
-import { useRubberBandSelection } from "./gallery/useRubberBandSelection";
-import { VideoGalleryCard } from "./gallery/VideoGalleryCard";
+} from "./galleryTypes";
+import { useGalleryKeyboardNav } from "./useGalleryKeyboardNav";
+import { useRubberBandSelection } from "./useRubberBandSelection";
+import { VideoGalleryCard } from "./VideoGalleryCard";
 
 export type PhotoOpenMode = "view" | "crop";
 

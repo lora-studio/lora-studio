@@ -11,11 +11,11 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { DatasetMetadataFields } from "@/features/dataset/DatasetMetadataFields";
+import { DatasetMetadataFields } from "@/features/dataset/shared/DatasetMetadataFields";
 import {
   getResolutionOptionsForModality,
   validateTriggerWord,
-} from "@/features/dataset/projectFormHelpers";
+} from "@/features/dataset/shared/projectFormHelpers";
 import type { DatasetSummary, DatasetUpdate } from "@/lib/api";
 
 export interface PendingImportSetup {

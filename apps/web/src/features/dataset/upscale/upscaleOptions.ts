@@ -1,7 +1,7 @@
 import { Camera, Palette, Sparkles, Wand2, Zap } from "lucide-react";
-import type { ModelChip } from "@/features/dataset/modelOptionHelpers";
-import { filterWorkerScopeItems } from "@/features/dataset/workerScopeHelpers";
-import type { WorkerTaskPresetItem } from "@/features/dataset/WorkerTaskPresets";
+import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
+import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
+import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
 import type { DatasetItem, UpscaleStartRequest } from "@/lib/api";
 
 export type UpscaleModelGroup = "photo" | "anime" | "transformer" | "offline";

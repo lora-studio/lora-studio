@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpers";
-import type { PendingImportSetup } from "@/features/dataset/EditDatasetDialog";
-import type { PhotoOpenMode } from "@/features/dataset/VirtualGallery";
+import type { PendingImportSetup } from "@/features/dataset/shared/EditDatasetDialog";
+import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type { DatasetItem, DatasetSummary } from "@/lib/api";
 import type { DatasetViewMode } from "@/lib/router";
 

@@ -13,31 +13,31 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
-import { pickFirstVisibleModel } from "@/features/dataset/modelOptionHelpers";
+import { pickFirstVisibleModel } from "@/features/dataset/shared/modelOptionHelpers";
 import {
   readDatasetWorkerPrefs,
   writeDatasetWorkerPrefs,
-} from "@/features/dataset/workerPrefsStorage";
+} from "@/features/dataset/shared/workerPrefsStorage";
 import {
   WorkerEmptyTargetsNotice,
   WorkerJobProgressCard,
   WorkerModalFooter,
   WorkerRuntimeInstallAlert,
-} from "@/features/dataset/WorkerModalShared";
-import { filterWorkerScopeItems } from "@/features/dataset/workerScopeHelpers";
-import { WorkerTaskPresets } from "@/features/dataset/WorkerTaskPresets";
+} from "@/features/dataset/shared/WorkerModalShared";
+import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
+import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import { useDatasetWorkerJob } from "@/hooks/useDatasetWorkerJob";
 import { useHardwareCapabilities } from "@/hooks/useHardwareCapabilities";
 import { type AutotagStartRequest, api, type DatasetItem, type QualitySpeedTier } from "@/lib/api";
-import { AutotagFormFields } from "./autotag/AutotagFormFields";
-import { persistMissingProjectTrigger } from "./persistProjectTrigger";
+import { AutotagFormFields } from "./AutotagFormFields";
+import { persistMissingProjectTrigger } from "@/features/dataset/shared/persistProjectTrigger";
 import {
   AUTOTAG_TASK_PRESETS,
   type AutotagTaskPresetId,
   isWd14Model,
   resolveAutotagCapabilities,
-} from "./autotag/autotagOptions";
+} from "./autotagOptions";
 
 interface AutotagModalProps {
   open: boolean;

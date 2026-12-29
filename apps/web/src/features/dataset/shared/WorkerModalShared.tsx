@@ -19,7 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
-import { DatasetHardwareReportDialog } from "@/features/dataset/DatasetHardwareReportDialog";
+import { DatasetHardwareReportDialog } from "@/features/dataset/shared/DatasetHardwareReportDialog";
 import type { WorkerJobStatus } from "@/hooks/useDatasetWorkerJob";
 import type { RuntimeInstallStatus } from "@/lib/api";
 

@@ -12,11 +12,11 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
-import { DatasetMetadataFields } from "@/features/dataset/DatasetMetadataFields";
+import { DatasetMetadataFields } from "@/features/dataset/shared/DatasetMetadataFields";
 import {
   getResolutionOptionsForModality,
   validateTriggerWord,
-} from "@/features/dataset/projectFormHelpers";
+} from "@/features/dataset/shared/projectFormHelpers";
 import { getModalityTheme, PROJECT_MODALITY_ORDER } from "@/lib/modality-theme";
 
 interface CreateDatasetDialogProps {

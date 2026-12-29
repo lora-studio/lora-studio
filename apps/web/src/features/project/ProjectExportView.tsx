@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
-import { ExportDatasetModal } from "@/features/dataset/ExportDatasetModal";
+import { ExportDatasetModal } from "@/features/dataset/export/ExportDatasetModal";
 import {
   api,
   type DatasetAnalyticsResponse,
