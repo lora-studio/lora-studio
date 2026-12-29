@@ -237,13 +237,19 @@ export function DatasetPickerView({
                     Import Collection
                     <ChevronDown className="size-3.5 opacity-60" />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="center">
+                  <DropdownMenuContent align="center" sideOffset={6} className="w-56">
                     <DropdownMenuItem onClick={onImportCollectionArchive}>
-                      <FileArchive className="size-4 text-muted-foreground" />
+                      <FileArchive
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                       Archive (.zip / .tar.gz)
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={onImportCollectionFolder}>
-                      <FolderOpen className="size-4 text-muted-foreground" />
+                      <FolderOpen
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                       Local Folder
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -332,13 +338,19 @@ export function DatasetPickerView({
                 Import Collection
                 <ChevronDown className="size-3.5 opacity-60" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" sideOffset={6} className="w-56">
                 <DropdownMenuItem onClick={onImportCollectionArchive}>
-                  <FileArchive className="size-4 text-muted-foreground" />
+                  <FileArchive
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   Archive (.zip / .tar.gz)
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onImportCollectionFolder}>
-                  <FolderOpen className="size-4 text-muted-foreground" />
+                  <FolderOpen
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   Local Folder
                 </DropdownMenuItem>
               </DropdownMenuContent>

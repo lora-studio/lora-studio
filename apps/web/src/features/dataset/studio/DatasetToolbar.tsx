@@ -81,21 +81,21 @@ export function DatasetToolbar({
             <span className="hidden @[520px]:inline">{importing ? "Importing..." : "Import"}</span>
             <ChevronDown className="size-3.5 opacity-60" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={onPickFiles}>
-              <FileArchive className="size-4 text-muted-foreground" />
-              <div className="min-w-0">
-                <div className="text-xs font-medium">Files &amp; Archives</div>
-                <div className="text-[11px] text-muted-foreground">
+          <DropdownMenuContent align="start" sideOffset={6} className="w-60">
+            <DropdownMenuItem onClick={onPickFiles} className="gap-2.5 px-2 py-1.5">
+              <FileArchive className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs leading-tight font-medium">Files &amp; Archives</div>
+                <div className="text-[11px] leading-snug text-muted-foreground">
                   {isVideo ? "Video clips, .zip, .tar.gz, .txt" : "Photos, .zip, .tar.gz, .txt"}
                 </div>
               </div>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onPickFolder}>
-              <FolderOpen className="size-4 text-muted-foreground" />
-              <div className="min-w-0">
-                <div className="text-xs font-medium">Folder</div>
-                <div className="text-[11px] text-muted-foreground">
+            <DropdownMenuItem onClick={onPickFolder} className="gap-2.5 px-2 py-1.5">
+              <FolderOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs leading-tight font-medium">Folder</div>
+                <div className="text-[11px] leading-snug text-muted-foreground">
                   {isVideo ? "All videos & subfolders" : "All images & subfolders"}
                 </div>
               </div>
