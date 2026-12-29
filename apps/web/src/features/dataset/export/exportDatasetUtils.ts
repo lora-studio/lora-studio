@@ -76,6 +76,8 @@ const CYRILLIC_MAP: Record<string, string> = {
   ґ: "g",
 };
 
+const WINDOWS_RESERVED_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
 function slugifyPreview(name: string, fallback = "dataset"): string {
   const translit = name
     .trim()
@@ -95,7 +97,11 @@ function slugifyPreview(name: string, fallback = "dataset"): string {
     .replace(/[^a-zA-Z0-9._-]+/g, "_")
     .replace(/^[._-]+|[._-]+$/g, "")
     .replace(/_{2,}/g, "_");
-  return cleaned || fallback;
+  if (!cleaned) return fallback;
+  if (WINDOWS_RESERVED_NAME_RE.test(cleaned.split(".")[0])) {
+    return `${cleaned}_export`;
+  }
+  return cleaned;
 }
 
 export function countMatchingExportItems(
@@ -125,7 +131,7 @@ export function countCroppedExportItems(items: DatasetItem[], includeExcluded: b
     .length;
 }
 
-export function buildDefaultZipName(
+export function buildDefaultExportName(
   dataset: DatasetSummary,
   matchingCount: number,
   format: ExportFormat,
@@ -140,13 +146,61 @@ export function buildDefaultZipName(
     }
   }
   parts.push(`${matchingCount}img`, format, exportDateStr);
-  return `${parts.join("_")}.zip`;
+  return parts.join("_");
 }
 
-export function resolveZipPreview(customFilename: string, defaultZipName: string): string {
-  if (!customFilename.trim()) return defaultZipName;
-  const raw = customFilename.trim().replace(/\.zip$/i, "");
-  return `${slugifyPreview(raw, "dataset_export")}.zip`;
+export function resolveExportBaseName(customName: string, defaultName: string): string {
+  if (!customName.trim()) return defaultName;
+  const raw = customName.trim().replace(/\.zip$/i, "");
+  return slugifyPreview(raw, "dataset_export");
+}
+
+function slugifyFolderName(name: string, fallback = "dataset", { lowercase = false } = {}): string {
+  const translit = name
+    .trim()
+    .split("")
+    .map((ch) => {
+      const low = ch.toLowerCase();
+      if (low in CYRILLIC_MAP) {
+        const mapped = CYRILLIC_MAP[low];
+        return ch === ch.toUpperCase() && mapped
+          ? mapped[0].toUpperCase() + mapped.slice(1)
+          : mapped;
+      }
+      return ch;
+    })
+    .join("");
+  let cleaned = translit
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[._-]+|[._-]+$/g, "");
+  if (cleaned.length > 48) {
+    cleaned = cleaned.slice(0, 48).replace(/[._-]+$/, "");
+  }
+  if (lowercase) cleaned = cleaned.toLowerCase();
+  if (!cleaned) return fallback;
+  if (WINDOWS_RESERVED_NAME_RE.test(cleaned.split(".")[0])) {
+    return `${cleaned}_export`;
+  }
+  return cleaned;
+}
+
+export function buildDefaultFolderName(dataset: DatasetSummary): string {
+  const fallback = slugifyFolderName(dataset.trigger_word, dataset.id, { lowercase: true });
+  return slugifyFolderName(dataset.name, fallback, { lowercase: true });
+}
+
+export function resolveExportFolderName(customName: string, defaultFolderName: string): string {
+  if (!customName.trim()) return defaultFolderName;
+  const raw = customName.trim().replace(/\.zip$/i, "");
+  return slugifyFolderName(raw, "dataset-export");
+}
+
+export function joinExportFolderPath(parentDir: string, folderName: string): string {
+  const sep = parentDir.includes("\\") ? "\\" : "/";
+  const trimmed = parentDir.trim().replace(/[\\/]+$/, "");
+  if (!trimmed) return `/${folderName}`;
+  return `${trimmed}${sep}${folderName}`;
 }
 
 export function buildPreviewLayout({
