@@ -1,7 +1,6 @@
 import { cn } from "cn";
 import { Activity, Settings } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProjectHeaderBreadcrumb } from "@/features/project/ProjectHeaderBreadcrumb";
@@ -132,24 +131,6 @@ export function AppHeader({
           route.view === "project" && "justify-self-end",
         )}
       >
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Badge
-                variant="outline"
-                className={cn(
-                  "mr-0.5 hidden text-[10px] tracking-wide",
-                  showCustomTitlebar && route.view === "project"
-                    ? "xl:inline-flex"
-                    : "sm:inline-flex",
-                )}
-              />
-            }
-          >
-            {backendStatus.mode.toUpperCase()}
-          </TooltipTrigger>
-          <TooltipContent>Running in {backendStatus.mode} backend mode</TooltipContent>
-        </Tooltip>
         <Tooltip>
           <TooltipTrigger
             render={

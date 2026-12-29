@@ -99,6 +99,14 @@ export function SystemSettingsSection({
   const hasRuntimePaths = Boolean(
     systemInfo?.environment.ml_venv_path || systemInfo?.environment.ai_toolkit_path,
   );
+  const engineDetails = [
+    systemInfo?.environment.python_version
+      ? `Python ${systemInfo.environment.python_version}`
+      : null,
+    systemInfo?.environment.torch_version
+      ? `PyTorch ${systemInfo.environment.torch_version}`
+      : null,
+  ].filter((part): part is string => Boolean(part));
 
   return (
     <Tabs
@@ -147,13 +155,11 @@ export function SystemSettingsSection({
               <FieldContent>
                 <FieldTitle className="text-xs">Local Python Engine</FieldTitle>
                 <FieldDescription className="text-xs">
-                  Mode: <span className="font-medium">{backendStatus.mode.toUpperCase()}</span>
-                  {systemInfo?.environment.python_version
-                    ? ` · Python ${systemInfo.environment.python_version}`
-                    : ""}
-                  {systemInfo?.environment.torch_version
-                    ? ` · PyTorch ${systemInfo.environment.torch_version}`
-                    : ""}
+                  {engineDetails.length > 0
+                    ? engineDetails.join(" · ")
+                    : backendReady
+                      ? "Connected"
+                      : backendStatus.message}
                 </FieldDescription>
               </FieldContent>
               {isTauriRuntime() && (
