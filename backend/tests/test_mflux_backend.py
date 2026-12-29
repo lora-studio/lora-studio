@@ -282,6 +282,21 @@ def test_mflux_log_parser_and_zip_artifact_extraction(tmp_path: Path) -> None:
     assert phase is not None
     assert phase[0] == "loading_model"
 
+    assert parse_mflux_phase_line("***** LOADING FLUX MODEL *****", 0) == (
+        "loading_model",
+        "Loading FLUX model",
+        None,
+    )
+    assert parse_mflux_phase_line("Fetching 10 files: 50%|█████     | 5/10 [00:05<00:05]", 0) == (
+        "downloading",
+        "Fetching base model files (5/10)",
+        50,
+    )
+    assert parse_mflux_phase_line(
+        "Downloading model.safetensors: 42%|████| 2.10G/4.98G [00:10<00:14, 195MB/s]", 0
+    ) == ("downloading", "Downloading base model weights (2.10GB / 4.98GB, 195MB/s)", 42)
+    assert parse_mflux_phase_line("WARNING: Loading weights in fp16", 0) is None
+
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     zip_path = out_dir / "checkpoint_0010.zip"

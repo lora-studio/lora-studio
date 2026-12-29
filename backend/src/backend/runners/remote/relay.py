@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from backend.path_safety import safe_subpath, validate_safe_segment
+from backend.runners.ai_toolkit.log_parser import format_phase_message
 from backend.runners.hw_reports import REMOTE_HW_SNAPSHOT_FILENAME
 from backend.runners.remote.client import (
     RemoteApiError,
@@ -176,14 +177,16 @@ def relay_remote_job_events(
             phase = event.get("phase")
             typed_phase = _PHASE_BY_NAME.get(phase) if isinstance(phase, str) else None
             if typed_phase is not None:
-                msg = event.get("phase_message")
+                raw_msg = event.get("phase_message")
+                cleaned_msg = format_phase_message(str(raw_msg)) if raw_msg is not None else ""
+                msg = cleaned_msg or None
                 pct = event.get("phase_progress")
                 with contextlib.suppress(RuntimeError):
                     loop.call_soon_threadsafe(
                         manager._set_phase,
                         job_id,
                         typed_phase,
-                        str(msg) if msg is not None else None,
+                        msg,
                         int(pct) if pct is not None else None,
                     )
 

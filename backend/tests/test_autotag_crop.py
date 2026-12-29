@@ -18,6 +18,11 @@ def test_format_tqdm_status_strips_ascii_bar() -> None:
     raw_no_eta = "Loading checkpoint shards: 100%|██████████| 2/2 [00:04<00:00, 2.01s/it]"
     assert _format_tqdm_status(raw_no_eta) == "Loading checkpoint shards: 100% (2/2 · ETA 00:00)"
 
+    ansi_raw = "\x1b[33mLoading weights: 50%|█████     | 4/8 [00:01<00:01]\x1b[0m"
+    assert _format_tqdm_status(ansi_raw) == "Loading weights: 50% (4/8 · ETA 00:01)"
+
+    assert _format_tqdm_status("***** LOADING MODEL *****") == "Loading model"
+
 
 def test_load_item_image_applies_saved_crop(tmp_path: Path) -> None:
     # Left half pure black (0, 0, 0), right half pure white (255, 255, 255)
