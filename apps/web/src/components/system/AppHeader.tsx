@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Activity, FolderKanban, Settings } from "lucide-react";
+import { Activity, Settings } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,8 +63,8 @@ export function AppHeader({
     >
       <div
         className={cn(
-          "flex min-w-0 items-center gap-2",
-          route.view === "project" ? "justify-self-start sm:gap-2.5" : "sm:gap-3",
+          "flex min-w-0 items-center gap-2 sm:gap-2.5",
+          route.view === "project" && "justify-self-start",
         )}
       >
         <button
@@ -85,20 +85,15 @@ export function AppHeader({
 
         <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
 
-        {route.view === "projects" ? (
-          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <FolderKanban className="size-3.5 text-primary" aria-hidden="true" />
-            <span>Projects</span>
-          </span>
-        ) : (
-          <ProjectHeaderBreadcrumb
-            activeProjectId={route.projectId}
-            activeProject={currentProjectSummary}
-            projects={projects}
-            onBackToProjects={() => onNavigate({ view: "projects" })}
-            onSelectProject={(id) => onNavigate(projectRoute(id, route.step))}
-          />
-        )}
+        <ProjectHeaderBreadcrumb
+          activeProjectId={route.view === "project" ? route.projectId : null}
+          activeProject={route.view === "project" ? currentProjectSummary : null}
+          projects={projects}
+          onBackToProjects={() => onNavigate({ view: "projects" })}
+          onSelectProject={(id) =>
+            onNavigate(projectRoute(id, route.view === "project" ? route.step : "data"))
+          }
+        />
       </div>
 
       {route.view === "project" && (
