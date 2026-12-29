@@ -1,52 +1,32 @@
-import { cn } from "cn";
-import { Activity, FolderKanban, RefreshCw, Settings, WifiOff } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ActiveJobsDock } from "@/components/active-jobs/ActiveJobsDock";
 import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpers";
+import { AppHeader } from "@/components/system/AppHeader";
 import { AuthUnlockCard } from "@/components/system/AuthUnlockCard";
-import { BrandMark } from "@/components/BrandMark";
+import { BackendStatusCard } from "@/components/system/BackendStatusCard";
 import { CloseGuardDialog } from "@/components/system/CloseGuardDialog";
 import { HardwareBar } from "@/components/system/HardwareBar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Toaster } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ProjectHeaderBreadcrumb } from "@/features/project/ProjectHeaderBreadcrumb";
-import { ProjectStepper } from "@/features/project/ProjectStepper";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type {
   SettingsScope,
   StorageSettingsTab,
   SystemSettingsTab,
 } from "@/features/settings/SettingsModal";
+import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useRemoteServerStatus } from "@/hooks/useRemoteServerStatus";
-import {
-  api,
-  type DatasetSummary,
-  getApiAuthToken,
-  getApiBaseUrl,
-  type SystemInfoResponse,
-} from "@/lib/api";
-import { isHeadlessWebRuntime, useBackendLifecycle } from "@/lib/runtime/backend-lifecycle";
-import { useTauriExternalLinks } from "@/lib/runtime/external-links";
-import { getGpuVendorTheme } from "@/lib/theme/gpu-theme";
+import { useSystemTelemetry } from "@/hooks/useSystemTelemetry";
+import { api, type DatasetSummary } from "@/lib/api";
 import {
   PROJECT_SUMMARY_CHANGED_EVENT,
   type ProjectSummaryChangedDetail,
 } from "@/lib/app/jobs-events";
 import { hadInitialLegacySystemRoute, projectRoute, useStudioRoute } from "@/lib/app/router";
-import { useTheme } from "@/lib/theme/theme";
+import { isHeadlessWebRuntime, useBackendLifecycle } from "@/lib/runtime/backend-lifecycle";
+import { useTauriExternalLinks } from "@/lib/runtime/external-links";
 import { useAppUpdater } from "@/lib/runtime/updater";
-import { toggleRightInspector } from "@/lib/app/workspace-layout";
+import { useTheme } from "@/lib/theme/theme";
 
 const DatasetStudio = lazy(() =>
   import("@/features/dataset/studio/DatasetStudio").then((m) => ({ default: m.DatasetStudio })),
@@ -88,7 +68,6 @@ export default function App() {
 
   const [activeProject, setActiveProject] = useState<DatasetSummary | null>(null);
   const [projects, setProjects] = useState<DatasetSummary[]>([]);
-  const [systemInfo, setSystemInfo] = useState<SystemInfoResponse | null>(null);
   const { theme, setTheme, resolvedTheme, systemTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTarget, setSettingsTarget] = useState<{
@@ -286,109 +265,11 @@ export default function App() {
     backendStatus.state === "ready" && !headlessWeb,
     settingsVersion,
   );
+  const { systemInfo, fetchSystemInfo } = useSystemTelemetry(backendStatus.state === "ready");
+  useGlobalShortcuts(route, openSettings);
 
   const hasUpdateAvailable =
     updater.status === "available" || updater.status === "ready-to-restart";
-
-  const fetchSystemInfo = useCallback(async () => {
-    try {
-      const info = await api.getSystemInfo();
-      setSystemInfo(info);
-    } catch {
-      // handled via lifecycle status
-    }
-  }, []);
-
-  // Suppress native browser context menu on non-editable surfaces (custom shadcn ContextMenus handle right-click)
-  useEffect(() => {
-    const onContextMenu = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isEditable =
-        target !== null &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable ||
-          Boolean(target.closest("input, textarea, [contenteditable='true']")));
-      if (!isEditable) {
-        e.preventDefault();
-      }
-    };
-    window.addEventListener("contextmenu", onContextMenu);
-    return () => window.removeEventListener("contextmenu", onContextMenu);
-  }, []);
-
-  // Global desktop shortcuts: Ctrl/Cmd+B toggles inspector panel, Ctrl/Cmd+, opens Studio Settings
-  useEffect(() => {
-    const canToggleInspector =
-      route.view === "project" && (route.step === "data" || route.step === "prepare");
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-        if (e.key.toLowerCase() === "b" && canToggleInspector) {
-          e.preventDefault();
-          toggleRightInspector();
-        } else if (e.key === ",") {
-          e.preventDefault();
-          openSettings("general");
-        }
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openSettings, route]);
-
-  // Connect to live WebSocket telemetry when backend is ready, with HTTP polling fallback
-  useEffect(() => {
-    if (backendStatus.state !== "ready") return;
-
-    let ws: WebSocket | null = null;
-    let pollTimer: number | null = null;
-    let closed = false;
-
-    const loadSystemInfo = async () => {
-      try {
-        const info = await api.getSystemInfo();
-        if (!closed) setSystemInfo(info);
-      } catch {
-        // handled via lifecycle status
-      }
-    };
-
-    void loadSystemInfo();
-
-    const startPolling = () => {
-      if (pollTimer !== null || closed) return;
-      pollTimer = window.setInterval(() => {
-        void loadSystemInfo();
-      }, 3000);
-    };
-
-    try {
-      const base = getApiBaseUrl() || window.location.origin;
-      const wsBase = `${base.replace(/^http/, "ws")}/api/system/ws`;
-      const apiToken = getApiAuthToken();
-      const wsUrl = apiToken ? `${wsBase}?token=${encodeURIComponent(apiToken)}` : wsBase;
-      ws = new WebSocket(wsUrl);
-      ws.onmessage = (event) => {
-        try {
-          if (!closed) {
-            setSystemInfo(JSON.parse(event.data) as SystemInfoResponse);
-          }
-        } catch {
-          // ignore malformed frames
-        }
-      };
-      ws.onerror = () => startPolling();
-      ws.onclose = () => startPolling();
-    } catch {
-      startPolling();
-    }
-
-    return () => {
-      closed = true;
-      ws?.close();
-      if (pollTimer !== null) window.clearInterval(pollTimer);
-    };
-  }, [backendStatus.state]);
 
   const handleTrainDataset = useCallback(
     (datasetId: string) => {
@@ -397,201 +278,29 @@ export default function App() {
     [navigate],
   );
 
-  const primaryGpu = systemInfo?.gpus?.[0] ?? null;
-  const gpuTheme = getGpuVendorTheme(primaryGpu?.vendor);
-  const tierLabel = systemInfo
-    ? systemInfo.recommended_vram_tier.replace("_", " ").toUpperCase()
-    : null;
-
   return (
     <TooltipProvider>
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-        {/* Global Top Studio Header */}
-        <header
-          className={cn(
-            "h-12 shrink-0 items-center gap-2 border-b border-border bg-card/80 px-3 backdrop-blur sm:gap-3 sm:px-4",
-            route.view === "project"
-              ? "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
-              : "flex justify-between",
-          )}
-        >
-          <div
-            className={cn(
-              "flex min-w-0 items-center gap-2",
-              route.view === "project" ? "justify-self-start sm:gap-2.5" : "sm:gap-3",
-            )}
-          >
-            <button
-              type="button"
-              onClick={() => navigate({ view: "projects" })}
-              className="flex shrink-0 cursor-pointer items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <BrandMark className="size-7 shrink-0" />
-              <span
-                className={cn(
-                  "hidden text-sm font-semibold tracking-tight",
-                  route.view === "project" ? "lg:inline" : "sm:inline",
-                )}
-              >
-                LoRA Studio
-              </span>
-            </button>
-
-            <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-
-            {route.view === "projects" ? (
-              <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <FolderKanban className="size-3.5 text-primary" aria-hidden="true" />
-                <span>Projects</span>
-              </span>
-            ) : (
-              <ProjectHeaderBreadcrumb
-                activeProjectId={route.projectId}
-                activeProject={currentProjectSummary}
-                projects={projects}
-                onBackToProjects={() => navigate({ view: "projects" })}
-                onSelectProject={(id) => navigate(projectRoute(id, route.step))}
-              />
-            )}
-          </div>
-
-          {route.view === "project" && (
-            <div className="justify-self-center">
-              <ProjectStepper
-                activeStep={route.step}
-                project={currentProjectSummary}
-                onSelectStep={(step) => navigate(projectRoute(route.projectId, step))}
-              />
-            </div>
-          )}
-
-          <div
-            className={cn(
-              "flex shrink-0 items-center gap-1.5",
-              route.view === "project" && "justify-self-end",
-            )}
-          >
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Badge
-                    variant="outline"
-                    className="mr-0.5 hidden text-[10px] tracking-wide sm:inline-flex"
-                  />
-                }
-              >
-                {backendStatus.mode.toUpperCase()}
-              </TooltipTrigger>
-              <TooltipContent>Running in {backendStatus.mode} backend mode</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant={systemDrawerOpen ? "secondary" : "ghost"}
-                    size="icon-sm"
-                    className="relative"
-                    aria-label="Open System & Diagnostics"
-                    aria-expanded={systemDrawerOpen}
-                    onClick={() => setSystemDrawerOpen((v) => !v)}
-                  />
-                }
-              >
-                <Activity className="size-4" />
-                <span
-                  className={cn(
-                    "absolute top-1.5 right-1.5 size-1.5 rounded-full ring-2 ring-card",
-                    backendStatus.state === "ready" && primaryGpu
-                      ? gpuTheme.dotClass
-                      : "bg-amber-500",
-                  )}
-                  aria-hidden="true"
-                />
-              </TooltipTrigger>
-              <TooltipContent>
-                {tierLabel ? `System & Diagnostics · Tier: ${tierLabel}` : "System & Diagnostics"}
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="relative"
-                    aria-label="Open Studio Settings"
-                    onClick={() =>
-                      openSettings(
-                        hasUpdateAvailable ? "system" : "general",
-                        hasUpdateAvailable ? { systemTab: "updates" } : undefined,
-                      )
-                    }
-                  />
-                }
-              >
-                <Settings className="size-4" />
-                {hasUpdateAvailable && (
-                  <span
-                    className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-card"
-                    aria-hidden="true"
-                  />
-                )}
-              </TooltipTrigger>
-              <TooltipContent>
-                {hasUpdateAvailable && updater.availableUpdate
-                  ? `Studio Settings · Update v${updater.availableUpdate.version} available`
-                  : "Studio Settings (Ctrl/⌘ + ,)"}
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        </header>
+        <AppHeader
+          route={route}
+          currentProjectSummary={currentProjectSummary}
+          projects={projects}
+          backendStatus={backendStatus}
+          systemInfo={systemInfo}
+          systemDrawerOpen={systemDrawerOpen}
+          hasUpdateAvailable={hasUpdateAvailable}
+          availableUpdateVersion={updater.availableUpdate?.version}
+          onNavigate={navigate}
+          onToggleSystemDrawer={() => setSystemDrawerOpen((v) => !v)}
+          onOpenSettings={openSettings}
+        />
 
         {/* Main Workspace Viewport */}
         <main className="relative min-h-0 flex-1 overflow-hidden">
           {backendStatus.state === "auth_required" ? (
             <AuthUnlockCard message={backendStatus.message} onUnlock={unlock} />
           ) : backendStatus.state !== "ready" ? (
-            <div className="flex h-full items-center justify-center p-6">
-              <Card className="w-full max-w-md text-center shadow-lg">
-                <CardHeader className="items-center">
-                  <div className="mb-2 flex justify-center">
-                    {backendStatus.state === "error" ? (
-                      <WifiOff className="size-10 text-amber-500" />
-                    ) : (
-                      <Spinner className="size-10 text-primary" />
-                    )}
-                  </div>
-                  <CardTitle>
-                    {backendStatus.state === "bootstrapping"
-                      ? "Bootstrapping Local Python Engine"
-                      : backendStatus.state === "error"
-                        ? "Backend Engine Disconnected"
-                        : "Starting LoRA Studio Backend"}
-                  </CardTitle>
-                  <CardDescription>{backendStatus.message}</CardDescription>
-                </CardHeader>
-
-                {backendStatus.progress !== null && backendStatus.state !== "error" && (
-                  <CardContent className="space-y-1.5">
-                    <Progress value={backendStatus.progress} className="gap-1.5" />
-                    <div className="text-xs tabular-nums text-muted-foreground">
-                      {backendStatus.progress}%
-                    </div>
-                  </CardContent>
-                )}
-
-                {backendStatus.state === "error" && (
-                  <CardFooter className="justify-center">
-                    <Button type="button" size="sm" onClick={() => void retry()}>
-                      <RefreshCw className="size-3.5" />
-                      Retry Connection
-                    </Button>
-                  </CardFooter>
-                )}
-              </Card>
-            </div>
+            <BackendStatusCard backendStatus={backendStatus} onRetry={() => void retry()} />
           ) : (
             <div className="h-full overflow-hidden">
               {datasetVisited && (
