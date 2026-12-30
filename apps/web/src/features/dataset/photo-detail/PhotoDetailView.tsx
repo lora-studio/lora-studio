@@ -276,8 +276,10 @@ export function PhotoDetailView({
       activePreview={activePreview}
       captionDraft={captionDraft}
       stageViewportRef={viewport.stageViewportRef}
+      stageTransformRef={viewport.stageTransformRef}
       cropStageRef={cropState.cropStageRef}
       fittedDimensions={viewport.fittedDimensions}
+      isPanning={viewport.isPanning}
       crop={cropState.crop}
       cropPxW={cropPxW}
       cropPxH={cropPxH}

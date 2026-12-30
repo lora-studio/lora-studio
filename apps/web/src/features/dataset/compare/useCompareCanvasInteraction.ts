@@ -3,6 +3,7 @@ import {
   type PointerEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -66,13 +67,63 @@ export function useCompareCanvasInteraction({
   const [draggingSplit, setDraggingSplit] = useState(false);
   const [hoverMetrics, setHoverMetrics] = useState<HoverMetrics | null>(null);
   const [sidePaneOuterSize, setSidePaneOuterSize] = useState({ width: 0, height: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const zoomRef = useRef(zoom);
+  const panRef = useRef(pan);
+
+  const [prevViewMode, setPrevViewMode] = useState(viewMode);
+  if (viewMode !== prevViewMode) {
+    setPrevViewMode(viewMode);
+    setIsPanning(false);
+  }
 
   const panDragRef = useRef<{
+    pointerId: number;
+    captureEl: HTMLDivElement;
     startX: number;
     startY: number;
     origX: number;
     origY: number;
   } | null>(null);
+
+  const getTransformTargets = useCallback((): HTMLDivElement[] => {
+    return [splitBoxRef.current, leftPaneRef.current, rightPaneRef.current].filter(
+      (el): el is HTMLDivElement => el !== null,
+    );
+  }, []);
+
+  const applyCompareTransforms = useCallback(
+    (nextPan: { x: number; y: number }, nextZoom: number) => {
+      const transform = `translate3d(${nextPan.x}px, ${nextPan.y}px, 0) scale(${nextZoom})`;
+      for (const el of getTransformTargets()) {
+        el.style.transform = transform;
+      }
+    },
+    [getTransformTargets],
+  );
+
+  useLayoutEffect(() => {
+    const drag = panDragRef.current;
+    if (drag) {
+      panDragRef.current = null;
+      if (drag.captureEl.hasPointerCapture(drag.pointerId)) {
+        drag.captureEl.releasePointerCapture(drag.pointerId);
+      }
+    }
+    for (const el of getTransformTargets()) {
+      el.style.transition = "";
+      el.style.willChange = "";
+    }
+  }, [getTransformTargets, viewMode]);
+
+  useLayoutEffect(() => {
+    zoomRef.current = zoom;
+    const activePan = panDragRef.current ? panRef.current : pan;
+    if (!panDragRef.current) {
+      panRef.current = pan;
+    }
+    applyCompareTransforms(activePan, zoom);
+  }, [applyCompareTransforms, pan, viewMode, zoom]);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -127,6 +178,7 @@ export function useCompareCanvasInteraction({
       clientX: number,
       clientY: number,
     ) => {
+      if (panDragRef.current) return;
       if (!loupeEnabled || !box || !outer) {
         setHoverMetrics(null);
         return;
@@ -175,32 +227,61 @@ export function useCompareCanvasInteraction({
 
   const startPanDrag = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || zoom <= 1) return;
+      if (e.button !== 0 || zoomRef.current <= 1) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       panDragRef.current = {
+        pointerId: e.pointerId,
+        captureEl: e.currentTarget,
         startX: e.clientX,
         startY: e.clientY,
-        origX: pan.x,
-        origY: pan.y,
+        origX: panRef.current.x,
+        origY: panRef.current.y,
       };
+      for (const el of getTransformTargets()) {
+        el.style.transition = "none";
+        el.style.willChange = "transform";
+      }
+      setHoverMetrics(null);
+      setIsPanning(true);
     },
-    [pan.x, pan.y, zoom],
+    [getTransformTargets],
   );
 
   const movePanDrag = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {
-      if (!panDragRef.current) return;
-      onPanChange({
-        x: panDragRef.current.origX + (e.clientX - panDragRef.current.startX),
-        y: panDragRef.current.origY + (e.clientY - panDragRef.current.startY),
-      });
+      const drag = panDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const nextPan = {
+        x: drag.origX + (e.clientX - drag.startX),
+        y: drag.origY + (e.clientY - drag.startY),
+      };
+      panRef.current = nextPan;
+      applyCompareTransforms(nextPan, zoomRef.current);
     },
-    [onPanChange],
+    [applyCompareTransforms],
   );
 
-  const endPanDrag = useCallback(() => {
-    panDragRef.current = null;
-  }, []);
+  const endPanDrag = useCallback(
+    (e?: PointerEvent<HTMLDivElement>) => {
+      const drag = panDragRef.current;
+      if (!drag) return;
+      if (e && drag.pointerId !== e.pointerId) return;
+      panDragRef.current = null;
+      if (drag.captureEl.hasPointerCapture(drag.pointerId)) {
+        drag.captureEl.releasePointerCapture(drag.pointerId);
+      }
+      for (const el of getTransformTargets()) {
+        el.style.willChange = "";
+        el.style.transition = "";
+      }
+      setIsPanning(false);
+      const finalPan = panRef.current;
+      if (finalPan.x !== pan.x || finalPan.y !== pan.y) {
+        onPanChange({ x: finalPan.x, y: finalPan.y });
+      }
+    },
+    [getTransformTargets, onPanChange, pan.x, pan.y],
+  );
 
   const handleSliderKeyDown = useCallback((e: KeyboardEvent<HTMLElement>) => {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
@@ -240,6 +321,7 @@ export function useCompareCanvasInteraction({
     sidePaneOuterSize,
     sliderDimensions,
     sidePaneDimensions,
+    isPanning,
     updateSplitFromClientX,
     updateHoverMetrics,
     handleWheel,

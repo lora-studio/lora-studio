@@ -6,11 +6,12 @@ import type { DatasetItem } from "@/lib/api";
 
 interface PhotoViewCanvasProps {
   stageViewportRef: RefObject<HTMLDivElement | null>;
+  stageTransformRef: RefObject<HTMLDivElement | null>;
   fittedDimensions: { width: number; height: number } | null;
   imageUrl: string;
   item: DatasetItem;
   zoom: number;
-  pan: { x: number; y: number };
+  isPanning: boolean;
   showCropOverlay: boolean;
   prevItemId?: string | null;
   nextItemId?: string | null;
@@ -18,17 +19,18 @@ interface PhotoViewCanvasProps {
   onWheel: (e: WheelEvent<HTMLDivElement>) => void;
   onPointerDown: (e: PointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: PointerEvent<HTMLDivElement>) => void;
-  onPointerUp: () => void;
+  onPointerUp: (e: PointerEvent<HTMLDivElement>) => void;
   onDoubleClick: () => void;
 }
 
 export function PhotoViewCanvas({
   stageViewportRef,
+  stageTransformRef,
   fittedDimensions,
   imageUrl,
   item,
   zoom,
-  pan,
+  isPanning,
   showCropOverlay,
   prevItemId,
   nextItemId,
@@ -42,22 +44,25 @@ export function PhotoViewCanvas({
   return (
     <div
       ref={stageViewportRef}
-      className="group/stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-muted/55 p-4 select-none dark:bg-zinc-950/85"
+      className={`group/stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-muted/55 p-4 select-none dark:bg-zinc-950/85 ${
+        zoom > 1 ? "touch-none" : ""
+      } ${isPanning ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : ""}`}
       onWheel={onWheel}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onLostPointerCapture={onPointerUp}
     >
       <div
+        ref={stageTransformRef}
         onDoubleClick={onDoubleClick}
-        className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 transition-transform duration-75 motion-reduce:transition-none dark:shadow-2xl dark:ring-white/10 ${
-          zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"
-        }`}
+        className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 dark:shadow-2xl dark:ring-white/10 ${
+          isPanning ? "" : "motion-safe:transition-transform motion-safe:duration-75"
+        } ${isPanning ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : "cursor-zoom-in"}`}
         style={{
           width: fittedDimensions ? `${fittedDimensions.width}px` : undefined,
           height: fittedDimensions ? `${fittedDimensions.height}px` : undefined,
-          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
         }}
       >
         <img

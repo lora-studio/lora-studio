@@ -1,5 +1,5 @@
 import type { PointerEvent, WheelEvent } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { computeFittedStageSize } from "@/features/dataset/photo-detail/photoCropGeometry";
 
 interface UsePhotoViewportParams {
@@ -21,6 +21,7 @@ export function usePhotoViewport({
   showFilmstrip,
 }: UsePhotoViewportParams) {
   const stageViewportRef = useRef<HTMLDivElement>(null);
+  const stageTransformRef = useRef<HTMLDivElement>(null);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
@@ -43,42 +44,96 @@ export function usePhotoViewport({
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
   const zoomRef = useRef(zoom);
-  useEffect(() => {
-    zoomRef.current = zoom;
-  }, [zoom]);
+  const panRef = useRef(pan);
+  const prevSyncKeyRef = useRef(itemSyncKey);
 
   const [prevSyncKey, setPrevSyncKey] = useState(itemSyncKey);
   if (itemSyncKey !== prevSyncKey) {
     setPrevSyncKey(itemSyncKey);
     setZoom(1);
     setPan({ x: 0, y: 0 });
+    setIsPanning(false);
   }
 
   const panDragRef = useRef<{
+    pointerId: number;
+    captureEl: HTMLDivElement;
     startX: number;
     startY: number;
     origX: number;
     origY: number;
   } | null>(null);
 
-  const adjustZoom = useCallback((delta: number) => {
-    const next = Math.max(0.25, Math.min(4, Number((zoomRef.current + delta).toFixed(2))));
-    zoomRef.current = next;
-    setZoom(next);
-    if (next <= 1) {
-      setPan({ x: 0, y: 0 });
+  const applyStageTransform = useCallback((nextPan: { x: number; y: number }, nextZoom: number) => {
+    const el = stageTransformRef.current;
+    if (!el) return;
+    el.style.transform = `translate3d(${nextPan.x}px, ${nextPan.y}px, 0) scale(${nextZoom})`;
+  }, []);
+
+  const cancelActiveDrag = useCallback(() => {
+    const drag = panDragRef.current;
+    if (drag) {
+      panDragRef.current = null;
+      if (drag.captureEl.hasPointerCapture(drag.pointerId)) {
+        drag.captureEl.releasePointerCapture(drag.pointerId);
+      }
+    }
+    const el = stageTransformRef.current;
+    if (el) {
+      el.style.transition = "";
+      el.style.willChange = "";
     }
   }, []);
 
+  useLayoutEffect(() => {
+    if (prevSyncKeyRef.current !== itemSyncKey) {
+      prevSyncKeyRef.current = itemSyncKey;
+      zoomRef.current = 1;
+      panRef.current = { x: 0, y: 0 };
+    }
+    cancelActiveDrag();
+  }, [cancelActiveDrag, itemSyncKey, toolMode]);
+
+  useLayoutEffect(() => {
+    zoomRef.current = zoom;
+    const activePan = panDragRef.current ? panRef.current : pan;
+    if (!panDragRef.current) {
+      panRef.current = pan;
+    }
+    applyStageTransform(activePan, zoom);
+  }, [applyStageTransform, pan, toolMode, zoom]);
+
+  const setZoomExact = useCallback(
+    (nextZoom: number) => {
+      const clamped = Math.max(0.25, Math.min(4, Number(nextZoom.toFixed(2))));
+      zoomRef.current = clamped;
+      setZoom(clamped);
+      if (clamped <= 1) {
+        cancelActiveDrag();
+        panRef.current = { x: 0, y: 0 };
+        setIsPanning(false);
+        setPan({ x: 0, y: 0 });
+      }
+    },
+    [cancelActiveDrag],
+  );
+
+  const adjustZoom = useCallback(
+    (delta: number) => {
+      setZoomExact(zoomRef.current + delta);
+    },
+    [setZoomExact],
+  );
+
   const zoomInStep = useCallback(() => {
-    setZoom((z) => Math.min(4, Number((z + 0.25).toFixed(2))));
-  }, []);
+    adjustZoom(0.25);
+  }, [adjustZoom]);
 
   const resetZoom = useCallback(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  }, []);
+    setZoomExact(1);
+  }, [setZoomExact]);
 
   const onStageWheel = useCallback(
     (e: WheelEvent<HTMLDivElement>) => {
@@ -88,48 +143,75 @@ export function usePhotoViewport({
     [adjustZoom],
   );
 
-  const onStagePointerDown = useCallback(
-    (e: PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || zoom <= 1) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      panDragRef.current = {
-        startX: e.clientX,
-        startY: e.clientY,
-        origX: pan.x,
-        origY: pan.y,
-      };
-    },
-    [pan.x, pan.y, zoom],
-  );
-
-  const onStagePointerMove = useCallback((e: PointerEvent<HTMLDivElement>) => {
-    if (!panDragRef.current) return;
-    setPan({
-      x: panDragRef.current.origX + (e.clientX - panDragRef.current.startX),
-      y: panDragRef.current.origY + (e.clientY - panDragRef.current.startY),
-    });
+  const onStagePointerDown = useCallback((e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || zoomRef.current <= 1) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    panDragRef.current = {
+      pointerId: e.pointerId,
+      captureEl: e.currentTarget,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: panRef.current.x,
+      origY: panRef.current.y,
+    };
+    const el = stageTransformRef.current;
+    if (el) {
+      el.style.transition = "none";
+      el.style.willChange = "transform";
+    }
+    setIsPanning(true);
   }, []);
 
-  const onStagePointerUp = useCallback(() => {
+  const onStagePointerMove = useCallback(
+    (e: PointerEvent<HTMLDivElement>) => {
+      const drag = panDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const nextPan = {
+        x: drag.origX + (e.clientX - drag.startX),
+        y: drag.origY + (e.clientY - drag.startY),
+      };
+      panRef.current = nextPan;
+      applyStageTransform(nextPan, zoomRef.current);
+    },
+    [applyStageTransform],
+  );
+
+  const onStagePointerUp = useCallback((e: PointerEvent<HTMLDivElement>) => {
+    const drag = panDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
     panDragRef.current = null;
+    if (drag.captureEl.hasPointerCapture(drag.pointerId)) {
+      drag.captureEl.releasePointerCapture(drag.pointerId);
+    }
+    const el = stageTransformRef.current;
+    if (el) {
+      el.style.willChange = "";
+      el.style.transition = "";
+    }
+    setIsPanning(false);
+    const finalPan = panRef.current;
+    setPan((prev) =>
+      prev.x === finalPan.x && prev.y === finalPan.y ? prev : { x: finalPan.x, y: finalPan.y },
+    );
   }, []);
 
   const onStageDoubleClick = useCallback(() => {
-    if (zoom === 1) {
-      setZoom(2);
+    if (zoomRef.current === 1) {
+      setZoomExact(2);
     } else {
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
+      resetZoom();
     }
-  }, [zoom]);
+  }, [resetZoom, setZoomExact]);
 
   return {
     stageViewportRef,
+    stageTransformRef,
     fittedDimensions,
     zoom,
-    setZoom,
+    setZoom: setZoomExact,
     pan,
     setPan,
+    isPanning: toolMode === "view" && isPanning,
     adjustZoom,
     zoomInStep,
     resetZoom,

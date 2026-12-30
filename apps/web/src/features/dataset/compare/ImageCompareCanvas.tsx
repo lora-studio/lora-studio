@@ -85,6 +85,7 @@ export function ImageCompareCanvas({
     sidePaneOuterSize,
     sliderDimensions,
     sidePaneDimensions,
+    isPanning,
     updateSplitFromClientX,
     updateHoverMetrics,
     handleWheel,
@@ -100,11 +101,14 @@ export function ImageCompareCanvas({
     return (
       <div
         ref={viewportRef}
-        className="relative grid min-h-0 flex-1 grid-cols-2 gap-3 overflow-hidden bg-muted/55 p-4 select-none dark:bg-zinc-950/90"
+        className={`relative grid min-h-0 flex-1 grid-cols-2 gap-3 overflow-hidden bg-muted/55 p-4 select-none dark:bg-zinc-950/90 ${
+          zoom > 1 ? "touch-none" : ""
+        } ${isPanning ? "cursor-grabbing" : ""}`}
         onWheel={handleWheel}
         onPointerMove={movePanDrag}
         onPointerUp={endPanDrag}
         onPointerCancel={endPanDrag}
+        onLostPointerCapture={endPanDrag}
         onPointerLeave={() => setHoverMetrics(null)}
         onDoubleClick={handleDoubleClick}
       >
@@ -127,7 +131,9 @@ export function ImageCompareCanvas({
             <div
               key={key}
               ref={outerRef}
-              className="relative flex min-h-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/40 dark:border-white/10 dark:bg-zinc-950/70"
+              className={`relative flex min-h-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/40 dark:border-white/10 dark:bg-zinc-950/70 ${
+                isPanning ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : ""
+              }`}
               onPointerDown={startPanDrag}
             >
               <div
@@ -135,13 +141,12 @@ export function ImageCompareCanvas({
                 onPointerMove={(e) =>
                   updateHoverMetrics(ref.current, outerRef.current, e.clientX, e.clientY)
                 }
-                className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 transition-transform duration-75 motion-reduce:transition-none dark:shadow-2xl dark:ring-white/10 ${
-                  zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"
-                }`}
+                className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 dark:shadow-2xl dark:ring-white/10 ${
+                  isPanning ? "" : "motion-safe:transition-transform motion-safe:duration-75"
+                } ${isPanning ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : "cursor-crosshair"}`}
                 style={{
                   width: sidePaneDimensions ? `${sidePaneDimensions.width}px` : undefined,
                   height: sidePaneDimensions ? `${sidePaneDimensions.height}px` : undefined,
-                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                 }}
               >
                 <img
@@ -190,16 +195,22 @@ export function ImageCompareCanvas({
   return (
     <div
       ref={viewportRef}
-      className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-muted/55 p-4 select-none dark:bg-zinc-950/90"
+      className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-muted/55 p-4 select-none dark:bg-zinc-950/90 ${
+        zoom > 1 ? "touch-none" : ""
+      } ${isPanning ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : ""}`}
       onWheel={handleWheel}
       onPointerDown={startPanDrag}
       onPointerMove={movePanDrag}
-      onPointerUp={() => {
-        endPanDrag();
+      onPointerUp={(e) => {
+        endPanDrag(e);
         setDraggingSplit(false);
       }}
-      onPointerCancel={() => {
-        endPanDrag();
+      onPointerCancel={(e) => {
+        endPanDrag(e);
+        setDraggingSplit(false);
+      }}
+      onLostPointerCapture={(e) => {
+        endPanDrag(e);
         setDraggingSplit(false);
       }}
       onPointerLeave={() => setHoverMetrics(null)}
@@ -226,13 +237,12 @@ export function ImageCompareCanvas({
           setDraggingSplit(false);
         }}
         onLostPointerCapture={() => setDraggingSplit(false)}
-        className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 transition-transform duration-75 motion-reduce:transition-none dark:shadow-2xl dark:ring-white/10 ${
-          zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-ew-resize"
-        }`}
+        className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 dark:shadow-2xl dark:ring-white/10 ${
+          isPanning ? "" : "motion-safe:transition-transform motion-safe:duration-75"
+        } ${isPanning ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : "cursor-ew-resize"}`}
         style={{
           width: sliderDimensions ? `${sliderDimensions.width}px` : undefined,
           height: sliderDimensions ? `${sliderDimensions.height}px` : undefined,
-          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
         }}
       >
         <img
