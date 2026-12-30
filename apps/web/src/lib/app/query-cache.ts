@@ -18,6 +18,8 @@ export const CACHE_KEYS = {
   storageOverview: "system:storage-overview",
   remoteConfig: "system:remote-config",
   hostAccess: "system:host-access",
+  diagnosticReportPrefix: "system:diagnostic-report:",
+  diagnosticReport: (scopeKey: string) => `system:diagnostic-report:${scopeKey}`,
   diskUsagePrefix: "system:disk-usage:",
   diskUsage: (path: string) => `system:disk-usage:${path}`,
   projectExportJobsPrefix: "project:export-jobs:",

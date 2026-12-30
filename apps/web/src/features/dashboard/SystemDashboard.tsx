@@ -1,5 +1,6 @@
 import { Activity, Bug, Flame, FolderKanban, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
+import { prefetchDefaultDiagnosticReport } from "@/components/system/diagnostic-report-cache";
 import { DiagnosticReportDialog } from "@/components/system/DiagnosticReportDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -75,6 +76,12 @@ export function SystemDashboard({
             type="button"
             variant="outline"
             size="sm"
+            onPointerEnter={() => {
+              if (systemInfo) prefetchDefaultDiagnosticReport();
+            }}
+            onFocus={() => {
+              if (systemInfo) prefetchDefaultDiagnosticReport();
+            }}
             onClick={() => {
               if (onOpenDiagnostics) {
                 onOpenDiagnostics();
