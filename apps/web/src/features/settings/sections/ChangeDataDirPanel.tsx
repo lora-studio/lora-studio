@@ -1,11 +1,8 @@
-import { AlertCircle, AlertTriangle, ArrowLeft, FolderOpen, HardDrive } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, HardDrive } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -20,6 +17,7 @@ import type {
 } from "@/lib/runtime/data-dir";
 import { pickNativeFolder } from "@/lib/runtime/folder-picker";
 import { DEFAULT_DATA_SUBFOLDER, isSamePath, resolveTargetDataDir } from "./data-dir-path";
+import { TargetDataDirPicker } from "./TargetDataDirPicker";
 
 interface ChangeDataDirPanelProps {
   dataDirInfo: DataDirInfo | null;
@@ -214,106 +212,24 @@ export function ChangeDataDirPanel({
             </Alert>
           )}
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="change-data-dir-input" className="text-xs">
-                New Data Directory
-              </Label>
-              {dataDirInfo?.isCustom && (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="xs"
-                  disabled={migrating}
-                  onClick={() => {
-                    setTargetDir(dataDirInfo.defaultDir);
-                    setCreateSubfolder(false);
-                  }}
-                >
-                  Reset to Default
-                </Button>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Input
-                id="change-data-dir-input"
-                value={targetDir}
-                onChange={(e) => setTargetDir(e.target.value)}
-                placeholder={createSubfolder ? "D:\\ or D:\\AI" : "D:\\LoRA-Studio"}
-                className="flex-1 font-mono text-xs"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                aria-describedby={effectiveTargetDir ? "change-data-dir-preview" : undefined}
-                disabled={migrating}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={migrating}
-                onClick={() => void handleBrowse()}
-              >
-                <FolderOpen className="size-3.5" />
-                Browse…
-              </Button>
-            </div>
-            <div className="flex items-start gap-2.5 pt-1">
-              <Checkbox
-                id="change-data-dir-subfolder"
-                checked={createSubfolder && !resolvedTarget.isDefaultDir}
-                disabled={migrating || resolvedTarget.isDefaultDir}
-                onCheckedChange={(checked) => setCreateSubfolder(checked === true)}
-                className="mt-0.5"
-              />
-              <div className="min-w-0 space-y-0.5">
-                <Label
-                  htmlFor="change-data-dir-subfolder"
-                  className="block cursor-pointer text-xs font-medium leading-snug text-foreground"
-                >
-                  Create <code className="font-mono text-[11px]">{DEFAULT_DATA_SUBFOLDER}</code>{" "}
-                  subfolder
-                </Label>
-                <p className="text-[11px] leading-snug text-muted-foreground">
-                  {resolvedTarget.alreadyNamedSubfolder
-                    ? `Selected folder is already named ${DEFAULT_DATA_SUBFOLDER} — no nested folder will be added.`
-                    : "Keeps projects/ and system/ inside a dedicated folder instead of directly in the selected directory."}
-                </p>
-              </div>
-            </div>
-            {effectiveTargetDir && (
-              <div
-                id="change-data-dir-preview"
-                className="space-y-1 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-[11px]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-muted-foreground">
-                  <span className="font-medium">Destination folder</span>
-                  {resolvedTarget.subfolderAppended && (
-                    <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                      Subfolder will be created
-                    </Badge>
-                  )}
-                </div>
-                <div className="break-all font-mono text-xs text-foreground">
-                  {effectiveTargetDir}
-                </div>
-                <div className="text-[10px] text-muted-foreground">
-                  {mode === "move"
-                    ? "Stores projects/ and system/ inside this folder."
-                    : "Uses projects/ and system/ inside this folder."}
-                </div>
-              </div>
-            )}
-            {resolvedTarget.resolvedIsDriveRoot && (
-              <Alert variant="destructive">
-                <AlertCircle className="size-3.5" />
-                <AlertDescription className="text-xs">
-                  Cannot use a drive or filesystem root directly. Enable &apos;Create{" "}
-                  {DEFAULT_DATA_SUBFOLDER} subfolder&apos; or enter a subfolder name.
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
+          <TargetDataDirPicker
+            targetDir={targetDir}
+            onTargetDirChange={setTargetDir}
+            resolvedTarget={resolvedTarget}
+            createSubfolder={createSubfolder}
+            onCreateSubfolderChange={setCreateSubfolder}
+            mode={mode}
+            isCustom={Boolean(dataDirInfo?.isCustom)}
+            defaultDir={dataDirInfo?.defaultDir}
+            disabled={migrating}
+            onBrowse={handleBrowse}
+            onResetToDefault={() => {
+              if (dataDirInfo?.defaultDir) {
+                setTargetDir(dataDirInfo.defaultDir);
+                setCreateSubfolder(false);
+              }
+            }}
+          />
 
           {(probingTarget || targetDisk) && (
             <DiskSpaceBadge disk={targetDisk} label="Target Drive" loading={probingTarget} />
@@ -336,12 +252,8 @@ export function ChangeDataDirPanel({
               disabled={migrating}
               aria-label="Migration Mode"
               onValueChange={(next) => {
-                if (next === "move") {
-                  setMode("move");
-                  setCreateSubfolder(!isSamePath(targetDir, dataDirInfo?.defaultDir));
-                } else if (next === "switch") {
-                  setMode("switch");
-                  setCreateSubfolder(false);
+                if (next === "move" || next === "switch") {
+                  setMode(next);
                 }
               }}
               className="grid gap-2"
