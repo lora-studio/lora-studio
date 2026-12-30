@@ -24,9 +24,14 @@ import { getErrorMessage } from "@/lib/utils";
 interface UseDataDirSettingsOptions {
   health: HealthResponse | null;
   backendReady: boolean;
+  onDialogOpenChange?: (open: boolean, apply: () => void) => void;
 }
 
-export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsOptions) {
+export function useDataDirSettings({
+  health,
+  backendReady,
+  onDialogOpenChange,
+}: UseDataDirSettingsOptions) {
   const isDesktop = isTauriRuntime();
   const [dataDirInfo, setDataDirInfo] = useState<DataDirInfo | null>(null);
   const [diskProbeState, setDiskProbeState] = useState<{
@@ -122,11 +127,18 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
   const openChangeDialog = useCallback(async () => {
     if (!isDesktop || !backendReady) return;
     const seq = ++prepSeqRef.current;
-    setDialogOpen(true);
-    setPreparing(true);
-    setMigrationError(null);
-    setProgress(null);
-    setPrep(null);
+    const openSync = () => {
+      setDialogOpen(true);
+      setPreparing(true);
+      setMigrationError(null);
+      setProgress(null);
+      setPrep(null);
+    };
+    if (onDialogOpenChange) {
+      onDialogOpenChange(true, openSync);
+    } else {
+      openSync();
+    }
     try {
       const [info, prepRes] = await Promise.all([getDataDirInfo(), api.prepareDataDirMigration()]);
       if (!mountedRef.current || seq !== prepSeqRef.current) return;
@@ -141,7 +153,20 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
         setPreparing(false);
       }
     }
-  }, [isDesktop, backendReady]);
+  }, [isDesktop, backendReady, onDialogOpenChange]);
+
+  const closeChangeDialog = useCallback(() => {
+    if (migratingRef.current) return;
+    const closeSync = () => {
+      setDialogOpen(false);
+      setProgress(null);
+    };
+    if (onDialogOpenChange) {
+      onDialogOpenChange(false, closeSync);
+    } else {
+      closeSync();
+    }
+  }, [onDialogOpenChange]);
 
   const runMigration = useCallback(
     async (targetDir: string, mode: DataDirMigrationMode) => {
@@ -185,8 +210,15 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
               : "Data Directory switched. Restarting local engine...",
           );
         }
-        setDialogOpen(false);
-        setProgress(null);
+        const closeSync = () => {
+          setDialogOpen(false);
+          setProgress(null);
+        };
+        if (onDialogOpenChange) {
+          onDialogOpenChange(false, closeSync);
+        } else {
+          closeSync();
+        }
       } catch (err) {
         if (!mountedRef.current) return;
         const msg = err instanceof Error ? err.message : String(err);
@@ -203,7 +235,7 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
         if (mountedRef.current) setMigrating(false);
       }
     },
-    [prep?.estimated_copy_bytes, refreshDataDirInfo],
+    [prep?.estimated_copy_bytes, refreshDataDirInfo, onDialogOpenChange],
   );
 
   const handleCleanupPrevious = useCallback(async () => {
@@ -249,6 +281,7 @@ export function useDataDirSettings({ health, backendReady }: UseDataDirSettingsO
     cleaningUp,
     dismissing,
     openChangeDialog,
+    closeChangeDialog,
     runMigration,
     handleCleanupPrevious,
     handleDismissPrevious,

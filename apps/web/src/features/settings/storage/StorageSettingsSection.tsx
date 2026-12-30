@@ -15,7 +15,8 @@ interface StorageSettingsSectionProps {
   initialTab?: StorageSettingsTab;
   onBusyChange?: (busy: boolean) => void;
   footerPortalTarget?: HTMLElement | null;
-  onCustomFooterChange?: (active: boolean) => void;
+  subviewOpen?: boolean;
+  onSubviewTransition?: (open: boolean, apply: () => void) => void;
 }
 
 export function StorageSettingsSection({
@@ -26,11 +27,11 @@ export function StorageSettingsSection({
   initialTab = "cleanup",
   onBusyChange,
   footerPortalTarget,
-  onCustomFooterChange,
+  subviewOpen = false,
+  onSubviewTransition,
 }: StorageSettingsSectionProps) {
   const [activeTab, setActiveTab] = useState<StorageSettingsTab>(initialTab);
   const [locationsBusy, setLocationsBusy] = useState(false);
-  const [movePanelOpen, setMovePanelOpen] = useState(false);
   const storageOverview = useStorageOverview(backendReady);
 
   const handleBusyChange = useCallback(
@@ -39,14 +40,6 @@ export function StorageSettingsSection({
       onBusyChange?.(busy);
     },
     [onBusyChange],
-  );
-
-  const handleCustomFooterChange = useCallback(
-    (active: boolean) => {
-      setMovePanelOpen(active);
-      onCustomFooterChange?.(active);
-    },
-    [onCustomFooterChange],
   );
 
   return (
@@ -58,7 +51,7 @@ export function StorageSettingsSection({
       }}
       className="space-y-4"
     >
-      {!movePanelOpen && (
+      {!subviewOpen && (
         <TabsList aria-label="Storage sections" className="grid w-full grid-cols-2">
           <TabsTrigger value="cleanup" disabled={locationsBusy} className="gap-1.5 text-xs">
             <Eraser className="size-3.5" aria-hidden="true" />
@@ -83,7 +76,7 @@ export function StorageSettingsSection({
           onSettingsChange={onSettingsChange}
           onBusyChange={handleBusyChange}
           footerPortalTarget={footerPortalTarget}
-          onCustomFooterChange={handleCustomFooterChange}
+          onSubviewTransition={onSubviewTransition}
           onLocationsChanged={() => {
             if (backendReady) void storageOverview.refresh();
           }}

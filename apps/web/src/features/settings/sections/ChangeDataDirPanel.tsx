@@ -27,7 +27,6 @@ interface ChangeDataDirPanelProps {
   progress: DataDirMigrationProgress | null;
   error: string | null;
   footerPortalTarget?: HTMLElement | null;
-  onCustomFooterChange?: (active: boolean) => void;
   onCancel: () => void;
   onConfirm: (targetDir: string, mode: DataDirMigrationMode) => Promise<void>;
 }
@@ -40,7 +39,6 @@ export function ChangeDataDirPanel({
   progress,
   error,
   footerPortalTarget,
-  onCustomFooterChange,
   onCancel,
   onConfirm,
 }: ChangeDataDirPanelProps) {
@@ -90,14 +88,6 @@ export function ChangeDataDirPanel({
       window.clearTimeout(timer);
     };
   }, [effectiveTargetDir]);
-
-  useEffect(() => {
-    if (!footerPortalTarget) return;
-    onCustomFooterChange?.(true);
-    return () => {
-      onCustomFooterChange?.(false);
-    };
-  }, [footerPortalTarget, onCustomFooterChange]);
 
   const handleBrowse = async () => {
     const picked = await pickNativeFolder({
@@ -170,7 +160,14 @@ export function ChangeDataDirPanel({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <Button type="button" variant="ghost" size="xs" disabled={migrating} onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="-ml-2"
+          disabled={migrating}
+          onClick={onCancel}
+        >
           <ArrowLeft className="size-3.5" />
           Back to Locations
         </Button>
