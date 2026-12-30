@@ -336,6 +336,16 @@
   view-transition-name: studio-main;
 }
 
+.vt-settings-pane {
+  view-transition-name: settings-pane;
+}
+
+:root:has([data-slot="dialog-overlay"]:not([data-ending-style])) .vt-studio-header,
+:root:has([data-slot="dialog-overlay"]:not([data-ending-style])) .vt-studio-footer,
+:root:has([data-slot="dialog-overlay"]:not([data-ending-style])) .vt-studio-main {
+  view-transition-name: none;
+}
+
 ::view-transition-group(root),
 ::view-transition-group(studio-header),
 ::view-transition-group(studio-footer) {
@@ -359,32 +369,39 @@
   animation: none;
 }
 
-::view-transition-group(studio-main) {
+::view-transition-group(studio-main),
+::view-transition-group(settings-pane) {
   animation: none;
   overflow: clip;
 }
 
-::view-transition-old(studio-main) {
+::view-transition-old(studio-main),
+::view-transition-old(settings-pane) {
   animation: vt-studio-fade-out 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-::view-transition-new(studio-main) {
+::view-transition-new(studio-main),
+::view-transition-new(settings-pane) {
   animation: vt-studio-fade-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html:active-view-transition-type(step-forward)::view-transition-old(studio-main) {
+html:active-view-transition-type(step-forward)::view-transition-old(studio-main),
+html:active-view-transition-type(settings-forward)::view-transition-old(settings-pane) {
   animation: vt-step-out-left 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html:active-view-transition-type(step-forward)::view-transition-new(studio-main) {
+html:active-view-transition-type(step-forward)::view-transition-new(studio-main),
+html:active-view-transition-type(settings-forward)::view-transition-new(settings-pane) {
   animation: vt-step-in-right 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html:active-view-transition-type(step-backward)::view-transition-old(studio-main) {
+html:active-view-transition-type(step-backward)::view-transition-old(studio-main),
+html:active-view-transition-type(settings-backward)::view-transition-old(settings-pane) {
   animation: vt-step-out-right 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html:active-view-transition-type(step-backward)::view-transition-new(studio-main) {
+html:active-view-transition-type(step-backward)::view-transition-new(studio-main),
+html:active-view-transition-type(settings-backward)::view-transition-new(settings-pane) {
   animation: vt-step-in-left 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 

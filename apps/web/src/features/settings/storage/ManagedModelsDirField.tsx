@@ -5,7 +5,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ManagedModelsDirSkeleton } from "@/features/settings/SettingsSkeletons";
-import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
+import { CompactDiskPill, DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
 import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { canPickNativeFolder } from "@/lib/runtime/folder-picker";
 import { useManagedModelsDir } from "./useManagedModelsDir";
@@ -40,9 +40,12 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
 
   return (
     <Field>
-      <FieldLabel htmlFor="settings-managed-models-dir" className="text-xs font-medium">
-        Managed Model Cache (HF_HOME)
-      </FieldLabel>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FieldLabel htmlFor="settings-managed-models-dir" className="text-xs font-medium">
+          Managed Model Cache (HF_HOME)
+        </FieldLabel>
+        {backendReady && <CompactDiskPill disk={diskUsage} loading={loading} />}
+      </div>
 
       {!backendReady ? (
         <FieldDescription className="text-xs">
@@ -52,7 +55,7 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
         showSkeleton ? (
           <ManagedModelsDirSkeleton />
         ) : (
-          <div className="min-h-[168px]" aria-hidden="true" />
+          <div className="min-h-[84px]" aria-hidden="true" />
         )
       ) : (
         <>
@@ -100,11 +103,9 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
               </Button>
             )}
           </div>
-          <DiskSpaceBadge
-            disk={isProbingSelected ? probedDisk : diskUsage}
-            label={isProbingSelected ? "Selected drive" : "Models drive"}
-            loading={isProbingSelected && probingDisk}
-          />
+          {isProbingSelected && (
+            <DiskSpaceBadge disk={probedDisk} label="Selected drive" loading={probingDisk} />
+          )}
           <FieldDescription className="text-xs leading-relaxed">
             Active cache:{" "}
             <code className="break-all">{effectiveHfHome ?? "~/.cache/huggingface"}</code>. Stored

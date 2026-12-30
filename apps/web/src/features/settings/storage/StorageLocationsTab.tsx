@@ -16,6 +16,8 @@ interface StorageLocationsTabProps {
   onSettingsChange: (updated: AppSettingsResponse) => void;
   onLocationsChanged?: () => void;
   onBusyChange?: (busy: boolean) => void;
+  footerPortalTarget?: HTMLElement | null;
+  onSubviewTransition?: (open: boolean, apply: () => void) => void;
 }
 
 export function StorageLocationsTab({
@@ -25,8 +27,14 @@ export function StorageLocationsTab({
   onSettingsChange,
   onLocationsChanged,
   onBusyChange,
+  footerPortalTarget,
+  onSubviewTransition,
 }: StorageLocationsTabProps) {
-  const dataDir = useDataDirSettings({ health, backendReady });
+  const dataDir = useDataDirSettings({
+    health,
+    backendReady,
+    onDialogOpenChange: onSubviewTransition,
+  });
 
   useEffect(() => {
     onBusyChange?.(dataDir.migrating);
@@ -54,11 +62,8 @@ export function StorageLocationsTab({
         migrating={dataDir.migrating}
         progress={dataDir.progress}
         error={dataDir.migrationError}
-        onCancel={() => {
-          if (!dataDir.migrating) {
-            dataDir.setDialogOpen(false);
-          }
-        }}
+        footerPortalTarget={footerPortalTarget}
+        onCancel={dataDir.closeChangeDialog}
         onConfirm={handleConfirmMigration}
       />
     );

@@ -1,8 +1,8 @@
-import { AlertCircle, AlertTriangle, ArrowLeft, FolderOpen, HardDrive } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, HardDrive } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -16,6 +16,8 @@ import type {
   DataDirMigrationProgress,
 } from "@/lib/runtime/data-dir";
 import { pickNativeFolder } from "@/lib/runtime/folder-picker";
+import { DEFAULT_DATA_SUBFOLDER, isSamePath, resolveTargetDataDir } from "./data-dir-path";
+import { TargetDataDirPicker } from "./TargetDataDirPicker";
 
 interface ChangeDataDirPanelProps {
   dataDirInfo: DataDirInfo | null;
@@ -24,6 +26,7 @@ interface ChangeDataDirPanelProps {
   migrating: boolean;
   progress: DataDirMigrationProgress | null;
   error: string | null;
+  footerPortalTarget?: HTMLElement | null;
   onCancel: () => void;
   onConfirm: (targetDir: string, mode: DataDirMigrationMode) => Promise<void>;
 }
@@ -35,10 +38,12 @@ export function ChangeDataDirPanel({
   migrating,
   progress,
   error,
+  footerPortalTarget,
   onCancel,
   onConfirm,
 }: ChangeDataDirPanelProps) {
   const [targetDir, setTargetDir] = useState("");
+  const [createSubfolder, setCreateSubfolder] = useState(true);
   const [mode, setMode] = useState<DataDirMigrationMode>("move");
   const [targetDiskState, setTargetDiskState] = useState<{
     path: string;
@@ -46,29 +51,35 @@ export function ChangeDataDirPanel({
   } | null>(null);
   const [probingPath, setProbingPath] = useState<string | null>(null);
 
-  const trimmedTargetDir = targetDir.trim();
+  const resolvedTarget = resolveTargetDataDir(targetDir, {
+    createSubfolder,
+    defaultDir: dataDirInfo?.defaultDir,
+  });
+  const effectiveTargetDir = resolvedTarget.resolvedPath;
   const targetDisk =
-    trimmedTargetDir && targetDiskState?.path === trimmedTargetDir ? targetDiskState.usage : null;
-  const probingTarget = Boolean(trimmedTargetDir) && probingPath === trimmedTargetDir;
+    effectiveTargetDir && targetDiskState?.path === effectiveTargetDir
+      ? targetDiskState.usage
+      : null;
+  const probingTarget = Boolean(effectiveTargetDir) && probingPath === effectiveTargetDir;
 
   useEffect(() => {
-    if (!trimmedTargetDir) {
+    if (!effectiveTargetDir) {
       return;
     }
     let active = true;
     const timer = window.setTimeout(() => {
-      setProbingPath(trimmedTargetDir);
+      setProbingPath(effectiveTargetDir);
       api
-        .probeDiskUsage({ path: trimmedTargetDir })
+        .probeDiskUsage({ path: effectiveTargetDir })
         .then((usage) => {
-          if (active) setTargetDiskState({ path: trimmedTargetDir, usage });
+          if (active) setTargetDiskState({ path: effectiveTargetDir, usage });
         })
         .catch(() => {
-          if (active) setTargetDiskState({ path: trimmedTargetDir, usage: null });
+          if (active) setTargetDiskState({ path: effectiveTargetDir, usage: null });
         })
         .finally(() => {
           if (active) {
-            setProbingPath((current) => (current === trimmedTargetDir ? null : current));
+            setProbingPath((current) => (current === effectiveTargetDir ? null : current));
           }
         });
     }, 300);
@@ -76,14 +87,19 @@ export function ChangeDataDirPanel({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [trimmedTargetDir]);
+  }, [effectiveTargetDir]);
 
   const handleBrowse = async () => {
     const picked = await pickNativeFolder({
       title: "Select new LoRA Studio Data Directory",
       defaultPath: targetDir.trim() || dataDirInfo?.currentDir,
     });
-    if (picked) setTargetDir(picked);
+    if (picked) {
+      setTargetDir(picked);
+      if (isSamePath(picked, dataDirInfo?.defaultDir)) {
+        setCreateSubfolder(false);
+      }
+    }
   };
 
   const hasEnvs = Boolean(prep && (prep.has_ml_venv || prep.has_ai_toolkit || prep.has_mflux));
@@ -99,12 +115,59 @@ export function ChangeDataDirPanel({
     !migrating &&
     !blockedByTasks &&
     !insufficientSpace &&
-    targetDir.trim().length > 0;
+    !resolvedTarget.resolvedIsDriveRoot &&
+    effectiveTargetDir.length > 0;
+
+  const footerStatusText = preparing
+    ? "Checking active tasks and measuring data size..."
+    : migrating
+      ? (progress?.message ??
+        (mode === "move" ? "Moving Data Directory..." : "Switching Data Directory..."))
+      : blockedByTasks
+        ? "Stop active tasks before changing Data Directory."
+        : !effectiveTargetDir
+          ? "Select a destination folder to continue."
+          : resolvedTarget.resolvedIsDriveRoot
+            ? `Choose a subfolder or enable the ${DEFAULT_DATA_SUBFOLDER} subfolder option.`
+            : insufficientSpace
+              ? "Not enough free space on the selected drive."
+              : mode === "move"
+                ? "Click Move & Restart to copy your data and apply."
+                : "Click Switch & Restart to apply the new folder.";
+
+  const footerActions = (
+    <>
+      <div className="min-w-0 truncate text-[11px] text-muted-foreground" title={footerStatusText}>
+        {footerStatusText}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={migrating} onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!canConfirm}
+          onClick={() => void onConfirm(effectiveTargetDir, mode)}
+        >
+          {migrating && <Spinner className="size-3.5" />}
+          {mode === "move" ? "Move & Restart" : "Switch & Restart"}
+        </Button>
+      </div>
+    </>
+  );
 
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <Button type="button" variant="ghost" size="xs" disabled={migrating} onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="-ml-2"
+          disabled={migrating}
+          onClick={onCancel}
+        >
           <ArrowLeft className="size-3.5" />
           Back to Locations
         </Button>
@@ -146,45 +209,24 @@ export function ChangeDataDirPanel({
             </Alert>
           )}
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="change-data-dir-input" className="text-xs">
-                New Data Directory
-              </Label>
-              {dataDirInfo?.isCustom && (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="xs"
-                  disabled={migrating}
-                  onClick={() => setTargetDir(dataDirInfo.defaultDir)}
-                >
-                  Reset to Default
-                </Button>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Input
-                id="change-data-dir-input"
-                value={targetDir}
-                onChange={(e) => setTargetDir(e.target.value)}
-                placeholder="D:\LoRA-Studio"
-                className="flex-1 font-mono text-xs"
-                spellCheck={false}
-                disabled={migrating}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={migrating}
-                onClick={() => void handleBrowse()}
-              >
-                <FolderOpen className="size-3.5" />
-                Browse…
-              </Button>
-            </div>
-          </div>
+          <TargetDataDirPicker
+            targetDir={targetDir}
+            onTargetDirChange={setTargetDir}
+            resolvedTarget={resolvedTarget}
+            createSubfolder={createSubfolder}
+            onCreateSubfolderChange={setCreateSubfolder}
+            mode={mode}
+            isCustom={Boolean(dataDirInfo?.isCustom)}
+            defaultDir={dataDirInfo?.defaultDir}
+            disabled={migrating}
+            onBrowse={handleBrowse}
+            onResetToDefault={() => {
+              if (dataDirInfo?.defaultDir) {
+                setTargetDir(dataDirInfo.defaultDir);
+                setCreateSubfolder(false);
+              }
+            }}
+          />
 
           {(probingTarget || targetDisk) && (
             <DiskSpaceBadge disk={targetDisk} label="Target Drive" loading={probingTarget} />
@@ -298,20 +340,11 @@ export function ChangeDataDirPanel({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2 border-t pt-3">
-        <Button type="button" variant="outline" size="sm" disabled={migrating} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!canConfirm}
-          onClick={() => void onConfirm(targetDir.trim(), mode)}
-        >
-          {migrating && <Spinner className="size-3.5" />}
-          {mode === "move" ? "Move & Restart" : "Switch & Restart"}
-        </Button>
-      </div>
+      {footerPortalTarget ? (
+        createPortal(footerActions, footerPortalTarget)
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-t pt-3">{footerActions}</div>
+      )}
     </div>
   );
 }

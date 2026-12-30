@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { Settings2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { prefetchDefaultDiagnosticReport } from "@/components/system/diagnostic-report-cache";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,7 @@ import { type BackendLifecycleStatus, isHeadlessWebRuntime } from "@/lib/runtime
 import type { ResolvedTheme, ThemeMode } from "@/lib/theme/theme";
 import type { AppUpdaterState } from "@/lib/runtime/updater";
 import { CACHE_KEYS, fetchWithCache, getCachedValue, setCachedValue } from "@/lib/app/query-cache";
+import { runDirectionalViewTransition } from "@/lib/app/view-transition";
 import { GeneralSettingsSection } from "./sections/GeneralSettingsSection";
 import { HuggingFaceSettingsSection } from "./sections/HuggingFaceSettingsSection";
 import { RemoteServerSettingsSection } from "./sections/RemoteServerSettingsSection";
@@ -74,6 +75,19 @@ function SettingsModalContent({
 }: SettingsModalProps) {
   const [activeScope, setActiveScope] = useState<SettingsScope>(initialScope);
   const [modalBusy, setModalBusy] = useState(false);
+  const [footerPortalTarget, setFooterPortalTarget] = useState<HTMLDivElement | null>(null);
+  const [storageSubviewOpen, setStorageSubviewOpen] = useState(false);
+  const contentScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const handleStorageSubviewTransition = useCallback((open: boolean, apply: () => void) => {
+    runDirectionalViewTransition(() => {
+      setStorageSubviewOpen(open);
+      apply();
+      contentScrollRef.current?.scrollTo({ top: 0 });
+    }, [open ? "settings-forward" : "settings-backward"]);
+  }, []);
+
+  const showStorageSubview = activeScope === "storage" && storageSubviewOpen;
   const [settings, setSettings] = useState<AppSettingsResponse | null>(
     () => getCachedValue<AppSettingsResponse>(CACHE_KEYS.appSettings) ?? null,
   );
@@ -200,7 +214,10 @@ function SettingsModalContent({
                   type="button"
                   disabled={modalBusy}
                   aria-current={isActive ? "page" : undefined}
-                  onClick={() => setActiveScope(scope.id)}
+                  onClick={() => {
+                    setStorageSubviewOpen(false);
+                    setActiveScope(scope.id);
+                  }}
                   onPointerEnter={() => prefetchScope(scope.id)}
                   onFocus={() => prefetchScope(scope.id)}
                   className={cn(
@@ -231,11 +248,16 @@ function SettingsModalContent({
 
           {/* Right Scope Content Pane */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-              <div className="mb-4">
-                <h3 className="text-sm font-semibold tracking-tight">{currentScopeTitle}</h3>
-                <p className="text-xs text-muted-foreground">{currentScopeDesc}</p>
-              </div>
+            <div
+              ref={contentScrollRef}
+              className="vt-settings-pane min-h-0 flex-1 overflow-y-auto px-5 py-4"
+            >
+              {!showStorageSubview && (
+                <div className="mb-4">
+                  <h3 className="text-sm font-semibold tracking-tight">{currentScopeTitle}</h3>
+                  <p className="text-xs text-muted-foreground">{currentScopeDesc}</p>
+                </div>
+              )}
 
               {activeScope === "general" && (
                 <GeneralSettingsSection
@@ -258,6 +280,9 @@ function SettingsModalContent({
                   onSettingsChange={handleSettingsChange}
                   initialTab={initialStorageTab}
                   onBusyChange={setModalBusy}
+                  footerPortalTarget={footerPortalTarget}
+                  subviewOpen={showStorageSubview}
+                  onSubviewTransition={handleStorageSubviewTransition}
                 />
               )}
 
@@ -288,60 +313,74 @@ function SettingsModalContent({
               )}
             </div>
 
-            {/* Contextual Footer: Save bar for Hugging Face scope, Close button otherwise */}
+            {/* Contextual Footer: Save bar for Hugging Face scope, portal slot for Storage move flow, Close button otherwise */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/40 px-5 py-3">
-              {activeScope === "huggingface" ? (
-                <>
-                  <div className="text-[11px] text-muted-foreground">
-                    {hf.hasUnsavedHfChanges
-                      ? "You have unsaved Hugging Face changes."
-                      : "All Hugging Face settings are saved."}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {hf.hasUnsavedHfChanges && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={hf.saving || hf.validating}
-                        onClick={hf.handleDiscardHfChanges}
-                      >
-                        Discard
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => void hf.handleSaveHfSettings()}
-                      disabled={
-                        loading ||
-                        hf.saving ||
-                        hf.validating ||
-                        !hf.hasUnsavedHfChanges ||
-                        Boolean(hf.tokenFormatError)
-                      }
-                    >
-                      {(hf.saving || hf.validating) && <Spinner className="size-3.5" />}
-                      {hf.validating ? "Verifying token..." : "Save Changes"}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-[11px] text-muted-foreground">
-                    Changes in this section apply immediately.
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={modalBusy}
-                    onClick={onClose}
-                  >
-                    Done
-                  </Button>
-                </>
-              )}
+              {(() => {
+                return (
+                  <>
+                    <div
+                      ref={setFooterPortalTarget}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2",
+                        !showStorageSubview && "hidden",
+                      )}
+                    />
+                    {!showStorageSubview &&
+                      (activeScope === "huggingface" ? (
+                        <>
+                          <div className="text-[11px] text-muted-foreground">
+                            {hf.hasUnsavedHfChanges
+                              ? "You have unsaved Hugging Face changes."
+                              : "All Hugging Face settings are saved."}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {hf.hasUnsavedHfChanges && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={hf.saving || hf.validating}
+                                onClick={hf.handleDiscardHfChanges}
+                              >
+                                Discard
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => void hf.handleSaveHfSettings()}
+                              disabled={
+                                loading ||
+                                hf.saving ||
+                                hf.validating ||
+                                !hf.hasUnsavedHfChanges ||
+                                Boolean(hf.tokenFormatError)
+                              }
+                            >
+                              {(hf.saving || hf.validating) && <Spinner className="size-3.5" />}
+                              {hf.validating ? "Verifying token..." : "Save Changes"}
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[11px] text-muted-foreground">
+                            Changes in this section apply immediately.
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={modalBusy}
+                            onClick={onClose}
+                          >
+                            Done
+                          </Button>
+                        </>
+                      ))}
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

@@ -14,6 +14,9 @@ interface StorageSettingsSectionProps {
   onSettingsChange: (updated: AppSettingsResponse) => void;
   initialTab?: StorageSettingsTab;
   onBusyChange?: (busy: boolean) => void;
+  footerPortalTarget?: HTMLElement | null;
+  subviewOpen?: boolean;
+  onSubviewTransition?: (open: boolean, apply: () => void) => void;
 }
 
 export function StorageSettingsSection({
@@ -23,6 +26,9 @@ export function StorageSettingsSection({
   onSettingsChange,
   initialTab = "cleanup",
   onBusyChange,
+  footerPortalTarget,
+  subviewOpen = false,
+  onSubviewTransition,
 }: StorageSettingsSectionProps) {
   const [activeTab, setActiveTab] = useState<StorageSettingsTab>(initialTab);
   const [locationsBusy, setLocationsBusy] = useState(false);
@@ -45,16 +51,18 @@ export function StorageSettingsSection({
       }}
       className="space-y-4"
     >
-      <TabsList aria-label="Storage sections" className="grid w-full grid-cols-2">
-        <TabsTrigger value="cleanup" disabled={locationsBusy} className="gap-1.5 text-xs">
-          <Eraser className="size-3.5" aria-hidden="true" />
-          Cleanup
-        </TabsTrigger>
-        <TabsTrigger value="locations" className="gap-1.5 text-xs">
-          <FolderOpen className="size-3.5" aria-hidden="true" />
-          Locations &amp; Trash
-        </TabsTrigger>
-      </TabsList>
+      {!subviewOpen && (
+        <TabsList aria-label="Storage sections" className="grid w-full grid-cols-2">
+          <TabsTrigger value="cleanup" disabled={locationsBusy} className="gap-1.5 text-xs">
+            <Eraser className="size-3.5" aria-hidden="true" />
+            Cleanup
+          </TabsTrigger>
+          <TabsTrigger value="locations" className="gap-1.5 text-xs">
+            <FolderOpen className="size-3.5" aria-hidden="true" />
+            Locations &amp; Trash
+          </TabsTrigger>
+        </TabsList>
+      )}
 
       <TabsContent value="cleanup" className="mt-0">
         <StorageCleanupSection backendReady={backendReady} storageOverview={storageOverview} />
@@ -67,6 +75,8 @@ export function StorageSettingsSection({
           settings={settings}
           onSettingsChange={onSettingsChange}
           onBusyChange={handleBusyChange}
+          footerPortalTarget={footerPortalTarget}
+          onSubviewTransition={onSubviewTransition}
           onLocationsChanged={() => {
             if (backendReady) void storageOverview.refresh();
           }}
