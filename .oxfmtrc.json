@@ -10,6 +10,7 @@
     "backend/**",
     "packages/shared-types/openapi.json",
     "packages/shared-types/src/api.d.ts",
+    "tools/promo/**",
     "**/*.toml"
   ]
 }

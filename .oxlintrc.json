@@ -7,6 +7,7 @@
     "apps/desktop/target/**",
     "apps/desktop/gen/**",
     "backend/**",
-    "packages/shared-types/src/api.d.ts"
+    "packages/shared-types/src/api.d.ts",
+    "tools/promo/**"
   ]
 }

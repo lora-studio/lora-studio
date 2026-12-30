@@ -62,3 +62,9 @@ Thumbs.db
 *.swo
 *.suo
 *.sln
+
+# Promo video studio generated artifacts
+tools/promo/public/captured/
+tools/promo/out/
+tools/promo/assets/custom/*
+!tools/promo/assets/custom/.gitkeep

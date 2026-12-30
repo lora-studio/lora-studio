@@ -7,11 +7,13 @@ pre-commit:
         jobs:
           - name: oxlint
             glob: "*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"
+            exclude: "tools/promo/**"
             run: pnpm exec oxlint --fix --no-error-on-unmatched-pattern {staged_files}
             stage_fixed: true
 
           - name: oxfmt
             glob: "*.{js,mjs,cjs,ts,mts,cts,jsx,tsx,json,jsonc,css,html,md,yml,yaml}"
+            exclude: "tools/promo/**"
             run: pnpm exec oxfmt --write --no-error-on-unmatched-pattern {staged_files}
             stage_fixed: true
 
