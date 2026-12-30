@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { prefetchDefaultDiagnosticReport } from "@/components/system/diagnostic-report-cache";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -162,6 +163,8 @@ function SettingsModalContent({
           staleMs: 15_000,
         }).catch(() => {});
       }
+    } else if (scope === "system") {
+      prefetchDefaultDiagnosticReport();
     }
   };
 

@@ -8,7 +8,7 @@ import {
   FileArchive,
   ShieldCheck,
 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -31,16 +31,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { api, type DiagnosticReportResponse } from "@/lib/api";
+import { fetchWithCache, getCachedValue } from "@/lib/app/query-cache";
 import { formatFileSize } from "@/lib/format";
 import { openExternalUrl } from "@/lib/runtime/external-links";
 import { getErrorMessage } from "@/lib/utils";
+import {
+  DIAGNOSTIC_REPORT_STALE_MS,
+  type DiagnosticReportFormOptions,
+  getDiagnosticReportCacheKey,
+} from "./diagnostic-report-cache";
 
-export interface DiagnosticReportFormOptions {
-  jobId?: string | null;
-  datasetRunId?: string | null;
-  initialTitle?: string;
-  initialDescription?: string;
-}
+export type { DiagnosticReportFormOptions };
 
 export function useDiagnosticReport({
   jobId,
@@ -49,14 +50,29 @@ export function useDiagnosticReport({
   initialDescription,
 }: DiagnosticReportFormOptions) {
   const idPrefix = useId();
-  const [report, setReport] = useState<DiagnosticReportResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const showSkeleton = useDelayedPending(loading);
+  const initialCacheKey = getDiagnosticReportCacheKey({
+    jobId,
+    datasetRunId,
+    includeJobLogs: true,
+    initialTitle,
+    initialDescription,
+  });
+  const initialCached = getCachedValue<DiagnosticReportResponse>(initialCacheKey);
+  const [report, setReport] = useState<DiagnosticReportResponse | null>(initialCached ?? null);
+  const [loading, setLoading] = useState(() => !initialCached);
+  const showSkeleton = useDelayedPending(loading && !report);
   const [error, setError] = useState<string | null>(null);
-  const [title, setTitle] = useState(initialTitle ?? "");
+  const [title, setTitle] = useState(() => initialTitle ?? initialCached?.suggested_title ?? "");
   const [description, setDescription] = useState(initialDescription ?? "");
   const [includeJobLogs, setIncludeJobLogs] = useState(true);
-  const [downloadZipWithIssue, setDownloadZipWithIssue] = useState(Boolean(jobId || datasetRunId));
+  const [downloadZipWithIssue, setDownloadZipWithIssue] = useState(() =>
+    Boolean(jobId || datasetRunId || initialCached?.url_logs_truncated),
+  );
+  const zipTouchedRef = useRef(false);
+  const handleSetDownloadZipWithIssue = (next: boolean) => {
+    zipTouchedRef.current = true;
+    setDownloadZipWithIssue(next);
+  };
   const [showPreview, setShowPreview] = useState(false);
   const { copied, copy } = useCopyToClipboard({
     resetMs: 2000,
@@ -67,20 +83,31 @@ export function useDiagnosticReport({
 
   useEffect(() => {
     let active = true;
-    void api
-      .generateDiagnosticReport({
-        job_id: jobId ?? null,
-        dataset_run_id: datasetRunId ?? null,
-        title: initialTitle || null,
-        description: initialDescription || null,
-        include_job_logs: includeJobLogs,
-        include_dataset_logs: includeJobLogs,
-      })
+    const cacheKey = getDiagnosticReportCacheKey({
+      jobId,
+      datasetRunId,
+      includeJobLogs,
+      initialTitle,
+      initialDescription,
+    });
+    void fetchWithCache(
+      cacheKey,
+      () =>
+        api.generateDiagnosticReport({
+          job_id: jobId ?? null,
+          dataset_run_id: datasetRunId ?? null,
+          title: initialTitle || null,
+          description: initialDescription || null,
+          include_job_logs: includeJobLogs,
+          include_dataset_logs: includeJobLogs,
+        }),
+      { staleMs: DIAGNOSTIC_REPORT_STALE_MS },
+    )
       .then((res) => {
         if (!active) return;
         setReport(res);
         setTitle((prev) => (prev.trim() ? prev : res.suggested_title));
-        if (res.url_logs_truncated) {
+        if (res.url_logs_truncated && !zipTouchedRef.current) {
           setDownloadZipWithIssue(true);
         }
         setError(null);
@@ -179,7 +206,7 @@ export function useDiagnosticReport({
     includeJobLogs,
     setIncludeJobLogs,
     downloadZipWithIssue,
-    setDownloadZipWithIssue,
+    setDownloadZipWithIssue: handleSetDownloadZipWithIssue,
     showPreview,
     setShowPreview,
     copied,
@@ -212,7 +239,7 @@ export function DiagnosticReportBody({ state }: { state: DiagnosticReportState }
     setShowPreview,
   } = state;
 
-  if (loading) {
+  if (loading && !report) {
     if (!showSkeleton) {
       return <div className="min-h-[420px]" aria-hidden="true" />;
     }
@@ -261,7 +288,7 @@ export function DiagnosticReportBody({ state }: { state: DiagnosticReportState }
     );
   }
 
-  if (error) {
+  if (error && !report) {
     return (
       <Alert variant="destructive">
         <AlertDescription className="text-xs">{error}</AlertDescription>
@@ -273,6 +300,11 @@ export function DiagnosticReportBody({ state }: { state: DiagnosticReportState }
 
   return (
     <FieldGroup className="gap-4">
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription className="text-xs">{error}</AlertDescription>
+        </Alert>
+      )}
       {/* Auto-detected environment summary */}
       <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/25 px-3 py-2 text-[11px]">
         <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
@@ -410,6 +442,7 @@ export function DiagnosticReportActions({
   className?: string;
 }) {
   const {
+    report,
     loading,
     error,
     copied,
@@ -419,6 +452,7 @@ export function DiagnosticReportActions({
     handleDownloadBundle,
     handleOpenGitHubIssue,
   } = state;
+  const unavailable = (loading && !report) || Boolean(error && !report);
 
   return (
     <div className={className ?? "flex w-full flex-wrap items-center justify-between gap-2"}>
@@ -427,7 +461,7 @@ export function DiagnosticReportActions({
           type="button"
           size="sm"
           variant="outline"
-          disabled={loading || Boolean(error)}
+          disabled={unavailable}
           onClick={() => void handleCopyMarkdown()}
         >
           {copied ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
@@ -437,7 +471,7 @@ export function DiagnosticReportActions({
           type="button"
           size="sm"
           variant="outline"
-          disabled={loading || Boolean(error) || downloading}
+          disabled={unavailable || downloading}
           onClick={() => void handleDownloadBundle()}
         >
           {downloading ? <Spinner className="size-3.5" /> : <Download className="size-3.5" />}
@@ -448,7 +482,7 @@ export function DiagnosticReportActions({
       <Button
         type="button"
         size="sm"
-        disabled={loading || Boolean(error) || openingIssue}
+        disabled={unavailable || openingIssue}
         onClick={() => void handleOpenGitHubIssue()}
       >
         {openingIssue ? <Spinner className="size-3.5" /> : <ExternalLink className="size-3.5" />}

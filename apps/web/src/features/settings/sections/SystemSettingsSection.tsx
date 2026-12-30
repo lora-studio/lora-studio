@@ -1,6 +1,7 @@
 import { Bug, Check, Copy, Cpu, RefreshCw, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { prefetchDefaultDiagnosticReport } from "@/components/system/diagnostic-report-cache";
 import { DiagnosticReportPanel } from "@/components/system/DiagnosticReportForm";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,12 @@ export function SystemSettingsSection({
   const backendReady = backendStatus.state === "ready";
   const hasUpdateBadge = updater.status === "available" || updater.status === "ready-to-restart";
 
+  useEffect(() => {
+    if (backendReady) {
+      prefetchDefaultDiagnosticReport();
+    }
+  }, [backendReady]);
+
   const handleRestartBackend = async () => {
     setRestartingBackend(true);
     try {
@@ -128,7 +135,16 @@ export function SystemSettingsSection({
           <Cpu className="size-3.5" aria-hidden="true" />
           Engine
         </TabsTrigger>
-        <TabsTrigger value="diagnostics" className="gap-1.5 text-xs">
+        <TabsTrigger
+          value="diagnostics"
+          className="gap-1.5 text-xs"
+          onPointerEnter={() => {
+            if (backendReady) prefetchDefaultDiagnosticReport();
+          }}
+          onFocus={() => {
+            if (backendReady) prefetchDefaultDiagnosticReport();
+          }}
+        >
           <Bug className="size-3.5" aria-hidden="true" />
           Diagnostics
         </TabsTrigger>
