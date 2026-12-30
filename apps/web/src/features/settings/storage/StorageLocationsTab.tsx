@@ -16,6 +16,8 @@ interface StorageLocationsTabProps {
   onSettingsChange: (updated: AppSettingsResponse) => void;
   onLocationsChanged?: () => void;
   onBusyChange?: (busy: boolean) => void;
+  footerPortalTarget?: HTMLElement | null;
+  onCustomFooterChange?: (active: boolean) => void;
 }
 
 export function StorageLocationsTab({
@@ -25,6 +27,8 @@ export function StorageLocationsTab({
   onSettingsChange,
   onLocationsChanged,
   onBusyChange,
+  footerPortalTarget,
+  onCustomFooterChange,
 }: StorageLocationsTabProps) {
   const dataDir = useDataDirSettings({ health, backendReady });
 
@@ -54,6 +58,8 @@ export function StorageLocationsTab({
         migrating={dataDir.migrating}
         progress={dataDir.progress}
         error={dataDir.migrationError}
+        footerPortalTarget={footerPortalTarget}
+        onCustomFooterChange={onCustomFooterChange}
         onCancel={() => {
           if (!dataDir.migrating) {
             dataDir.setDialogOpen(false);

@@ -14,6 +14,8 @@ interface StorageSettingsSectionProps {
   onSettingsChange: (updated: AppSettingsResponse) => void;
   initialTab?: StorageSettingsTab;
   onBusyChange?: (busy: boolean) => void;
+  footerPortalTarget?: HTMLElement | null;
+  onCustomFooterChange?: (active: boolean) => void;
 }
 
 export function StorageSettingsSection({
@@ -23,9 +25,12 @@ export function StorageSettingsSection({
   onSettingsChange,
   initialTab = "cleanup",
   onBusyChange,
+  footerPortalTarget,
+  onCustomFooterChange,
 }: StorageSettingsSectionProps) {
   const [activeTab, setActiveTab] = useState<StorageSettingsTab>(initialTab);
   const [locationsBusy, setLocationsBusy] = useState(false);
+  const [movePanelOpen, setMovePanelOpen] = useState(false);
   const storageOverview = useStorageOverview(backendReady);
 
   const handleBusyChange = useCallback(
@@ -34,6 +39,14 @@ export function StorageSettingsSection({
       onBusyChange?.(busy);
     },
     [onBusyChange],
+  );
+
+  const handleCustomFooterChange = useCallback(
+    (active: boolean) => {
+      setMovePanelOpen(active);
+      onCustomFooterChange?.(active);
+    },
+    [onCustomFooterChange],
   );
 
   return (
@@ -45,16 +58,18 @@ export function StorageSettingsSection({
       }}
       className="space-y-4"
     >
-      <TabsList aria-label="Storage sections" className="grid w-full grid-cols-2">
-        <TabsTrigger value="cleanup" disabled={locationsBusy} className="gap-1.5 text-xs">
-          <Eraser className="size-3.5" aria-hidden="true" />
-          Cleanup
-        </TabsTrigger>
-        <TabsTrigger value="locations" className="gap-1.5 text-xs">
-          <FolderOpen className="size-3.5" aria-hidden="true" />
-          Locations &amp; Trash
-        </TabsTrigger>
-      </TabsList>
+      {!movePanelOpen && (
+        <TabsList aria-label="Storage sections" className="grid w-full grid-cols-2">
+          <TabsTrigger value="cleanup" disabled={locationsBusy} className="gap-1.5 text-xs">
+            <Eraser className="size-3.5" aria-hidden="true" />
+            Cleanup
+          </TabsTrigger>
+          <TabsTrigger value="locations" className="gap-1.5 text-xs">
+            <FolderOpen className="size-3.5" aria-hidden="true" />
+            Locations &amp; Trash
+          </TabsTrigger>
+        </TabsList>
+      )}
 
       <TabsContent value="cleanup" className="mt-0">
         <StorageCleanupSection backendReady={backendReady} storageOverview={storageOverview} />
@@ -67,6 +82,8 @@ export function StorageSettingsSection({
           settings={settings}
           onSettingsChange={onSettingsChange}
           onBusyChange={handleBusyChange}
+          footerPortalTarget={footerPortalTarget}
+          onCustomFooterChange={handleCustomFooterChange}
           onLocationsChanged={() => {
             if (backendReady) void storageOverview.refresh();
           }}

@@ -1,5 +1,6 @@
 import { AlertCircle, AlertTriangle, ArrowLeft, FolderOpen, HardDrive } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,8 @@ interface ChangeDataDirPanelProps {
   migrating: boolean;
   progress: DataDirMigrationProgress | null;
   error: string | null;
+  footerPortalTarget?: HTMLElement | null;
+  onCustomFooterChange?: (active: boolean) => void;
   onCancel: () => void;
   onConfirm: (targetDir: string, mode: DataDirMigrationMode) => Promise<void>;
 }
@@ -38,6 +41,8 @@ export function ChangeDataDirPanel({
   migrating,
   progress,
   error,
+  footerPortalTarget,
+  onCustomFooterChange,
   onCancel,
   onConfirm,
 }: ChangeDataDirPanelProps) {
@@ -88,6 +93,14 @@ export function ChangeDataDirPanel({
     };
   }, [effectiveTargetDir]);
 
+  useEffect(() => {
+    if (!footerPortalTarget) return;
+    onCustomFooterChange?.(true);
+    return () => {
+      onCustomFooterChange?.(false);
+    };
+  }, [footerPortalTarget, onCustomFooterChange]);
+
   const handleBrowse = async () => {
     const picked = await pickNativeFolder({
       title: "Select new LoRA Studio Data Directory",
@@ -116,6 +129,45 @@ export function ChangeDataDirPanel({
     !insufficientSpace &&
     !resolvedTarget.resolvedIsDriveRoot &&
     effectiveTargetDir.length > 0;
+
+  const footerStatusText = preparing
+    ? "Checking active tasks and measuring data size..."
+    : migrating
+      ? (progress?.message ??
+        (mode === "move" ? "Moving Data Directory..." : "Switching Data Directory..."))
+      : blockedByTasks
+        ? "Stop active tasks before changing Data Directory."
+        : !effectiveTargetDir
+          ? "Select a destination folder to continue."
+          : resolvedTarget.resolvedIsDriveRoot
+            ? `Choose a subfolder or enable the ${DEFAULT_DATA_SUBFOLDER} subfolder option.`
+            : insufficientSpace
+              ? "Not enough free space on the selected drive."
+              : mode === "move"
+                ? "Click Move & Restart to copy your data and apply."
+                : "Click Switch & Restart to apply the new folder.";
+
+  const footerActions = (
+    <>
+      <div className="min-w-0 truncate text-[11px] text-muted-foreground" title={footerStatusText}>
+        {footerStatusText}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={migrating} onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!canConfirm}
+          onClick={() => void onConfirm(effectiveTargetDir, mode)}
+        >
+          {migrating && <Spinner className="size-3.5" />}
+          {mode === "move" ? "Move & Restart" : "Switch & Restart"}
+        </Button>
+      </div>
+    </>
+  );
 
   return (
     <div className="space-y-4">
@@ -206,7 +258,7 @@ export function ChangeDataDirPanel({
                 Browse…
               </Button>
             </div>
-            <div className="flex items-start gap-2 pt-0.5">
+            <div className="flex items-start gap-2.5 pt-1">
               <Checkbox
                 id="change-data-dir-subfolder"
                 checked={createSubfolder && !resolvedTarget.isDefaultDir}
@@ -214,20 +266,20 @@ export function ChangeDataDirPanel({
                 onCheckedChange={(checked) => setCreateSubfolder(checked === true)}
                 className="mt-0.5"
               />
-              <Label
-                htmlFor="change-data-dir-subfolder"
-                className="cursor-pointer text-xs font-normal leading-snug text-foreground"
-              >
-                <span>
+              <div className="min-w-0 space-y-0.5">
+                <Label
+                  htmlFor="change-data-dir-subfolder"
+                  className="block cursor-pointer text-xs font-medium leading-snug text-foreground"
+                >
                   Create <code className="font-mono text-[11px]">{DEFAULT_DATA_SUBFOLDER}</code>{" "}
                   subfolder
-                </span>
-                <span className="block text-[11px] text-muted-foreground">
+                </Label>
+                <p className="text-[11px] leading-snug text-muted-foreground">
                   {resolvedTarget.alreadyNamedSubfolder
                     ? `Selected folder is already named ${DEFAULT_DATA_SUBFOLDER} — no nested folder will be added.`
                     : "Keeps projects/ and system/ inside a dedicated folder instead of directly in the selected directory."}
-                </span>
-              </Label>
+                </p>
+              </div>
             </div>
             {effectiveTargetDir && (
               <div
@@ -379,20 +431,11 @@ export function ChangeDataDirPanel({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2 border-t pt-3">
-        <Button type="button" variant="outline" size="sm" disabled={migrating} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!canConfirm}
-          onClick={() => void onConfirm(effectiveTargetDir, mode)}
-        >
-          {migrating && <Spinner className="size-3.5" />}
-          {mode === "move" ? "Move & Restart" : "Switch & Restart"}
-        </Button>
-      </div>
+      {footerPortalTarget ? (
+        createPortal(footerActions, footerPortalTarget)
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-t pt-3">{footerActions}</div>
+      )}
     </div>
   );
 }

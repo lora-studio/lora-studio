@@ -74,6 +74,8 @@ function SettingsModalContent({
 }: SettingsModalProps) {
   const [activeScope, setActiveScope] = useState<SettingsScope>(initialScope);
   const [modalBusy, setModalBusy] = useState(false);
+  const [footerPortalTarget, setFooterPortalTarget] = useState<HTMLDivElement | null>(null);
+  const [customFooterActive, setCustomFooterActive] = useState(false);
   const [settings, setSettings] = useState<AppSettingsResponse | null>(
     () => getCachedValue<AppSettingsResponse>(CACHE_KEYS.appSettings) ?? null,
   );
@@ -258,6 +260,8 @@ function SettingsModalContent({
                   onSettingsChange={handleSettingsChange}
                   initialTab={initialStorageTab}
                   onBusyChange={setModalBusy}
+                  footerPortalTarget={footerPortalTarget}
+                  onCustomFooterChange={setCustomFooterActive}
                 />
               )}
 
@@ -288,60 +292,75 @@ function SettingsModalContent({
               )}
             </div>
 
-            {/* Contextual Footer: Save bar for Hugging Face scope, Close button otherwise */}
+            {/* Contextual Footer: Save bar for Hugging Face scope, portal slot for Storage move flow, Close button otherwise */}
             <div className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/40 px-5 py-3">
-              {activeScope === "huggingface" ? (
-                <>
-                  <div className="text-[11px] text-muted-foreground">
-                    {hf.hasUnsavedHfChanges
-                      ? "You have unsaved Hugging Face changes."
-                      : "All Hugging Face settings are saved."}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {hf.hasUnsavedHfChanges && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={hf.saving || hf.validating}
-                        onClick={hf.handleDiscardHfChanges}
-                      >
-                        Discard
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => void hf.handleSaveHfSettings()}
-                      disabled={
-                        loading ||
-                        hf.saving ||
-                        hf.validating ||
-                        !hf.hasUnsavedHfChanges ||
-                        Boolean(hf.tokenFormatError)
-                      }
-                    >
-                      {(hf.saving || hf.validating) && <Spinner className="size-3.5" />}
-                      {hf.validating ? "Verifying token..." : "Save Changes"}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-[11px] text-muted-foreground">
-                    Changes in this section apply immediately.
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={modalBusy}
-                    onClick={onClose}
-                  >
-                    Done
-                  </Button>
-                </>
-              )}
+              {(() => {
+                const showCustomFooter = activeScope === "storage" && customFooterActive;
+                return (
+                  <>
+                    <div
+                      ref={setFooterPortalTarget}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2",
+                        !showCustomFooter && "hidden",
+                      )}
+                    />
+                    {!showCustomFooter &&
+                      (activeScope === "huggingface" ? (
+                        <>
+                          <div className="text-[11px] text-muted-foreground">
+                            {hf.hasUnsavedHfChanges
+                              ? "You have unsaved Hugging Face changes."
+                              : "All Hugging Face settings are saved."}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {hf.hasUnsavedHfChanges && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={hf.saving || hf.validating}
+                                onClick={hf.handleDiscardHfChanges}
+                              >
+                                Discard
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => void hf.handleSaveHfSettings()}
+                              disabled={
+                                loading ||
+                                hf.saving ||
+                                hf.validating ||
+                                !hf.hasUnsavedHfChanges ||
+                                Boolean(hf.tokenFormatError)
+                              }
+                            >
+                              {(hf.saving || hf.validating) && <Spinner className="size-3.5" />}
+                              {hf.validating ? "Verifying token..." : "Save Changes"}
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[11px] text-muted-foreground">
+                            Changes in this section apply immediately.
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={modalBusy}
+                            onClick={onClose}
+                          >
+                            Done
+                          </Button>
+                        </>
+                      ))}
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>
