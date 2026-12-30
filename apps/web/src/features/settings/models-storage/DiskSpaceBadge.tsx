@@ -9,6 +9,65 @@ import type { DiskUsageInfo, StorageCategoryId } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 import { STORAGE_CATEGORY_STYLES } from "./storage-bar-theme";
 
+interface CompactDiskPillProps {
+  disk: DiskUsageInfo | null | undefined;
+  loading?: boolean;
+  className?: string;
+}
+
+export function CompactDiskPill({ disk, loading = false, className }: CompactDiskPillProps) {
+  if (loading && !disk) {
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5 text-[10px] text-muted-foreground",
+          className,
+        )}
+      >
+        <Spinner className="size-2.5" />
+      </span>
+    );
+  }
+
+  if (!disk) return null;
+
+  const isLow = Boolean(disk.low_space);
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium tabular-nums",
+              isLow
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                : "border-border/70 bg-background/80 text-muted-foreground",
+              className,
+            )}
+          />
+        }
+      >
+        {isLow ? (
+          <AlertTriangle className="size-2.5 shrink-0 text-amber-500" aria-hidden="true" />
+        ) : (
+          <HardDrive className="size-2.5 shrink-0" aria-hidden="true" />
+        )}
+        <span>
+          {disk.drive_label ? `${disk.drive_label} · ` : ""}
+          {formatFileSize(disk.free_bytes)} free
+        </span>
+        {loading && <Spinner className="size-2.5" />}
+      </TooltipTrigger>
+      <TooltipContent side="top" className="text-[11px]">
+        {formatFileSize(disk.free_bytes)} free of {formatFileSize(disk.total_bytes)} (
+        {disk.percent_used}% used)
+        {isLow ? " — less than 10 GB free" : ""}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 interface DiskSpaceBadgeProps {
   disk: DiskUsageInfo | null | undefined;
   label: string;

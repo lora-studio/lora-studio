@@ -97,14 +97,19 @@ export function StorageCleanupSection({
               Refresh
             </Button>
           </div>
-          {(overview.drives ?? []).map((drive, idx) => (
-            <DiskSpaceBadge
-              key={drive.probe_path}
-              disk={drive}
-              label={idx === 0 ? "Data drive" : "Models drive"}
-              loading={refreshing}
-            />
-          ))}
+          {(() => {
+            const drives = overview.drives ?? [];
+            return drives.map((drive, idx) => (
+              <DiskSpaceBadge
+                key={drive.probe_path}
+                disk={drive}
+                label={
+                  drives.length === 1 ? "Storage drive" : idx === 0 ? "Data drive" : "Models drive"
+                }
+                loading={refreshing}
+              />
+            ));
+          })()}
         </div>
 
         {/* Summary KPI tiles */}

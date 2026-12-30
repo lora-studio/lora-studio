@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DiskSpaceBadge } from "@/features/settings/models-storage/DiskSpaceBadge";
+import { CompactDiskPill } from "@/features/settings/models-storage/DiskSpaceBadge";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import type { DiskUsageInfo } from "@/lib/api";
 import type { DataDirInfo } from "@/lib/runtime/data-dir";
@@ -53,13 +53,14 @@ export function DataDirCard({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/25 px-3 py-2">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <span>Data Directory</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+            <span>Current folder</span>
             {dataDirInfo && (
               <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
                 {dataDirInfo.isCustom ? "Custom" : "Default"}
               </Badge>
             )}
+            <CompactDiskPill disk={diskUsage} loading={loadingDisk} />
           </div>
           <div className="truncate font-mono text-xs text-foreground" title={dataDir}>
             {dataDir}
@@ -113,8 +114,6 @@ export function DataDirCard({
           </Tooltip>
         </div>
       </div>
-
-      <DiskSpaceBadge disk={diskUsage} label="Data Drive" loading={loadingDisk} />
 
       {isDesktop && dataDirInfo?.previousDataDir && dataDirInfo.previousDataSizeBytes > 0 && (
         <Alert>

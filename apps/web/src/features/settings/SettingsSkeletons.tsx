@@ -322,7 +322,6 @@ export function ManagedModelsDirSkeleton() {
         <Skeleton className="h-7 w-20 rounded-lg" />
         <Skeleton className="h-7 w-14 rounded-lg" />
       </div>
-      <DiskSpaceBadgeSkeleton />
       <div className="space-y-1">
         <Skeleton className="h-3.5 w-11/12" />
         <Skeleton className="h-3.5 w-2/3" />
