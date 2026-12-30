@@ -1,5 +1,4 @@
 import { interpolate, useCurrentFrame } from "remotion";
-import { PROMO_THEME } from "../theme";
 
 interface CursorStop {
   frame: number;
@@ -26,7 +25,8 @@ export function AnimatedCursor({ stops }: AnimatedCursorProps) {
 
   for (let i = 0; i < stops.length; i += 1) {
     const cur = stops[i];
-    if (cur.click && frame >= cur.frame && frame <= cur.frame + 28) {
+    // 12 frames = 200ms at 60 FPS
+    if (cur.click && frame >= cur.frame && frame <= cur.frame + 12) {
       clickAge = frame - cur.frame;
     }
     const next = stops[i + 1];
@@ -51,14 +51,18 @@ export function AnimatedCursor({ stops }: AnimatedCursorProps) {
   }
 
   const cursorScale =
-    clickAge !== null && clickAge < 10
-      ? interpolate(clickAge, [0, 4, 10], [1, 0.84, 1], { extrapolateRight: "clamp" })
+    clickAge !== null && clickAge <= 10
+      ? interpolate(clickAge, [0, 4, 10], [1, 0.85, 1], { extrapolateRight: "clamp" })
       : 1;
 
-  const rippleScale =
-    clickAge !== null ? interpolate(clickAge, [0, 26], [0.2, 2.2], { extrapolateRight: "clamp" }) : 0;
-  const rippleOpacity =
-    clickAge !== null ? interpolate(clickAge, [0, 26], [0.85, 0], { extrapolateRight: "clamp" }) : 0;
+  const ringScale =
+    clickAge !== null
+      ? interpolate(clickAge, [0, 12], [0.5, 1.35], { extrapolateRight: "clamp" })
+      : 0;
+  const ringOpacity =
+    clickAge !== null
+      ? interpolate(clickAge, [0, 12], [0.55, 0], { extrapolateRight: "clamp" })
+      : 0;
 
   return (
     <div
@@ -74,40 +78,39 @@ export function AnimatedCursor({ stops }: AnimatedCursorProps) {
           position: "absolute",
           left: `${x * 100}%`,
           top: `${y * 100}%`,
-          transform: "translate(-4px, -4px)",
+          transform: "translate(-3px, -2px)",
         }}
       >
         {clickAge !== null && (
           <div
             style={{
               position: "absolute",
-              left: -18,
-              top: -18,
-              width: 40,
-              height: 40,
+              left: -6,
+              top: -7,
+              width: 18,
+              height: 18,
               borderRadius: "50%",
-              border: `2.5px solid ${PROMO_THEME.emeraldLight}`,
-              backgroundColor: "rgba(16, 185, 129, 0.16)",
-              transform: `scale(${rippleScale})`,
-              opacity: rippleOpacity,
+              border: "1.5px solid rgba(255, 255, 255, 0.55)",
+              transform: `scale(${ringScale})`,
+              opacity: ringOpacity,
             }}
           />
         )}
         <svg
-          width="28"
-          height="28"
+          width="18"
+          height="18"
           viewBox="0 0 24 24"
           style={{
             transform: `scale(${cursorScale})`,
-            transformOrigin: "4px 4px",
-            filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.65))",
+            transformOrigin: "3px 2px",
+            filter: "drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45))",
           }}
         >
           <path
             d="M4 2.5L20 11.2L12.6 13.1L9.6 20.5L4 2.5Z"
-            fill="#ffffff"
-            stroke="#0f172a"
-            strokeWidth="1.6"
+            fill="#FFFFFF"
+            stroke="#09090B"
+            strokeWidth="1.5"
             strokeLinejoin="round"
           />
         </svg>

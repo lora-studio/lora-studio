@@ -1,175 +1,212 @@
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { type PromoFormat, PROMO_THEME } from "../theme";
+import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { type PromoFormat, PROMO_THEME, SCENE_DURATIONS_FRAMES } from "../theme";
 
 interface IntroOutroProps {
   format: PromoFormat;
 }
 
-function BrandGlyph({ size }: { size: number }) {
+/** Authentic LoRA Studio mark matching apps/web/src/components/BrandMark.tsx. */
+function BrandMark({ size }: { size: number }) {
   return (
-    <div
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 64 64"
+      width={size}
+      height={size}
+      fill="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="ls-mark-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1B2018" />
+          <stop offset="100%" stopColor="#0E110D" />
+        </linearGradient>
+        <linearGradient
+          id="ls-mark-lime"
+          x1="14"
+          y1="14"
+          x2="50"
+          y2="50"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#B6FF1A" />
+          <stop offset="100%" stopColor="#76C900" />
+        </linearGradient>
+      </defs>
+      <rect
+        x="2"
+        y="2"
+        width="60"
+        height="60"
+        rx="14"
+        fill="url(#ls-mark-bg)"
+        stroke="#2C3626"
+        strokeWidth="2"
+      />
+      <path
+        d="M18 33V22C18 19.7909 19.7909 18 22 18H33"
+        stroke="url(#ls-mark-lime)"
+        strokeWidth="5.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M46 31V42C46 44.2091 44.2091 46 42 46H31"
+        stroke="#E8F3DC"
+        strokeOpacity="0.9"
+        strokeWidth="5.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="26.5"
+        y="26.5"
+        width="11"
+        height="11"
+        rx="2.5"
+        transform="rotate(45 32 32)"
+        fill="url(#ls-mark-lime)"
+      />
+    </svg>
+  );
+}
+
+function MatteBackground() {
+  return (
+    <AbsoluteFill
       style={{
-        width: size,
-        height: size,
-        borderRadius: Math.round(size * 0.28),
-        background: "linear-gradient(135deg, #10b981 0%, #38bdf8 55%, #6366f1 100%)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        boxShadow: "0 20px 60px rgba(16, 185, 129, 0.35)",
+        backgroundColor: PROMO_THEME.introBg,
       }}
     >
-      <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill="none">
-        <path
-          d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z"
-          stroke="#052e16"
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
-        <path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="#052e16" strokeWidth="2.2" />
-      </svg>
-    </div>
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background:
+            "radial-gradient(ellipse 56% 42% at 50% 0%, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 70%)",
+        }}
+      />
+    </AbsoluteFill>
   );
 }
 
 export function IntroCard({ format }: IntroOutroProps) {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-
-  const pop = spring({ frame, fps, config: { damping: 18, stiffness: 120 } });
-  const textIn = spring({
-    frame: Math.max(0, frame - 10),
-    fps,
-    config: { damping: 22, stiffness: 110 },
-  });
-  const fadeOut = interpolate(frame, [82, 105], [1, 0], { extrapolateLeft: "clamp" });
-
+  const duration = SCENE_DURATIONS_FRAMES.intro;
   const isCompact = format !== "landscape";
 
+  const fadeIn = interpolate(frame, [0, 14], [0, 1], { extrapolateRight: "clamp" });
+  const fadeOut = interpolate(frame, [duration - 14, duration], [1, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const translateY = interpolate(frame, [0, 18], [6, 0], { extrapolateRight: "clamp" });
+  const opacity = fadeIn * fadeOut;
+
   return (
-    <AbsoluteFill
-      style={{
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily: PROMO_THEME.fontFamily,
-        opacity: fadeOut,
-        padding: 48,
-        textAlign: "center",
-      }}
-    >
-      <div
+    <AbsoluteFill>
+      <MatteBackground />
+      <AbsoluteFill
         style={{
-          display: "flex",
-          flexDirection: "column",
           alignItems: "center",
-          gap: isCompact ? 22 : 26,
+          justifyContent: "center",
+          fontFamily: PROMO_THEME.fontSans,
+          opacity,
+          transform: `translateY(${translateY}px)`,
         }}
       >
         <div
           style={{
-            transform: `scale(${interpolate(pop, [0, 1], [0.7, 1])})`,
-            opacity: pop,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: isCompact ? 18 : 20,
           }}
         >
-          <BrandGlyph size={isCompact ? 96 : 112} />
-        </div>
-        <div
-          style={{
-            transform: `translateY(${interpolate(textIn, [0, 1], [20, 0])}px)`,
-            opacity: textIn,
-          }}
-        >
-          <div
-            style={{
-              fontSize: isCompact ? 70 : 86,
-              fontWeight: 800,
-              letterSpacing: "-0.04em",
-              lineHeight: 1.02,
-              color: PROMO_THEME.text,
-            }}
-          >
-            LoRA Studio
+          <div style={{ display: "flex", alignItems: "center", gap: isCompact ? 14 : 16 }}>
+            <BrandMark size={isCompact ? 40 : 44} />
+            <span
+              style={{
+                fontSize: isCompact ? 42 : 48,
+                fontWeight: 600,
+                letterSpacing: "-0.04em",
+                lineHeight: 1,
+                color: PROMO_THEME.text,
+              }}
+            >
+              lora-studio
+            </span>
           </div>
-          <div
+          <span
             style={{
-              marginTop: 14,
-              fontSize: isCompact ? 26 : 30,
-              fontWeight: 500,
+              fontFamily: PROMO_THEME.fontMono,
+              fontSize: isCompact ? 15 : 16,
+              fontWeight: 400,
+              letterSpacing: "0.01em",
               color: PROMO_THEME.textMuted,
-              maxWidth: 760,
             }}
           >
-            Local-first workspace for dataset curation &amp; LoRA training
-          </div>
+            Dataset curation &amp; training
+          </span>
         </div>
-      </div>
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 }
 
 export function OutroCard({ format }: IntroOutroProps) {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-
-  const enter = spring({ frame, fps, config: { damping: 20, stiffness: 115 } });
   const isCompact = format !== "landscape";
 
+  const fadeIn = interpolate(frame, [0, 16], [0, 1], { extrapolateRight: "clamp" });
+  const translateY = interpolate(frame, [0, 20], [6, 0], { extrapolateRight: "clamp" });
+
   return (
-    <AbsoluteFill
-      style={{
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily: PROMO_THEME.fontFamily,
-        padding: 48,
-        textAlign: "center",
-      }}
-    >
-      <div
+    <AbsoluteFill>
+      <MatteBackground />
+      <AbsoluteFill
         style={{
-          display: "flex",
-          flexDirection: "column",
           alignItems: "center",
-          gap: 22,
-          opacity: enter,
-          transform: `translateY(${interpolate(enter, [0, 1], [24, 0])}px)`,
+          justifyContent: "center",
+          fontFamily: PROMO_THEME.fontSans,
+          opacity: fadeIn,
+          transform: `translateY(${translateY}px)`,
         }}
       >
-        <BrandGlyph size={isCompact ? 80 : 92} />
         <div
           style={{
-            fontSize: isCompact ? 54 : 64,
-            fontWeight: 800,
-            letterSpacing: "-0.035em",
-            color: PROMO_THEME.text,
-            lineHeight: 1.05,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 16,
           }}
         >
-          Curate. Prepare. Train.
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <BrandMark size={isCompact ? 32 : 36} />
+            <span
+              style={{
+                fontSize: isCompact ? 32 : 36,
+                fontWeight: 600,
+                letterSpacing: "-0.035em",
+                lineHeight: 1,
+                color: PROMO_THEME.text,
+              }}
+            >
+              lora-studio
+            </span>
+          </div>
+          <span
+            style={{
+              fontFamily: PROMO_THEME.fontMono,
+              fontSize: isCompact ? 14 : 15,
+              color: PROMO_THEME.textDim,
+              letterSpacing: "0.01em",
+            }}
+          >
+            github.com/lora-studio/lora-studio
+          </span>
         </div>
-        <div
-          style={{
-            fontSize: isCompact ? 22 : 25,
-            color: PROMO_THEME.textMuted,
-            maxWidth: 720,
-          }}
-        >
-          Windows · Linux · Headless Cloud GPU · Apple Silicon
-        </div>
-        <div
-          style={{
-            marginTop: 10,
-            padding: "12px 24px",
-            borderRadius: 999,
-            border: `1px solid ${PROMO_THEME.borderBright}`,
-            background: "rgba(16, 185, 129, 0.14)",
-            color: PROMO_THEME.emeraldLight,
-            fontSize: isCompact ? 20 : 22,
-            fontWeight: 600,
-          }}
-        >
-          github.com/lora-studio/lora-studio
-        </div>
-      </div>
+      </AbsoluteFill>
     </AbsoluteFill>
   );
 }

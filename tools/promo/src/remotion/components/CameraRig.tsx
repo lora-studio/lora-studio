@@ -33,10 +33,11 @@ export function CameraRig({ keyframes, maxZoom, children }: CameraRigProps) {
   for (let i = 1; i < keyframes.length; i += 1) {
     const kf = keyframes[i];
     if (frame < kf.frame) break;
+    // Critically damped spring for smooth, zero-overshoot product-demo motion
     const progress = spring({
       frame: frame - kf.frame,
       fps,
-      config: { damping: 24, stiffness: 95, mass: 0.9 },
+      config: { damping: 32, stiffness: 82, mass: 1 },
     });
     const nextScale = clamp(kf.zoom, 1, maxZoom);
     scale += (nextScale - scale) * progress;
@@ -44,7 +45,7 @@ export function CameraRig({ keyframes, maxZoom, children }: CameraRigProps) {
     focusY += (kf.target.centerY - focusY) * progress;
   }
 
-  // Clamp pan so scaled media never reveals black borders inside the frame
+  // Clamp pan so scaled content never reveals empty borders inside the window
   const maxOffsetPct = ((scale - 1) / (2 * scale)) * 100;
   const rawTx = (0.5 - focusX) * 100;
   const rawTy = (0.5 - focusY) * 100;

@@ -1,100 +1,104 @@
 import type { ReactNode } from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { PROMO_THEME } from "../theme";
+import { CHROME_HEIGHT, PROMO_THEME } from "../theme";
 
 interface DeviceWindowProps {
   width: number;
   height: number;
-  offsetY: number;
-  tiltDirection?: "left" | "right" | "none";
+  top: number;
   children: ReactNode;
 }
 
-export function DeviceWindow({
-  width,
-  height,
-  offsetY,
-  tiltDirection = "left",
-  children,
-}: DeviceWindowProps) {
+export function DeviceWindow({ width, height, top, children }: DeviceWindowProps) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   const enter = spring({
     frame,
     fps,
-    config: { damping: 22, stiffness: 120, mass: 0.9 },
+    config: { damping: 32, stiffness: 120, mass: 1 },
   });
 
-  const translateY = interpolate(enter, [0, 1], [34, 0]);
-  const scaleIn = interpolate(enter, [0, 1], [0.955, 1]);
-  const opacity = interpolate(enter, [0, 0.45], [0, 1], { extrapolateRight: "clamp" });
-
-  const tiltSign = tiltDirection === "none" ? 0 : tiltDirection === "left" ? 1 : -1;
-  const rotateY = interpolate(enter, [0, 1], [tiltSign * 5.5, tiltSign * 0.6]);
-  const rotateX = interpolate(enter, [0, 1], [3.2, 0.4]);
+  const opacity = interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" });
+  const scaleIn = interpolate(enter, [0, 1], [0.988, 1]);
+  const translateY = interpolate(enter, [0, 1], [10, 0]);
 
   return (
     <div
       style={{
         position: "absolute",
-        inset: 0,
+        top,
+        left: 0,
+        right: 0,
         display: "flex",
-        alignItems: "center",
         justifyContent: "center",
-        transform: `translateY(${offsetY}px)`,
-        perspective: 1600,
       }}
     >
       <div
         style={{
           width,
           height,
-          borderRadius: 20,
+          borderRadius: 14,
           overflow: "hidden",
-          border: `1px solid ${PROMO_THEME.border}`,
-          background: "#0b0d14",
+          border: `1px solid ${PROMO_THEME.windowBorder}`,
+          background: PROMO_THEME.windowBg,
           boxShadow:
-            "0 44px 110px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.04) inset, 0 0 80px rgba(16, 185, 129, 0.08)",
+            "0 40px 100px rgba(0, 0, 0, 0.68), 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06)",
           opacity,
-          transform: `translateY(${translateY}px) scale(${scaleIn}) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
+          transform: `translateY(${translateY.toFixed(2)}px) scale(${scaleIn.toFixed(4)})`,
           display: "flex",
           flexDirection: "column",
         }}
       >
-        {/* Minimal macOS/Tauri-inspired window chrome */}
+        {/* Minimal monochrome window chrome */}
         <div
           style={{
-            height: 30,
+            height: CHROME_HEIGHT,
             flexShrink: 0,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "0 14px",
-            background: "linear-gradient(180deg, rgba(24, 28, 40, 0.96), rgba(16, 19, 28, 0.96))",
-            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+            padding: "0 12px",
+            backgroundColor: PROMO_THEME.windowChromeBg,
+            borderBottom: "1px solid rgba(255, 255, 255, 0.07)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-            <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#ef4444" }} />
-            <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#f59e0b" }} />
-            <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#10b981" }} />
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {[0, 1, 2].map((idx) => (
+              <span
+                key={idx}
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: "50%",
+                  backgroundColor: "rgba(255, 255, 255, 0.16)",
+                }}
+              />
+            ))}
           </div>
           <span
             style={{
-              fontFamily: PROMO_THEME.fontFamily,
+              fontFamily: PROMO_THEME.fontMono,
               fontSize: 11,
               fontWeight: 500,
-              letterSpacing: "0.04em",
-              color: "rgba(226, 232, 240, 0.55)",
+              letterSpacing: "0.02em",
+              color: PROMO_THEME.textDim,
             }}
           >
-            LoRA Studio
+            lora-studio
           </span>
-          <div style={{ width: 42 }} />
+          <div style={{ width: 36 }} />
         </div>
 
-        <div style={{ position: "relative", flex: 1, minHeight: 0, overflow: "hidden" }}>
+        <div
+          style={{
+            position: "relative",
+            flex: 1,
+            minHeight: 0,
+            overflow: "hidden",
+            backgroundColor: PROMO_THEME.windowBg,
+          }}
+        >
           {children}
         </div>
       </div>

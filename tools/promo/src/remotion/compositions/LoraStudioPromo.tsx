@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   AbsoluteFill,
   Img,
@@ -26,11 +27,11 @@ export interface LoraStudioPromoProps {
 
 const FULL_FRAME = boxFromNormalized(0, 0, 1, 1);
 
-function SceneFade({ duration, children }: { duration: number; children: React.ReactNode }) {
+function SceneFade({ duration, children }: { duration: number; children: ReactNode }) {
   const frame = useCurrentFrame();
   const opacity = interpolate(
     frame,
-    [0, 12, duration - 12, duration],
+    [0, 10, duration - 10, duration],
     [0, 1, 1, 0],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
   );
@@ -56,14 +57,10 @@ export function LoraStudioPromo({
 
   const heroCard = tProjects.targets.heroCard ?? FULL_FRAME;
   const selectedCard = tGallery.targets.selectedCard ?? FULL_FRAME;
-  const galleryArea = tGallery.targets.galleryArea ?? FULL_FRAME;
   const inspectorPanel = tGallery.targets.inspectorPanel ?? FULL_FRAME;
   const compareStage = cCompare.targets.compareStage ?? tCompare.targets.compareStage ?? FULL_FRAME;
-  const pipelineCard = tPrepare.targets.pipelineCard ?? FULL_FRAME;
   const bucketCharts = tPrepare.targets.bucketCharts ?? FULL_FRAME;
   const lossChart = cTraining.targets.lossChart ?? tMonitor.targets.lossChart ?? FULL_FRAME;
-  const sampleGallery =
-    cTraining.targets.sampleGallery ?? tMonitor.targets.sampleGallery ?? FULL_FRAME;
 
   let cursor = 0;
   const startIntro = cursor;
@@ -84,7 +81,7 @@ export function LoraStudioPromo({
     <AbsoluteFill>
       <StudioBackdrop />
 
-      {/* 0. Intro */}
+      {/* 0. Intro (1.2s) */}
       <Sequence from={startIntro} durationInFrames={d.intro}>
         <IntroCard format={format} />
       </Sequence>
@@ -93,34 +90,33 @@ export function LoraStudioPromo({
       <Sequence from={startProjects} durationInFrames={d.projectsHub}>
         <SceneFade duration={d.projectsHub}>
           <SceneCaption
-            step="01 · Projects Hub"
-            title="Every LoRA project in one place"
-            subtitle="Track datasets, preparation health, active runs, and exported checkpoints."
-            placement={layout.captionPlacement}
-            paddingX={layout.paddingX}
+            index="01"
+            label="Projects workspace"
+            top={layout.captionTop}
+            fontSize={layout.captionFontSize}
           />
           <DeviceWindow
             width={layout.windowWidth}
             height={layout.windowHeight}
-            offsetY={layout.windowOffsetY}
-            tiltDirection="left"
+            top={layout.windowTop}
           >
             <CameraRig
               maxZoom={layout.maxZoom}
               keyframes={[
                 { frame: 0, target: FULL_FRAME, zoom: 1.0 },
-                { frame: 48, target: heroCard, zoom: 1.38 },
+                { frame: 38, target: heroCard, zoom: 1.22 },
+                { frame: 118, target: FULL_FRAME, zoom: 1.0 },
               ]}
             >
               <Img
                 src={staticFile(tProjects.file)}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                style={{ width: "100%", height: "100%", objectFit: "contain" }}
               />
               <AnimatedCursor
                 stops={[
-                  { frame: 18, x: 0.62, y: 0.72 },
-                  { frame: 76, x: heroCard.centerX, y: heroCard.centerY },
-                  { frame: 112, x: heroCard.centerX, y: heroCard.centerY, click: true },
+                  { frame: 16, x: 0.62, y: 0.72 },
+                  { frame: 72, x: heroCard.centerX, y: heroCard.centerY },
+                  { frame: 96, x: heroCard.centerX, y: heroCard.centerY, click: true },
                 ]}
               />
             </CameraRig>
@@ -132,35 +128,33 @@ export function LoraStudioPromo({
       <Sequence from={startGallery} durationInFrames={d.datasetGallery}>
         <SceneFade duration={d.datasetGallery}>
           <SceneCaption
-            step="02 · Dataset Studio"
-            title="Curate & caption at full speed"
-            subtitle="Browse high-res galleries alongside instant trigger-word and tag editing."
-            placement={layout.captionPlacement}
-            paddingX={layout.paddingX}
+            index="02"
+            label="Curate & caption"
+            top={layout.captionTop}
+            fontSize={layout.captionFontSize}
           />
           <DeviceWindow
             width={layout.windowWidth}
             height={layout.windowHeight}
-            offsetY={layout.windowOffsetY}
-            tiltDirection="right"
+            top={layout.windowTop}
           >
             <CameraRig
               maxZoom={layout.maxZoom}
               keyframes={[
                 { frame: 0, target: FULL_FRAME, zoom: 1.0 },
-                { frame: 36, target: galleryArea, zoom: 1.24 },
-                { frame: 108, target: inspectorPanel, zoom: 1.38 },
+                { frame: 42, target: inspectorPanel, zoom: 1.26 },
+                { frame: 146, target: FULL_FRAME, zoom: 1.0 },
               ]}
             >
               <Img
                 src={staticFile(tGallery.file)}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                style={{ width: "100%", height: "100%", objectFit: "contain" }}
               />
               <AnimatedCursor
                 stops={[
-                  { frame: 14, x: 0.42, y: 0.56 },
-                  { frame: 52, x: selectedCard.centerX, y: selectedCard.centerY, click: true },
-                  { frame: 118, x: inspectorPanel.centerX, y: 0.34 },
+                  { frame: 14, x: 0.36, y: 0.54 },
+                  { frame: 36, x: selectedCard.centerX, y: selectedCard.centerY, click: true },
+                  { frame: 92, x: inspectorPanel.centerX, y: 0.42 },
                 ]}
               />
             </CameraRig>
@@ -172,36 +166,34 @@ export function LoraStudioPromo({
       <Sequence from={startBeforeAfter} durationInFrames={d.beforeAfter}>
         <SceneFade duration={d.beforeAfter}>
           <SceneCaption
-            step="03 · Before / After Compare"
-            title="Inspect every upscaled detail"
-            subtitle="Live split-slider comparison and synchronized loupe before committing changes."
-            placement={layout.captionPlacement}
-            paddingX={layout.paddingX}
+            index="03"
+            label="Before & after compare"
+            top={layout.captionTop}
+            fontSize={layout.captionFontSize}
           />
           <DeviceWindow
             width={layout.windowWidth}
             height={layout.windowHeight}
-            offsetY={layout.windowOffsetY}
-            tiltDirection="left"
+            top={layout.windowTop}
           >
             <CameraRig
               maxZoom={layout.maxZoom}
               keyframes={[
                 { frame: 0, target: FULL_FRAME, zoom: 1.0 },
-                { frame: 34, target: compareStage, zoom: 1.22 },
-                { frame: 205, target: FULL_FRAME, zoom: 1.06 },
+                { frame: 34, target: compareStage, zoom: 1.2 },
+                { frame: 205, target: FULL_FRAME, zoom: 1.0 },
               ]}
             >
               {useLiveClips ? (
                 <OffthreadVideo
                   src={staticFile(cCompare.file)}
                   muted
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
                 />
               ) : (
                 <Img
                   src={staticFile(tCompare.file)}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
                 />
               )}
             </CameraRig>
@@ -213,29 +205,27 @@ export function LoraStudioPromo({
       <Sequence from={startPrepare} durationInFrames={d.prepareBuckets}>
         <SceneFade duration={d.prepareBuckets}>
           <SceneCaption
-            step="04 · Prepare & Health"
-            title="Clean data & balance buckets"
-            subtitle="Guided pipeline detects duplicates, low-res shots, and aspect-ratio crop loss."
-            placement={layout.captionPlacement}
-            paddingX={layout.paddingX}
+            index="04"
+            label="Prepare & balance buckets"
+            top={layout.captionTop}
+            fontSize={layout.captionFontSize}
           />
           <DeviceWindow
             width={layout.windowWidth}
             height={layout.windowHeight}
-            offsetY={layout.windowOffsetY}
-            tiltDirection="right"
+            top={layout.windowTop}
           >
             <CameraRig
               maxZoom={layout.maxZoom}
               keyframes={[
                 { frame: 0, target: FULL_FRAME, zoom: 1.0 },
-                { frame: 32, target: pipelineCard, zoom: 1.24 },
-                { frame: 102, target: bucketCharts, zoom: 1.28 },
+                { frame: 42, target: bucketCharts, zoom: 1.22 },
+                { frame: 134, target: FULL_FRAME, zoom: 1.0 },
               ]}
             >
               <Img
                 src={staticFile(tPrepare.file)}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                style={{ width: "100%", height: "100%", objectFit: "contain" }}
               />
             </CameraRig>
           </DeviceWindow>
@@ -246,36 +236,34 @@ export function LoraStudioPromo({
       <Sequence from={startTraining} durationInFrames={d.trainingLive}>
         <SceneFade duration={d.trainingLive}>
           <SceneCaption
-            step="05 · Live Training Studio"
-            title="Watch loss drop & samples evolve"
-            subtitle="Real-time SSE telemetry, loss curves, VRAM stats, and intermediate previews."
-            placement={layout.captionPlacement}
-            paddingX={layout.paddingX}
+            index="05"
+            label="Live loss & samples"
+            top={layout.captionTop}
+            fontSize={layout.captionFontSize}
           />
           <DeviceWindow
             width={layout.windowWidth}
             height={layout.windowHeight}
-            offsetY={layout.windowOffsetY}
-            tiltDirection="left"
+            top={layout.windowTop}
           >
             <CameraRig
               maxZoom={layout.maxZoom}
               keyframes={[
                 { frame: 0, target: FULL_FRAME, zoom: 1.0 },
-                { frame: 40, target: lossChart, zoom: 1.32 },
-                { frame: 175, target: sampleGallery, zoom: 1.22 },
+                { frame: 40, target: lossChart, zoom: 1.24 },
+                { frame: 195, target: FULL_FRAME, zoom: 1.0 },
               ]}
             >
               {useLiveClips ? (
                 <OffthreadVideo
                   src={staticFile(cTraining.file)}
                   muted
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
                 />
               ) : (
                 <Img
                   src={staticFile(tMonitor.file)}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
                 />
               )}
             </CameraRig>
