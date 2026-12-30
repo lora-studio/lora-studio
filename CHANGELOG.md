@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.13.0](https://github.com/lora-studio/lora-studio/compare/v1.12.0...v1.13.0) (2026-12-30)
+
+
+### 🚀 Features
+
+* **dataset:** separate trigger word from stored captions with dynamic composition ([#184](https://github.com/lora-studio/lora-studio/issues/184)) ([0722373](https://github.com/lora-studio/lora-studio/commit/0722373d9cf13f9f66942aab1fb1fb665963c24e))
+* **desktop:** add custom window titlebar for windows and linux ([#177](https://github.com/lora-studio/lora-studio/issues/177)) ([6ef09f6](https://github.com/lora-studio/lora-studio/commit/6ef09f6ba8277bad1672d84006a40f8378e4eba1))
+
+
+### 🐛 Bug Fixes
+
+* **training:** sanitize raw subprocess banners and tqdm bars in phase messages ([#176](https://github.com/lora-studio/lora-studio/issues/176)) ([dc4059e](https://github.com/lora-studio/lora-studio/commit/dc4059ef1c9af98276496d9ab6ff0f5c861b06f8))
+* **ui:** eliminate dialog and popup close flicker ([#179](https://github.com/lora-studio/lora-studio/issues/179)) ([57a63ad](https://github.com/lora-studio/lora-studio/commit/57a63adc16dafa963d5ae2c25d39df6b0c357a90))
+* **ui:** scope modals and drawers below custom desktop titlebar ([#181](https://github.com/lora-studio/lora-studio/issues/181)) ([98de858](https://github.com/lora-studio/lora-studio/commit/98de8586613d2db341327248568e5d89e4fd4750))
+* **web:** stabilize Tauri drag-and-drop listener to prevent overlay flicker ([#174](https://github.com/lora-studio/lora-studio/issues/174)) ([2f1e35b](https://github.com/lora-studio/lora-studio/commit/2f1e35b3edb09c9c61cf4029e91d2715d81e18cf))
+
+
+### 🎨 UI
+
+* **dataset:** replace manual export path with native folder picker ([#183](https://github.com/lora-studio/lora-studio/issues/183)) ([d180347](https://github.com/lora-studio/lora-studio/commit/d180347c58d3565a9ea0c2c97a2a642223ad871b))
+* **dataset:** widen and align import dropdown menus ([#182](https://github.com/lora-studio/lora-studio/issues/182)) ([1f78f0f](https://github.com/lora-studio/lora-studio/commit/1f78f0fdc413bc23aa9ee4740a281b0aef43bccb))
+* **desktop:** harden desktop shell UX and add copy/paste context menu ([#178](https://github.com/lora-studio/lora-studio/issues/178)) ([7d735f8](https://github.com/lora-studio/lora-studio/commit/7d735f82a83d5ec31c66e1b262835e0dd52080c9))
+* **web:** remove backend mode indicator from header and settings ([#180](https://github.com/lora-studio/lora-studio/issues/180)) ([9c8213f](https://github.com/lora-studio/lora-studio/commit/9c8213f26f6106eaf40c5b56ba9233a29ea5f87c))
+
+
+### 🛠 Refactors
+
+* **storage:** organize data directory into projects and system ([#185](https://github.com/lora-studio/lora-studio/issues/185)) ([59fb6dd](https://github.com/lora-studio/lora-studio/commit/59fb6dd14f2597d21b68eff6caf8462e115405b6))
+
 ## [1.12.0](https://github.com/lora-studio/lora-studio/compare/v1.11.0...v1.12.0) (2026-12-29)
 
 
