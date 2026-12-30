@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import UploadFile
 
-from backend.config import get_uploads_dir
+from backend.config import get_project_uploads_dir, get_staging_cache_dir
 from backend.dataset.media.archives import (
     ARCHIVE_SUFFIXES,
     extract_archive,
@@ -206,7 +206,7 @@ async def stage_and_import_dataset_uploads(
     ds = await asyncio.to_thread(get_dataset, dataset_id)
     if ds is None:
         raise DatasetNotFoundError("Dataset not found")
-    batch_dir = safe_subpath(get_uploads_dir(), ds.id, f"batch_{uuid.uuid4().hex[:8]}")
+    batch_dir = safe_subpath(get_project_uploads_dir(ds.id), f"batch_{uuid.uuid4().hex[:8]}")
     try:
         staged_archives, errors, skipped, _ = await stream_uploads_to_dir(
             files,
@@ -234,7 +234,7 @@ async def stage_and_import_collection_uploads(
     """Stream collection uploads to staging storage and import as a new dataset."""
     from backend.dataset import collection_importer
 
-    staging_dir = get_uploads_dir() / "_staging" / f"col_{uuid.uuid4().hex[:10]}"
+    staging_dir = safe_subpath(get_staging_cache_dir(), f"col_{uuid.uuid4().hex[:10]}")
     try:
         staged_archives, _errors, _skipped, fallback_name = await stream_uploads_to_dir(
             files,

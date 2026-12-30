@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from backend.config import get_uploads_dir
+from backend.config import get_project_uploads_dir
 from backend.dataset import service
 from backend.dataset.collection_importer.metadata import (
     _disambiguate_dataset_name,
@@ -28,6 +28,7 @@ from backend.dataset.schemas import (
 )
 from backend.dataset.schemas.core import validate_trigger_word
 from backend.dataset.trigger_utils import strip_leading_trigger_segment
+from backend.path_safety import safe_subpath
 
 
 def _safe_imported_trigger(raw: str) -> tuple[str, bool]:
@@ -227,7 +228,9 @@ def _build_collection_from_root(
     work_root = root
     try:
         if cleanup_dir is not None:
-            dest_dir = get_uploads_dir() / created_ds.id / f"collection_{uuid.uuid4().hex[:8]}"
+            dest_dir = safe_subpath(
+                get_project_uploads_dir(created_ds.id), f"collection_{uuid.uuid4().hex[:8]}"
+            )
             dest_dir.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(cleanup_dir), str(dest_dir))
             if manifest_dir is not None:

@@ -6,15 +6,14 @@ from pathlib import Path
 
 from backend.config import (
     get_data_dir,
-    get_jobs_dir,
     get_pip_cache_dir,
-    get_thumbs_dir,
-    get_uploads_dir,
+    get_project_dir,
+    get_projects_dir,
     get_upscale_previews_dir,
     get_uv_cache_dir,
+    is_managed_job_dir,
 )
 from backend.db import get_conn
-from backend.path_safety import safe_subpath
 from backend.runners.jobs.storage import _scan_checkpoints
 from backend.system.models.disk import (
     _BACKEND_ENGINES_ENTRIES,
@@ -73,9 +72,9 @@ def collect_hf_incomplete_files(hf_home: Path) -> tuple[int, list[Path]]:
 
 
 def collect_orphaned_job_dirs() -> tuple[int, list[Path]]:
-    """Return (total_bytes, orphaned_dirs) inside get_jobs_dir() with no DB or active reference."""
-    jobs_root = get_jobs_dir().resolve()
-    if not jobs_root.is_dir():
+    """Return (total_bytes, orphaned_dirs) inside ``projects/*/jobs/`` with no DB/active ref."""
+    projects_root = get_projects_dir(create=False).resolve()
+    if not projects_root.is_dir():
         return 0, []
 
     referenced_dirs: set[Path] = set()
@@ -101,20 +100,35 @@ def collect_orphaned_job_dirs() -> tuple[int, list[Path]]:
     orphans: list[Path] = []
     seen_inodes: set[tuple[int, int]] = set()
     try:
-        with os.scandir(jobs_root) as it:
-            for entry in it:
+        with os.scandir(projects_root) as project_it:
+            for project_entry in project_it:
                 try:
-                    if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                    if project_entry.is_symlink() or not project_entry.is_dir(
+                        follow_symlinks=False
+                    ):
                         continue
-                    candidate = Path(entry.path).resolve()
+                    jobs_dir = Path(project_entry.path) / "jobs"
+                    if not jobs_dir.is_dir() or jobs_dir.is_symlink():
+                        continue
                 except OSError:
                     continue
-                if candidate == jobs_root or not candidate.is_relative_to(jobs_root):
+                try:
+                    with os.scandir(jobs_dir) as jobs_it:
+                        for entry in jobs_it:
+                            try:
+                                if entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+                                    continue
+                                candidate = Path(entry.path).resolve()
+                            except OSError:
+                                continue
+                            if not is_managed_job_dir(candidate):
+                                continue
+                            if candidate in referenced_dirs or candidate.name in referenced_names:
+                                continue
+                            orphans.append(candidate)
+                            total_bytes += _dir_size_bytes(candidate, seen_inodes)
+                except OSError:
                     continue
-                if candidate in referenced_dirs or candidate.name in referenced_names:
-                    continue
-                orphans.append(candidate)
-                total_bytes += _dir_size_bytes(candidate, seen_inodes)
     except OSError:
         return 0, []
     return total_bytes, orphans
@@ -146,7 +160,6 @@ def get_cache_blocked_reasons(tasks: list[ActiveTaskInfo]) -> dict[CacheCleanupT
 
 def collect_cleanable_jobs(active_job_ids: set[str]) -> list[CleanableJobArtifactItem]:
     """Inspect completed jobs for cleanable dataset exports and intermediate checkpoints."""
-    jobs_root = get_jobs_dir().resolve()
     with get_conn() as conn:
         rows = conn.execute(
             """
@@ -171,7 +184,7 @@ def collect_cleanable_jobs(active_job_ids: set[str]) -> list[CleanableJobArtifac
             work_dir = Path(raw_wd).resolve()
         except OSError:
             continue
-        if work_dir == jobs_root or not work_dir.is_relative_to(jobs_root) or not work_dir.is_dir():
+        if not is_managed_job_dir(work_dir) or not work_dir.is_dir():
             continue
 
         export_bytes = 0
@@ -229,39 +242,17 @@ def collect_cleanable_jobs(active_job_ids: set[str]) -> list[CleanableJobArtifac
 
 
 def _compute_active_projects_storage() -> tuple[int, int]:
-    uploads_dir = get_uploads_dir()
-    thumbs_dir = get_thumbs_dir()
-    jobs_root = get_jobs_dir().resolve()
     with get_conn() as conn:
         ds_rows = conn.execute("SELECT id FROM datasets WHERE deleted_at IS NULL").fetchall()
-        job_rows = conn.execute(
-            """
-            SELECT j.work_dir
-            FROM training_jobs j
-            INNER JOIN datasets d ON d.id = j.dataset_id
-            WHERE d.deleted_at IS NULL
-            """
-        ).fetchall()
 
     seen_inodes: set[tuple[int, int]] = set()
     total = 0
     for row in ds_rows:
         ds_id = str(row["id"])
-        for base in (uploads_dir, thumbs_dir):
-            try:
-                target = safe_subpath(base, ds_id)
-                total += _dir_size_bytes(target, seen_inodes)
-            except ValueError:
-                continue
-    for row in job_rows:
-        raw_wd = str(row["work_dir"] or "").strip()
-        if not raw_wd:
-            continue
         try:
-            wd = Path(raw_wd).resolve()
-            if wd != jobs_root and wd.is_relative_to(jobs_root):
-                total += _dir_size_bytes(wd, seen_inodes)
-        except OSError:
+            target = get_project_dir(ds_id, create=False)
+            total += _dir_size_bytes(target, seen_inodes)
+        except ValueError:
             continue
     return total, len(ds_rows)
 
@@ -327,7 +318,7 @@ def get_storage_overview() -> StorageOverviewResponse:
         CleanableCacheItem(
             id="orphaned_jobs",
             label="Orphaned Job Folders",
-            description="Unreferenced folders in jobs/ not linked to any database run.",
+            description="Unreferenced folders in projects/*/jobs/ not linked to any database run.",
             bytes=orphan_bytes,
             item_count=len(orphan_dirs),
             blocked_reason=blocked_map["orphaned_jobs"],

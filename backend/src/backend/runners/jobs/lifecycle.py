@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import psutil
 
-from backend.config import get_jobs_dir
+from backend.config import get_job_work_dir, get_projects_dir
 from backend.db import get_conn
 from backend.path_safety import safe_subpath
 from backend.runners.backends import get_training_backend, resolve_training_engine
@@ -38,7 +38,7 @@ async def start_training_job(manager: TrainingManager, config: TrainingConfig) -
     engine_kind = resolve_training_engine(gpu_vendor, config.engine)
 
     job_id = uuid.uuid4().hex[:12]
-    work_dir = get_jobs_dir() / job_id
+    work_dir = get_job_work_dir(config.dataset_id, job_id)
     dataset_dir = work_dir / "dataset"
     output_dir = work_dir / "output"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -128,8 +128,7 @@ async def resume_training_job(manager: TrainingManager, job_id: str) -> Training
             "Completed training runs cannot be resumed in-place. Use Edit & Re-run instead."
         )
 
-    jobs_root = get_jobs_dir()
-    work_dir = safe_subpath(jobs_root, Path(job.work_dir).name if job.work_dir else job.id)
+    work_dir = get_job_work_dir(job.dataset_id, Path(job.work_dir).name if job.work_dir else job.id)
     dataset_dir = safe_subpath(work_dir, "dataset")
     output_dir = safe_subpath(work_dir, "output")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -255,9 +254,9 @@ def terminate_orphaned_job_processes(job_ids: set[str]) -> int:
     """Terminate lingering ai-toolkit subprocesses referencing orphaned jobs on disk."""
     if not job_ids:
         return 0
-    jobs_root_str = str(get_jobs_dir().resolve()).lower()
+    projects_root_str = str(get_projects_dir(create=False).resolve()).lower()
     target_markers = [
-        f"{jobs_root_str}{os.sep}{jid.lower()}{os.sep}{cfg_name}"
+        f"{os.sep}jobs{os.sep}{jid.lower()}{os.sep}{cfg_name}"
         for jid in job_ids
         for cfg_name in ("config.yaml", "train.json")
     ]
@@ -266,7 +265,9 @@ def terminate_orphaned_job_processes(job_ids: set[str]) -> int:
         try:
             cmdline = proc.info.get("cmdline") or []
             joined = " ".join(cmdline).lower()
-            if not any(marker in joined for marker in target_markers):
+            if projects_root_str not in joined or not any(
+                marker in joined for marker in target_markers
+            ):
                 continue
             for child in proc.children(recursive=True):
                 with contextlib.suppress(psutil.Error, OSError):

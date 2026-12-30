@@ -345,7 +345,7 @@ def test_ml_runtime_apple_silicon_detection_and_installer(
     monkeypatch.setattr(installer_mod, "_find_uv", lambda: "/fake/uv")
     monkeypatch.setattr(installer_mod.sys, "platform", "darwin")
 
-    py_path = tmp_path / "app_data" / "ml-venv" / "bin" / "python"
+    py_path = tmp_path / "app_data" / "system" / "ml-venv" / "bin" / "python"
     py_path.parent.mkdir(parents=True, exist_ok=True)
     py_path.write_text("", encoding="utf-8")
     monkeypatch.setattr(installer_mod, "get_ml_python", lambda: py_path)

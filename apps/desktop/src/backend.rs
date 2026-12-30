@@ -407,7 +407,8 @@ impl BackendManager {
             return;
         }
 
-        let venv_dir = data_dir.join(".venv");
+        let system_dir = data_dir.join("system");
+        let venv_dir = system_dir.join(".venv");
         let python_bin = venv_python_path(&venv_dir);
         let expected_version = app.package_info().version.to_string();
         let stamp_path = venv_dir.join(".lora-studio-version");
@@ -482,7 +483,7 @@ impl BackendManager {
             ),
         );
 
-        let log_path = data_dir.join("logs").join("backend.log");
+        let log_path = system_dir.join("logs").join("backend.log");
         let stderr_stdio = open_backend_log(&log_path)
             .map(Stdio::from)
             .unwrap_or_else(Stdio::null);
@@ -605,7 +606,7 @@ impl BackendManager {
             .stderr(Stdio::piped());
 
         if std::env::var_os("UV_CACHE_DIR").is_none() {
-            let uv_cache_dir = data_dir.join("cache").join("uv");
+            let uv_cache_dir = data_dir.join("system").join("cache").join("uv");
             let _ = std::fs::create_dir_all(&uv_cache_dir);
             cmd.env("UV_CACHE_DIR", &uv_cache_dir);
         }
@@ -866,7 +867,7 @@ fn resolve_uv_binary(app: &AppHandle, data_dir: &Path) -> Option<PathBuf> {
         }
     }
 
-    let local = data_dir.join("bin").join(bin_name);
+    let local = data_dir.join("system").join("bin").join(bin_name);
     if local.is_file() {
         return Some(local);
     }
@@ -882,7 +883,7 @@ fn resolve_backend_source_dir(app: &AppHandle, data_dir: &Path) -> Option<PathBu
         }
     }
 
-    let local = data_dir.join("backend");
+    let local = data_dir.join("system").join("backend");
     if local.join("pyproject.toml").is_file() {
         return Some(local);
     }

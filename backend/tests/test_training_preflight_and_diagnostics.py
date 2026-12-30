@@ -22,7 +22,7 @@ _DiskUsage = namedtuple("DiskUsage", ["total", "used", "free"])
 
 
 def _create_ready_engine(data_dir: Path) -> Path:
-    engine_dir = data_dir / "engines" / "ai-toolkit"
+    engine_dir = data_dir / "system" / "engines" / "ai-toolkit"
     engine_dir.mkdir(parents=True, exist_ok=True)
     (engine_dir / "run.py").write_text("print('ok')\n", encoding="utf-8")
     venv_dir = engine_dir / ".venv"

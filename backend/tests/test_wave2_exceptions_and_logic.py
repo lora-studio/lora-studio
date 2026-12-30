@@ -268,7 +268,7 @@ def test_delete_items_survives_oserror_on_file_unlink_and_logs_warning(
     init_db()
 
     ds = dataset_service.create_dataset(DatasetCreate(name="Unlink Test"))
-    uploads_dir = tmp_path / "data" / "uploads" / ds.id
+    uploads_dir = tmp_path / "data" / "projects" / ds.id / "uploads"
     uploads_dir.mkdir(parents=True, exist_ok=True)
     p1 = uploads_dir / "a.png"
     p2 = uploads_dir / "b.png"

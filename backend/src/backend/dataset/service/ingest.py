@@ -5,7 +5,7 @@ import shutil
 import uuid
 from pathlib import Path
 
-from backend.config import get_uploads_dir
+from backend.config import get_project_uploads_dir
 from backend.dataset.media.analysis import analyze_image_file
 from backend.dataset.media.archives import (
     extract_archive,
@@ -292,7 +292,9 @@ def _ingest_archive_file(
     *,
     trigger_word: str = "",
 ) -> tuple[list[DatasetItem], int, list[str]]:
-    extract_dir = safe_subpath(get_uploads_dir(), dataset_id, f"archive_{uuid.uuid4().hex[:8]}")
+    extract_dir = safe_subpath(
+        get_project_uploads_dir(dataset_id), f"archive_{uuid.uuid4().hex[:8]}"
+    )
     imported: list[DatasetItem] = []
     skipped = 0
     errors: list[str] = []

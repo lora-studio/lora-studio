@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 from PIL import Image
 
-from backend.config import get_thumbs_dir
+from backend.config import get_project_thumbs_dir
 from backend.path_safety import safe_subpath
 
 SUPPORTED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
@@ -61,8 +61,7 @@ def guess_video_mime_type(path: Path) -> str:
 
 
 def get_sprite_path(dataset_id: str, item_id: str) -> Path:
-    ds_dir = safe_subpath(get_thumbs_dir(), dataset_id)
-    ds_dir.mkdir(parents=True, exist_ok=True)
+    ds_dir = get_project_thumbs_dir(dataset_id)
     return safe_subpath(ds_dir, f"{item_id}_sprite.webp")
 
 

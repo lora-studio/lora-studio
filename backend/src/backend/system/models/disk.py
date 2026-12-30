@@ -17,21 +17,19 @@ _LOW_DISK_SPACE_BYTES = 10 * 1024**3
 _CACHE_TTL_SECONDS = 30.0
 
 _DATASETS_JOBS_ENTRIES: tuple[str, ...] = (
-    "uploads",
-    "thumbs",
-    "jobs",
-    "lora_studio.db",
-    "lora_studio.db-wal",
-    "lora_studio.db-shm",
+    "projects",
+    "system/lora_studio.db",
+    "system/lora_studio.db-wal",
+    "system/lora_studio.db-shm",
 )
 _BACKEND_ENGINES_ENTRIES: tuple[str, ...] = (
-    ".venv",
-    "ml-venv",
-    "engines",
-    "catalog",
-    "logs",
+    "system/.venv",
+    "system/ml-venv",
+    "system/engines",
+    "system/catalog",
+    "system/logs",
 )
-_CACHE_ENTRIES: tuple[str, ...] = ("cache", "upscale_previews")
+_CACHE_ENTRIES: tuple[str, ...] = ("system/cache",)
 
 _VIDEO_KEYWORDS: tuple[str, ...] = (
     "wan2",

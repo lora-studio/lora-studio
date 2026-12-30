@@ -97,7 +97,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 
 def _create_ready_engine(app_data_dir: Path) -> None:
-    engine_dir = app_data_dir / "engines" / "ai-toolkit"
+    engine_dir = app_data_dir / "system" / "engines" / "ai-toolkit"
     engine_dir.mkdir(parents=True, exist_ok=True)
     (engine_dir / "run.py").write_text("print('ready')\n", encoding="utf-8")
     venv_dir = engine_dir / ".venv"

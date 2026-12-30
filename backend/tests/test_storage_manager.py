@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from backend.config import (
     get_data_dir,
-    get_jobs_dir,
+    get_job_work_dir,
     get_pip_cache_dir,
     get_upscale_previews_dir,
     get_uv_cache_dir,
@@ -272,13 +272,11 @@ def test_clean_storage_caches_and_active_guards(
     (get_upscale_previews_dir() / "sess" / "out.png").write_bytes(b"i" * 250)
 
     _insert_dataset("ds_keep")
-    kept_job_dir = get_jobs_dir() / "job_keep"
-    kept_job_dir.mkdir(parents=True, exist_ok=True)
+    kept_job_dir = get_job_work_dir("ds_keep", "job_keep")
     (kept_job_dir / "keep.txt").write_bytes(b"k" * 50)
     _insert_job("job_keep", "ds_keep", status="completed", work_dir=kept_job_dir)
 
-    orphan_dir = get_jobs_dir() / "job_orphan"
-    orphan_dir.mkdir(parents=True, exist_ok=True)
+    orphan_dir = get_job_work_dir("ds_keep", "job_orphan")
     (orphan_dir / "stale.bin").write_bytes(b"o" * 400)
 
     # While installer is active, uv_cache & pip_cache must be skipped
@@ -313,7 +311,7 @@ def test_clean_job_artifacts_preserves_final_and_skips_non_completed(
     _insert_dataset("ds_jobs")
 
     # Completed job with dataset export + 2 intermediate + 1 final checkpoint
-    done_dir = get_jobs_dir() / "job_done"
+    done_dir = get_job_work_dir("ds_jobs", "job_done")
     (done_dir / "dataset").mkdir(parents=True, exist_ok=True)
     (done_dir / "dataset" / "img1.png").write_bytes(b"d" * 300)
     out_dir = done_dir / "output"
@@ -333,7 +331,7 @@ def test_clean_job_artifacts_preserves_final_and_skips_non_completed(
     )
 
     # Failed job must never be cleaned
-    failed_dir = get_jobs_dir() / "job_failed"
+    failed_dir = get_job_work_dir("ds_jobs", "job_failed")
     (failed_dir / "dataset").mkdir(parents=True, exist_ok=True)
     (failed_dir / "dataset" / "img1.png").write_bytes(b"x" * 99)
     _insert_job("job_failed", "ds_jobs", status="failed", work_dir=failed_dir)

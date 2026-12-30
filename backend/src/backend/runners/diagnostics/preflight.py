@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from backend.config import get_jobs_dir
+from backend.config import get_projects_dir
 from backend.dataset import service as dataset_service
 from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.dataset.schemas import DatasetSummary
@@ -244,7 +244,7 @@ def run_training_preflight(config: TrainingConfig) -> TrainingPreflightResponse:
     app_settings = get_app_settings()
     hf_token_configured = bool(app_settings.hf_token_configured)
     hf_home = Path(get_effective_hf_home())
-    jobs_dir = get_jobs_dir()
+    projects_dir = get_projects_dir()
 
     local_model_path: str | None = None
     custom_path_invalid = False
@@ -339,10 +339,10 @@ def run_training_preflight(config: TrainingConfig) -> TrainingPreflightResponse:
             model_status,
             active_images=active_images,
             captioned_images=readiness.captioned_images,
-            jobs_dir=jobs_dir,
+            jobs_dir=projects_dir,
         )
 
-    disk_probe_path = jobs_dir if (cached_locally or config.dry_run) else hf_home
+    disk_probe_path = projects_dir if (cached_locally or config.dry_run) else hf_home
     free_disk_gb = _free_disk_gb_for_path(disk_probe_path)
 
     # Short-circuit GPU / engine / weight blockers when Dry-Run Verification is enabled

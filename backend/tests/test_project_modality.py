@@ -19,7 +19,8 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_legacy_datasets_table_migrates_modality(isolated_env: Path) -> None:
-    db_path = isolated_env / "lora_studio.db"
+    db_path = isolated_env / "system" / "lora_studio.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     try:
         conn.execute(

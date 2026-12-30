@@ -180,7 +180,7 @@ def test_remote_sync_loads_models_and_community_presets(
 
 
 def test_custom_preset_pack_import_override_and_delete(isolated_env: Path) -> None:
-    remote_dir = isolated_env / "catalog"
+    remote_dir = isolated_env / "system" / "catalog"
     remote_dir.mkdir(parents=True, exist_ok=True)
     (remote_dir / "remote_index.json").write_text(
         json.dumps(

@@ -282,7 +282,7 @@ def test_profiler_falls_back_to_amd_and_detects_rocm_torch(
     import backend.system.profiler as profiler_mod
 
     monkeypatch.setenv("LORA_STUDIO_DATA_DIR", str(tmp_path / "app_data"))
-    _create_fake_venv(tmp_path / "app_data" / "ml-venv", {"torch": "2.6.0+rocm6.3"})
+    _create_fake_venv(tmp_path / "app_data" / "system" / "ml-venv", {"torch": "2.6.0+rocm6.3"})
     profiler_mod.invalidate_environment_cache()
 
     amd_gpu = _make_amd_sys_info().gpus[0]
@@ -394,7 +394,7 @@ def test_preflight_and_engine_inspection_for_amd_rocm(
 ) -> None:
     from backend.runners import diagnostics
 
-    engine_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+    engine_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
     engine_dir.mkdir(parents=True, exist_ok=True)
     (engine_dir / "run.py").write_text("print('ok')\n", encoding="utf-8")
     _create_fake_venv(engine_dir / ".venv", {"torch": "2.6.0+rocm6.3", **_BASE_PKGS})
@@ -526,7 +526,7 @@ def test_mocked_engine_install_selects_rocm_wheel_index(
         _self: object, _loop: object, args: list[str], *, stage: str, **_kw: object
     ) -> None:
         commands_seen.append(list(args))
-        managed_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+        managed_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
         if stage == "cloning":
             managed_dir.mkdir(parents=True, exist_ok=True)
             (managed_dir / "run.py").write_text("print('run')\n", encoding="utf-8")
@@ -664,7 +664,7 @@ def test_step2_pins_rocm_torch_with_constraints_and_scoped_prerelease(
 
     # 1. Engine installer Step 4 pins installed torch/torchvision/torchaudio via --constraint
     seen_engine_cmds: list[tuple[str, list[str], str]] = []
-    engine_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+    engine_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
     engine_dir.mkdir(parents=True, exist_ok=True)
     (engine_dir / "run.py").write_text("print('ok')\n", encoding="utf-8")
     (engine_dir / "requirements.txt").write_text("diffusers\n", encoding="utf-8")
@@ -739,7 +739,7 @@ def test_step2_pins_rocm_torch_with_constraints_and_scoped_prerelease(
     assert "--prerelease=allow" not in deps_entry[1]
 
     # 2. ML Runtime Step 2 also pins torch/torchvision via --constraint
-    ml_venv = tmp_path / "app_data" / "ml-venv"
+    ml_venv = tmp_path / "app_data" / "system" / "ml-venv"
     _create_fake_venv(ml_venv, {})
     monkeypatch.setattr(ml_installer, "_find_uv", lambda: "/fake/uv")
     seen_vlm_cmds: list[tuple[list[str], str]] = []
@@ -823,7 +823,7 @@ def test_rocm_uv_invalid_entry_point_falls_back_to_pip(
     index_url = "https://rocm.nightlies.amd.com/v2-staging/gfx103X-dgpu/"
 
     # 1. Training engine installer (Step 3 torch + Step 4 deps)
-    engine_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+    engine_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
     engine_dir.mkdir(parents=True, exist_ok=True)
     (engine_dir / "run.py").write_text("print('ok')\n", encoding="utf-8")
     (engine_dir / "requirements.txt").write_text("diffusers\n", encoding="utf-8")
@@ -897,7 +897,7 @@ def test_rocm_uv_invalid_entry_point_falls_back_to_pip(
     assert "rocm-sdk-core==7.13.0a20260421" in deps_constraints
 
     # 2. ML Runtime installer (Step 1 torch + Step 2 VLM deps)
-    ml_venv = tmp_path / "app_data" / "ml-venv"
+    ml_venv = tmp_path / "app_data" / "system" / "ml-venv"
     _create_fake_venv(ml_venv, {})
     monkeypatch.setattr(ml_installer, "_find_uv", lambda: "/fake/uv")
     monkeypatch.setattr(
@@ -1056,7 +1056,7 @@ def test_rocm_proactive_pip_step4_fallback_and_unrelated_error(
     monkeypatch.delenv("LORA_STUDIO_PYTORCH_INDEX_URL", raising=False)
     index_url = "https://rocm.nightlies.amd.com/v2-staging/gfx103X-dgpu/"
 
-    engine_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+    engine_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
     engine_dir.mkdir(parents=True, exist_ok=True)
     (engine_dir / "run.py").write_text("print('ok')\n", encoding="utf-8")
     (engine_dir / "requirements.txt").write_text("diffusers\n", encoding="utf-8")
@@ -1128,7 +1128,7 @@ def test_rocm_proactive_pip_step4_fallback_and_unrelated_error(
     )
 
     # 2. Proactive pip in ML Runtime installer skips uv for torch
-    ml_venv = tmp_path / "app_data" / "ml-venv"
+    ml_venv = tmp_path / "app_data" / "system" / "ml-venv"
     _create_fake_venv(ml_venv, {})
     monkeypatch.setattr(ml_installer, "_find_uv", lambda: "/fake/uv")
     monkeypatch.setattr(
