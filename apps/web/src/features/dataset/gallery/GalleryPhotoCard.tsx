@@ -12,6 +12,7 @@ import type { GalleryAspectMode, GalleryDisplayMode } from "./galleryTypes";
 
 interface GalleryPhotoCardProps {
   item: DatasetItem;
+  triggerWord?: string;
   isSelected: boolean;
   isActive: boolean;
   isFocusable: boolean;
@@ -35,6 +36,7 @@ interface GalleryPhotoCardProps {
 
 export function GalleryPhotoCard({
   item,
+  triggerWord,
   isSelected,
   isActive,
   isFocusable,
@@ -189,6 +191,8 @@ export function GalleryPhotoCard({
         <GalleryItemFooter
           filename={item.filename}
           caption={item.caption}
+          triggerWord={triggerWord}
+          includeTrigger={item.include_trigger}
           displayMode={displayMode}
           isSelected={isSelected}
           isActive={isActive}

@@ -26,6 +26,11 @@ class BatchTriggerWordRequest(BaseModel):
         return stripped
 
 
+class BatchIncludeTriggerRequest(BaseModel):
+    include_trigger: bool
+    item_ids: list[str] | None = None
+
+
 class BatchReplaceRequest(BaseModel):
     find: str = Field(min_length=1)
     replace: str = ""
@@ -155,7 +160,7 @@ class FramingStat(BaseModel):
 class CaptionHealthStats(BaseModel):
     captioned_count: int
     uncaptioned_count: int
-    missing_trigger_count: int
+    trigger_disabled_count: int = 0
     filler_phrase_count: int
     over_clip_limit_count: int
     avg_words: float

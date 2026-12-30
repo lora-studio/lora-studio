@@ -73,7 +73,7 @@ def _format_caption(
         caption = _strip_phrases(caption, strip_phrases)
     if trigger_word:
         tw = trigger_word.strip()
-        if tw and not caption.lower().startswith(tw.lower()):
+        if tw and re.match(rf"^{re.escape(tw)}(?:\s*,|$)", caption, re.IGNORECASE) is None:
             caption = f"{tw}, {caption}" if caption else tw
     return caption
 

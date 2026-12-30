@@ -219,7 +219,7 @@ def test_video_ingest_streaming_sprite_guards_and_cleanup(
     assert item["duration_sec"] > 1.0
     assert item["fps"] == pytest.approx(24.0, abs=0.5)
     assert item["frame_count"] >= 30
-    assert item["caption"] == "vtok, smooth camera pan"
+    assert item["caption"] == "smooth camera pan"
     assert item["status"] == "tagged"
     assert item["sprite_url"] == f"/api/datasets/{vid_ds_id}/items/{item_id}/sprite"
     assert item["media_url"] == f"/api/datasets/{vid_ds_id}/items/{item_id}/media"

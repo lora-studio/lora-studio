@@ -5,6 +5,7 @@ import type {
   BatchReplaceRequest,
   BatchResult,
   BatchStatusRequest,
+  BatchIncludeTriggerRequest,
   BatchTriggerWordRequest,
   BatchUndoStatus,
   BlacklistPresetResponse,
@@ -183,6 +184,11 @@ export const datasetsApi = {
     }),
   batchTriggerWord: (datasetId: string, body: BatchTriggerWordRequest) =>
     request<BatchResult>(`/api/datasets/${datasetId}/batch/trigger-word`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  batchIncludeTrigger: (datasetId: string, body: BatchIncludeTriggerRequest) =>
+    request<BatchResult>(`/api/datasets/${datasetId}/batch/include-trigger`, {
       method: "POST",
       body: JSON.stringify(body),
     }),

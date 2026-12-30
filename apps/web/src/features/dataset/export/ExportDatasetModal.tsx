@@ -83,6 +83,8 @@ export function ExportDatasetModal({
             includeExcluded={form.includeExcluded}
             renameSequential={form.renameSequential}
             includeManifest={form.includeManifest}
+            includeTrigger={form.includeTrigger}
+            triggerWord={dataset.trigger_word}
             onlySelected={form.onlySelected}
             selectedCount={selectedIds.length}
             exporting={form.busy}
@@ -96,6 +98,7 @@ export function ExportDatasetModal({
             onIncludeExcludedChange={form.setIncludeExcluded}
             onRenameSequentialChange={form.setRenameSequential}
             onIncludeManifestChange={form.setIncludeManifest}
+            onIncludeTriggerChange={form.setIncludeTrigger}
             onOnlySelectedChange={form.setOnlySelected}
           />
 

@@ -13,6 +13,7 @@ const SPRITE_FRAMES = 10;
 
 interface VideoGalleryCardProps {
   item: DatasetItem;
+  triggerWord?: string;
   isSelected: boolean;
   isActive: boolean;
   isFocusable: boolean;
@@ -35,6 +36,7 @@ interface VideoGalleryCardProps {
 
 export function VideoGalleryCard({
   item,
+  triggerWord,
   isSelected,
   isActive,
   isFocusable,
@@ -227,6 +229,8 @@ export function VideoGalleryCard({
         <GalleryItemFooter
           filename={item.filename}
           caption={item.caption}
+          triggerWord={triggerWord}
+          includeTrigger={item.include_trigger}
           displayMode={displayMode}
           isSelected={isSelected}
           isActive={isActive}

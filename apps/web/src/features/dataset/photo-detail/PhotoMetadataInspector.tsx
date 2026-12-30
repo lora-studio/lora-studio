@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Plus, Save, Tag, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Plus, Save, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  composeEffectiveCaption,
+  hasTriggerPlaceholder,
+  TRIGGER_PLACEHOLDER,
+} from "@/features/dataset/shared/triggerCaptionUtils";
 import type { DatasetItem, TagFrequency } from "@/lib/api";
 import { formatDurationSec, formatFileSize, formatFps } from "@/lib/format";
 
@@ -21,7 +27,7 @@ interface PhotoMetadataInspectorProps {
   isCaptionDirty: boolean;
   savingCaption: boolean;
   hasNextItem: boolean;
-  hasTrigger: boolean;
+  includeTrigger: boolean;
   newTagInput: string;
   draftTags: string[];
   suggestedTags: TagFrequency[];
@@ -29,7 +35,7 @@ interface PhotoMetadataInspectorProps {
   onSaveCaption: () => Promise<void>;
   onSaveAndNext: () => Promise<void>;
   onRevertCaption: () => void;
-  onToggleTriggerWord: () => void;
+  onToggleIncludeTrigger: (next: boolean) => void;
   onNewTagInputChange: (value: string) => void;
   onAppendTag: (tag: string) => void;
   onRemoveTag: (tag: string) => void;
@@ -44,7 +50,7 @@ export function PhotoMetadataInspector({
   isCaptionDirty,
   savingCaption,
   hasNextItem,
-  hasTrigger,
+  includeTrigger,
   newTagInput,
   draftTags,
   suggestedTags,
@@ -52,7 +58,7 @@ export function PhotoMetadataInspector({
   onSaveCaption,
   onSaveAndNext,
   onRevertCaption,
-  onToggleTriggerWord,
+  onToggleIncludeTrigger,
   onNewTagInputChange,
   onAppendTag,
   onRemoveTag,
@@ -142,17 +148,53 @@ export function PhotoMetadataInspector({
             )}
           </div>
 
-          {triggerWord && (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              className="w-full"
-              onClick={onToggleTriggerWord}
-            >
-              <Tag className="size-3" />
-              {hasTrigger ? `Remove trigger "${triggerWord}"` : `Prepend trigger "${triggerWord}"`}
-            </Button>
+          {triggerWord.trim() && (
+            <div className="space-y-1.5 rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="text-muted-foreground">Project Trigger</span>
+                  <code className="truncate rounded bg-muted px-1 py-0.5 text-[11px] font-medium">
+                    {triggerWord.trim()}
+                  </code>
+                </div>
+                <Switch
+                  checked={includeTrigger}
+                  onCheckedChange={(checked) => onToggleIncludeTrigger(checked === true)}
+                  aria-label="Include project trigger word"
+                />
+              </div>
+              {includeTrigger ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    {hasTriggerPlaceholder(captionDraft) ? (
+                      <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+                        Inline {TRIGGER_PLACEHOLDER} active
+                      </Badge>
+                    ) : (
+                      <button
+                        type="button"
+                        className="cursor-pointer text-[10px] font-medium text-primary hover:underline"
+                        onClick={() => {
+                          const trimmed = captionDraft.trim();
+                          onCaptionDraftChange(
+                            trimmed ? `${trimmed} ${TRIGGER_PLACEHOLDER}` : TRIGGER_PLACEHOLDER,
+                          );
+                        }}
+                      >
+                        Insert {TRIGGER_PLACEHOLDER}
+                      </button>
+                    )}
+                  </div>
+                  <p className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">
+                    Preview: {composeEffectiveCaption(captionDraft, triggerWord, true)}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[10px] text-muted-foreground">
+                  Trigger skipped for this item (e.g. regularization).
+                </p>
+              )}
+            </div>
           )}
         </Field>
 

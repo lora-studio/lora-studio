@@ -286,8 +286,17 @@ def test_video_caption_worker_heuristic_and_overwrite(isolated_env: Path, tmp_pa
         assert final["status"] == "completed", final
 
         updated = client.get(f"/api/datasets/{vid_ds}/items/{item_id}").json()
-        assert updated["caption"].startswith("vtok, ")
+        assert not updated["caption"].startswith("vtok, ")
         assert len(updated["caption"]) > 10
+
+        from backend.runners.ai_toolkit.config_builder import export_dataset_for_training
+
+        export_dir = tmp_path / "video_train_export"
+        exported = export_dataset_for_training(vid_ds, export_dir, trigger_word="vtok")
+        assert exported == 1
+        txt_files = list(export_dir.glob("*.txt"))
+        assert len(txt_files) == 1
+        assert txt_files[0].read_text(encoding="utf-8").startswith("vtok, ")
 
         # Re-run without overwrite completes immediately with 0 targets
         rerun = client.post(

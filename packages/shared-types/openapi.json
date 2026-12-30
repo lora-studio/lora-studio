@@ -2668,6 +2668,58 @@
         }
       }
     },
+    "/api/datasets/{dataset_id}/batch/include-trigger": {
+      "post": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Batch Set Include Trigger",
+        "operationId": "batchSetIncludeTrigger",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchIncludeTriggerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/datasets/{dataset_id}/batch/replace": {
       "post": {
         "tags": [
@@ -6441,6 +6493,33 @@
         "type": "object",
         "title": "BatchCleanRequest"
       },
+      "BatchIncludeTriggerRequest": {
+        "properties": {
+          "include_trigger": {
+            "type": "boolean",
+            "title": "Include Trigger"
+          },
+          "item_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "include_trigger"
+        ],
+        "title": "BatchIncludeTriggerRequest"
+      },
       "BatchPreviewSample": {
         "properties": {
           "item_id": {
@@ -6879,9 +6958,10 @@
             "type": "integer",
             "title": "Uncaptioned Count"
           },
-          "missing_trigger_count": {
+          "trigger_disabled_count": {
             "type": "integer",
-            "title": "Missing Trigger Count"
+            "title": "Trigger Disabled Count",
+            "default": 0
           },
           "filler_phrase_count": {
             "type": "integer",
@@ -6912,7 +6992,6 @@
         "required": [
           "captioned_count",
           "uncaptioned_count",
-          "missing_trigger_count",
           "filler_phrase_count",
           "over_clip_limit_count",
           "avg_words",
@@ -8275,6 +8354,11 @@
             "title": "Include Manifest",
             "default": true
           },
+          "include_trigger": {
+            "type": "boolean",
+            "title": "Include Trigger",
+            "default": true
+          },
           "custom_filename": {
             "anyOf": [
               {
@@ -8379,6 +8463,11 @@
           "include_manifest": {
             "type": "boolean",
             "title": "Include Manifest",
+            "default": true
+          },
+          "include_trigger": {
+            "type": "boolean",
+            "title": "Include Trigger",
             "default": true
           },
           "custom_filename": {
@@ -9012,6 +9101,11 @@
             "type": "string",
             "title": "Caption"
           },
+          "include_trigger": {
+            "type": "boolean",
+            "title": "Include Trigger",
+            "default": true
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -9269,6 +9363,17 @@
               }
             ],
             "title": "Caption"
+          },
+          "include_trigger": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Include Trigger"
           },
           "tags": {
             "anyOf": [

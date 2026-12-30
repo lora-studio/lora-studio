@@ -50,6 +50,7 @@ export function useExportDatasetForm({
   const [onlyTagged, setOnlyTagged] = useState(false);
   const [renameSequential, setRenameSequential] = useState(false);
   const [includeManifest, setIncludeManifest] = useState(true);
+  const [includeTrigger, setIncludeTrigger] = useState(true);
   const [onlySelected, setOnlySelected] = useState(false);
   const [kohyaRepeats, setKohyaRepeats] = useState(10);
   const [customFilename, setCustomFilename] = useState("");
@@ -135,6 +136,7 @@ export function useExportDatasetForm({
     kohya_repeats: Math.max(1, Math.min(500, Number.isFinite(kohyaRepeats) ? kohyaRepeats : 10)),
     max_resolution: maxResChoice === "none" ? undefined : Number(maxResChoice),
     include_manifest: includeManifest,
+    include_trigger: includeTrigger,
     custom_filename: customFilename.trim() || undefined,
     item_ids: onlySelected && selectedIds.length > 0 ? selectedIds : undefined,
   });
@@ -236,6 +238,8 @@ export function useExportDatasetForm({
     setRenameSequential,
     includeManifest,
     setIncludeManifest,
+    includeTrigger,
+    setIncludeTrigger,
     onlySelected,
     setOnlySelected,
     kohyaRepeats,

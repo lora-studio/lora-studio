@@ -12,7 +12,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
-import { persistMissingProjectTrigger } from "@/features/dataset/shared/persistProjectTrigger";
 import {
   type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
@@ -62,7 +61,6 @@ export function AutotagModal({
   const settings = useAutotagSettings(datasetId, open);
   const { capabilities, hideUnsupported, resolved } = settings;
 
-  const [triggerWord, setTriggerWord] = useState(defaultTriggerWord);
   const [onlySelected, setOnlySelected] = useState(defaultOnlySelected && selectedIds.length > 0);
   const [fineTuneOverride, setFineTuneOverride] = useState<boolean | null>(null);
   const [isStarting, setIsStarting] = useState(false);
@@ -92,13 +90,10 @@ export function AutotagModal({
   });
 
   const [prevOpen, setPrevOpen] = useState(open);
-  const [prevDefaultTriggerWord, setPrevDefaultTriggerWord] = useState(defaultTriggerWord);
-  if (open !== prevOpen || defaultTriggerWord !== prevDefaultTriggerWord) {
+  if (open !== prevOpen) {
     setPrevOpen(open);
-    setPrevDefaultTriggerWord(defaultTriggerWord);
     if (open) {
       setOnlySelected(defaultOnlySelected && selectedIds.length > 0);
-      setTriggerWord(defaultTriggerWord);
       setFineTuneOverride(null);
       setError(null);
     }
@@ -128,7 +123,6 @@ export function AutotagModal({
         quantization: resolved.effectiveQuant,
         prompt_style: settings.promptStyle,
         overwrite_existing: settings.overwriteExisting,
-        trigger_word: triggerWord,
         clean_vlm_filler: settings.cleanVlmFiller,
         ignore_traits: settings.ignoreTraits.trim() || undefined,
         custom_prompt: resolved.isWd14 ? undefined : settings.customPrompt.trim() || undefined,
@@ -140,7 +134,6 @@ export function AutotagModal({
         wd14_include_rating_tags: settings.wd14IncludeRatingTags,
       });
       setJobStatus(status);
-      await persistMissingProjectTrigger(datasetId, defaultTriggerWord, triggerWord);
       if (status.status === "running") {
         onClose();
       } else {
@@ -227,8 +220,7 @@ export function AutotagModal({
             selectedModelCap={resolved.selectedModelCap}
             selectedQuantCap={resolved.selectedQuantCap}
             promptStyle={settings.promptStyle}
-            triggerWord={triggerWord}
-            projectHasTrigger={Boolean(defaultTriggerWord.trim())}
+            projectTriggerWord={defaultTriggerWord}
             ignoreTraits={settings.ignoreTraits}
             customPrompt={settings.customPrompt}
             cleanVlmFiller={settings.cleanVlmFiller}
@@ -246,7 +238,6 @@ export function AutotagModal({
             }}
             onQuantChange={settings.setManualQuant}
             onPromptStyleChange={settings.setPromptStyle}
-            onTriggerWordChange={setTriggerWord}
             onIgnoreTraitsChange={settings.setIgnoreTraits}
             onCustomPromptChange={(value) => {
               settings.setCustomPrompt(value);

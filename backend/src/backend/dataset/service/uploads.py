@@ -84,6 +84,7 @@ def import_staged_dir(
             entry,
             existing_paths,
             remove_mismatched=True,
+            trigger_word=ds.trigger_word,
         )
         if handled:
             if err:

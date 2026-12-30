@@ -14,8 +14,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { persistMissingProjectTrigger } from "@/features/dataset/shared/persistProjectTrigger";
 import {
   type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
@@ -77,7 +75,6 @@ export function VideoCaptionModal({
   const [frameCount, setFrameCount] = useState(6);
   const [samplingStrategy, setSamplingStrategy] = useState<KeyframeStrategy>("uniform");
   const [useTrimRange, setUseTrimRange] = useState(true);
-  const [triggerWord, setTriggerWord] = useState(defaultTriggerWord);
   const [overwriteExisting, setOverwriteExisting] = useState(false);
   const [cleanVlmFiller, setCleanVlmFiller] = useState(true);
   const [ignoreTraits, setIgnoreTraits] = useState("");
@@ -126,13 +123,10 @@ export function VideoCaptionModal({
   });
 
   const [prevOpen, setPrevOpen] = useState(open);
-  const [prevTrigger, setPrevTrigger] = useState(defaultTriggerWord);
-  if (open !== prevOpen || defaultTriggerWord !== prevTrigger) {
+  if (open !== prevOpen) {
     setPrevOpen(open);
-    setPrevTrigger(defaultTriggerWord);
     if (open) {
       setOnlySelected(defaultOnlySelected && selectedIds.length > 0);
-      setTriggerWord(defaultTriggerWord);
       setFineTuneOverride(null);
       setError(null);
     }
@@ -182,14 +176,12 @@ export function VideoCaptionModal({
         sampling_strategy: samplingStrategy,
         use_trim_range: useTrimRange,
         overwrite_existing: overwriteExisting,
-        trigger_word: triggerWord,
         clean_vlm_filler: cleanVlmFiller,
         ignore_traits: ignoreTraits.trim() || undefined,
         custom_prompt: customPrompt.trim() || undefined,
         item_ids: onlySelected && selectedIds.length > 0 ? selectedIds : undefined,
       });
       setJobStatus(status);
-      await persistMissingProjectTrigger(datasetId, defaultTriggerWord, triggerWord);
       if (status.status === "running") {
         onClose();
       } else {
@@ -257,41 +249,38 @@ export function VideoCaptionModal({
             disabled={isRunning}
           />
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="vcap-trigger">Trigger Word</FieldLabel>
-              <Input
-                id="vcap-trigger"
-                value={triggerWord}
-                disabled={isRunning}
-                placeholder="e.g. vtok"
-                onChange={(e) => setTriggerWord(e.target.value)}
-              />
-              {!defaultTriggerWord.trim() && (
-                <FieldDescription className="text-[11px]">
-                  Optional. Entering a trigger word here also saves it to project settings.
-                </FieldDescription>
-              )}
-            </Field>
-            <Field>
-              <FieldLabel>Frames per Clip</FieldLabel>
-              <div className="flex items-center gap-1.5">
-                {FRAME_COUNT_OPTIONS.map((cnt) => (
-                  <Button
-                    key={cnt}
-                    type="button"
-                    size="sm"
-                    variant={frameCount === cnt ? "default" : "outline"}
-                    disabled={isRunning}
-                    onClick={() => setFrameCount(cnt)}
-                    className="flex-1 tabular-nums"
-                  >
-                    {cnt} frames
-                  </Button>
-                ))}
-              </div>
-            </Field>
-          </div>
+          <FieldDescription className="rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 text-[11px] leading-snug">
+            {defaultTriggerWord.trim() ? (
+              <>
+                Project trigger{" "}
+                <code className="rounded bg-muted px-1 py-0.5 text-[11px] font-medium">
+                  {defaultTriggerWord.trim()}
+                </code>{" "}
+                is applied automatically on training &amp; export — captions stay clean.
+              </>
+            ) : (
+              "Captions stay clean without a hardcoded trigger prefix. You can set a trigger word anytime in Project Settings."
+            )}
+          </FieldDescription>
+
+          <Field>
+            <FieldLabel>Frames per Clip</FieldLabel>
+            <div className="flex items-center gap-1.5">
+              {FRAME_COUNT_OPTIONS.map((cnt) => (
+                <Button
+                  key={cnt}
+                  type="button"
+                  size="sm"
+                  variant={frameCount === cnt ? "default" : "outline"}
+                  disabled={isRunning}
+                  onClick={() => setFrameCount(cnt)}
+                  className="flex-1 tabular-nums"
+                >
+                  {cnt} frames
+                </Button>
+              ))}
+            </div>
+          </Field>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <label className="flex cursor-pointer items-center gap-2 text-xs">

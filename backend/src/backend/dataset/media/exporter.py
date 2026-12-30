@@ -22,6 +22,7 @@ from backend.dataset.schemas import (
     DatasetSummary,
     ExportImageFormat,
 )
+from backend.dataset.trigger_utils import compose_caption
 from backend.path_safety import resolve_local_user_path, safe_relpath
 
 MANIFEST_FILENAME = "lora_studio_manifest.json"
@@ -196,7 +197,12 @@ def _stream_export(
         total_bytes += write_entry(rel_image_path, img_bytes)
         del img_bytes
 
-        caption_text = item.caption.strip()
+        raw_caption = item.caption.strip()
+        caption_text = compose_caption(
+            raw_caption,
+            ds.trigger_word,
+            include_trigger=bool(req.include_trigger and item.include_trigger),
+        )
         if req.format == "huggingface":
             metadata_rows.append(
                 json.dumps(
@@ -211,7 +217,8 @@ def _stream_export(
             {
                 "rel_path": rel_image_path,
                 "filename": item.filename,
-                "caption": caption_text,
+                "caption": raw_caption,
+                "include_trigger": item.include_trigger,
                 "tags": item.tags,
                 "status": item.status,
                 "crop": None
@@ -229,7 +236,7 @@ def _stream_export(
 
     if req.include_manifest and exported > 0:
         manifest_payload = {
-            "schema_version": 1,
+            "schema_version": 2,
             "app": "lora-studio",
             "exported_at": datetime.now(UTC).isoformat(),
             "export_format": req.format,

@@ -28,6 +28,7 @@ from backend.dataset.service.common import DatasetNotFoundError, bucket_fps_valu
 from backend.dataset.service.datasets import get_dataset
 from backend.dataset.service.items import list_items
 from backend.dataset.service.quality import _cluster_duplicate_indices
+from backend.dataset.trigger_utils import compose_caption
 
 
 def _compute_video_health_stats(active: list[DatasetItem]) -> VideoHealthStats:
@@ -110,12 +111,12 @@ def get_dataset_analytics(dataset_id: str) -> DatasetAnalyticsResponse:
     high_loss_count = 0
 
     captioned = 0
-    missing_trigger = 0
+    trigger_disabled = 0
     filler_count = 0
     over_clip_limit = 0
     word_counts: list[int] = []
     token_counts: list[int] = []
-    trigger_low = ds.trigger_word.strip().lower()
+    has_trigger = bool(ds.trigger_word.strip())
 
     for it in active:
         eff_ar = it.effective_width / max(it.effective_height, 1)
@@ -138,8 +139,11 @@ def get_dataset_analytics(dataset_id: str) -> DatasetAnalyticsResponse:
         cap = it.caption.strip()
         if cap:
             captioned += 1
-            words = len(cap.split())
-            tokens = estimate_clip_tokens(cap)
+            effective_cap = compose_caption(
+                cap, ds.trigger_word, include_trigger=it.include_trigger
+            )
+            words = len(effective_cap.split())
+            tokens = estimate_clip_tokens(effective_cap)
             word_counts.append(words)
             token_counts.append(tokens)
             if tokens > 75:
@@ -150,8 +154,8 @@ def get_dataset_analytics(dataset_id: str) -> DatasetAnalyticsResponse:
         else:
             framing_counts["unclassified"] += 1
 
-        if trigger_low and trigger_low not in cap.lower():
-            missing_trigger += 1
+        if has_trigger and not it.include_trigger:
+            trigger_disabled += 1
 
     # Count duplicates only among already-hashed items (fast, no forced re-read)
     is_video = ds.modality == "video"
@@ -213,7 +217,7 @@ def get_dataset_analytics(dataset_id: str) -> DatasetAnalyticsResponse:
     caption_stats = CaptionHealthStats(
         captioned_count=captioned,
         uncaptioned_count=uncaptioned,
-        missing_trigger_count=missing_trigger,
+        trigger_disabled_count=trigger_disabled,
         filler_phrase_count=filler_count,
         over_clip_limit_count=over_clip_limit,
         avg_words=round(sum(word_counts) / len(word_counts), 1) if word_counts else 0.0,
@@ -238,8 +242,6 @@ def get_dataset_analytics(dataset_id: str) -> DatasetAnalyticsResponse:
         warnings = build_video_health_warnings(
             total_active=total_active,
             uncaptioned=uncaptioned,
-            trigger_word=ds.trigger_word,
-            missing_trigger=missing_trigger,
             filler_count=filler_count,
             min_res=min_res,
             low_res_ids=low_res_ids,
@@ -253,8 +255,6 @@ def get_dataset_analytics(dataset_id: str) -> DatasetAnalyticsResponse:
         warnings = build_image_health_warnings(
             total_active=total_active,
             uncaptioned=uncaptioned,
-            trigger_word=ds.trigger_word,
-            missing_trigger=missing_trigger,
             filler_count=filler_count,
             min_res=min_res,
             low_res_ids=low_res_ids,

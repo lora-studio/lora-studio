@@ -22,6 +22,7 @@ export type PhotoOpenMode = "view" | "crop";
 
 interface VirtualGalleryProps {
   modality?: "image" | "video";
+  triggerWord?: string;
   items: DatasetItem[];
   selectedIds: Set<string>;
   activeItemId: string | null;
@@ -68,6 +69,7 @@ function computeColumns(width: number, modality: "image" | "video", tileSize: nu
 
 export function VirtualGallery({
   modality = "image",
+  triggerWord,
   items,
   selectedIds,
   activeItemId,
@@ -264,6 +266,7 @@ export function VirtualGallery({
                     <VideoGalleryCard
                       key={item.id}
                       item={item}
+                      triggerWord={triggerWord}
                       isSelected={isSelected}
                       isActive={activeItemId === item.id}
                       isFocusable={isFocusable}
@@ -287,6 +290,7 @@ export function VirtualGallery({
                     <GalleryPhotoCard
                       key={item.id}
                       item={item}
+                      triggerWord={triggerWord}
                       isSelected={isSelected}
                       isActive={activeItemId === item.id}
                       isFocusable={isFocusable}

@@ -109,6 +109,24 @@ export function useDatasetMutations({
     [activeDatasetId, loadDatasetMeta, loadDatasets, replaceUpdatedItem, tagMode],
   );
 
+  const handleToggleIncludeTrigger = useCallback(
+    async (itemId: string, includeTrigger: boolean): Promise<void> => {
+      if (!activeDatasetId) return;
+      try {
+        const updated = await api.updateItem(activeDatasetId, itemId, {
+          include_trigger: includeTrigger,
+          clear_crop: false,
+          reset_trim: false,
+        });
+        replaceUpdatedItem(updated);
+        void loadDatasetMeta(activeDatasetId, tagMode).catch(() => {});
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Failed to update trigger setting"));
+      }
+    },
+    [activeDatasetId, loadDatasetMeta, replaceUpdatedItem, tagMode],
+  );
+
   const handleToggleExclude = async (item: DatasetItem) => {
     if (!activeDatasetId) return;
     try {
@@ -316,6 +334,7 @@ export function useDatasetMutations({
     ...projectMutations,
     ...batchMutations,
     handleSaveItemCaption,
+    handleToggleIncludeTrigger,
     handleToggleExclude,
     handleToggleExcludeItems,
     handleSaveCrop,

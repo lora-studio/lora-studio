@@ -12,19 +12,30 @@ import {
 } from "@/components/ui/context-menu";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  hasTriggerPlaceholder,
+  TRIGGER_PLACEHOLDER,
+} from "@/features/dataset/shared/triggerCaptionUtils";
 import { type DatasetItem, resolveApiUrl } from "@/lib/api";
 import { VideoInspectorSection } from "./VideoInspectorSection";
 
 function ItemCaptionEditor({
   item,
+  triggerWord,
   onSaveCaption,
+  onToggleIncludeTrigger,
 }: {
   item: DatasetItem;
+  triggerWord: string;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean | void>;
+  onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
 }) {
   const [captionDraft, setCaptionDraft] = useState(item.caption);
   const [saving, setSaving] = useState(false);
+  const includeTrigger = item.include_trigger ?? true;
+  const trimmedTrigger = triggerWord.trim();
 
   const handleSave = async () => {
     setSaving(true);
@@ -40,12 +51,35 @@ function ItemCaptionEditor({
       <FieldLabel htmlFor="item-caption" className="text-xs">
         Caption / Tags
       </FieldLabel>
+      {trimmedTrigger && (
+        <div className="space-y-1 rounded-md border border-border/70 bg-muted/30 px-2 py-1.5 text-[11px]">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`truncate font-mono text-[11px] ${
+                includeTrigger ? "text-foreground" : "text-muted-foreground line-through"
+              }`}
+            >
+              trigger: {trimmedTrigger}
+            </span>
+            <Switch
+              checked={includeTrigger}
+              onCheckedChange={(checked) => void onToggleIncludeTrigger(item.id, checked === true)}
+              aria-label="Include project trigger word"
+            />
+          </div>
+          {includeTrigger && hasTriggerPlaceholder(captionDraft) && (
+            <div className="text-[10px] text-muted-foreground">
+              Inline {TRIGGER_PLACEHOLDER} placeholder active
+            </div>
+          )}
+        </div>
+      )}
       <Textarea
         id="item-caption"
         rows={6}
         value={captionDraft}
         onChange={(e) => setCaptionDraft(e.target.value)}
-        placeholder="ohwx person, studio portrait, natural light..."
+        placeholder="studio portrait, natural light..."
         className="text-xs leading-relaxed"
       />
       <Button
@@ -63,12 +97,14 @@ function ItemCaptionEditor({
 
 interface InspectorItemTabProps {
   activeItem: DatasetItem | null;
+  triggerWord: string;
   imageRevision: number;
   onOpenPhoto: (itemId: string, mode?: "view" | "crop") => void;
   onUpscaleItem?: (itemId: string) => void;
   onToggleExclude: (item: DatasetItem) => Promise<void>;
   onRevertOriginal: (itemId: string) => Promise<void>;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean | void>;
+  onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onResetVideoTrim: (itemId: string) => Promise<void>;
   onApplyVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
@@ -78,12 +114,14 @@ interface InspectorItemTabProps {
 
 export function InspectorItemTab({
   activeItem,
+  triggerWord,
   imageRevision,
   onOpenPhoto,
   onUpscaleItem,
   onToggleExclude,
   onRevertOriginal,
   onSaveCaption,
+  onToggleIncludeTrigger,
   onSaveVideoTrim,
   onResetVideoTrim,
   onApplyVideoTrim,
@@ -120,7 +158,9 @@ export function InspectorItemTab({
         <ItemCaptionEditor
           key={`${activeItem.id}:${activeItem.caption}`}
           item={activeItem}
+          triggerWord={triggerWord}
           onSaveCaption={onSaveCaption}
+          onToggleIncludeTrigger={onToggleIncludeTrigger}
         />
       </div>
     );
@@ -312,7 +352,9 @@ export function InspectorItemTab({
       <ItemCaptionEditor
         key={`${activeItem.id}:${activeItem.caption}`}
         item={activeItem}
+        triggerWord={triggerWord}
         onSaveCaption={onSaveCaption}
+        onToggleIncludeTrigger={onToggleIncludeTrigger}
       />
     </div>
   );

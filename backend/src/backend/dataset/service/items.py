@@ -68,13 +68,9 @@ def list_items(
         trigger_low = ds.trigger_word.strip().lower()
         if quality_filter == "untagged":
             items = [it for it in items if not it.caption.strip() and it.status != "excluded"]
-        elif quality_filter == "missing_trigger":
+        elif quality_filter in ("trigger_disabled", "missing_trigger"):
             if trigger_low:
-                items = [
-                    it
-                    for it in items
-                    if it.status != "excluded" and trigger_low not in it.caption.lower()
-                ]
+                items = [it for it in items if it.status != "excluded" and not it.include_trigger]
             else:
                 items = []
         elif quality_filter == "low_res":
@@ -191,6 +187,9 @@ def update_item(
         return None
 
     caption = payload.caption if payload.caption is not None else existing.caption
+    include_trigger = (
+        payload.include_trigger if payload.include_trigger is not None else existing.include_trigger
+    )
     if payload.tags is not None:
         tags = [t.strip() for t in payload.tags if t.strip()]
     elif payload.caption is not None:
@@ -254,12 +253,13 @@ def update_item(
         conn.execute(
             """
             UPDATE dataset_items
-            SET caption = ?, tags_json = ?, crop_json = ?, status = ?,
+            SET caption = ?, include_trigger = ?, tags_json = ?, crop_json = ?, status = ?,
                 trim_start_sec = ?, trim_end_sec = ?
             WHERE dataset_id = ? AND id = ?
             """,
             (
                 caption,
+                int(include_trigger),
                 json.dumps(tags),
                 crop_json,
                 status,

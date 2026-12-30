@@ -3,7 +3,7 @@ import type { ImageTransformRequest } from "@/lib/api";
 export const QUALITY_FILTER_OPTIONS = [
   { value: "all", label: "All photos" },
   { value: "untagged", label: "Untagged" },
-  { value: "missing_trigger", label: "Missing trigger" },
+  { value: "trigger_disabled", label: "Trigger disabled" },
   { value: "low_res", label: "Low-res" },
   { value: "blurry", label: "Soft / Blurry" },
   { value: "high_crop_loss", label: "High crop loss" },
@@ -13,7 +13,7 @@ export const QUALITY_FILTER_OPTIONS = [
 export const VIDEO_QUALITY_FILTER_OPTIONS = [
   { value: "all", label: "All clips" },
   { value: "untagged", label: "Untagged" },
-  { value: "missing_trigger", label: "Missing trigger" },
+  { value: "trigger_disabled", label: "Trigger disabled" },
   { value: "low_res", label: "Low-res" },
   { value: "too_short", label: "Too short (<1s)" },
   { value: "too_long", label: "Too long (>10s)" },

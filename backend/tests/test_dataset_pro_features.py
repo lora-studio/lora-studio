@@ -353,7 +353,8 @@ def test_update_dataset_collection_metadata_and_resolution(
 
     analytics = client.get(f"/api/datasets/{ds_id}/analytics").json()
     assert analytics["resolution"]["target_resolution"] == 512
-    assert analytics["captions"]["missing_trigger_count"] == 1
+    assert analytics["captions"]["trigger_disabled_count"] == 0
+    assert not any(w["code"] == "missing_trigger" for w in analytics["warnings"])
 
     # Blank trigger_word is allowed for triggerless LoRAs and normalized to ""
     for blank_tw in ("", "   "):

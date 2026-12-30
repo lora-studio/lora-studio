@@ -52,8 +52,7 @@ interface AutotagFormFieldsProps {
   selectedModelCap?: OptionCapability;
   selectedQuantCap?: OptionCapability;
   promptStyle: AutotagStartRequest["prompt_style"];
-  triggerWord: string;
-  projectHasTrigger: boolean;
+  projectTriggerWord: string;
   ignoreTraits: string;
   customPrompt: string;
   cleanVlmFiller: boolean;
@@ -68,7 +67,6 @@ interface AutotagFormFieldsProps {
   onModelChange: (model: AutotagStartRequest["model"]) => void;
   onQuantChange: (quant: AutotagStartRequest["quantization"]) => void;
   onPromptStyleChange: (style: AutotagStartRequest["prompt_style"]) => void;
-  onTriggerWordChange: (value: string) => void;
   onIgnoreTraitsChange: (value: string) => void;
   onCustomPromptChange: (value: string) => void;
   onCleanVlmFillerChange: (checked: boolean) => void;
@@ -101,8 +99,7 @@ export function AutotagFormFields({
   selectedModelCap,
   selectedQuantCap,
   promptStyle,
-  triggerWord,
-  projectHasTrigger,
+  projectTriggerWord,
   ignoreTraits,
   customPrompt,
   cleanVlmFiller,
@@ -117,7 +114,6 @@ export function AutotagFormFields({
   onModelChange,
   onQuantChange,
   onPromptStyleChange,
-  onTriggerWordChange,
   onIgnoreTraitsChange,
   onCustomPromptChange,
   onCleanVlmFillerChange,
@@ -239,24 +235,19 @@ export function AutotagFormFields({
         )}
       </Field>
 
-      <Field>
-        <FieldLabel htmlFor="autotag-trigger" className="text-xs text-muted-foreground">
-          Prepend Trigger Word
-        </FieldLabel>
-        <Input
-          id="autotag-trigger"
-          type="text"
-          value={triggerWord}
-          onChange={(e) => onTriggerWordChange(e.target.value)}
-          placeholder="e.g. ohwx person"
-          disabled={isRunning}
-        />
-        {!projectHasTrigger && (
-          <FieldDescription className="text-[11px]">
-            Optional. Entering a trigger word here also saves it to project settings.
-          </FieldDescription>
+      <FieldDescription className="rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 text-[11px] leading-snug">
+        {projectTriggerWord.trim() ? (
+          <>
+            Project trigger{" "}
+            <code className="rounded bg-muted px-1 py-0.5 text-[11px] font-medium">
+              {projectTriggerWord.trim()}
+            </code>{" "}
+            is applied automatically on training &amp; export — captions stay clean.
+          </>
+        ) : (
+          "Captions stay clean without a hardcoded trigger prefix. You can set a trigger word anytime in Project Settings."
         )}
-      </Field>
+      </FieldDescription>
 
       <div className="flex flex-wrap items-center gap-4 text-xs">
         <Field orientation="horizontal" className="w-auto">

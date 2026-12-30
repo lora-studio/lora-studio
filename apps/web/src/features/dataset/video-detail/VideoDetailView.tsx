@@ -14,7 +14,6 @@ import {
   countWords,
   parseTags,
   removeTagFromCaption,
-  toggleTriggerInCaption,
 } from "@/features/dataset/photo-detail/photoCaptionUtils";
 import { usePhotoDetailShortcuts } from "@/features/dataset/photo-detail/usePhotoDetailShortcuts";
 import { PhotoFilmstrip } from "@/features/dataset/shared/PhotoFilmstrip";
@@ -37,6 +36,7 @@ interface VideoDetailViewProps {
   onBack: () => void;
   onSelectPhoto: (itemId: string) => void;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean>;
+  onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onResetVideoTrim: (itemId: string) => Promise<void>;
   onApplyVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
@@ -62,6 +62,7 @@ export function VideoDetailView({
   onBack,
   onSelectPhoto,
   onSaveCaption,
+  onToggleIncludeTrigger,
   onSaveVideoTrim,
   onResetVideoTrim,
   onApplyVideoTrim,
@@ -221,9 +222,7 @@ export function VideoDetailView({
     [datasetTags, draftTagSet],
   );
   const wordCount = useMemo(() => countWords(captionDraft), [captionDraft]);
-  const hasTrigger = Boolean(
-    dataset.trigger_word && captionDraft.toLowerCase().includes(dataset.trigger_word.toLowerCase()),
-  );
+  const includeTrigger = item.include_trigger ?? true;
   const hasDuration = Math.max(0, item.duration_sec ?? 0) >= 0.1;
 
   const stageSection = (
@@ -324,7 +323,7 @@ export function VideoDetailView({
       isCaptionDirty={isCaptionDirty}
       savingCaption={savingCaption}
       hasNextItem={Boolean(nextItem)}
-      hasTrigger={hasTrigger}
+      includeTrigger={includeTrigger}
       newTagInput={newTagInput}
       draftTags={draftTags}
       suggestedTags={suggestedTags}
@@ -332,11 +331,7 @@ export function VideoDetailView({
       onSaveCaption={handleSaveCaption}
       onSaveAndNext={handleSaveAndNext}
       onRevertCaption={() => setCaptionDraft(item.caption)}
-      onToggleTriggerWord={() =>
-        setCaptionDraft((prev) =>
-          toggleTriggerInCaption(prev, dataset.trigger_word, hasTrigger, draftTags),
-        )
-      }
+      onToggleIncludeTrigger={(next) => void onToggleIncludeTrigger(item.id, next)}
       onNewTagInputChange={setNewTagInput}
       onAppendTag={(tag) => setCaptionDraft((prev) => appendTagToCaption(prev, tag, draftTagSet))}
       onRemoveTag={(tag) => setCaptionDraft(removeTagFromCaption(draftTags, tag))}

@@ -10,6 +10,7 @@ from PIL import Image, ImageOps
 
 from backend.dataset import service as dataset_service
 from backend.dataset.media.video_ops import export_video_clip_for_training
+from backend.dataset.trigger_utils import compose_caption, compose_prompt
 from backend.path_safety import resolve_local_user_path
 from backend.runners.catalog.registry import get_base_models, resolve_toolkit_template
 from backend.runners.diagnostics import find_cached_base_model, is_hf_repo_id
@@ -125,7 +126,7 @@ def build_ai_toolkit_yaml(
     prompts = [p.strip() for p in config.sample_prompts if p.strip()]
     if config.trigger_word.strip():
         tw = config.trigger_word.strip()
-        prompts = [p if tw.lower() in p.lower() else f"{tw}, {p}" for p in prompts]
+        prompts = [compose_prompt(p, tw) for p in prompts]
 
     safe_model_kwargs = {k: v for k, v in tpl.model_kwargs.items() if k != "name_or_path"}
     model_section: dict[str, Any] = {
@@ -305,9 +306,7 @@ def export_dataset_for_training(
             else:
                 shutil.copy2(src, export_dir / f"{stem}{ext}")
 
-            caption = item.caption.strip()
-            if tw and tw.lower() not in caption.lower():
-                caption = f"{tw}, {caption}" if caption else tw
+            caption = compose_caption(item.caption, tw, include_trigger=item.include_trigger)
 
             (export_dir / f"{stem}.txt").write_text(caption, encoding="utf-8")
             exported += 1
@@ -345,9 +344,7 @@ def export_dataset_for_training(
                 img = img.convert("RGB")
             img.save(dst_img)
 
-        caption = item.caption.strip()
-        if tw and tw.lower() not in caption.lower():
-            caption = f"{tw}, {caption}" if caption else tw
+        caption = compose_caption(item.caption, tw, include_trigger=item.include_trigger)
 
         (export_dir / f"{stem}.txt").write_text(caption, encoding="utf-8")
         exported += 1

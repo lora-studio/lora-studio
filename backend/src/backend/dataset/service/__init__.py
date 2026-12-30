@@ -4,6 +4,7 @@ from backend.dataset.service.analytics import get_dataset_analytics
 from backend.dataset.service.batch_captions import batch_clean_captions, batch_find_replace
 from backend.dataset.service.batch_triggers import (
     apply_trigger_word,
+    batch_set_include_trigger,
     get_batch_undo_status,
     undo_last_batch_caption,
 )
@@ -90,6 +91,7 @@ __all__ = [
     "apply_video_trim",
     "batch_clean_captions",
     "batch_find_replace",
+    "batch_set_include_trigger",
     "batch_set_status",
     "clear_batch_undo_store",
     "commit_keyframes_to_dataset",

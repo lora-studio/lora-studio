@@ -66,7 +66,6 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
             )
 
         job_id = uuid.uuid4().hex[:10]
-        trigger_word = req.trigger_word if req.trigger_word is not None else ds.trigger_word
         settings = await asyncio.to_thread(get_app_settings)
 
         effective_strip_phrases: list[str] = []
@@ -80,7 +79,7 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
             "model": req.model,
             "quantization": req.quantization,
             "prompt_style": req.prompt_style,
-            "trigger_word": trigger_word,
+            "trigger_word": "",
             "custom_prompt": (req.custom_prompt or "").strip(),
             "ignore_traits": (req.ignore_traits or "").strip(),
             "strip_phrases": effective_strip_phrases,
