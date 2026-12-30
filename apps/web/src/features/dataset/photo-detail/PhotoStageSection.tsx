@@ -39,8 +39,10 @@ interface PhotoStageSectionProps {
   activePreview: UpscalePreviewSessionStatus | null;
   captionDraft: string;
   stageViewportRef: RefObject<HTMLDivElement | null>;
+  stageTransformRef: RefObject<HTMLDivElement | null>;
   cropStageRef: RefObject<HTMLDivElement | null>;
   fittedDimensions: { width: number; height: number } | null;
+  isPanning: boolean;
   crop: CropBox;
   cropPxW: number;
   cropPxH: number;
@@ -107,8 +109,10 @@ export function PhotoStageSection({
   activePreview,
   captionDraft,
   stageViewportRef,
+  stageTransformRef,
   cropStageRef,
   fittedDimensions,
+  isPanning,
   crop,
   cropPxW,
   cropPxH,
@@ -227,11 +231,12 @@ export function PhotoStageSection({
         {toolMode === "view" ? (
           <PhotoViewCanvas
             stageViewportRef={stageViewportRef}
+            stageTransformRef={stageTransformRef}
             fittedDimensions={fittedDimensions}
             imageUrl={imageUrl}
             item={item}
             zoom={zoom}
-            pan={pan}
+            isPanning={isPanning}
             showCropOverlay={showCropOverlay}
             prevItemId={prevItemId}
             nextItemId={nextItemId}
