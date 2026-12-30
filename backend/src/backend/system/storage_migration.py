@@ -18,13 +18,11 @@ from backend.system.tasks import collect_active_tasks
 
 _KEY_LAST_DATA_DIR = "last_data_dir"
 _PORTABLE_DATA_ENTRIES: tuple[str, ...] = (
-    "lora_studio.db",
-    "lora_studio.db-wal",
-    "lora_studio.db-shm",
-    "uploads",
-    "thumbs",
-    "jobs",
-    "catalog",
+    "projects",
+    "system/lora_studio.db",
+    "system/lora_studio.db-wal",
+    "system/lora_studio.db-shm",
+    "system/catalog",
 )
 _MIGRATION_HEADROOM_BYTES = 512 * 1024 * 1024  # 512 MiB buffer for .venv bootstrap
 

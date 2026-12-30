@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sqlite3
 import uuid
+from pathlib import Path
 
+from backend.config import get_project_dir
 from backend.dataset.schemas import DatasetCreate, DatasetSummary, DatasetUpdate
 from backend.dataset.service.common import (
     DatasetBusyError,
@@ -87,6 +90,31 @@ def get_dataset(dataset_id: str, *, include_deleted: bool = False) -> DatasetSum
     return _row_to_summary(row)
 
 
+def write_project_metadata(dataset: DatasetSummary) -> None:
+    """Atomically write human-readable metadata into ``projects/<id>/project.json``."""
+    project_dir = get_project_dir(dataset.id)
+    target = project_dir / "project.json"
+    tmp_path = project_dir / f".project.{uuid.uuid4().hex[:8]}.tmp"
+    payload = {
+        "id": dataset.id,
+        "name": dataset.name,
+        "description": dataset.description,
+        "modality": dataset.modality,
+        "trigger_word": dataset.trigger_word,
+        "created_at": dataset.created_at,
+        "updated_at": dataset.updated_at,
+    }
+    try:
+        tmp_path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        tmp_path.replace(target)
+    except OSError:
+        Path(tmp_path).unlink(missing_ok=True)
+        raise
+
+
 def create_dataset(payload: DatasetCreate) -> DatasetSummary:
     dataset_id = uuid.uuid4().hex[:12]
     now = utc_now_iso()
@@ -111,6 +139,7 @@ def create_dataset(payload: DatasetCreate) -> DatasetSummary:
         )
     summary = get_dataset(dataset_id)
     assert summary is not None
+    write_project_metadata(summary)
     return summary
 
 
@@ -171,7 +200,10 @@ def update_dataset(dataset_id: str, payload: DatasetUpdate) -> DatasetSummary | 
                 dataset_id,
             ),
         )
-    return get_dataset(dataset_id)
+    updated = get_dataset(dataset_id)
+    if updated is not None and has_content_changes:
+        write_project_metadata(updated)
+    return updated
 
 
 def delete_dataset(dataset_id: str) -> bool:

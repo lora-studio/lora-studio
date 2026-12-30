@@ -207,7 +207,7 @@ def test_inspect_mflux_engine_and_installer(
     assert initial.ready is False
     assert "mflux" in initial.missing_packages
 
-    mflux_venv = tmp_path / "app_data" / "engines" / "mflux" / ".venv"
+    mflux_venv = tmp_path / "app_data" / "system" / "engines" / "mflux" / ".venv"
     _create_fake_mflux_venv(
         mflux_venv,
         {"mflux": "0.9.0", "mlx": "0.24.0", "safetensors": "0.5.3"},
@@ -456,7 +456,7 @@ def test_mflux_job_execution_end_to_end_mocked(
         engine="mflux",
         installed=True,
         ready=True,
-        engine_path=str(tmp_path / "app_data" / "engines" / "mflux"),
+        engine_path=str(tmp_path / "app_data" / "system" / "engines" / "mflux"),
         python_path=sys.executable,
         uses_dedicated_venv=True,
         mflux_version="0.9.0",
@@ -511,7 +511,7 @@ def test_mflux_resume_preserves_metrics_when_only_zip_checkpoint_exists(
     import asyncio
     from datetime import UTC, datetime
 
-    from backend.config import get_jobs_dir
+    from backend.config import get_job_work_dir
     from backend.db import get_conn
     from backend.runners.jobs import training_manager
     from backend.runners.jobs.lifecycle import resume_training_job
@@ -522,7 +522,7 @@ def test_mflux_resume_preserves_metrics_when_only_zip_checkpoint_exists(
         json={"name": "Mflux Resume Zip DS", "trigger_word": "ohwx", "target_resolution": 512},
     ).json()["id"]
     job_id = "mflux_zip_resume_01"
-    work_dir = get_jobs_dir() / job_id
+    work_dir = get_job_work_dir(ds_id, job_id)
     dataset_dir = work_dir / "dataset"
     output_dir = work_dir / "output"
     dataset_dir.mkdir(parents=True, exist_ok=True)
@@ -588,7 +588,7 @@ def test_concurrent_resume_training_job_allows_only_one_runner(
     from datetime import UTC, datetime
 
     import backend.runners.jobs.lifecycle as lifecycle_mod
-    from backend.config import get_jobs_dir
+    from backend.config import get_job_work_dir
     from backend.db import get_conn
     from backend.runners.jobs import training_manager
     from backend.runners.schemas import TrainingConfig
@@ -598,7 +598,7 @@ def test_concurrent_resume_training_job_allows_only_one_runner(
         json={"name": "Concurrent Resume DS", "trigger_word": "ohwx", "target_resolution": 512},
     ).json()["id"]
     job_id = "concurrent_resume_01"
-    work_dir = get_jobs_dir() / job_id
+    work_dir = get_job_work_dir(ds_id, job_id)
     dataset_dir = work_dir / "dataset"
     output_dir = work_dir / "output"
     dataset_dir.mkdir(parents=True, exist_ok=True)

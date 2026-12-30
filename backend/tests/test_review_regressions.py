@@ -91,8 +91,8 @@ def test_delete_dataset_removes_uploads_and_thumbs_from_disk(
     thumb_resp = api_client.get(f"/api/datasets/{ds_id}/items/{item_id}/thumb")
     assert thumb_resp.status_code == 200
 
-    uploads_dir = tmp_path / "data" / "uploads" / ds_id
-    thumbs_dir = tmp_path / "data" / "thumbs" / ds_id
+    uploads_dir = tmp_path / "data" / "projects" / ds_id / "uploads"
+    thumbs_dir = tmp_path / "data" / "projects" / ds_id / "thumbs"
     assert uploads_dir.is_dir()
     assert thumbs_dir.is_dir()
 

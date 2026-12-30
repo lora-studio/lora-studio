@@ -103,8 +103,8 @@ export function JobArtifactsCleanCard({
                       Temporary Dataset Exports ({summary.reclaimable_job_exports_count} runs)
                     </div>
                     <p className="text-[11px] text-muted-foreground">
-                      Removes <code>jobs/&lt;id&gt;/dataset/</code> snapshots. Original project
-                      images stay untouched.
+                      Removes <code>projects/&lt;project&gt;/jobs/&lt;id&gt;/dataset/</code>{" "}
+                      snapshots. Original project images stay untouched.
                     </p>
                   </div>
                 </div>

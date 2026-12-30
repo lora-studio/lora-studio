@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from backend.config import get_backend_src_dir, get_uploads_dir
+from backend.config import get_backend_src_dir, get_project_uploads_dir
 from backend.dataset import service
 from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.dataset.schemas import (
@@ -74,7 +74,7 @@ class VideoSplitManager(BaseDatasetWorkerManager[VideoSceneSplitJobStatus]):
             )
 
         job_id = uuid.uuid4().hex[:10]
-        output_dir = safe_subpath(get_uploads_dir(), dataset_id, f"split_{job_id}")
+        output_dir = safe_subpath(get_project_uploads_dir(dataset_id), f"split_{job_id}")
         manifest_items: list[dict[str, Any]] = []
         source_captions: dict[str, str] = {}
         for it in target_items:

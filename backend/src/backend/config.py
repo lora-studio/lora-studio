@@ -5,6 +5,8 @@ import os
 import sys
 from pathlib import Path
 
+from backend.path_safety import safe_subpath
+
 
 def _resolve_app_version() -> str:
     try:
@@ -37,37 +39,74 @@ def get_data_dir() -> Path:
     return base
 
 
+def get_projects_dir(*, create: bool = True) -> Path:
+    path = get_data_dir() / "projects"
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_system_dir(*, create: bool = True) -> Path:
+    path = get_data_dir() / "system"
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_project_dir(dataset_id: str, *, create: bool = True) -> Path:
+    path = safe_subpath(get_projects_dir(create=create), dataset_id)
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_project_uploads_dir(dataset_id: str, *, create: bool = True) -> Path:
+    path = safe_subpath(get_project_dir(dataset_id, create=create), "uploads")
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_project_thumbs_dir(dataset_id: str, *, create: bool = True) -> Path:
+    path = safe_subpath(get_project_dir(dataset_id, create=create), "thumbs")
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_project_jobs_dir(dataset_id: str, *, create: bool = True) -> Path:
+    path = safe_subpath(get_project_dir(dataset_id, create=create), "jobs")
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_job_work_dir(dataset_id: str, job_id: str, *, create: bool = True) -> Path:
+    path = safe_subpath(get_project_jobs_dir(dataset_id, create=create), job_id)
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def is_managed_job_dir(path: Path) -> bool:
+    """Return True iff ``path`` resolves to ``<data_dir>/projects/<dataset_id>/jobs/<job_id>``."""
+    try:
+        projects_root = get_projects_dir(create=False).resolve()
+        resolved = path.resolve()
+        rel = resolved.relative_to(projects_root)
+    except OSError, ValueError:
+        return False
+    return len(rel.parts) == 3 and rel.parts[1] == "jobs"
+
+
 def get_db_path() -> Path:
-    return get_data_dir() / "lora_studio.db"
+    return get_system_dir() / "lora_studio.db"
 
 
-def get_thumbs_dir() -> Path:
-    path = get_data_dir() / "thumbs"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def get_uploads_dir() -> Path:
-    path = get_data_dir() / "uploads"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def get_upscale_previews_dir() -> Path:
-    path = get_data_dir() / "upscale_previews"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def get_jobs_dir() -> Path:
-    path = get_data_dir() / "jobs"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def get_cache_dir() -> Path:
-    path = get_data_dir() / "cache"
-    path.mkdir(parents=True, exist_ok=True)
+def get_cache_dir(*, create: bool = True) -> Path:
+    path = get_system_dir(create=create) / "cache"
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
     return path
 
 
@@ -83,8 +122,28 @@ def get_pip_cache_dir() -> Path:
     return path
 
 
+def get_upscale_previews_dir() -> Path:
+    path = get_cache_dir() / "upscale_previews"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_keyframe_cache_dir(*, create: bool = True) -> Path:
+    path = get_cache_dir(create=create) / "keyframes"
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_staging_cache_dir(*, create: bool = True) -> Path:
+    path = get_cache_dir(create=create) / "staging"
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def get_catalog_dir() -> Path:
-    path = get_data_dir() / "catalog"
+    path = get_system_dir() / "catalog"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -96,7 +155,7 @@ def get_custom_catalog_dir() -> Path:
 
 
 def get_engines_dir() -> Path:
-    path = get_data_dir() / "engines"
+    path = get_system_dir() / "engines"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -163,7 +222,7 @@ def get_mflux_generate_bin(engine_dir: Path | None = None) -> Path | None:
 
 
 def get_ml_venv_dir() -> Path:
-    return get_data_dir() / "ml-venv"
+    return get_system_dir() / "ml-venv"
 
 
 def get_ml_python() -> Path | None:

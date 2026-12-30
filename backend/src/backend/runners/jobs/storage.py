@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from backend.config import get_jobs_dir
+from backend.config import is_managed_job_dir
 from backend.db import get_conn
 from backend.path_safety import validate_safe_segment
 from backend.runners.ai_toolkit.config_builder import _slugify
@@ -399,8 +399,7 @@ def delete_job_record(job_id: str, active: _ActiveJob | None) -> bool:
     if deleted and row["work_dir"]:
         try:
             work_dir = Path(row["work_dir"]).resolve()
-            jobs_root = get_jobs_dir().resolve()
-            if work_dir.is_relative_to(jobs_root) and work_dir != jobs_root:
+            if is_managed_job_dir(work_dir):
                 shutil.rmtree(work_dir, ignore_errors=True)
         except OSError:
             pass

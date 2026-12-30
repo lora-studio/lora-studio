@@ -47,7 +47,7 @@ def test_package_cache_dirs_live_under_data_dir() -> None:
     uv_dir = get_uv_cache_dir()
     pip_dir = get_pip_cache_dir()
 
-    assert cache_dir == data_dir / "cache"
+    assert cache_dir == data_dir / "system" / "cache"
     assert uv_dir == cache_dir / "uv"
     assert pip_dir == cache_dir / "pip"
     assert cache_dir.is_dir()
@@ -165,15 +165,15 @@ def test_probe_disk_usage_rejects_invalid_paths(api_client: TestClient, bad_path
 
 def test_probe_disk_usage_categorized_breakdown(api_client: TestClient, tmp_path: Path) -> None:
     data_dir = get_data_dir()
-    uploads_file = data_dir / "uploads" / "img.bin"
+    uploads_file = data_dir / "projects" / "p1" / "uploads" / "img.bin"
     uploads_file.parent.mkdir(parents=True, exist_ok=True)
     uploads_file.write_bytes(b"a" * 4096)
 
-    engine_file = data_dir / "engines" / "ai-toolkit" / "weight.bin"
+    engine_file = data_dir / "system" / "engines" / "ai-toolkit" / "weight.bin"
     engine_file.parent.mkdir(parents=True, exist_ok=True)
     engine_file.write_bytes(b"b" * 2048)
 
-    cache_file = data_dir / "cache" / "uv" / "wheel.bin"
+    cache_file = data_dir / "system" / "cache" / "uv" / "wheel.bin"
     cache_file.parent.mkdir(parents=True, exist_ok=True)
     cache_file.write_bytes(b"c" * 1024)
 

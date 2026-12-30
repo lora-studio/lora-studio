@@ -96,7 +96,7 @@ def test_engine_health_inspection_and_endpoints(
     assert sys_info["environment"]["ai_toolkit_ready"] is False
 
     # 2. Checkout exists without venv -> installed=True, ready=False
-    managed_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+    managed_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
     managed_dir.mkdir(parents=True, exist_ok=True)
     (managed_dir / "run.py").write_text("print('ok')\n", encoding="utf-8")
 
@@ -194,7 +194,7 @@ def test_engine_installer_mocked_flow_and_missing_git(
         cwd: Path | None = None,
     ) -> None:
         commands_seen.append(list(args))
-        managed_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+        managed_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
         if stage == "cloning":
             managed_dir.mkdir(parents=True, exist_ok=True)
             (managed_dir / "run.py").write_text("print('run')\n", encoding="utf-8")
@@ -250,7 +250,7 @@ def test_training_job_rejects_incomplete_engine_venv(
     )
 
     # Create ai-toolkit checkout WITHOUT dependencies
-    managed_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+    managed_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
     managed_dir.mkdir(parents=True, exist_ok=True)
     (managed_dir / "run.py").write_text("print('run')\n", encoding="utf-8")
 
@@ -437,7 +437,7 @@ def test_real_subprocess_phase_and_metric_streaming(
     )
 
     # Create a fake ai-toolkit dir with a real runnable run.py and fake ready venv metadata
-    engine_dir = tmp_path / "app_data" / "engines" / "ai-toolkit"
+    engine_dir = tmp_path / "app_data" / "system" / "engines" / "ai-toolkit"
     engine_dir.mkdir(parents=True, exist_ok=True)
     env_dump = tmp_path / "child_alloc_conf.txt"
     (engine_dir / "run.py").write_text(

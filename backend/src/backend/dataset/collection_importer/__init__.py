@@ -6,7 +6,7 @@ import shutil
 import uuid
 from pathlib import Path
 
-from backend.config import get_uploads_dir
+from backend.config import get_staging_cache_dir
 from backend.dataset import service
 from backend.dataset.collection_importer.builder import _build_collection_from_root
 from backend.dataset.collection_importer.metadata import (
@@ -20,7 +20,7 @@ from backend.dataset.media.archives import (
     is_unsupported_archive,
 )
 from backend.dataset.schemas import CollectionImportResult, DatasetCreate
-from backend.path_safety import resolve_local_user_path
+from backend.path_safety import resolve_local_user_path, safe_subpath
 
 
 def import_collection_from_staged_dir(
@@ -77,7 +77,7 @@ def import_collection_from_paths(
     # Single archive -> extract into staging dir and build collection
     if len(resolved_targets) == 1 and is_supported_archive(resolved_targets[0]):
         archive = resolved_targets[0]
-        staging_dir = get_uploads_dir() / "_staging" / f"col_{uuid.uuid4().hex[:10]}"
+        staging_dir = safe_subpath(get_staging_cache_dir(), f"col_{uuid.uuid4().hex[:10]}")
         staging_dir.mkdir(parents=True, exist_ok=True)
         try:
             extract_archive(archive, staging_dir)

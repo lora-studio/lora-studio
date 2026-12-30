@@ -6,10 +6,10 @@ from pathlib import Path
 
 from backend.config import (
     get_data_dir,
-    get_jobs_dir,
     get_pip_cache_dir,
     get_upscale_previews_dir,
     get_uv_cache_dir,
+    is_managed_job_dir,
 )
 from backend.db import get_conn
 from backend.runners.jobs.storage import _scan_checkpoints
@@ -81,7 +81,6 @@ def clean_storage_caches(
 
     data_dir = get_data_dir().resolve()
     hf_home = Path(get_effective_hf_home()).resolve()
-    jobs_root = get_jobs_dir().resolve()
     active_tasks = collect_active_tasks().tasks
     blocked_map = get_cache_blocked_reasons(active_tasks)
 
@@ -134,7 +133,7 @@ def clean_storage_caches(
             for orphan in orphans:
                 try:
                     resolved = orphan.resolve()
-                    if resolved == jobs_root or not resolved.is_relative_to(jobs_root):
+                    if not is_managed_job_dir(resolved):
                         continue
                     size = _dir_size_bytes(resolved, seen_inodes)
                     shutil.rmtree(resolved)
@@ -185,7 +184,6 @@ def clean_job_artifacts(
     if not include_dataset_exports and not include_intermediate_checkpoints:
         return StorageCleanupResult()
 
-    jobs_root = get_jobs_dir().resolve()
     active_job_ids = {
         t.id for t in collect_active_tasks().tasks if t.kind in ("training", "comparison")
     }
@@ -220,7 +218,7 @@ def clean_job_artifacts(
             work_dir = Path(raw_wd).resolve()
         except OSError:
             continue
-        if work_dir == jobs_root or not work_dir.is_relative_to(jobs_root) or not work_dir.is_dir():
+        if not is_managed_job_dir(work_dir) or not work_dir.is_dir():
             continue
 
         if include_dataset_exports:

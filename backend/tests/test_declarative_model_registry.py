@@ -161,7 +161,7 @@ def test_schema_accepts_open_group_scheduler_sampler_and_rejects_bad_ids() -> No
 def test_three_layer_precedence_and_graceful_skipping(
     isolated_env: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    catalog_dir = isolated_env / "catalog"
+    catalog_dir = isolated_env / "system" / "catalog"
     custom_dir = catalog_dir / "custom"
     custom_dir.mkdir(parents=True, exist_ok=True)
 
@@ -215,7 +215,7 @@ def test_config_builder_merges_kwargs_and_blocks_path_hijack(
         "backend.runners.ai_toolkit.config_builder.collect_system_info",
         _fake_sys_info,
     )
-    custom_dir = isolated_env / "catalog" / "custom"
+    custom_dir = isolated_env / "system" / "catalog" / "custom"
     custom_dir.mkdir(parents=True, exist_ok=True)
     entry = _sample_model_entry(
         "kwargs-dit",

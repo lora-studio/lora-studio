@@ -5,7 +5,7 @@ import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from backend.config import get_jobs_dir, get_thumbs_dir, get_uploads_dir
+from backend.config import get_project_dir, get_projects_dir, is_managed_job_dir
 from backend.dataset.schemas import (
     DatasetSummary,
     TrashedDatasetSummary,
@@ -19,7 +19,6 @@ from backend.dataset.service.common import (
 )
 from backend.dataset.service.datasets import _SUMMARY_SELECT_SQL, _row_to_summary, get_dataset
 from backend.db import get_conn
-from backend.path_safety import safe_subpath
 from backend.system.models.disk import invalidate_disk_usage_cache
 from backend.system.settings import get_trash_settings
 from backend.utils import utc_now_iso
@@ -46,7 +45,7 @@ def _dir_tree_size_bytes(path: Path) -> int:
 
 
 def _resolve_managed_job_dirs(work_dirs: list[str]) -> list[Path]:
-    jobs_root = get_jobs_dir().resolve()
+    projects_root = get_projects_dir(create=False).resolve()
     resolved_dirs: list[Path] = []
     seen: set[Path] = set()
     for raw in work_dirs:
@@ -57,7 +56,7 @@ def _resolve_managed_job_dirs(work_dirs: list[str]) -> list[Path]:
             candidate = Path(cleaned).resolve()
         except OSError:
             continue
-        if candidate == jobs_root or not candidate.is_relative_to(jobs_root):
+        if not candidate.is_relative_to(projects_root) or not is_managed_job_dir(candidate):
             continue
         if candidate in seen:
             continue
@@ -68,12 +67,16 @@ def _resolve_managed_job_dirs(work_dirs: list[str]) -> list[Path]:
 
 def _resolve_managed_dataset_dirs(dataset_id: str, job_work_dirs: list[str]) -> list[Path]:
     dirs: list[Path] = []
-    for base in (get_uploads_dir(), get_thumbs_dir()):
-        try:
-            dirs.append(safe_subpath(base, dataset_id))
-        except ValueError:
+    project_dir: Path | None = None
+    try:
+        project_dir = get_project_dir(dataset_id, create=False).resolve()
+        dirs.append(project_dir)
+    except ValueError:
+        pass
+    for job_dir in _resolve_managed_job_dirs(job_work_dirs):
+        if project_dir is not None and job_dir.is_relative_to(project_dir):
             continue
-    dirs.extend(_resolve_managed_job_dirs(job_work_dirs))
+        dirs.append(job_dir)
     return dirs
 
 

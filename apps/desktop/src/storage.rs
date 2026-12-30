@@ -14,30 +14,20 @@ const COPY_BUF_SIZE: usize = 256 * 1024;
 const PROGRESS_EMIT_STEP_BYTES: u64 = 4 * 1024 * 1024;
 
 pub const PORTABLE_ENTRIES: &[&str] = &[
-    "lora_studio.db",
-    "lora_studio.db-wal",
-    "lora_studio.db-shm",
-    "uploads",
-    "thumbs",
-    "jobs",
-    "catalog",
+    "projects",
+    "system/lora_studio.db",
+    "system/lora_studio.db-wal",
+    "system/lora_studio.db-shm",
+    "system/catalog",
 ];
 
-pub const MANAGED_CLEANUP_ENTRIES: &[&str] = &[
-    "lora_studio.db",
-    "lora_studio.db-wal",
-    "lora_studio.db-shm",
-    "uploads",
-    "thumbs",
-    "jobs",
-    "catalog",
-    "upscale_previews",
-    "cache",
-    ".venv",
-    "ml-venv",
-    "engines",
-    "logs",
-];
+pub const MANAGED_CLEANUP_ENTRIES: &[&str] = &["projects", "system"];
+
+fn join_rel_entry(base: &Path, rel: &str) -> PathBuf {
+    rel.split('/').fold(base.to_path_buf(), |acc, seg| {
+        if seg.is_empty() { acc } else { acc.join(seg) }
+    })
+}
 
 #[derive(Clone, Default)]
 pub struct StorageMigrationGuard {
@@ -259,7 +249,7 @@ pub fn validate_target_data_dir(
     if target.exists() && !target.is_dir() {
         return Err("Target path exists and is not a directory.".to_string());
     }
-    if mode == "move" && target.join("lora_studio.db").exists() {
+    if mode == "move" && target.join("system").join("lora_studio.db").exists() {
         return Err(
             "Target folder already contains a LoRA Studio database. Choose an empty folder or use 'Switch without copying'."
                 .to_string(),
@@ -294,7 +284,7 @@ fn dir_size_no_symlinks(path: &Path) -> u64 {
 fn sum_entries_size(base: &Path, entries: &[&str]) -> u64 {
     entries
         .iter()
-        .map(|name| dir_size_no_symlinks(&base.join(name)))
+        .map(|name| dir_size_no_symlinks(&join_rel_entry(base, name)))
         .fold(0u64, u64::saturating_add)
 }
 
@@ -471,7 +461,7 @@ pub fn copy_portable_entries(
     let mut last_emitted = 0u64;
 
     for name in PORTABLE_ENTRIES {
-        let src = source_dir.join(name);
+        let src = join_rel_entry(source_dir, name);
         let meta = match fs::symlink_metadata(&src) {
             Ok(m) => m,
             Err(_) => continue,
@@ -479,7 +469,7 @@ pub fn copy_portable_entries(
         if meta.file_type().is_symlink() {
             continue;
         }
-        let dst = target_dir.join(name);
+        let dst = join_rel_entry(target_dir, name);
         let res = if meta.is_dir() {
             created_entries.push(dst.clone());
             copy_dir_recursive(
@@ -491,15 +481,28 @@ pub fn copy_portable_entries(
                 &mut on_progress,
             )
         } else if meta.is_file() {
-            created_entries.push(dst.clone());
-            copy_file_with_progress(
-                &src,
-                &dst,
-                &mut copied_bytes,
-                &mut last_emitted,
-                total_bytes,
-                &mut on_progress,
-            )
+            let parent_res = dst.parent().map_or(Ok(()), |parent| {
+                fs::create_dir_all(parent).map_err(|err| {
+                    format!(
+                        "Failed to create parent directory {}: {err}",
+                        parent.display()
+                    )
+                })
+            });
+            match parent_res {
+                Ok(()) => {
+                    created_entries.push(dst.clone());
+                    copy_file_with_progress(
+                        &src,
+                        &dst,
+                        &mut copied_bytes,
+                        &mut last_emitted,
+                        total_bytes,
+                        &mut on_progress,
+                    )
+                }
+                Err(err) => Err(err),
+            }
         } else {
             Ok(())
         };
@@ -511,6 +514,12 @@ pub fn copy_portable_entries(
                 } else {
                     let _ = fs::remove_file(entry);
                 }
+            }
+            let sys_dir = target_dir.join("system");
+            if let Ok(mut iter) = fs::read_dir(&sys_dir)
+                && iter.next().is_none()
+            {
+                let _ = fs::remove_dir(&sys_dir);
             }
             return Err(err);
         }
@@ -534,7 +543,7 @@ pub fn cleanup_managed_entries_preserving_config(
 
     let reclaimed = sum_entries_size(old_dir, MANAGED_CLEANUP_ENTRIES);
     for name in MANAGED_CLEANUP_ENTRIES {
-        let target = old_dir.join(name);
+        let target = join_rel_entry(old_dir, name);
         let Ok(meta) = fs::symlink_metadata(&target) else {
             continue;
         };
@@ -847,8 +856,8 @@ mod tests {
         }
 
         let target = tmp.join("target_with_db");
-        fs::create_dir_all(&target).unwrap();
-        fs::write(target.join("lora_studio.db"), b"db").unwrap();
+        fs::create_dir_all(target.join("system")).unwrap();
+        fs::write(target.join("system").join("lora_studio.db"), b"db").unwrap();
         assert!(validate_target_data_dir(&current, &target.to_string_lossy(), "move").is_err());
         assert!(validate_target_data_dir(&current, &target.to_string_lossy(), "switch").is_ok());
 
@@ -860,25 +869,58 @@ mod tests {
         let tmp = make_temp_dir("copy");
         let src = tmp.join("src");
         let dst = tmp.join("dst");
-        fs::create_dir_all(src.join("uploads")).unwrap();
-        fs::create_dir_all(src.join("jobs")).unwrap();
-        fs::create_dir_all(src.join("ml-venv")).unwrap();
-        fs::create_dir_all(src.join("cache")).unwrap();
-        fs::write(src.join("lora_studio.db"), b"sqlite").unwrap();
-        fs::write(src.join("uploads").join("a.png"), b"img").unwrap();
-        fs::write(src.join("jobs").join("out.safetensors"), b"lora").unwrap();
-        fs::write(src.join("ml-venv").join("python.exe"), b"bin").unwrap();
-        fs::write(src.join("cache").join("tmp.bin"), b"tmp").unwrap();
+        fs::create_dir_all(src.join("projects").join("p1").join("uploads")).unwrap();
+        fs::create_dir_all(src.join("projects").join("p1").join("jobs")).unwrap();
+        fs::create_dir_all(src.join("system").join("ml-venv")).unwrap();
+        fs::create_dir_all(src.join("system").join("cache")).unwrap();
+        fs::create_dir_all(src.join("system").join("catalog")).unwrap();
+        fs::write(src.join("system").join("lora_studio.db"), b"sqlite").unwrap();
+        fs::write(src.join("system").join("catalog").join("c.json"), b"{}").unwrap();
+        fs::write(
+            src.join("projects")
+                .join("p1")
+                .join("uploads")
+                .join("a.png"),
+            b"img",
+        )
+        .unwrap();
+        fs::write(
+            src.join("projects")
+                .join("p1")
+                .join("jobs")
+                .join("out.safetensors"),
+            b"lora",
+        )
+        .unwrap();
+        fs::write(
+            src.join("system").join("ml-venv").join("python.exe"),
+            b"bin",
+        )
+        .unwrap();
+        fs::write(src.join("system").join("cache").join("tmp.bin"), b"tmp").unwrap();
 
         let total = sum_entries_size(&src, PORTABLE_ENTRIES);
         let mut last = 0u64;
         copy_portable_entries(&src, &dst, total, |c, _| last = c).unwrap();
 
-        assert!(dst.join("lora_studio.db").is_file());
-        assert!(dst.join("uploads").join("a.png").is_file());
-        assert!(dst.join("jobs").join("out.safetensors").is_file());
-        assert!(!dst.join("ml-venv").exists());
-        assert!(!dst.join("cache").exists());
+        assert!(dst.join("system").join("lora_studio.db").is_file());
+        assert!(dst.join("system").join("catalog").join("c.json").is_file());
+        assert!(
+            dst.join("projects")
+                .join("p1")
+                .join("uploads")
+                .join("a.png")
+                .is_file()
+        );
+        assert!(
+            dst.join("projects")
+                .join("p1")
+                .join("jobs")
+                .join("out.safetensors")
+                .is_file()
+        );
+        assert!(!dst.join("system").join("ml-venv").exists());
+        assert!(!dst.join("system").join("cache").exists());
         assert_eq!(last, total);
         let _ = fs::remove_dir_all(tmp);
     }
@@ -888,21 +930,28 @@ mod tests {
         let tmp = make_temp_dir("cleanup");
         let old_dir = tmp.join("old_and_config");
         let current_dir = tmp.join("new_data");
-        fs::create_dir_all(old_dir.join(".venv")).unwrap();
-        fs::create_dir_all(old_dir.join("uploads")).unwrap();
+        fs::create_dir_all(old_dir.join("system").join(".venv")).unwrap();
+        fs::create_dir_all(old_dir.join("projects").join("p1").join("uploads")).unwrap();
         fs::create_dir_all(&current_dir).unwrap();
-        fs::write(old_dir.join("lora_studio.db"), b"db").unwrap();
-        fs::write(old_dir.join("uploads").join("a.png"), b"img").unwrap();
-        fs::write(old_dir.join(".venv").join("py.bin"), b"py").unwrap();
+        fs::write(old_dir.join("system").join("lora_studio.db"), b"db").unwrap();
+        fs::write(
+            old_dir
+                .join("projects")
+                .join("p1")
+                .join("uploads")
+                .join("a.png"),
+            b"img",
+        )
+        .unwrap();
+        fs::write(old_dir.join("system").join(".venv").join("py.bin"), b"py").unwrap();
         fs::write(old_dir.join(STORAGE_CONFIG_FILENAME), b"{}").unwrap();
         fs::write(old_dir.join("keep_me.txt"), b"user").unwrap();
 
         let reclaimed =
             cleanup_managed_entries_preserving_config(&old_dir, &current_dir, &old_dir).unwrap();
         assert!(reclaimed >= 6);
-        assert!(!old_dir.join("lora_studio.db").exists());
-        assert!(!old_dir.join("uploads").exists());
-        assert!(!old_dir.join(".venv").exists());
+        assert!(!old_dir.join("system").exists());
+        assert!(!old_dir.join("projects").exists());
         assert!(old_dir.join(STORAGE_CONFIG_FILENAME).is_file());
         assert!(old_dir.join("keep_me.txt").is_file());
 

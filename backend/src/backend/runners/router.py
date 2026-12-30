@@ -179,8 +179,8 @@ def preview_training_yaml(config: TrainingConfig) -> YamlPreviewResponse:
     engine_kind = resolve_training_engine(gpu_vendor, config.engine)
     return get_training_backend(engine_kind).build_config_preview(
         config,
-        "./jobs/<job_id>/dataset",
-        "./jobs/<job_id>/output",
+        f"./projects/{config.dataset_id}/jobs/<job_id>/dataset",
+        f"./projects/{config.dataset_id}/jobs/<job_id>/output",
     )
 
 

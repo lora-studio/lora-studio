@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from backend.config import get_uploads_dir
+from backend.config import get_project_uploads_dir
 from backend.dataset.media.analysis import analyze_image_file
 from backend.dataset.media.buckets import assign_bucket
 from backend.dataset.media.thumbnails import generate_thumbnail, get_thumb_path
@@ -22,26 +22,27 @@ def prepare_managed_edit_target(dataset_id: str, item: DatasetItem) -> tuple[Pat
     """Ensure modifying an item never destroys the user's original image.
 
     Returns (target_write_path, original_backup_path).
-    - If the source lives outside LoRA Studio's uploads dir, keep it untouched as original_path
-      and redirect writes to a managed edited copy inside uploads/{dataset_id}/edited/.
-    - If the source already lives inside uploads dir and no backup exists yet, snapshot it once
-      into uploads/{dataset_id}/originals/.
+    - If the source lives outside LoRA Studio's project uploads dir, keep it untouched as
+      original_path and redirect writes to a managed edited copy inside
+      projects/{dataset_id}/uploads/edited/.
+    - If the source already lives inside project uploads dir and no backup exists yet, snapshot it
+      once into projects/{dataset_id}/uploads/originals/.
     """
     source = Path(item.source_path).resolve()
-    uploads_root = get_uploads_dir().resolve()
-    is_managed = source.is_relative_to(uploads_root)
+    ds_uploads_root = get_project_uploads_dir(dataset_id).resolve()
+    is_managed = source.is_relative_to(ds_uploads_root)
 
     if item.original_path and Path(item.original_path).is_file():
         return source, Path(item.original_path).resolve()
 
     if not is_managed:
-        edited_dir = safe_subpath(uploads_root, dataset_id, "edited")
+        edited_dir = safe_subpath(ds_uploads_root, "edited")
         edited_dir.mkdir(parents=True, exist_ok=True)
         suffix = source.suffix or ".png"
         target = safe_subpath(edited_dir, f"{item.id}{suffix}")
         return target, source
 
-    originals_dir = safe_subpath(uploads_root, dataset_id, "originals")
+    originals_dir = safe_subpath(ds_uploads_root, "originals")
     originals_dir.mkdir(parents=True, exist_ok=True)
     suffix = source.suffix or ".png"
     backup = safe_subpath(originals_dir, f"{item.id}{suffix}")
@@ -180,9 +181,13 @@ def transform_item_image(
             raise ValueError("No original image backup available to revert")
         orig = Path(existing.original_path).resolve()
         cur = Path(existing.source_path).resolve()
-        uploads_root = get_uploads_dir().resolve()
+        ds_uploads_root = get_project_uploads_dir(existing.dataset_id, create=False).resolve()
         cleanup_after_commit: Path | None = None
-        if orig.is_relative_to(uploads_root) and cur.is_relative_to(uploads_root) and cur != orig:
+        if (
+            orig.is_relative_to(ds_uploads_root)
+            and cur.is_relative_to(ds_uploads_root)
+            and cur != orig
+        ):
             tmp_restore = cur.with_name(f".{cur.stem}.{uuid.uuid4().hex[:8]}.tmp{cur.suffix}")
             try:
                 shutil.copy2(orig, tmp_restore)
@@ -195,7 +200,7 @@ def transform_item_image(
         else:
             # External original -> point source_path back; clean edited copy after DB commit
             restored_path = orig
-            if cur.is_relative_to(uploads_root) and cur != orig:
+            if cur.is_relative_to(ds_uploads_root) and cur != orig:
                 cleanup_after_commit = cur
         result = commit_modified_item_image(
             existing.dataset_id, existing.id, restored_path, None, clear_crop=True

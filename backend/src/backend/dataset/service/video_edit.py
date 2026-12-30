@@ -10,7 +10,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from backend.config import get_thumbs_dir, get_uploads_dir
+from backend.config import get_keyframe_cache_dir, get_project_uploads_dir
 from backend.dataset.media.buckets import assign_bucket
 from backend.dataset.media.thumbnails import get_thumb_path
 from backend.dataset.media.video_media import (
@@ -44,7 +44,6 @@ from backend.utils import utc_now_iso
 
 _KEYFRAME_SESSION_TTL_SEC = 30 * 60
 _MAX_KEYFRAME_SESSIONS = 12
-_KEYFRAME_DIR_NAME = "_keyframe_sessions"
 _SAFE_STEM_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -105,7 +104,7 @@ def shutdown_keyframe_sessions() -> None:
         _KEYFRAME_SESSIONS.clear()
     for session_dir in dirs:
         shutil.rmtree(session_dir, ignore_errors=True)
-    root = get_thumbs_dir() / _KEYFRAME_DIR_NAME
+    root = get_keyframe_cache_dir(create=False)
     if root.exists():
         shutil.rmtree(root, ignore_errors=True)
 
@@ -245,9 +244,9 @@ def revert_video_original(dataset_id: str, item_id: str) -> DatasetItem | None:
 
     orig = Path(existing.original_path).resolve()
     cur = Path(existing.source_path).resolve()
-    uploads_root = get_uploads_dir().resolve()
+    ds_uploads_root = get_project_uploads_dir(existing.dataset_id, create=False).resolve()
     cleanup_after_commit: Path | None = None
-    if orig.is_relative_to(uploads_root) and cur.is_relative_to(uploads_root) and cur != orig:
+    if orig.is_relative_to(ds_uploads_root) and cur.is_relative_to(ds_uploads_root) and cur != orig:
         tmp_restore = cur.with_name(f".{cur.stem}.{uuid.uuid4().hex[:8]}.tmp{cur.suffix}")
         try:
             shutil.copy2(orig, tmp_restore)
@@ -259,7 +258,7 @@ def revert_video_original(dataset_id: str, item_id: str) -> DatasetItem | None:
         cleanup_after_commit = orig
     else:
         restored_path = orig
-        if cur.is_relative_to(uploads_root) and cur != orig:
+        if cur.is_relative_to(ds_uploads_root) and cur != orig:
             cleanup_after_commit = cur
 
     result = commit_modified_video_item(existing.dataset_id, existing.id, restored_path, None)
@@ -298,7 +297,7 @@ def create_keyframe_preview(
         end_sec = dur
 
     session_id = uuid.uuid4().hex[:16]
-    session_dir = safe_subpath(get_thumbs_dir(), _KEYFRAME_DIR_NAME, session_id)
+    session_dir = safe_subpath(get_keyframe_cache_dir(), session_id)
     try:
         extracted = extract_video_keyframes(
             source,
@@ -409,7 +408,9 @@ def commit_keyframes_to_dataset(
         ).fetchall()
     existing_paths = {row["source_path"] for row in rows}
 
-    dest_dir = safe_subpath(get_uploads_dir(), target_ds.id, f"keyframes_{session.session_id}")
+    dest_dir = safe_subpath(
+        get_project_uploads_dir(target_ds.id), f"keyframes_{session.session_id}"
+    )
     dest_dir.mkdir(parents=True, exist_ok=True)
 
     imported = 0

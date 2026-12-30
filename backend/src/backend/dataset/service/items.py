@@ -6,7 +6,7 @@ import mimetypes
 from collections import Counter
 from pathlib import Path
 
-from backend.config import get_uploads_dir
+from backend.config import get_project_uploads_dir
 from backend.dataset.media.thumbnails import generate_thumbnail, get_thumb_path
 from backend.dataset.media.video_media import (
     generate_video_poster,
@@ -22,7 +22,6 @@ from backend.dataset.service.common import (
 )
 from backend.dataset.service.datasets import get_dataset
 from backend.db import get_conn
-from backend.path_safety import safe_subpath
 from backend.utils import utc_now_iso
 
 logger = logging.getLogger(__name__)
@@ -280,7 +279,7 @@ def delete_items(dataset_id: str, item_ids: list[str]) -> int:
     unique_ids = list(dict.fromkeys(item_ids))
     deleted_total = 0
     files_to_unlink: list[Path] = []
-    ds_uploads_root = safe_subpath(get_uploads_dir(), dataset_id)
+    ds_uploads_root = get_project_uploads_dir(dataset_id, create=False).resolve()
 
     with get_conn(immediate=True) as conn:
         for start in range(0, len(unique_ids), 500):

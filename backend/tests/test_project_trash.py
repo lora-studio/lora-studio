@@ -8,7 +8,12 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from backend.config import get_jobs_dir
+from backend.config import (
+    get_job_work_dir,
+    get_project_dir,
+    get_project_thumbs_dir,
+    get_project_uploads_dir,
+)
 from backend.dataset.service.trash import purge_expired_trashed_datasets
 from backend.db import get_conn
 
@@ -40,7 +45,7 @@ def _insert_training_job(
     status: str = "completed",
     work_dir: Path | None = None,
 ) -> Path:
-    resolved_work_dir = work_dir or (get_jobs_dir() / job_id)
+    resolved_work_dir = work_dir or get_job_work_dir(ds_id, job_id)
     resolved_work_dir.mkdir(parents=True, exist_ok=True)
     (resolved_work_dir / "checkpoint.safetensors").write_bytes(b"weights" * 64)
     now = datetime.now(UTC).isoformat()
@@ -82,8 +87,9 @@ def test_permanent_delete_removes_training_job_work_dirs_and_preserves_external_
     assert imp.json()["imported_count"] == 1
 
     job_dir = _insert_training_job(ds_id, "job_cleanup_001", status="completed")
-    uploads_dir = tmp_path / "data" / "uploads" / ds_id
-    thumbs_dir = tmp_path / "data" / "thumbs" / ds_id
+    project_dir = get_project_dir(ds_id, create=False)
+    uploads_dir = get_project_uploads_dir(ds_id, create=False)
+    thumbs_dir = get_project_thumbs_dir(ds_id, create=False)
     assert uploads_dir.is_dir()
     assert thumbs_dir.is_dir()
     assert job_dir.is_dir()
@@ -94,6 +100,7 @@ def test_permanent_delete_removes_training_job_work_dirs_and_preserves_external_
     assert body["purged_count"] == 1
     assert body["freed_bytes"] > 0
 
+    assert not project_dir.exists()
     assert not uploads_dir.exists()
     assert not thumbs_dir.exists()
     assert not job_dir.exists()
@@ -109,8 +116,8 @@ def test_soft_delete_moves_to_trash_and_hides_from_active_lists(
     assert pinned.json()["pinned"] is True
 
     job_dir = _insert_training_job(ds_id, "job_soft_001", status="completed")
-    uploads_dir = tmp_path / "data" / "uploads" / ds_id
-    thumbs_dir = tmp_path / "data" / "thumbs" / ds_id
+    uploads_dir = get_project_uploads_dir(ds_id, create=False)
+    thumbs_dir = get_project_thumbs_dir(ds_id, create=False)
 
     del_resp = api_client.delete(f"/api/datasets/{ds_id}")
     assert del_resp.status_code == 204
@@ -188,10 +195,10 @@ def test_empty_trash_purges_all_trashed_and_leaves_active_untouched(
     assert emptied.json()["freed_bytes"] > 0
 
     assert api_client.get("/api/datasets/trash").json()["total_count"] == 0
-    assert not (tmp_path / "data" / "uploads" / trash_a).exists()
-    assert not (tmp_path / "data" / "uploads" / trash_b).exists()
+    assert not get_project_dir(trash_a, create=False).exists()
+    assert not get_project_dir(trash_b, create=False).exists()
     assert not job_a.exists()
-    assert (tmp_path / "data" / "uploads" / active_id).is_dir()
+    assert get_project_uploads_dir(active_id, create=False).is_dir()
     assert [d["id"] for d in api_client.get("/api/datasets").json()] == [active_id]
 
 
@@ -211,7 +218,7 @@ def test_trash_disabled_setting_hard_deletes_immediately(
 
     assert api_client.delete(f"/api/datasets/{ds_id}").status_code == 204
     assert api_client.get("/api/datasets/trash").json()["total_count"] == 0
-    assert not (tmp_path / "data" / "uploads" / ds_id).exists()
+    assert not get_project_dir(ds_id, create=False).exists()
     assert not job_dir.exists()
 
 
@@ -240,8 +247,8 @@ def test_auto_purge_expired_trashed_datasets(api_client: TestClient, tmp_path: P
     result = purge_expired_trashed_datasets()
     assert result.purged_count == 1
     assert result.freed_bytes > 0
-    assert not (tmp_path / "data" / "uploads" / old_id).exists()
-    assert (tmp_path / "data" / "uploads" / fresh_id).is_dir()
+    assert not get_project_dir(old_id, create=False).exists()
+    assert get_project_uploads_dir(fresh_id, create=False).is_dir()
 
     remaining = [item["id"] for item in api_client.get("/api/datasets/trash").json()["items"]]
     assert remaining == [fresh_id]
@@ -266,4 +273,4 @@ def test_empty_trash_and_purge_do_not_delete_concurrently_restored_dataset(
     emptied = trash_mod.empty_trash()
     assert emptied.purged_count == 0
     assert api_client.get(f"/api/datasets/{ds_id}").status_code == 200
-    assert (tmp_path / "data" / "uploads" / ds_id).is_dir()
+    assert get_project_uploads_dir(ds_id, create=False).is_dir()

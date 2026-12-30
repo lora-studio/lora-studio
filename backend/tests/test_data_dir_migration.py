@@ -35,10 +35,10 @@ def _seed_dataset_and_job(db_path: Path, old_dir: Path, external_dir: Path, sibl
             """,
             (
                 "item_internal",
-                str(old_dir / "uploads" / "ds1" / "a.png"),
-                str(old_dir / "uploads" / "ds1" / "a_orig.png"),
-                str(old_dir / "thumbs" / "ds1" / "a.webp"),
-                str(old_dir / "thumbs" / "ds1" / "a_sprite.webp"),
+                str(old_dir / "projects" / "ds1" / "uploads" / "a.png"),
+                str(old_dir / "projects" / "ds1" / "uploads" / "a_orig.png"),
+                str(old_dir / "projects" / "ds1" / "thumbs" / "a.webp"),
+                str(old_dir / "projects" / "ds1" / "thumbs" / "a_sprite.webp"),
             ),
         )
         conn.execute(
@@ -52,7 +52,7 @@ def _seed_dataset_and_job(db_path: Path, old_dir: Path, external_dir: Path, sibl
                 "item_external",
                 str(external_dir / "b.png"),
                 str(sibling_dir / "b_orig.png"),
-                str(old_dir / "thumbs" / "ds1" / "b.webp"),
+                str(old_dir / "projects" / "ds1" / "thumbs" / "b.webp"),
             ),
         )
         conn.execute(
@@ -64,8 +64,16 @@ def _seed_dataset_and_job(db_path: Path, old_dir: Path, external_dir: Path, sibl
             """,
             (
                 "job_internal",
-                str(old_dir / "jobs" / "job_internal"),
-                str(old_dir / "jobs" / "job_internal" / "output" / "model.safetensors"),
+                str(old_dir / "projects" / "ds1" / "jobs" / "job_internal"),
+                str(
+                    old_dir
+                    / "projects"
+                    / "ds1"
+                    / "jobs"
+                    / "job_internal"
+                    / "output"
+                    / "model.safetensors"
+                ),
             ),
         )
         conn.execute(
@@ -117,7 +125,8 @@ def test_reconcile_rewrites_only_internal_paths_and_is_idempotent(
     _seed_dataset_and_job(get_db_path(), old_dir, external_dir, sibling_dir)
 
     # Simulate copying DB to the new data directory
-    (new_dir / "lora_studio.db").write_bytes(get_db_path().read_bytes())
+    (new_dir / "system").mkdir(parents=True, exist_ok=True)
+    (new_dir / "system" / "lora_studio.db").write_bytes(get_db_path().read_bytes())
     monkeypatch.setenv("LORA_STUDIO_DATA_DIR", str(new_dir))
     init_db()
 
@@ -128,13 +137,21 @@ def test_reconcile_rewrites_only_internal_paths_and_is_idempotent(
             "SELECT source_path, original_path, thumb_path, sprite_path "
             "FROM dataset_items WHERE id = 'item_internal'"
         ).fetchone()
-        assert Path(internal["source_path"]) == new_dir.resolve() / "uploads" / "ds1" / "a.png"
         assert (
-            Path(internal["original_path"]) == new_dir.resolve() / "uploads" / "ds1" / "a_orig.png"
+            Path(internal["source_path"])
+            == new_dir.resolve() / "projects" / "ds1" / "uploads" / "a.png"
         )
-        assert Path(internal["thumb_path"]) == new_dir.resolve() / "thumbs" / "ds1" / "a.webp"
         assert (
-            Path(internal["sprite_path"]) == new_dir.resolve() / "thumbs" / "ds1" / "a_sprite.webp"
+            Path(internal["original_path"])
+            == new_dir.resolve() / "projects" / "ds1" / "uploads" / "a_orig.png"
+        )
+        assert (
+            Path(internal["thumb_path"])
+            == new_dir.resolve() / "projects" / "ds1" / "thumbs" / "a.webp"
+        )
+        assert (
+            Path(internal["sprite_path"])
+            == new_dir.resolve() / "projects" / "ds1" / "thumbs" / "a_sprite.webp"
         )
 
         external = conn.execute(
@@ -143,16 +160,28 @@ def test_reconcile_rewrites_only_internal_paths_and_is_idempotent(
         ).fetchone()
         assert external["source_path"] == str(external_dir / "b.png")
         assert external["original_path"] == str(sibling_dir / "b_orig.png")
-        assert Path(external["thumb_path"]) == new_dir.resolve() / "thumbs" / "ds1" / "b.webp"
+        assert (
+            Path(external["thumb_path"])
+            == new_dir.resolve() / "projects" / "ds1" / "thumbs" / "b.webp"
+        )
         assert external["sprite_path"] is None
 
         job_int = conn.execute(
             "SELECT work_dir, output_path FROM training_jobs WHERE id = 'job_internal'"
         ).fetchone()
-        assert Path(job_int["work_dir"]) == new_dir.resolve() / "jobs" / "job_internal"
+        assert (
+            Path(job_int["work_dir"])
+            == new_dir.resolve() / "projects" / "ds1" / "jobs" / "job_internal"
+        )
         assert (
             Path(job_int["output_path"])
-            == new_dir.resolve() / "jobs" / "job_internal" / "output" / "model.safetensors"
+            == new_dir.resolve()
+            / "projects"
+            / "ds1"
+            / "jobs"
+            / "job_internal"
+            / "output"
+            / "model.safetensors"
         )
 
         job_ext = conn.execute(
@@ -180,20 +209,20 @@ def test_rebase_path_case_insensitive(tmp_path: Path) -> None:
 
 
 def test_estimate_portable_data_bytes_excludes_venvs_and_caches(tmp_path: Path) -> None:
-    (tmp_path / "uploads").mkdir()
-    (tmp_path / "uploads" / "img.bin").write_bytes(b"a" * 100)
-    (tmp_path / "jobs").mkdir()
-    (tmp_path / "jobs" / "ckpt.bin").write_bytes(b"b" * 200)
-    (tmp_path / ".venv").mkdir()
-    (tmp_path / ".venv" / "huge.bin").write_bytes(b"x" * 5000)
-    (tmp_path / "ml-venv").mkdir()
-    (tmp_path / "ml-venv" / "huge.bin").write_bytes(b"x" * 5000)
-    (tmp_path / "engines").mkdir()
-    (tmp_path / "engines" / "huge.bin").write_bytes(b"x" * 5000)
-    (tmp_path / "cache").mkdir()
-    (tmp_path / "cache" / "huge.bin").write_bytes(b"x" * 5000)
-    (tmp_path / "logs").mkdir()
-    (tmp_path / "logs" / "huge.bin").write_bytes(b"x" * 5000)
+    (tmp_path / "projects" / "p1" / "uploads").mkdir(parents=True)
+    (tmp_path / "projects" / "p1" / "uploads" / "img.bin").write_bytes(b"a" * 100)
+    (tmp_path / "projects" / "p1" / "jobs").mkdir(parents=True)
+    (tmp_path / "projects" / "p1" / "jobs" / "ckpt.bin").write_bytes(b"b" * 200)
+    (tmp_path / "system" / ".venv").mkdir(parents=True)
+    (tmp_path / "system" / ".venv" / "huge.bin").write_bytes(b"x" * 5000)
+    (tmp_path / "system" / "ml-venv").mkdir(parents=True)
+    (tmp_path / "system" / "ml-venv" / "huge.bin").write_bytes(b"x" * 5000)
+    (tmp_path / "system" / "engines").mkdir(parents=True)
+    (tmp_path / "system" / "engines" / "huge.bin").write_bytes(b"x" * 5000)
+    (tmp_path / "system" / "cache").mkdir(parents=True)
+    (tmp_path / "system" / "cache" / "huge.bin").write_bytes(b"x" * 5000)
+    (tmp_path / "system" / "logs").mkdir(parents=True)
+    (tmp_path / "system" / "logs" / "huge.bin").write_bytes(b"x" * 5000)
 
     assert estimate_portable_data_bytes(tmp_path) == 300
 
@@ -202,10 +231,10 @@ def test_prepare_migration_endpoint_flushes_wal_and_reports_size() -> None:
     from backend.app import app
 
     data_dir = get_data_dir()
-    (data_dir / "uploads").mkdir(exist_ok=True)
-    (data_dir / "uploads" / "sample.bin").write_bytes(b"1" * 1024)
-    (data_dir / "cache").mkdir(exist_ok=True)
-    (data_dir / "cache" / "ignored.bin").write_bytes(b"2" * 8192)
+    (data_dir / "projects" / "p1" / "uploads").mkdir(parents=True, exist_ok=True)
+    (data_dir / "projects" / "p1" / "uploads" / "sample.bin").write_bytes(b"1" * 1024)
+    (data_dir / "system" / "cache").mkdir(parents=True, exist_ok=True)
+    (data_dir / "system" / "cache" / "ignored.bin").write_bytes(b"2" * 8192)
 
     with TestClient(app) as client:
         resp = client.post("/api/system/storage/prepare-migration")
@@ -218,7 +247,7 @@ def test_prepare_migration_endpoint_flushes_wal_and_reports_size() -> None:
     assert body["estimated_copy_bytes"] < 8192 + 1024 + get_db_path().stat().st_size
     assert body["required_target_bytes"] == body["estimated_copy_bytes"] + 512 * 1024 * 1024
 
-    wal_path = data_dir / "lora_studio.db-wal"
+    wal_path = data_dir / "system" / "lora_studio.db-wal"
     if wal_path.exists():
         assert wal_path.stat().st_size == 0
 
