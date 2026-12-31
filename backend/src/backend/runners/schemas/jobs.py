@@ -11,6 +11,7 @@ from backend.runners.schemas.catalog import (
     BaseModelId,
     OptimizerType,
     PrecisionType,
+    QuantizationPrecision,
     TrainingEngineKind,
     TrainingPreviewMode,
 )
@@ -47,6 +48,7 @@ class TrainingConfig(BaseModel):
     optimizer: OptimizerType = "adamw8bit"
     dtype: PrecisionType = "bf16"
     quantize: bool = True
+    quantization_precision: QuantizationPrecision = "auto"
     low_vram: bool = True
     gradient_checkpointing: bool = True
     cache_text_embeddings: bool = True

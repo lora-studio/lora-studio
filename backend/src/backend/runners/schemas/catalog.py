@@ -13,6 +13,7 @@ BaseModelDomain = Literal["general", "photorealism", "anime", "video", "custom"]
 RecommendedCaptioner = Literal["vlm", "wd14"]
 OptimizerType = Literal["adamw8bit", "prodigy", "adamw"]
 PrecisionType = Literal["bf16", "fp16"]
+QuantizationPrecision = Literal["auto", "qfloat8", "uint4", "uint3"]
 TrainingPreviewMode = Literal["during", "post_training", "off"]
 TrainingEngineKind = Literal["ai-toolkit", "mflux", "remote"]
 

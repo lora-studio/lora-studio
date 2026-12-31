@@ -136,12 +136,17 @@ def build_ai_toolkit_yaml(
         "low_vram": config.low_vram,
     }
     if config.quantize:
-        if tpl.qtype:
-            model_section["qtype"] = tpl.qtype
+        override_qtype = (
+            None if config.quantization_precision == "auto" else config.quantization_precision
+        )
+        effective_qtype = override_qtype or tpl.qtype
+        if effective_qtype:
+            model_section["qtype"] = effective_qtype
         if tpl.quantize_te:
             model_section["quantize_te"] = True
-        if tpl.qtype_te:
-            model_section["qtype_te"] = tpl.qtype_te
+        effective_qtype_te = override_qtype or tpl.qtype_te
+        if effective_qtype_te:
+            model_section["qtype_te"] = effective_qtype_te
     if config.low_vram and tpl.supports_layer_offloading:
         model_section["layer_offloading"] = True
 

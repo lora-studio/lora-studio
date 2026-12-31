@@ -170,6 +170,7 @@ export function buildCommunityPresetConfigPatch(
   if (o.optimizer != null) patch.optimizer = o.optimizer;
   if (o.dtype != null) patch.dtype = o.dtype;
   if (o.quantize != null) patch.quantize = o.quantize;
+  patch.quantization_precision = "auto";
   if (o.low_vram != null) patch.low_vram = o.low_vram;
   if (o.gradient_checkpointing != null) patch.gradient_checkpointing = o.gradient_checkpointing;
   if (o.cache_text_embeddings != null) patch.cache_text_embeddings = o.cache_text_embeddings;

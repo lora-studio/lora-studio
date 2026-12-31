@@ -7,6 +7,7 @@ import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { CommunityPreset, TrainingConfig } from "@/lib/api";
 import type { EvaluatedCommunityPreset } from "./communityPresets";
 import { CommunityPresetsSection } from "./CommunityPresetsSection";
+import { formatQuantizationBadgeLabel } from "./trainingConfigHelpers";
 import type { TrainingTaskPresetId } from "./trainingTaskPresets";
 
 interface TrainingProfileCardProps {
@@ -25,6 +26,7 @@ interface TrainingProfileCardProps {
   onAutoTuneMemory: () => void;
   targetLabel: string;
   selectedBaseModelName?: string;
+  selectedBaseModelQtype?: string | null;
   effectiveBaseModel: NonNullable<TrainingConfig["base_model"]>;
   effectiveDtype: NonNullable<TrainingConfig["dtype"]>;
   effectiveOptimizer: NonNullable<TrainingConfig["optimizer"]>;
@@ -49,6 +51,7 @@ export function TrainingProfileCard({
   onAutoTuneMemory,
   targetLabel,
   selectedBaseModelName,
+  selectedBaseModelQtype,
   effectiveBaseModel,
   effectiveDtype,
   effectiveOptimizer,
@@ -112,7 +115,11 @@ export function TrainingProfileCard({
               {effectiveDtype} · {effectiveOptimizer}
             </Badge>
             <Badge variant="secondary" className="h-5 px-2 text-[10px]">
-              {config.quantize ? "Quantized" : "Full precision"}
+              {formatQuantizationBadgeLabel(
+                config.quantize,
+                config.quantization_precision,
+                selectedBaseModelQtype,
+              )}
             </Badge>
             {config.low_vram && (
               <Badge variant="secondary" className="h-5 px-2 text-[10px]">

@@ -14060,6 +14060,17 @@
             "title": "Quantize",
             "default": true
           },
+          "quantization_precision": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "qfloat8",
+              "uint4",
+              "uint3"
+            ],
+            "title": "Quantization Precision",
+            "default": "auto"
+          },
           "low_vram": {
             "type": "boolean",
             "title": "Low Vram",
