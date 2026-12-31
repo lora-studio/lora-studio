@@ -5444,6 +5444,12 @@ export interface components {
              */
             quantize: boolean;
             /**
+             * Quantization Precision
+             * @default auto
+             * @enum {string}
+             */
+            quantization_precision: "auto" | "qfloat8" | "uint4" | "uint3";
+            /**
              * Low Vram
              * @default true
              */
