@@ -20,7 +20,13 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { HardwareProfile, OptionCapability, TrainingConfig } from "@/lib/api";
-import { DTYPE_OPTIONS, OPTIMIZER_OPTIONS, STEP_PRESETS } from "./trainingConfigHelpers";
+import {
+  DTYPE_OPTIONS,
+  formatQuantizationBadgeLabel,
+  OPTIMIZER_OPTIONS,
+  STEP_PRESETS,
+} from "./trainingConfigHelpers";
+import { QuantizationPrecisionField } from "./QuantizationPrecisionField";
 import {
   clampLearningRate,
   clampLoraDimension,
@@ -108,6 +114,8 @@ interface TrainingHyperparamsCardProps {
   datasetItemCount?: number;
   recommendedSteps: number;
   selectedBaseModelName?: string;
+  selectedBaseModelQtype?: string | null;
+  isRemoteTarget?: boolean;
   hideUnsupported: boolean;
   hardware?: HardwareProfile;
   loraRankMax: number;
@@ -130,6 +138,8 @@ export function TrainingHyperparamsCard({
   datasetItemCount,
   recommendedSteps,
   selectedBaseModelName,
+  selectedBaseModelQtype,
+  isRemoteTarget = false,
   hideUnsupported,
   hardware,
   loraRankMax,
@@ -153,6 +163,8 @@ export function TrainingHyperparamsCard({
       (hardware?.gpu_vendor === "apple" &&
         (hardware?.ram_total_mb ?? 0) > 0 &&
         (hardware?.ram_total_mb ?? 0) < 32 * 1024));
+  const isAppleLocal = hardware?.gpu_vendor === "apple" && !isRemoteTarget;
+  const effectiveQuantPrecision = config.quantization_precision ?? "auto";
   const autoManageMemory = hideUnsupported && lowVramRig;
   const clampedRank = clampLoraDimension(config.lora_rank ?? 16, loraRankMax);
   const clampedAlpha = clampLoraDimension(config.lora_alpha ?? 16, loraAlphaMax);
@@ -428,7 +440,11 @@ export function TrainingHyperparamsCard({
                 <div className="flex flex-wrap gap-1.5">
                   {config.quantize && (
                     <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px]">
-                      Quantize
+                      {formatQuantizationBadgeLabel(
+                        config.quantize,
+                        effectiveQuantPrecision,
+                        selectedBaseModelQtype,
+                      )}
                     </Badge>
                   )}
                   {config.low_vram && (
@@ -486,6 +502,19 @@ export function TrainingHyperparamsCard({
                   />
                 </Field>
               ))}
+            </div>
+          )}
+
+          {!isAppleLocal && (
+            <div className="max-w-xs">
+              <QuantizationPrecisionField
+                quantize={Boolean(config.quantize)}
+                value={effectiveQuantPrecision}
+                modelDefaultQtype={selectedBaseModelQtype}
+                onChange={(quantization_precision) =>
+                  setConfig((c) => ({ ...c, quantization_precision }))
+                }
+              />
             </div>
           )}
         </FieldGroup>

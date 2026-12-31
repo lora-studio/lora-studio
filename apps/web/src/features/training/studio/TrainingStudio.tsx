@@ -292,6 +292,7 @@ export function TrainingStudio({
                   onAutoTuneMemory={caps.handleAutoTuneMemory}
                   targetLabel={targetLabel}
                   selectedBaseModelName={selectedBaseModel?.name}
+                  selectedBaseModelQtype={selectedBaseModel?.toolkit?.qtype}
                   effectiveBaseModel={caps.effectiveBaseModel}
                   effectiveDtype={caps.effectiveDtype}
                   effectiveOptimizer={caps.effectiveOptimizer}
@@ -334,6 +335,8 @@ export function TrainingStudio({
                     datasetItemCount={selectedDataset?.item_count}
                     recommendedSteps={recommendedSteps}
                     selectedBaseModelName={selectedBaseModel?.name}
+                    selectedBaseModelQtype={selectedBaseModel?.toolkit?.qtype}
+                    isRemoteTarget={isRemoteTarget}
                     hideUnsupported={caps.effectiveHideUnsupported}
                     hardware={caps.capabilities?.hardware}
                     loraRankMax={caps.loraRankMax}

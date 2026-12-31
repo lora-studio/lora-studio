@@ -53,7 +53,29 @@ export function estimateTrainingForecast({
   const base = selectedBaseModel?.min_vram_gb ?? 8;
   let est = base;
 
-  if (!config.quantize) est += base * 0.45;
+  if (!config.quantize) {
+    est += base * 0.45;
+  } else if (config.quantization_precision && config.quantization_precision !== "auto") {
+    const defaultQtype = selectedBaseModel?.toolkit?.qtype ?? "qfloat8";
+    const targetQtype = config.quantization_precision;
+    if (defaultQtype !== targetQtype) {
+      if (targetQtype === "uint4" && (defaultQtype === "qfloat8" || defaultQtype === "float8")) {
+        est *= 0.72;
+      } else if (
+        targetQtype === "uint3" &&
+        (defaultQtype === "qfloat8" || defaultQtype === "float8")
+      ) {
+        est *= 0.65;
+      } else if (targetQtype === "uint3" && defaultQtype === "uint4") {
+        est *= 0.88;
+      } else if (
+        targetQtype === "qfloat8" &&
+        (defaultQtype === "uint4" || defaultQtype === "uint3")
+      ) {
+        est *= 1.35;
+      }
+    }
+  }
   if (!config.low_vram && base >= 12) est += 2.5;
   if (!config.gradient_checkpointing) est += 2.5;
   if (isVideo && numFrames > 49) {

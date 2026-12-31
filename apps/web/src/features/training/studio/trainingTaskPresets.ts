@@ -205,6 +205,7 @@ export function hasPresetTrackedFieldChanged(prev: TrainingConfig, next: Trainin
     prev.optimizer !== next.optimizer ||
     prev.dtype !== next.dtype ||
     Boolean(prev.quantize) !== Boolean(next.quantize) ||
+    (prev.quantization_precision ?? "auto") !== (next.quantization_precision ?? "auto") ||
     Boolean(prev.low_vram) !== Boolean(next.low_vram) ||
     Boolean(prev.gradient_checkpointing) !== Boolean(next.gradient_checkpointing) ||
     Boolean(prev.cache_text_embeddings) !== Boolean(next.cache_text_embeddings) ||
