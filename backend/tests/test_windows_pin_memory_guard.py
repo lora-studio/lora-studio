@@ -237,6 +237,7 @@ def test_run_ai_toolkit_subprocess_applies_windows_pin_guard(
         return DummyProc()
 
     monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
     monkeypatch.setattr(subprocess, "Popen", fake_popen)
 
     active: Any = SimpleNamespace(
