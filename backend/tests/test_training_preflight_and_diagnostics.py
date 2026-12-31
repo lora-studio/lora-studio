@@ -334,6 +334,63 @@ def test_diagnose_training_failure_classifications() -> None:
     assert diagnose_training_failure(None, [], status="stopped") is None
 
 
+def test_diagnose_accelerator_and_cuda_runtime_oom_errors() -> None:
+    from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
+    from backend.runners.ai_toolkit.log_parser import format_subprocess_exit_error
+
+    # 1. Exact user diagnostic failure with moss-image-sft-fp8
+    err_oom = "ai-toolkit exited with code 1: Error running job: CUDA error: out of memory"
+    diag = diagnose_training_failure(
+        err_oom,
+        [
+            "Error running job: CUDA error: out of memory",
+            (
+                "Search for `cudaErrorMemoryAllocation' in "
+                "https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html "
+                "for more information."
+            ),
+            "torch.AcceleratorError: CUDA error: out of memory",
+        ],
+        base_model="moss-image-sft-fp8",
+    )
+    assert diag is not None
+    assert diag.code == "cuda_oom"
+    assert any(a.kind == "apply_lower_vram" for a in diag.actions)
+    assert any(a.kind == "switch_sdxl" for a in diag.actions)
+    assert "out of memory" in (diag.matched_line or "").lower()
+
+    # 2. Standalone runtime/allocator OOM variants (incl. HIP not falling through to missing_cuda)
+    for sample in (
+        "cudaErrorMemoryAllocation",
+        "HIP error: out of memory",
+        "hipErrorMemoryAllocation",
+        "CUBLAS_STATUS_ALLOC_FAILED",
+        "RuntimeError: MPS backend out of memory",
+    ):
+        d = diagnose_training_failure(sample, [])
+        assert d is not None, sample
+        assert d.code == "cuda_oom", sample
+
+    # 3. Log parser surfaces torch.AcceleratorError lines
+    formatted = format_subprocess_exit_error(
+        1,
+        [
+            "Traceback (most recent call last):",
+            "torch.AcceleratorError: CUDA error: out of memory",
+        ],
+    )
+    assert "torch.AcceleratorError: CUDA error: out of memory" in formatted
+
+    # 4. Dataset Studio worker diagnosis shares _OOM_TOKENS
+    worker_diag = diagnose_dataset_worker_failure(
+        "autotag",
+        "qwen2.5-vl",
+        "torch.AcceleratorError: CUDA error: out of memory",
+    )
+    assert worker_diag is not None
+    assert worker_diag.code == "cuda_oom"
+
+
 def test_diagnose_windows_pagefile_and_host_memory_errors() -> None:
     from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
 

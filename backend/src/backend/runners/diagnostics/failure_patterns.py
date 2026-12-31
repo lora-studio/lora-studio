@@ -16,14 +16,20 @@ _HF_AUTH_TOKENS = (
 _RATE_LIMIT_TOKENS = ("429 too many requests", "rate limit", "too many requests")
 _OOM_TOKENS = (
     "cuda out of memory",
+    "cuda error: out of memory",
+    "cudaerrormemoryallocation",
     "outofmemoryerror",
     "torch.outofmemoryerror",
     "cudnn_status_alloc_failed",
+    "cublas_status_alloc_failed",
     "hip out of memory",
+    "hip error: out of memory",
+    "hiperrormemoryallocation",
     "rocm out of memory",
     "out of memory on hip",
     "miopenstatusallocfailed",
     "hipstatusallocfailed",
+    "mps backend out of memory",
 )
 _RAM_TOKENS = (
     "0xc0000005",
