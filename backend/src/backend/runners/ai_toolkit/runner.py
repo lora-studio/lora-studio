@@ -19,6 +19,7 @@ from backend.runners.ai_toolkit.log_parser import (
     parse_training_log_line,
     parse_training_phase_line,
 )
+from backend.runners.ai_toolkit.win_pin_guard import apply_windows_pin_memory_guard_env
 from backend.runners.hardware_monitor import PeakMemoryTracker
 from backend.runners.jobs.storage import _scan_samples
 from backend.system.gpu.amd import apply_rocm_runtime_env, get_primary_amd_architecture
@@ -74,8 +75,11 @@ def run_ai_toolkit_subprocess(
     amd_arch = (
         get_primary_amd_architecture() if use_rocm and sys.platform.startswith("linux") else None
     )
-    env = apply_cuda_alloc_env(
-        apply_rocm_runtime_env(env, is_amd_rocm=use_rocm, gpu_architecture=amd_arch),
+    env = apply_windows_pin_memory_guard_env(
+        apply_cuda_alloc_env(
+            apply_rocm_runtime_env(env, is_amd_rocm=use_rocm, gpu_architecture=amd_arch),
+            is_amd_rocm=use_rocm,
+        ),
         is_amd_rocm=use_rocm,
     )
     env["PYTHONUNBUFFERED"] = "1"
