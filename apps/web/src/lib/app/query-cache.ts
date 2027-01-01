@@ -18,6 +18,7 @@ export const CACHE_KEYS = {
   hardwareCapabilities: "system:hardware-capabilities",
   modelStorage: "system:model-storage",
   catalogStatus: "system:catalog-status",
+  userPresets: "system:user-presets",
   storageOverview: "system:storage-overview",
   remoteConfig: "system:remote-config",
   hostAccess: "system:host-access",

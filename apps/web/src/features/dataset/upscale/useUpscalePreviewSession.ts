@@ -13,6 +13,7 @@ import { getErrorMessage } from "@/lib/utils";
 import {
   evaluateItemUpscaleHealth,
   type UpscaleModelOption,
+  type UpscaleTaskPreset,
   type UpscaleTaskPresetId,
 } from "./upscaleOptions";
 import { useUpscaleCompareSelection } from "./useUpscaleCompareSelection";
@@ -26,6 +27,7 @@ interface UseUpscalePreviewSessionParams {
   minShortSide: number;
   modelCapMap: Map<string, OptionCapability>;
   visibleModels: readonly UpscaleModelOption[];
+  presets: readonly UpscaleTaskPreset[];
   activePresetId: UpscaleTaskPresetId | null;
   onActivePresetChange: (presetId: UpscaleTaskPresetId | null) => void;
   effectiveModel: UpscaleModelId;
@@ -50,6 +52,7 @@ export function useUpscalePreviewSession({
   minShortSide,
   modelCapMap,
   visibleModels,
+  presets,
   activePresetId,
   onActivePresetChange,
   effectiveModel,
@@ -70,9 +73,11 @@ export function useUpscalePreviewSession({
   const selection = useUpscaleCompareSelection({
     session,
     visibleModels,
+    presets,
     activePresetId,
     onActivePresetChange,
     effectiveModel,
+    manualScale,
     onManualScaleChange,
   });
 
@@ -469,6 +474,8 @@ export function useUpscalePreviewSession({
     selectedModels: selection.selectedModels,
     toggleModel: selection.toggleModel,
     applyPreset: selection.applyPreset,
+    revertPreset: selection.revertPreset,
+    isPresetModified: selection.isPresetModified,
     resetSelectionToDefaults: selection.resetSelectionToDefaults,
     scale: effectiveScale,
     recommendedScale,

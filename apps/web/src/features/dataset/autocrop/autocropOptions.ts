@@ -5,7 +5,14 @@ import {
 } from "@/features/dataset/shared/datasetModelOptions";
 import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
 import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
-import type { AutoCropStartRequest, HardwareCapabilitiesResponse } from "@/lib/api";
+import {
+  asRecord,
+  mergeTaskPresets,
+  pickNumber,
+  pickString,
+  pickStringArray,
+} from "@/features/dataset/shared/presetMergeHelpers";
+import type { AutoCropStartRequest, HardwareCapabilitiesResponse, UserPreset } from "@/lib/api";
 
 export type AutoCropModelGroup = string;
 
@@ -160,15 +167,11 @@ export const ASPECT_OPTIONS: Array<{
   { value: "16:9", label: "16:9 Widescreen" },
 ];
 
-export type AutoCropTaskPresetId =
-  | "portrait_photo"
-  | "full_body"
-  | "anime_character"
-  | "product_object"
-  | "wide_scene";
+export type AutoCropTaskPresetId = string;
 
 export interface AutoCropTaskPreset extends WorkerTaskPresetItem<AutoCropTaskPresetId> {
   preferredModels: readonly NonNullable<AutoCropStartRequest["model"]>[];
+  model?: NonNullable<AutoCropStartRequest["model"]>;
   framing: NonNullable<AutoCropStartRequest["framing_preset"]>;
   aspect: NonNullable<AutoCropStartRequest["aspect"]>;
   padding: number;
@@ -228,3 +231,55 @@ export const AUTOCROP_TASK_PRESETS: readonly AutoCropTaskPreset[] = [
     hint: "Fast Saliency · 16:9 widescreen · Minimal crop",
   },
 ];
+
+function parseFraming(
+  raw: unknown,
+  fallback: NonNullable<AutoCropStartRequest["framing_preset"]>,
+): NonNullable<AutoCropStartRequest["framing_preset"]> {
+  return raw === "auto" || raw === "headshot" || raw === "upper_body" || raw === "full_body"
+    ? raw
+    : fallback;
+}
+
+function parseAspect(
+  raw: unknown,
+  fallback: NonNullable<AutoCropStartRequest["aspect"]>,
+): NonNullable<AutoCropStartRequest["aspect"]> {
+  const valid = new Set(ASPECT_OPTIONS.map((o) => o.value));
+  return typeof raw === "string" && valid.has(raw as NonNullable<AutoCropStartRequest["aspect"]>)
+    ? (raw as NonNullable<AutoCropStartRequest["aspect"]>)
+    : fallback;
+}
+
+export function mergeAutoCropPresets(userPresets: readonly UserPreset[]): AutoCropTaskPreset[] {
+  return mergeTaskPresets(AUTOCROP_TASK_PRESETS, userPresets, {
+    applyOverride: (builtin, row) => {
+      const cfg = asRecord(row.config);
+      return {
+        ...builtin,
+        model: pickString(cfg, "model") ?? builtin.model,
+        preferredModels: pickStringArray(cfg, "preferredModels") ?? builtin.preferredModels,
+        framing: parseFraming(cfg.framing, builtin.framing),
+        aspect: parseAspect(cfg.aspect, builtin.aspect),
+        padding: pickNumber(cfg, "padding") ?? builtin.padding,
+        subjectPrompt: pickString(cfg, "subjectPrompt") ?? builtin.subjectPrompt,
+      };
+    },
+    buildCustom: (row, defaultIcon) => {
+      const cfg = asRecord(row.config);
+      const model = pickString(cfg, "model");
+      return {
+        id: row.id,
+        label: row.name,
+        hint: row.description,
+        icon: defaultIcon,
+        model,
+        preferredModels: pickStringArray(cfg, "preferredModels") ?? (model ? [model] : []),
+        framing: parseFraming(cfg.framing, "auto"),
+        aspect: parseAspect(cfg.aspect, "auto_bucket"),
+        padding: pickNumber(cfg, "padding") ?? 0.18,
+        subjectPrompt: pickString(cfg, "subjectPrompt"),
+      };
+    },
+  });
+}

@@ -1,6 +1,5 @@
 import { CheckCircle2, Columns2, Maximize2, X } from "lucide-react";
 import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
-import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,7 +20,6 @@ import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/sha
 import {
   UPSCALE_GROUP_LABELS,
   UPSCALE_GROUP_ORDER,
-  UPSCALE_TASK_PRESETS,
 } from "@/features/dataset/upscale/upscaleOptions";
 import type {
   UpscaleModelId,
@@ -144,22 +142,40 @@ export function UpscaleBatchPane({
             </Alert>
           )}
 
-          {shared.hideUnsupported && (
-            <QualitySpeedControl
-              compact
-              value={shared.qualityTier}
-              onChange={shared.handleTierChange}
-              description={shared.activeProfile?.description}
-              hardware={shared.capabilities?.hardware}
-              disabled={isRunning}
-            />
-          )}
-
           <WorkerTaskPresets
-            presets={UPSCALE_TASK_PRESETS}
+            presets={shared.presets}
             activePresetId={shared.activePresetId}
             onSelect={shared.selectBatchPreset}
             disabled={isRunning}
+            isModified={shared.isBatchPresetModified}
+            saving={shared.savingPreset}
+            onSaveActive={() =>
+              shared.saveActivePreset({
+                model: shared.effectiveModel,
+                models: [shared.effectiveModel],
+                preferredModels: [shared.effectiveModel],
+                scale: shared.manualScale,
+              })
+            }
+            onRevertActive={shared.revertBatchPreset}
+            onSaveAsNew={(meta) =>
+              shared.saveAsNewPreset(meta, {
+                model: shared.effectiveModel,
+                models: [shared.effectiveModel],
+                preferredModels: [shared.effectiveModel],
+                scale: shared.manualScale,
+              })
+            }
+            onRenameActive={(meta) =>
+              shared.renameActivePreset(meta, {
+                model: shared.effectiveModel,
+                models: [shared.effectiveModel],
+                preferredModels: [shared.effectiveModel],
+                scale: shared.manualScale,
+              })
+            }
+            onResetActiveToDefault={shared.resetActivePreset}
+            onDeleteActive={shared.deleteActivePreset}
           />
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -182,7 +198,6 @@ export function UpscaleBatchPane({
                 onValueChange={(v) => {
                   if (v) {
                     shared.setManualModel(v as UpscaleModelId);
-                    shared.setActivePresetId(null);
                   }
                 }}
                 disabled={

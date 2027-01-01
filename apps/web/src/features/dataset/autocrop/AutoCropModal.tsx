@@ -1,8 +1,8 @@
 import { cn } from "cn";
 import { Crop } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { getModalityTheme } from "@/lib/theme/modality-theme";
-import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,12 +16,14 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { AutoCropFormFields } from "@/features/dataset/autocrop/AutoCropFormFields";
 import {
-  AUTOCROP_TASK_PRESETS,
+  type AutoCropTaskPreset,
   type AutoCropTaskPresetId,
   getAutoCropModelOptions,
   isYoloAutoCropModel,
+  mergeAutoCropPresets,
 } from "@/features/dataset/autocrop/autocropOptions";
 import { pickFirstVisibleModel } from "@/features/dataset/shared/modelOptionHelpers";
+import type { PresetMetaDraft } from "@/features/dataset/shared/PresetEditorDialog";
 import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
   readDatasetWorkerPrefs,
@@ -43,7 +45,8 @@ import {
   pickRecommendedOption,
   useHardwareCapabilities,
 } from "@/hooks/useHardwareCapabilities";
-import { type AutoCropStartRequest, api, type DatasetItem, type QualitySpeedTier } from "@/lib/api";
+import { useUserPresets } from "@/hooks/useUserPresets";
+import { type AutoCropStartRequest, api, type DatasetItem } from "@/lib/api";
 
 interface AutoCropModalProps {
   open: boolean;
@@ -73,9 +76,6 @@ export function AutoCropModal({
   onCompleted,
 }: AutoCropModalProps) {
   const savedPrefs = useMemo(() => readDatasetWorkerPrefs(datasetId).autocrop, [datasetId]);
-  const [qualityTier, setQualityTier] = useState<QualitySpeedTier>(
-    savedPrefs?.qualityTier ?? "quality",
-  );
   const [manualModel, setManualModel] = useState<NonNullable<AutoCropStartRequest["model"]> | null>(
     savedPrefs?.manualModel ?? null,
   );
@@ -99,7 +99,6 @@ export function AutoCropModal({
   useEffect(() => {
     writeDatasetWorkerPrefs(datasetId, {
       autocrop: {
-        qualityTier,
         activePresetId,
         manualModel,
         aspect,
@@ -117,16 +116,20 @@ export function AutoCropModal({
     manualModel,
     overwriteExisting,
     padding,
-    qualityTier,
     subjectPrompt,
   ]);
 
   const { capabilities, hideUnsupported } = useHardwareCapabilities(open);
-
-  const activeProfile = useMemo(
-    () => capabilities?.dataset.autocrop_profiles?.find((p) => p.tier === qualityTier) ?? null,
-    [capabilities, qualityTier],
+  const userPresetsState = useUserPresets("autocrop", open);
+  const presets = useMemo(
+    () => mergeAutoCropPresets(userPresetsState.presets),
+    [userPresetsState.presets],
   );
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === activePresetId) ?? null,
+    [activePresetId, presets],
+  );
+
   const allModels = useMemo(() => getAutoCropModelOptions(capabilities), [capabilities]);
   const modelCapMap = useMemo(
     () => indexCapabilities(capabilities?.dataset.autocrop_models),
@@ -136,13 +139,14 @@ export function AutoCropModal({
     () => filterOptionsByCapability(allModels, modelCapMap, hideUnsupported),
     [allModels, hideUnsupported, modelCapMap],
   );
-  const desiredModel = (manualModel ?? activeProfile?.model ?? "florence2") as NonNullable<
+  const recommendedModel = pickRecommendedOption(filteredModels.visible, modelCapMap);
+  const desiredModel = (manualModel ?? recommendedModel ?? "florence2") as NonNullable<
     AutoCropStartRequest["model"]
   >;
   const effectiveModel = (
     filteredModels.visible.some((o) => o.value === desiredModel)
       ? desiredModel
-      : (pickRecommendedOption(filteredModels.visible, modelCapMap) ?? desiredModel)
+      : (recommendedModel ?? desiredModel)
   ) as NonNullable<AutoCropStartRequest["model"]>;
   const selectedModelCap = modelCapMap.get(effectiveModel);
   const selectedModelOption = allModels.find((o) => o.value === effectiveModel);
@@ -151,26 +155,109 @@ export function AutoCropModal({
     Boolean(selectedModelOption?.engines.includes("onnxruntime")) ||
     isYoloAutoCropModel(effectiveModel);
 
-  const handleTierChange = (nextTier: QualitySpeedTier) => {
-    setQualityTier(nextTier);
-    setManualModel(null);
-    setActivePresetId(null);
-  };
+  const applyPresetValues = useCallback(
+    (preset: AutoCropTaskPreset) => {
+      if (preset.model && filteredModels.visible.some((o) => o.value === preset.model)) {
+        setManualModel(preset.model);
+      } else {
+        const nextModel = pickFirstVisibleModel(preset.preferredModels, filteredModels.visible);
+        if (nextModel) setManualModel(nextModel);
+      }
+      setFramingPreset(preset.framing);
+      setAspect(preset.aspect);
+      setPadding(preset.padding);
+      if (preset.subjectPrompt !== undefined) setSubjectPrompt(preset.subjectPrompt);
+    },
+    [filteredModels.visible],
+  );
+
+  const isPresetModified = useMemo(() => {
+    if (!activePreset) return false;
+    if (framingPreset !== activePreset.framing) return true;
+    if (aspect !== activePreset.aspect) return true;
+    if (Math.abs(padding - activePreset.padding) > 0.001) return true;
+    if (activePreset.model && effectiveModel !== activePreset.model) return true;
+    if (activePreset.subjectPrompt !== undefined && subjectPrompt !== activePreset.subjectPrompt) {
+      return true;
+    }
+    return false;
+  }, [activePreset, aspect, effectiveModel, framingPreset, padding, subjectPrompt]);
+
+  const buildCurrentPresetConfig = () => ({
+    model: effectiveModel,
+    preferredModels: [effectiveModel],
+    framing: framingPreset,
+    aspect,
+    padding,
+    subjectPrompt,
+  });
 
   const handleSelectTaskPreset = (id: AutoCropTaskPresetId) => {
     if (activePresetId === id) {
       setActivePresetId(null);
       return;
     }
-    const preset = AUTOCROP_TASK_PRESETS.find((p) => p.id === id);
+    const preset = presets.find((p) => p.id === id);
     if (!preset) return;
     setActivePresetId(id);
-    const nextModel = pickFirstVisibleModel(preset.preferredModels, filteredModels.visible);
-    if (nextModel) setManualModel(nextModel);
-    setFramingPreset(preset.framing);
-    setAspect(preset.aspect);
-    setPadding(preset.padding);
-    if (preset.subjectPrompt) setSubjectPrompt(preset.subjectPrompt);
+    applyPresetValues(preset);
+  };
+
+  const handleSaveActivePreset = async () => {
+    if (!activePreset) return;
+    const config = buildCurrentPresetConfig();
+    if (activePreset.isCustom) {
+      await userPresetsState.updatePreset("autocrop", activePreset.id, { config });
+    } else {
+      await userPresetsState.upsertPreset("autocrop", activePreset.id, {
+        name: activePreset.label,
+        description: activePreset.hint,
+        is_builtin_override: true,
+        config,
+      });
+    }
+    toast.success(`Saved preset "${activePreset.label}"`);
+  };
+
+  const handleSaveAsNewPreset = async (meta: PresetMetaDraft) => {
+    const created = await userPresetsState.createPreset("autocrop", {
+      name: meta.name,
+      description: meta.description,
+      config: buildCurrentPresetConfig(),
+    });
+    setActivePresetId(created.id);
+    toast.success(`Created preset "${created.name}"`);
+  };
+
+  const handleRenameActivePreset = async (meta: PresetMetaDraft) => {
+    if (!activePreset) return;
+    if (activePreset.isCustom || activePreset.isBuiltinOverride) {
+      await userPresetsState.updatePreset("autocrop", activePreset.id, {
+        name: meta.name,
+        description: meta.description,
+      });
+    } else {
+      await userPresetsState.upsertPreset("autocrop", activePreset.id, {
+        name: meta.name,
+        description: meta.description,
+        is_builtin_override: true,
+        config: buildCurrentPresetConfig(),
+      });
+    }
+    toast.success(`Updated preset "${meta.name}"`);
+  };
+
+  const handleResetActivePreset = async () => {
+    if (!activePreset?.isBuiltinOverride) return;
+    await userPresetsState.deletePreset("autocrop", activePreset.id);
+    toast.success(`Reset "${activePreset.label}" to default`);
+  };
+
+  const handleDeleteActivePreset = async () => {
+    if (!activePreset?.isCustom) return;
+    await userPresetsState.deletePreset("autocrop", activePreset.id);
+    setActivePresetId(null);
+    toast.success(`Deleted preset "${activePreset.label}"`);
   };
 
   const {
@@ -270,22 +357,19 @@ export function AutoCropModal({
         </DialogHeader>
 
         <FieldGroup className="gap-4">
-          {hideUnsupported && filteredModels.visible.length > 1 && (
-            <QualitySpeedControl
-              compact
-              value={qualityTier}
-              onChange={handleTierChange}
-              description={activeProfile?.description}
-              hardware={capabilities?.hardware}
-              disabled={isRunning}
-            />
-          )}
-
           <WorkerTaskPresets
-            presets={AUTOCROP_TASK_PRESETS}
+            presets={presets}
             activePresetId={activePresetId}
             onSelect={handleSelectTaskPreset}
             disabled={isRunning}
+            isModified={isPresetModified}
+            saving={userPresetsState.saving}
+            onSaveActive={handleSaveActivePreset}
+            onRevertActive={() => activePreset && applyPresetValues(activePreset)}
+            onSaveAsNew={handleSaveAsNewPreset}
+            onRenameActive={handleRenameActivePreset}
+            onResetActiveToDefault={handleResetActivePreset}
+            onDeleteActive={handleDeleteActivePreset}
           />
 
           <AutoCropFormFields
@@ -304,18 +388,9 @@ export function AutoCropModal({
             framingPreset={framingPreset}
             subjectPrompt={subjectPrompt}
             padding={padding}
-            onModelChange={(model) => {
-              setManualModel(model);
-              setActivePresetId(null);
-            }}
-            onAspectChange={(next) => {
-              setAspect(next);
-              setActivePresetId(null);
-            }}
-            onFramingPresetChange={(next) => {
-              setFramingPreset(next);
-              setActivePresetId(null);
-            }}
+            onModelChange={setManualModel}
+            onAspectChange={setAspect}
+            onFramingPresetChange={setFramingPreset}
             onSubjectPromptChange={setSubjectPrompt}
             onPaddingChange={setPadding}
           />
@@ -376,7 +451,6 @@ export function AutoCropModal({
                     variant="link"
                     size="xs"
                     onClick={() => {
-                      setQualityTier("fast");
                       setManualModel("heuristic");
                     }}
                     className="h-auto p-0 text-xs underline"

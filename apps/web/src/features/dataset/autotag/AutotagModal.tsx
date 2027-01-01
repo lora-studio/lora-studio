@@ -1,7 +1,6 @@
 import { cn } from "cn";
 import { Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
-import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -26,7 +25,6 @@ import { useDatasetWorkerJob } from "@/hooks/useDatasetWorkerJob";
 import { api, type DatasetItem } from "@/lib/api";
 import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { AutotagFormFields } from "./AutotagFormFields";
-import { AUTOTAG_TASK_PRESETS } from "./autotagOptions";
 import { useAutotagSettings } from "./useAutotagSettings";
 
 interface AutotagModalProps {
@@ -173,22 +171,19 @@ export function AutotagModal({
         </DialogHeader>
 
         <FieldGroup className="gap-4">
-          {hideUnsupported && (
-            <QualitySpeedControl
-              compact
-              value={settings.qualityTier}
-              onChange={settings.handleTierChange}
-              description={resolved.activeProfile?.description}
-              hardware={capabilities?.hardware}
-              disabled={isRunning}
-            />
-          )}
-
           <WorkerTaskPresets
-            presets={AUTOTAG_TASK_PRESETS}
+            presets={settings.presets}
             activePresetId={settings.activePresetId}
             onSelect={settings.handleSelectTaskPreset}
             disabled={isRunning}
+            isModified={settings.isPresetModified}
+            saving={settings.savingPreset}
+            onSaveActive={settings.handleSaveActivePreset}
+            onRevertActive={settings.handleRevertActivePreset}
+            onSaveAsNew={settings.handleSaveAsNewPreset}
+            onRenameActive={settings.handleRenameActivePreset}
+            onResetActiveToDefault={settings.handleResetActivePreset}
+            onDeleteActive={settings.handleDeleteActivePreset}
           />
 
           <AutotagFormFields
@@ -241,7 +236,6 @@ export function AutotagModal({
             onIgnoreTraitsChange={settings.setIgnoreTraits}
             onCustomPromptChange={(value) => {
               settings.setCustomPrompt(value);
-              settings.setActivePresetId(null);
             }}
             onCleanVlmFillerChange={settings.setCleanVlmFiller}
             onOverwriteExistingChange={(next) => {
