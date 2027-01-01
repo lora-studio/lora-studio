@@ -67,6 +67,14 @@ def get_project_uploads_dir(dataset_id: str, *, create: bool = True) -> Path:
     return path
 
 
+def get_item_variants_dir(dataset_id: str, item_id: str, *, create: bool = True) -> Path:
+    variants_root = safe_subpath(get_project_uploads_dir(dataset_id, create=create), "variants")
+    path = safe_subpath(variants_root, item_id)
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def get_project_thumbs_dir(dataset_id: str, *, create: bool = True) -> Path:
     path = safe_subpath(get_project_dir(dataset_id, create=create), "thumbs")
     if create:

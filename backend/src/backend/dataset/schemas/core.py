@@ -145,6 +145,8 @@ class DatasetItem(BaseModel):
     source_path: str
     original_path: str | None = None
     has_original_backup: bool = False
+    active_variant_id: str | None = None
+    variant_count: int = 0
     filename: str
     width: int
     height: int
@@ -237,3 +239,35 @@ class DeleteItemsRequest(BaseModel):
 class BatchStatusRequest(BaseModel):
     status: ItemStatus
     item_ids: list[str] = Field(min_length=1)
+
+
+class ItemVariant(BaseModel):
+    id: str
+    dataset_id: str
+    item_id: str
+    kind: Literal["upscale"] = "upscale"
+    model: str
+    scale: int
+    width: int
+    height: int
+    file_size: int
+    elapsed_ms: int | None = None
+    image_url: str
+    is_active: bool = False
+    created_at: str
+
+
+class ItemVariantsResponse(BaseModel):
+    item_id: str
+    active_variant_id: str | None = None
+    original_width: int
+    original_height: int
+    original_file_size: int
+    original_url: str
+    total_size_bytes: int = 0
+    variants: list[ItemVariant] = Field(default_factory=list)
+
+
+class VariantPruneResponse(BaseModel):
+    deleted_count: int = 0
+    freed_bytes: int = 0

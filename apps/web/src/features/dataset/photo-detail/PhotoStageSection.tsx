@@ -1,6 +1,8 @@
 import type { ComponentProps, RefObject } from "react";
+import { useMemo, useState } from "react";
 import { CompareControlsBar } from "@/features/dataset/compare/CompareControlsBar";
 import {
+  type CompareSource,
   type CompareViewMode,
   ImageCompareCanvas,
 } from "@/features/dataset/compare/ImageCompareCanvas";
@@ -9,14 +11,18 @@ import { PhotoCropCanvas } from "@/features/dataset/photo-detail/PhotoCropCanvas
 import { PhotoCropStrip } from "@/features/dataset/photo-detail/PhotoCropStrip";
 import { PhotoStageContextMenu } from "@/features/dataset/photo-detail/PhotoStageContextMenu";
 import { PhotoStageToolbar } from "@/features/dataset/photo-detail/PhotoStageToolbar";
+import { PhotoVariantCompareBar } from "@/features/dataset/photo-detail/PhotoVariantCompareBar";
 import { PhotoViewCanvas } from "@/features/dataset/photo-detail/PhotoViewCanvas";
 import { PhotoFilmstrip } from "@/features/dataset/shared/PhotoFilmstrip";
-import type {
-  CropBox,
-  DatasetItem,
-  ImageTransformRequest,
-  UpscalePreviewSessionStatus,
+import {
+  type CropBox,
+  type DatasetItem,
+  type ImageTransformRequest,
+  type ItemVariantsResponse,
+  resolveApiUrl,
+  type UpscalePreviewSessionStatus,
 } from "@/lib/api";
+import { formatFileSize } from "@/lib/format";
 
 interface PhotoStageSectionProps {
   item: DatasetItem;
@@ -28,6 +34,10 @@ interface PhotoStageSectionProps {
   imageRevisions?: Record<string, number>;
   toolMode: "view" | "crop" | "compare";
   canCompareOriginal: boolean;
+  variantsData?: ItemVariantsResponse | null;
+  busyVariantId?: string | null;
+  onActivateVariant?: (variantId: string) => void;
+  onActivateOriginal?: () => void;
   compareMode: CompareViewMode;
   loupeEnabled: boolean;
   loupeZoom: LoupeMagnification;
@@ -98,6 +108,10 @@ export function PhotoStageSection({
   imageRevisions,
   toolMode,
   canCompareOriginal,
+  variantsData = null,
+  busyVariantId = null,
+  onActivateVariant,
+  onActivateOriginal,
   compareMode,
   loupeEnabled,
   loupeZoom,
@@ -157,12 +171,62 @@ export function PhotoStageSection({
   onRequestApplyCrop,
   onSaveCropFrame,
 }: PhotoStageSectionProps) {
+  const [leftCompareId, setLeftCompareId] = useState<string>("original");
+  const [rightCompareId, setRightCompareId] = useState<string>("__default__");
+
+  const variantSources = useMemo<CompareSource[]>(() => {
+    const saved = variantsData?.variants ?? [];
+    if (saved.length === 0 || !variantsData) return [];
+    const list: CompareSource[] = [
+      {
+        id: "original",
+        label: "Original",
+        sublabel: `${variantsData.original_width}×${variantsData.original_height} · ${formatFileSize(variantsData.original_file_size)}`,
+        url: resolveApiUrl(variantsData.original_url),
+        width: variantsData.original_width,
+        height: variantsData.original_height,
+      },
+    ];
+    for (const v of saved) {
+      list.push({
+        id: v.id,
+        label: `${v.model} · ${v.scale}×`,
+        sublabel: `${v.width}×${v.height} · ${formatFileSize(v.file_size)}`,
+        url: resolveApiUrl(v.image_url),
+        width: v.width,
+        height: v.height,
+      });
+    }
+    return list;
+  }, [variantsData]);
+
+  const hasVariantCompare = variantSources.length > 1;
+  const effectiveLeftSource = useMemo(() => {
+    if (!hasVariantCompare) return null;
+    return variantSources.find((s) => s.id === leftCompareId) ?? variantSources[0];
+  }, [hasVariantCompare, leftCompareId, variantSources]);
+
+  const effectiveRightSource = useMemo(() => {
+    if (!hasVariantCompare) return null;
+    if (rightCompareId !== "__default__") {
+      const explicit = variantSources.find((s) => s.id === rightCompareId);
+      if (explicit) return explicit;
+    }
+    const activeId = variantsData?.active_variant_id;
+    if (activeId) {
+      const activeSrc = variantSources.find((s) => s.id === activeId);
+      if (activeSrc) return activeSrc;
+    }
+    return variantSources[1] ?? variantSources[0];
+  }, [hasVariantCompare, rightCompareId, variantSources, variantsData?.active_variant_id]);
+
   return (
     <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-muted/20">
       <PhotoStageToolbar
         toolMode={toolMode}
         hasCrop={Boolean(item.crop)}
         hasOriginalBackup={canCompareOriginal}
+        variantCount={item.variant_count ?? 0}
         showCropOverlay={showCropOverlay}
         showFilmstrip={showFilmstrip}
         hasMultipleItems={items.length > 1}
@@ -204,6 +268,26 @@ export function PhotoStageSection({
           onAdjustZoom={onAdjustZoom}
           onZoomInStep={onZoomInStep}
           onResetZoom={onResetZoom}
+          leftSlot={
+            hasVariantCompare && effectiveLeftSource && effectiveRightSource ? (
+              <PhotoVariantCompareBar
+                sourceOptions={variantSources}
+                leftSource={effectiveLeftSource}
+                rightSource={effectiveRightSource}
+                activeVariantId={variantsData?.active_variant_id ?? item.active_variant_id ?? null}
+                busyVariantId={busyVariantId}
+                onSelectLeft={setLeftCompareId}
+                onSelectRight={setRightCompareId}
+                onSwap={() => {
+                  const prevLeft = effectiveLeftSource.id;
+                  setLeftCompareId(effectiveRightSource.id);
+                  setRightCompareId(prevLeft);
+                }}
+                onActivateVariant={(id) => onActivateVariant?.(id)}
+                onActivateOriginal={() => onActivateOriginal?.()}
+              />
+            ) : undefined
+          }
         />
       )}
 
@@ -247,33 +331,49 @@ export function PhotoStageSection({
             onPointerUp={onStagePointerUp}
             onDoubleClick={onStageDoubleClick}
           />
-        ) : toolMode === "compare" && originalImageUrl ? (
-          <ImageCompareCanvas
-            left={{
-              id: "original",
-              label: "Original",
-              url: originalImageUrl,
-              width: item.width,
-              height: item.height,
-            }}
-            right={{
-              id: "current",
-              label: "Current",
-              sublabel: `${item.width}×${item.height}`,
-              url: imageUrl,
-              width: item.width,
-              height: item.height,
-            }}
-            viewMode={compareMode}
-            loupeEnabled={loupeEnabled}
-            loupeZoom={loupeZoom}
-            zoom={zoom}
-            pan={pan}
-            onAdjustZoom={onAdjustZoom}
-            onSetZoom={onSetZoom}
-            onPanChange={onSetPan}
-            onResetZoom={onResetZoom}
-          />
+        ) : toolMode === "compare" ? (
+          effectiveLeftSource && effectiveRightSource ? (
+            <ImageCompareCanvas
+              left={effectiveLeftSource}
+              right={effectiveRightSource}
+              viewMode={compareMode}
+              loupeEnabled={loupeEnabled}
+              loupeZoom={loupeZoom}
+              zoom={zoom}
+              pan={pan}
+              onAdjustZoom={onAdjustZoom}
+              onSetZoom={onSetZoom}
+              onPanChange={onSetPan}
+              onResetZoom={onResetZoom}
+            />
+          ) : originalImageUrl ? (
+            <ImageCompareCanvas
+              left={{
+                id: "original",
+                label: "Original",
+                url: originalImageUrl,
+                width: item.width,
+                height: item.height,
+              }}
+              right={{
+                id: "current",
+                label: "Current",
+                sublabel: `${item.width}×${item.height}`,
+                url: imageUrl,
+                width: item.width,
+                height: item.height,
+              }}
+              viewMode={compareMode}
+              loupeEnabled={loupeEnabled}
+              loupeZoom={loupeZoom}
+              zoom={zoom}
+              pan={pan}
+              onAdjustZoom={onAdjustZoom}
+              onSetZoom={onSetZoom}
+              onPanChange={onSetPan}
+              onResetZoom={onResetZoom}
+            />
+          ) : null
         ) : (
           <PhotoCropCanvas
             stageViewportRef={stageViewportRef}

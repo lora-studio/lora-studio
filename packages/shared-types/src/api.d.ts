@@ -1718,6 +1718,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/{dataset_id}/items/{item_id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Item Variants */
+        get: operations["listItemVariants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/original/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Item Original */
+        post: operations["activateItemOriginal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/{variant_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Item Variant */
+        post: operations["activateItemVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/{variant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Item Variant */
+        delete: operations["deleteItemVariant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/variants/prune-inactive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prune Inactive Dataset Variants */
+        post: operations["pruneInactiveDatasetVariants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/training/presets": {
         parameters: {
             query?: never;
@@ -3552,6 +3637,13 @@ export interface components {
              * @default false
              */
             has_original_backup: boolean;
+            /** Active Variant Id */
+            active_variant_id?: string | null;
+            /**
+             * Variant Count
+             * @default 0
+             */
+            variant_count: number;
             /** Filename */
             filename: string;
             /** Width */
@@ -4749,6 +4841,64 @@ export interface components {
             bucket_height: number;
             /** Crop Loss Pct */
             crop_loss_pct: number;
+        };
+        /** ItemVariant */
+        ItemVariant: {
+            /** Id */
+            id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Kind
+             * @default upscale
+             * @constant
+             */
+            kind: "upscale";
+            /** Model */
+            model: string;
+            /** Scale */
+            scale: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** File Size */
+            file_size: number;
+            /** Elapsed Ms */
+            elapsed_ms?: number | null;
+            /** Image Url */
+            image_url: string;
+            /**
+             * Is Active
+             * @default false
+             */
+            is_active: boolean;
+            /** Created At */
+            created_at: string;
+        };
+        /** ItemVariantsResponse */
+        ItemVariantsResponse: {
+            /** Item Id */
+            item_id: string;
+            /** Active Variant Id */
+            active_variant_id?: string | null;
+            /** Original Width */
+            original_width: number;
+            /** Original Height */
+            original_height: number;
+            /** Original File Size */
+            original_file_size: number;
+            /** Original Url */
+            original_url: string;
+            /**
+             * Total Size Bytes
+             * @default 0
+             */
+            total_size_bytes: number;
+            /** Variants */
+            variants?: components["schemas"]["ItemVariant"][];
         };
         /** KeyframeCommitToDatasetRequest */
         KeyframeCommitToDatasetRequest: {
@@ -6157,6 +6307,8 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "completed" | "failed" | "cancelled";
+            /** Variant Id */
+            variant_id?: string | null;
             /** Width */
             width?: number | null;
             /** Height */
@@ -6330,6 +6482,19 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VariantPruneResponse */
+        VariantPruneResponse: {
+            /**
+             * Deleted Count
+             * @default 0
+             */
+            deleted_count: number;
+            /**
+             * Freed Bytes
+             * @default 0
+             */
+            freed_bytes: number;
         };
         /** VideoCaptionJobStatus */
         VideoCaptionJobStatus: {
@@ -10025,6 +10190,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listItemVariants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemVariantsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activateItemOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activateItemVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                item_id: string;
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteItemVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                item_id: string;
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pruneInactiveDatasetVariants: {
+        parameters: {
+            query?: {
+                item_id?: string | null;
+            };
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantPruneResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

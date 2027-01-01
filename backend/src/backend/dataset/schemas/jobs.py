@@ -97,6 +97,7 @@ UpscalePreviewCandidateStatus = Literal["queued", "running", "completed", "faile
 class UpscalePreviewCandidate(BaseModel):
     model: UpscaleModel
     status: UpscalePreviewCandidateStatus = "queued"
+    variant_id: str | None = None
     width: int | None = None
     height: int | None = None
     file_size: int | None = None

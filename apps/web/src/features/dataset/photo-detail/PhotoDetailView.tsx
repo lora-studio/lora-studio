@@ -14,6 +14,7 @@ import {
   removeTagFromCaption,
 } from "@/features/dataset/photo-detail/photoCaptionUtils";
 import { useActiveUpscalePreview } from "@/features/dataset/photo-detail/useActiveUpscalePreview";
+import { useItemVariants } from "@/features/dataset/upscale/useItemVariants";
 import { usePhotoCrop } from "@/features/dataset/photo-detail/usePhotoCrop";
 import { usePhotoDetailShortcuts } from "@/features/dataset/photo-detail/usePhotoDetailShortcuts";
 import { usePhotoViewport } from "@/features/dataset/photo-detail/usePhotoViewport";
@@ -46,6 +47,7 @@ interface PhotoDetailViewProps {
   onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveCrop: (itemId: string, crop: CropBox | null) => Promise<void>;
   onTransformImage: (itemId: string, req: ImageTransformRequest) => Promise<void>;
+  onItemUpdated?: (item: DatasetItem) => void;
   onToggleExclude: (item: DatasetItem) => Promise<void>;
   onDeletePhoto: (itemId: string) => Promise<void>;
   onOpenAutotagSingle: (itemId: string) => void;
@@ -70,6 +72,7 @@ export function PhotoDetailView({
   onToggleIncludeTrigger,
   onSaveCrop,
   onTransformImage,
+  onItemUpdated,
   onToggleExclude,
   onDeletePhoto,
   onOpenAutotagSingle,
@@ -102,9 +105,19 @@ export function PhotoDetailView({
     isExternalModalOpen,
   });
 
-  const canCompareOriginal = Boolean(item.has_original_backup && item.original_url);
+  const canCompareOriginal = Boolean(
+    (item.has_original_backup && item.original_url) || (item.variant_count ?? 0) > 0,
+  );
   const effectiveToolMode: "view" | "crop" | "compare" =
     toolMode === "compare" && !canCompareOriginal ? "view" : toolMode;
+
+  const variants = useItemVariants({
+    enabled:
+      canCompareOriginal && (effectiveToolMode === "compare" || (item.variant_count ?? 0) > 0),
+    datasetId: dataset.id,
+    itemId: item.id,
+    refreshKey: imageRevision,
+  });
 
   const itemSyncKey = `${item.id}:${item.width}x${item.height}:${JSON.stringify(item.crop ?? null)}`;
 
@@ -265,6 +278,14 @@ export function PhotoDetailView({
       imageRevisions={imageRevisions}
       toolMode={effectiveToolMode}
       canCompareOriginal={canCompareOriginal}
+      variantsData={variants.variantsData}
+      busyVariantId={variants.busyVariantId}
+      onActivateVariant={(variantId) => {
+        void variants.activateVariant(variantId).then((updated) => onItemUpdated?.(updated));
+      }}
+      onActivateOriginal={() => {
+        void variants.activateOriginal().then((updated) => onItemUpdated?.(updated));
+      }}
       compareMode={compareMode}
       loupeEnabled={loupeEnabled}
       loupeZoom={loupeZoom}
