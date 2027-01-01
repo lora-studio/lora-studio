@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import create_app
-from backend.dataset.media.analysis import DEFAULT_VLM_BLACKLIST
 from backend.dataset.schemas import AutotagStartRequest
 from backend.dataset.workers.autotag_manager import AutotagManager
 from backend.system.capabilities import build_hardware_capabilities
@@ -250,7 +249,7 @@ def test_select_wd14_tags_thresholds_sorting_kaomoji_and_ignore_traits() -> None
     assert tags_no_char == "1girl, long_hair, blue_eyes, 0_0, general"
 
 
-def test_autotag_manager_manifest_wd14_skips_vlm_blacklist(
+def test_autotag_manager_manifest_wd14_omits_strip_phrases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("LORA_STUDIO_DATA_DIR", str(tmp_path / "app_data"))
@@ -277,8 +276,7 @@ def test_autotag_manager_manifest_wd14_skips_vlm_blacklist(
 
         req = AutotagStartRequest(
             model="wd14_swinv2",
-            clean_vlm_filler=True,
-            strip_phrases=["monochrome"],
+            ignore_traits="monochrome",
             wd14_general_threshold=0.42,
             wd14_character_threshold=0.90,
             wd14_replace_underscores=False,
@@ -289,14 +287,13 @@ def test_autotag_manager_manifest_wd14_skips_vlm_blacklist(
 
         manifest = captured["manifest"]
         assert manifest["model"] == "wd14_swinv2"
+        assert manifest["ignore_traits"] == "monochrome"
         assert manifest["wd14_general_threshold"] == 0.42
         assert manifest["wd14_character_threshold"] == 0.90
         assert manifest["wd14_replace_underscores"] is False
         assert manifest["wd14_include_character_tags"] is False
         assert manifest["wd14_include_rating_tags"] is True
-        # VLM filler blacklist must NOT be applied to WD14 tags, while explicit strip_phrases stay
-        assert manifest["strip_phrases"] == ["monochrome"]
-        assert not any(phrase in manifest["strip_phrases"] for phrase in DEFAULT_VLM_BLACKLIST)
+        assert "strip_phrases" not in manifest
 
 
 def test_joycaption_beta1_dispatch_and_prompt_styles(

@@ -9,6 +9,7 @@ from PIL import Image
 try:
     from backend.workers._autotag_utils import (
         _build_vlm_prompt,
+        _default_image_vlm_prompt,
         _format_caption,
         _load_item_image,
     )
@@ -24,6 +25,7 @@ try:
 except ImportError:
     from _autotag_utils import (  # type: ignore[no-redef]
         _build_vlm_prompt,
+        _default_image_vlm_prompt,
         _format_caption,
         _load_item_image,
     )
@@ -95,9 +97,7 @@ def _run_florence2(items: list[dict[str, Any]], cfg: dict[str, Any]) -> None:
         decoded = processor.batch_decode(generated_ids, skip_special_tokens=False)[0]
         parsed = processor.post_process_generation(decoded, task=task, image_size=orig_size)
         raw_caption = parsed.get(task, decoded) if isinstance(parsed, dict) else str(parsed)
-        caption = _format_caption(
-            str(raw_caption), cfg.get("trigger_word"), cfg.get("strip_phrases")
-        )
+        caption = _format_caption(str(raw_caption), cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",
@@ -165,16 +165,7 @@ def _run_qwen25vl(
     model.eval()
 
     style = cfg.get("prompt_style", "detailed")
-    if style == "booru_tags":
-        default_prompt = "List 12 to 20 concise comma-separated descriptive tags for this photo."
-    elif style == "concise":
-        default_prompt = "Write a single concise sentence describing this photo for LoRA training."
-    else:
-        default_prompt = (
-            "Write a detailed, objective caption of this photo covering subject, pose, clothing, "
-            "background, lighting, and camera framing for LoRA training."
-        )
-    prompt = _build_vlm_prompt(cfg, default_prompt)
+    prompt = _build_vlm_prompt(cfg, _default_image_vlm_prompt(style))
 
     total = len(items)
     emit({"type": "status", "message": f"Model loaded on {model.device}. Captioning 1/{total}..."})
@@ -199,7 +190,7 @@ def _run_qwen25vl(
             out_ids = model.generate(**inputs, max_new_tokens=160)
         trimmed = out_ids[:, inputs.input_ids.shape[1] :]
         raw_caption = processor.batch_decode(trimmed, skip_special_tokens=True)[0]
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",
@@ -267,15 +258,28 @@ def _run_joycaption(
 
     style = cfg.get("prompt_style", "detailed")
     if style == "booru_tags":
-        default_prompt = "Write a list of Booru-style tags for this image."
+        default_prompt = (
+            "Write a list of Booru-style tags for this image. "
+            "Output only comma-separated tags with no preamble or filler phrases."
+        )
     elif style == "concise":
         default_prompt = (
-            "Write a straightforward, concise caption for this image without filler phrases."
+            "Start directly with the subject—never begin with filler phrases like "
+            "'In this image' or 'This image shows'. "
+            "Write a straightforward, concise caption for this image."
         )
     elif "beta-one" in str(model_id).lower():
-        default_prompt = "Write a long descriptive caption for this image in a formal tone."
+        default_prompt = (
+            "Start directly with the subject—never begin with filler phrases like "
+            "'In this image' or 'This image shows'. "
+            "Write a long descriptive caption for this image in a formal tone."
+        )
     else:
-        default_prompt = "Write a descriptive caption for this image in a formal tone."
+        default_prompt = (
+            "Start directly with the subject—never begin with filler phrases like "
+            "'In this image' or 'This image shows'. "
+            "Write a descriptive caption for this image in a formal tone."
+        )
 
     prompt = _build_vlm_prompt(cfg, default_prompt)
     total = len(items)
@@ -284,7 +288,13 @@ def _run_joycaption(
         emit({"type": "status", "message": f"Captioning image {idx}/{total}..."})
         image = _load_item_image(item)
         convo = [
-            {"role": "system", "content": "You are a helpful image captioner."},
+            {
+                "role": "system",
+                "content": (
+                    "You are a helpful image captioner. Output only the final caption directly "
+                    "with no introductory filler phrases."
+                ),
+            },
             {
                 "role": "user",
                 "content": [
@@ -299,7 +309,13 @@ def _run_joycaption(
             )
         except Exception:
             fallback_convo = [
-                {"role": "system", "content": "You are a helpful image captioner."},
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a helpful image captioner. Output only the final caption directly "
+                        "with no introductory filler phrases."
+                    ),
+                },
                 {"role": "user", "content": f"<image>\n{prompt}"},
             ]
             chat_text = processor.tokenizer.apply_chat_template(
@@ -312,7 +328,7 @@ def _run_joycaption(
             out_ids = model.generate(**inputs, max_new_tokens=200, do_sample=False)
         trimmed = out_ids[:, inputs["input_ids"].shape[1] :]
         raw_caption = processor.tokenizer.decode(trimmed[0], skip_special_tokens=True)
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",

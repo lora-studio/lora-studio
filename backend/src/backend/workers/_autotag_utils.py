@@ -47,30 +47,11 @@ def _format_worker_error(exc: Exception) -> str:
     return f"Auto-tagger failed: {raw}"
 
 
-def _strip_phrases(text: str, phrases: list[str]) -> str:
-    if not phrases:
-        return text
-    cleaned = text
-    for phrase in sorted({p.strip() for p in phrases if p.strip()}, key=len, reverse=True):
-        escaped = re.escape(phrase)
-        pre = r"(?<![a-zA-Z0-9])" if phrase[0].isalnum() else ""
-        suf = r"(?![a-zA-Z0-9])" if phrase[-1].isalnum() else ""
-        cleaned = re.sub(f"{pre}{escaped}{suf}", "", cleaned, flags=re.IGNORECASE)
-    cleaned = re.sub(r"\s*,\s*(?:,\s*)+", ", ", cleaned)
-    cleaned = re.sub(r"\s+\.", ".", cleaned)
-    cleaned = re.sub(r"\s+,", ",", cleaned)
-    cleaned = re.sub(r"\s{2,}", " ", cleaned)
-    return cleaned.strip(" ,;:-")
-
-
 def _format_caption(
     raw: str,
-    trigger_word: str | None,
-    strip_phrases: list[str] | None = None,
+    trigger_word: str | None = None,
 ) -> str:
     caption = " ".join(raw.strip().split())
-    if strip_phrases:
-        caption = _strip_phrases(caption, strip_phrases)
     if trigger_word:
         tw = trigger_word.strip()
         if tw and re.match(rf"^{re.escape(tw)}(?:\s*,|$)", caption, re.IGNORECASE) is None:
@@ -78,17 +59,32 @@ def _format_caption(
     return caption
 
 
+def _default_image_vlm_prompt(style: str) -> str:
+    if style == "booru_tags":
+        return (
+            "List 12 to 20 concise comma-separated descriptive tags for this photo. "
+            "Output only the comma-separated tags with no preamble, numbering, or filler phrases."
+        )
+    if style == "concise":
+        return (
+            "Start directly with the subject—never begin with filler phrases like "
+            "'In this image', 'This photo shows', or 'A picture of'. "
+            "Write a single concise, objective sentence describing this photo for LoRA training."
+        )
+    return (
+        "Start directly with the subject—never begin with filler phrases like "
+        "'In this image', 'This photo shows', or 'A picture of'. "
+        "Write a detailed, objective caption covering subject, pose, clothing, "
+        "background, lighting, and camera framing for LoRA training."
+    )
+
+
 def _build_vlm_prompt(cfg: dict[str, Any], default_prompt: str) -> str:
     custom = str(cfg.get("custom_prompt") or "").strip()
     base = custom if custom else default_prompt
     ignore_traits = str(cfg.get("ignore_traits") or "").strip()
     if ignore_traits:
-        base = (
-            f"{base} Do NOT mention or describe these intrinsic subject traits: {ignore_traits}. "
-            "Do not begin with filler phrases like 'In this image' or 'This photo shows'."
-        )
-    elif cfg.get("strip_phrases"):
-        base = f"{base} Start directly with the subject without filler like 'In this image'."
+        base = f"{base} Do NOT mention or describe these intrinsic subject traits: {ignore_traits}."
     return base
 
 
@@ -171,7 +167,7 @@ def _run_heuristic(items: list[dict[str, Any]], cfg: dict[str, Any]) -> None:
     emit({"type": "status", "message": f"Analyzing {total} images with local metadata engine..."})
     for idx, item in enumerate(items, start=1):
         raw_caption = _heuristic_caption(item, style)
-        caption = _format_caption(raw_caption, trigger_word, cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, trigger_word)
         emit(
             {
                 "type": "item",

@@ -169,7 +169,6 @@ export interface AutotagTaskPreset extends WorkerTaskPresetItem<AutotagTaskPrese
   model?: NonNullable<AutotagStartRequest["model"]>;
   quantization?: NonNullable<AutotagStartRequest["quantization"]>;
   ignoreTraits?: string;
-  cleanVlmFiller?: boolean;
   wd14GeneralThreshold?: number;
   wd14CharacterThreshold?: number;
   wd14ReplaceUnderscores?: boolean;
@@ -186,7 +185,7 @@ export const AUTOTAG_TASK_PRESETS: readonly AutotagTaskPreset[] = [
     promptStyle: "detailed",
     preferredModels: ["qwen25vl", "qwen25vl3b", "joycaption_beta1"],
     customPrompt:
-      "Describe the subject's pose, facial expression, hairstyle, clothing, accessories, background, lighting, and camera framing objectively for LoRA training. Avoid naming the person or using introductory filler phrases.",
+      "Start directly with the subject—never use filler phrases like 'In this image' or 'This photo shows'. Describe the subject's pose, facial expression, hairstyle, clothing, accessories, background, lighting, and camera framing objectively for LoRA training. Avoid naming the person.",
     hint: "Focuses on pose, outfit, lighting & framing while keeping identity in the trigger word.",
   },
   {
@@ -197,7 +196,7 @@ export const AUTOTAG_TASK_PRESETS: readonly AutotagTaskPreset[] = [
     promptStyle: "detailed",
     preferredModels: ["qwen25vl", "qwen25vl3b", "joycaption_beta1"],
     customPrompt:
-      "Describe the main object or product in detail: shape, material, surface texture, color, angle, placement, background, and lighting. Keep descriptions objective and concise for LoRA training.",
+      "Start directly with the object—never use filler phrases like 'In this image' or 'This photo shows'. Describe the main object or product in detail: shape, material, surface texture, color, angle, placement, background, and lighting. Keep descriptions objective and concise for LoRA training.",
     hint: "Emphasizes material, shape, angle, and studio context for object LoRAs.",
   },
   {
@@ -208,7 +207,7 @@ export const AUTOTAG_TASK_PRESETS: readonly AutotagTaskPreset[] = [
     promptStyle: "detailed",
     preferredModels: ["qwen25vl", "qwen25vl3b", "joycaption_beta1"],
     customPrompt:
-      "Describe only the content of the scene: subjects, objects, poses, setting, colors, and composition. Do NOT mention art style, medium, brushwork, rendering technique, or aesthetic so the LoRA learns the style itself.",
+      "Start directly with the scene—never use filler phrases like 'In this image' or 'This photo shows'. Describe only the content of the scene: subjects, objects, poses, setting, colors, and composition. Do NOT mention art style, medium, brushwork, rendering technique, or aesthetic so the LoRA learns the style itself.",
     hint: "Describes scene content only — omits medium/style words so the LoRA absorbs the style.",
   },
   {
@@ -219,7 +218,7 @@ export const AUTOTAG_TASK_PRESETS: readonly AutotagTaskPreset[] = [
     promptStyle: "detailed",
     preferredModels: ["qwen25vl", "qwen25vl3b", "joycaption_beta1"],
     customPrompt:
-      "Describe only the subjects, actions, clothing, environment, and composition objectively. Do NOT mention camera type, film grain, noise, blur, compression artifacts, lens distortion, vignette, color cast, or vintage/low-fi quality so the LoRA learns the camera aesthetic.",
+      "Start directly with the subject—never use filler phrases like 'In this image' or 'This photo shows'. Describe only the subjects, actions, clothing, environment, and composition objectively. Do NOT mention camera type, film grain, noise, blur, compression artifacts, lens distortion, vignette, color cast, or vintage/low-fi quality so the LoRA learns the camera aesthetic.",
     hint: "Omits film grain, blur, noise & camera artifacts to train vintage or bad-camera filter LoRAs.",
   },
   {
@@ -269,7 +268,6 @@ export function mergeAutotagPresets(userPresets: readonly UserPreset[]): Autotag
         promptStyle: parsePromptStyle(cfg.promptStyle, builtin.promptStyle),
         customPrompt: pickString(cfg, "customPrompt") ?? builtin.customPrompt,
         ignoreTraits: pickString(cfg, "ignoreTraits") ?? builtin.ignoreTraits,
-        cleanVlmFiller: pickBoolean(cfg, "cleanVlmFiller") ?? builtin.cleanVlmFiller,
         preferredModels: pickStringArray(cfg, "preferredModels") ?? builtin.preferredModels,
         wd14GeneralThreshold:
           pickNumber(cfg, "wd14GeneralThreshold") ?? builtin.wd14GeneralThreshold,
@@ -301,7 +299,6 @@ export function mergeAutotagPresets(userPresets: readonly UserPreset[]): Autotag
         ),
         customPrompt: pickString(cfg, "customPrompt") ?? "",
         ignoreTraits: pickString(cfg, "ignoreTraits"),
-        cleanVlmFiller: pickBoolean(cfg, "cleanVlmFiller"),
         preferredModels: pickStringArray(cfg, "preferredModels") ?? (model ? [model] : []),
         wd14GeneralThreshold: pickNumber(cfg, "wd14GeneralThreshold"),
         wd14CharacterThreshold: pickNumber(cfg, "wd14CharacterThreshold"),

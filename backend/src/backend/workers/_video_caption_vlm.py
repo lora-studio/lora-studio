@@ -43,17 +43,23 @@ _CAMERA_TOKENS = {"vid", "mov", "clip", "scene", "video", "img", "dsc", "pxl"}
 def _default_video_prompt(style: str) -> str:
     if style == "concise":
         return (
+            "Start directly with the subject and action—never begin with filler phrases like "
+            "'In this video', 'This clip shows', or 'The video depicts'. "
             "Write a single concise sentence describing the subject, main action, and camera "
             "movement shown across these ordered video frames for Video LoRA training."
         )
     if style == "motion_focus":
         return (
+            "Start directly with the subject and action—never begin with filler phrases like "
+            "'In this video', 'This clip shows', or 'The video depicts'. "
             "These ordered frames come from a single video clip. Focus on describing the "
             "temporal motion, subject action progression, speed, and camera movement "
             "(pan, tilt, zoom, tracking, or static), along with essential scene context "
             "for Video LoRA training."
         )
     return (
+        "Start directly with the subject and action—never begin with filler phrases like "
+        "'In this video', 'This clip shows', or 'The video depicts'. "
         "These ordered frames come from a single video clip. Write a detailed, objective "
         "caption covering the subject, appearance, setting, lighting, actions over time, "
         "and camera movement for Video LoRA training."
@@ -172,7 +178,7 @@ def _run_video_heuristic(items: list[dict[str, Any]], cfg: dict[str, Any]) -> No
             raw_caption = _heuristic_video_caption(item, frames, style)
         finally:
             tmp_dir.cleanup()
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",
@@ -268,7 +274,7 @@ def _run_video_qwen25vl(
         finally:
             tmp_dir.cleanup()
 
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",
@@ -323,7 +329,7 @@ def _run_video_qwen25vl_mlx(
         finally:
             tmp_dir.cleanup()
 
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",
@@ -405,7 +411,7 @@ def _run_video_florence2(items: list[dict[str, Any]], cfg: dict[str, Any]) -> No
         finally:
             tmp_dir.cleanup()
 
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",

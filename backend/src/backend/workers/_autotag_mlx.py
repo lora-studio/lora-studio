@@ -11,6 +11,7 @@ from PIL import Image
 try:
     from backend.workers._autotag_utils import (
         _build_vlm_prompt,
+        _default_image_vlm_prompt,
         _format_caption,
         _load_item_image,
     )
@@ -18,6 +19,7 @@ try:
 except ImportError:
     from _autotag_utils import (  # type: ignore[no-redef]
         _build_vlm_prompt,
+        _default_image_vlm_prompt,
         _format_caption,
         _load_item_image,
     )
@@ -55,16 +57,7 @@ def _run_qwen25vl_mlx(
     model_config = load_config(mlx_repo)
 
     style = cfg.get("prompt_style", "detailed")
-    if style == "booru_tags":
-        default_prompt = "List 12 to 20 concise comma-separated descriptive tags for this photo."
-    elif style == "concise":
-        default_prompt = "Write a single concise sentence describing this photo for LoRA training."
-    else:
-        default_prompt = (
-            "Write a detailed, objective caption of this photo covering subject, pose, clothing, "
-            "background, lighting, and camera framing for LoRA training."
-        )
-    prompt = _build_vlm_prompt(cfg, default_prompt)
+    prompt = _build_vlm_prompt(cfg, _default_image_vlm_prompt(style))
     formatted_prompt = apply_chat_template(processor, model_config, prompt, num_images=1)
 
     total = len(items)
@@ -87,9 +80,7 @@ def _run_qwen25vl_mlx(
                 verbose=False,
             )
             raw_caption = str(getattr(output, "text", output))
-            caption = _format_caption(
-                raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases")
-            )
+            caption = _format_caption(raw_caption, cfg.get("trigger_word"))
             emit(
                 {
                     "type": "item",

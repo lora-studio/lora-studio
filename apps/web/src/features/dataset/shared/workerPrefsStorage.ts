@@ -29,7 +29,6 @@ interface AutotagDatasetPrefs {
   manualModel?: AutotagStartRequest["model"] | null;
   manualQuant?: AutotagStartRequest["quantization"] | null;
   promptStyle?: AutotagStartRequest["prompt_style"];
-  cleanVlmFiller?: boolean;
   ignoreTraits?: string;
   customPrompt?: string;
   overwriteExisting?: boolean;
@@ -48,7 +47,6 @@ interface VideoCaptionDatasetPrefs {
   frameCount?: number;
   samplingStrategy?: KeyframeStrategy;
   useTrimRange?: boolean;
-  cleanVlmFiller?: boolean;
   ignoreTraits?: string;
   customPrompt?: string;
   overwriteExisting?: boolean;
@@ -183,7 +181,6 @@ function sanitizeAutotagPrefs(raw: unknown): AutotagDatasetPrefs | undefined {
     manualModel: asNullableSafeId(raw.manualModel),
     manualQuant: asNullableOneOf(raw.manualQuant, AUTOTAG_QUANTS),
     promptStyle: asOneOf(raw.promptStyle, AUTOTAG_STYLES),
-    cleanVlmFiller: asBoolean(raw.cleanVlmFiller),
     ignoreTraits: asString(raw.ignoreTraits),
     customPrompt: asString(raw.customPrompt),
     overwriteExisting: asBoolean(raw.overwriteExisting),
@@ -209,7 +206,6 @@ function sanitizeVideoCaptionPrefs(raw: unknown): VideoCaptionDatasetPrefs | und
     frameCount,
     samplingStrategy: asOneOf(raw.samplingStrategy, KEYFRAME_STRATEGIES),
     useTrimRange: asBoolean(raw.useTrimRange),
-    cleanVlmFiller: asBoolean(raw.cleanVlmFiller),
     ignoreTraits: asString(raw.ignoreTraits),
     customPrompt: asString(raw.customPrompt),
     overwriteExisting: asBoolean(raw.overwriteExisting),

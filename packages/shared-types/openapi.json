@@ -6377,16 +6377,11 @@
             ],
             "title": "Trigger Word"
           },
-          "clean_vlm_filler": {
-            "type": "boolean",
-            "title": "Clean Vlm Filler",
-            "default": true
-          },
           "custom_prompt": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 2000
               },
               {
                 "type": "null"
@@ -6405,13 +6400,6 @@
               }
             ],
             "title": "Ignore Traits"
-          },
-          "strip_phrases": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Strip Phrases"
           },
           "item_ids": {
             "anyOf": [
@@ -16497,16 +16485,11 @@
             ],
             "title": "Trigger Word"
           },
-          "clean_vlm_filler": {
-            "type": "boolean",
-            "title": "Clean Vlm Filler",
-            "default": true
-          },
           "custom_prompt": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 2000
               },
               {
                 "type": "null"
@@ -16525,13 +16508,6 @@
               }
             ],
             "title": "Ignore Traits"
-          },
-          "strip_phrases": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Strip Phrases"
           },
           "item_ids": {
             "anyOf": [

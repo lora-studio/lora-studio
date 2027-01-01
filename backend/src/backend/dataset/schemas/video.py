@@ -118,10 +118,8 @@ class VideoCaptionStartRequest(BaseModel):
     use_trim_range: bool = True
     overwrite_existing: bool = False
     trigger_word: str | None = None
-    clean_vlm_filler: bool = True
-    custom_prompt: str | None = Field(default=None, max_length=1000)
+    custom_prompt: str | None = Field(default=None, max_length=2000)
     ignore_traits: str | None = Field(default=None, max_length=500)
-    strip_phrases: list[str] = Field(default_factory=list)
     item_ids: list[str] | None = None
 
 

@@ -6,7 +6,6 @@ from typing import Any
 
 from backend.config import get_backend_src_dir
 from backend.dataset import service
-from backend.dataset.media.analysis import DEFAULT_VLM_BLACKLIST
 from backend.dataset.schemas import (
     AutotagJobStatus,
     AutotagStartRequest,
@@ -72,11 +71,6 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
         job_id = uuid.uuid4().hex[:10]
         settings = await asyncio.to_thread(get_app_settings)
 
-        effective_strip_phrases: list[str] = []
-        if req.clean_vlm_filler and driver != "wd14":
-            effective_strip_phrases.extend(DEFAULT_VLM_BLACKLIST)
-        effective_strip_phrases.extend(p.strip() for p in req.strip_phrases if p.strip())
-
         manifest = {
             "job_id": job_id,
             "dataset_id": dataset_id,
@@ -90,7 +84,6 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
             "trigger_word": "",
             "custom_prompt": (req.custom_prompt or "").strip(),
             "ignore_traits": (req.ignore_traits or "").strip(),
-            "strip_phrases": effective_strip_phrases,
             "wd14_general_threshold": req.wd14_general_threshold,
             "wd14_character_threshold": req.wd14_character_threshold,
             "wd14_replace_underscores": req.wd14_replace_underscores,
