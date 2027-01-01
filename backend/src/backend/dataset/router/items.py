@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from starlette.background import BackgroundTask
 
 from backend.dataset import service
+from backend.dataset.media.jpeg_sdr import load_sdr_jpeg_bytes
 from backend.dataset.schemas import (
     BatchResult,
     BatchStatusRequest,
@@ -172,17 +175,28 @@ def batch_set_item_status(dataset_id: str, payload: BatchStatusRequest) -> Batch
     return service.batch_set_status(dataset_id, payload)
 
 
+def _build_image_response(source: Path) -> Response:
+    sdr_bytes = load_sdr_jpeg_bytes(source)
+    if sdr_bytes is not None:
+        return Response(
+            content=sdr_bytes,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "no-cache"},
+        )
+    return FileResponse(source, headers={"Cache-Control": "no-cache"})
+
+
 @router.get(
     "/{dataset_id}/items/{item_id}/thumb",
     include_in_schema=False,
 )
-def get_item_thumbnail(dataset_id: str, item_id: str) -> FileResponse:
+def get_item_thumbnail(dataset_id: str, item_id: str) -> Response:
     try:
         path, media_type = service.resolve_item_thumbnail(dataset_id, item_id)
     except (LookupError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     if media_type is None:
-        return FileResponse(path, headers={"Cache-Control": "no-cache"})
+        return _build_image_response(path)
     return FileResponse(path, media_type=media_type, headers={"Cache-Control": "no-cache"})
 
 
@@ -190,24 +204,24 @@ def get_item_thumbnail(dataset_id: str, item_id: str) -> FileResponse:
     "/{dataset_id}/items/{item_id}/image",
     include_in_schema=False,
 )
-def get_item_image(dataset_id: str, item_id: str) -> FileResponse:
+def get_item_image(dataset_id: str, item_id: str) -> Response:
     try:
         source = service.resolve_item_image(dataset_id, item_id)
     except (LookupError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return FileResponse(source, headers={"Cache-Control": "no-cache"})
+    return _build_image_response(source)
 
 
 @router.get(
     "/{dataset_id}/items/{item_id}/original",
     include_in_schema=False,
 )
-def get_item_original(dataset_id: str, item_id: str) -> FileResponse:
+def get_item_original(dataset_id: str, item_id: str) -> Response:
     try:
         source = service.resolve_item_original(dataset_id, item_id)
     except (LookupError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return FileResponse(source, headers={"Cache-Control": "no-cache"})
+    return _build_image_response(source)
 
 
 @router.get(
