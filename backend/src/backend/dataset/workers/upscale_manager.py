@@ -10,9 +10,9 @@ from backend.dataset import service
 from backend.dataset.media.buckets import assign_bucket, bucket_low_res_threshold, low_res_threshold
 from backend.dataset.schemas import DatasetItem, UpscaleJobStatus, UpscaleStartRequest
 from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
+from backend.runners.catalog.registry import get_dataset_models
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
-from backend.workers._upscale_registry import UPSCALE_MODEL_SPECS
 
 
 class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
@@ -32,6 +32,11 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
         ds = await asyncio.to_thread(service.get_dataset, dataset_id)
         if ds is None:
             raise service.DatasetNotFoundError("Dataset not found")
+
+        spec = await asyncio.to_thread(lambda: get_dataset_models(task="upscale").get(req.model))
+        if spec is None:
+            raise ValueError(f"Unknown upscale model: {req.model}")
+        driver = spec.resolved_driver()
 
         all_items = [
             it
@@ -96,6 +101,11 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
             "job_id": job_id,
             "dataset_id": dataset_id,
             "model": req.model,
+            "driver": driver,
+            "hf_model_id": spec.hf_repo,
+            "filename": spec.filename,
+            "tile_size": spec.runtime.tile_size,
+            "overlap": spec.runtime.overlap,
             "scale": req.scale,
             "offline_first": settings.hf_offline_first,
             "items": manifest_items,
@@ -106,7 +116,6 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
             resolve_worker_hf_repo("upscale", req.model),
             "upscale",
         )
-        spec = UPSCALE_MODEL_SPECS.get(req.model)
         return await self._launch_worker(
             dataset_id=dataset_id,
             job_id=job_id,
@@ -117,7 +126,7 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
             context=target_map,
             profile={
                 "scale": req.scale,
-                "tile_size": spec.tile_size if spec is not None else None,
+                "tile_size": spec.runtime.tile_size if not spec.offline else None,
             },
         )
 

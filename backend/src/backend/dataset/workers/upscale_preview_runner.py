@@ -17,6 +17,7 @@ from backend.config import get_backend_src_dir, get_ml_python
 from backend.dataset.workers.worker_progress import _PROGRESS_KEYWORDS, format_tqdm_status
 from backend.path_safety import safe_subpath
 from backend.process_utils import apply_no_color_env, clean_subprocess_line, terminate_process_tree
+from backend.runners.catalog.registry import get_dataset_models
 from backend.system.gpu.amd import apply_rocm_runtime_env, get_primary_amd_architecture
 from backend.system.ml_runtime import format_exception, inspect_ml_venv
 from backend.system.settings import build_hf_env
@@ -59,11 +60,17 @@ def run_preview_model_subprocess(
     broadcast_fn: Callable[[asyncio.AbstractEventLoop, _PreviewSession, dict[str, Any]], None],
 ) -> tuple[bool, str | None]:
     """Run upscale_worker.py in an isolated subprocess for one preview candidate."""
+    spec = get_dataset_models(task="upscale").get(model_name)
     manifest_file = safe_subpath(session.session_dir, f"manifest_{model_name}.json")
     manifest = {
         "job_id": f"{session.status.session_id}-{model_name}",
         "dataset_id": session.status.dataset_id,
         "model": model_name,
+        "driver": spec.resolved_driver() if spec is not None else None,
+        "hf_model_id": spec.hf_repo if spec is not None else None,
+        "filename": spec.filename if spec is not None else None,
+        "tile_size": spec.runtime.tile_size if spec is not None else None,
+        "overlap": spec.runtime.overlap if spec is not None else None,
         "scale": session.status.scale,
         "offline_first": session.offline_first,
         "items": [

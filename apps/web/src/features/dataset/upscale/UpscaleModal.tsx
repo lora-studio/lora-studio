@@ -23,7 +23,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { UpscaleBatchPane } from "@/features/dataset/upscale/UpscaleBatchPane";
 import { UpscaleComparePane } from "@/features/dataset/upscale/UpscaleComparePane";
-import { computeUpscaleTargets, UPSCALE_MODELS } from "@/features/dataset/upscale/upscaleOptions";
+import { computeUpscaleTargets } from "@/features/dataset/upscale/upscaleOptions";
 import { useUpscalePreviewSession } from "@/features/dataset/upscale/useUpscalePreviewSession";
 import {
   type UpscaleModelId,
@@ -36,8 +36,6 @@ import { api, type DatasetItem } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 
 export type UpscaleStudioMode = "batch" | "compare";
-
-const MODEL_NAME_MAP = new Map<string, string>(UPSCALE_MODELS.map((opt) => [opt.value, opt.name]));
 
 interface UpscaleModalProps {
   open: boolean;
@@ -473,7 +471,7 @@ function UpscaleCompareBridge({
     const saved = await preview.applyCandidate({ closeAfter: false });
     if (!saved) return;
     shared.adoptFromCompare(model, scale, batchRecommendedScale);
-    const modelName = MODEL_NAME_MAP.get(model) ?? model;
+    const modelName = shared.allModels.find((opt) => opt.value === model)?.name ?? model;
     onSwitchToBatch(
       `Saved ${saved.filename} (${saved.width}×${saved.height}) and loaded ${modelName} · ${scale}× for the remaining ${remainingBatchCount} image(s).`,
     );
@@ -481,7 +479,7 @@ function UpscaleCompareBridge({
 
   const handleUseInBatch = (model: UpscaleModelId, scale: number) => {
     shared.adoptFromCompare(model, scale, batchRecommendedScale);
-    const modelName = MODEL_NAME_MAP.get(model) ?? model;
+    const modelName = shared.allModels.find((opt) => opt.value === model)?.name ?? model;
     onSwitchToBatch(
       `Loaded ${modelName} · ${scale}× from Compare & Preview. Original photo was not modified.`,
     );

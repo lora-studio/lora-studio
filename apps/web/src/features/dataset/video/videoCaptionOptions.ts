@@ -1,4 +1,8 @@
 import { Activity, Camera, Palette, User } from "lucide-react";
+import {
+  type DatasetToolModelOption,
+  getDatasetTaskModelOptions,
+} from "@/features/dataset/shared/datasetModelOptions";
 import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
 import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
@@ -16,7 +20,7 @@ export type VideoCaptionModel = NonNullable<VideoCaptionStartRequest["model"]>;
 export type VideoCaptionQuant = NonNullable<VideoCaptionStartRequest["quantization"]>;
 export type VideoCaptionStyle = NonNullable<VideoCaptionStartRequest["prompt_style"]>;
 
-export interface VideoCaptionModelOption {
+export interface VideoCaptionModelOption extends DatasetToolModelOption {
   value: VideoCaptionModel;
   name: string;
   label: string;
@@ -32,6 +36,13 @@ export const VIDEO_CAPTION_MODEL_OPTIONS: VideoCaptionModelOption[] = [
       { label: "4-bit", tone: "sky" },
       { label: "Fast 8GB", tone: "emerald" },
     ],
+    group: "vlm",
+    description:
+      "Compact 3B vision-language model for detailed image and multi-frame video captioning.",
+    engines: ["transformers", "mlx-vlm"],
+    driver: "qwen25vl",
+    offline: false,
+    minVramGb: 6,
   },
   {
     value: "qwen25vl",
@@ -41,6 +52,13 @@ export const VIDEO_CAPTION_MODEL_OPTIONS: VideoCaptionModelOption[] = [
       { label: "4-bit", tone: "sky" },
       { label: "Best", tone: "primary" },
     ],
+    group: "vlm",
+    description:
+      "High-quality 7B vision-language model for rich image and multi-frame video descriptions.",
+    engines: ["transformers", "mlx-vlm"],
+    driver: "qwen25vl",
+    offline: false,
+    minVramGb: 8,
   },
   {
     value: "florence2",
@@ -50,12 +68,25 @@ export const VIDEO_CAPTION_MODEL_OPTIONS: VideoCaptionModelOption[] = [
       { label: "Ultra-Fast", tone: "emerald" },
       { label: "Low VRAM", tone: "neutral" },
     ],
+    group: "vlm",
+    description:
+      "Fast, lightweight vision-language model for image/video captioning and phrase-grounding auto-crop.",
+    engines: ["transformers"],
+    driver: "florence2",
+    offline: false,
+    minVramGb: 2,
   },
   {
     value: "heuristic",
     name: "Local Heuristic",
     label: "Local Heuristic (Offline · No AI)",
     chips: [{ label: "Offline", tone: "neutral" }],
+    group: "offline",
+    description: "Instant offline Pillow heuristic fallback with zero ML dependencies.",
+    engines: [],
+    driver: "heuristic",
+    offline: true,
+    minVramGb: 0,
   },
 ];
 
@@ -135,17 +166,18 @@ export function resolveVideoCaptionCapabilities({
   manualModel: VideoCaptionModel | null;
   manualQuant: VideoCaptionQuant | null;
 }) {
+  const allModels = getDatasetTaskModelOptions(
+    capabilities,
+    "video_caption",
+    VIDEO_CAPTION_MODEL_OPTIONS,
+  );
   const rawProfile =
     capabilities?.dataset.autotag_profiles?.find((p) => p.tier === qualityTier) ?? null;
-  const videoModelIds = new Set<string>(VIDEO_CAPTION_MODEL_OPTIONS.map((o) => o.value));
+  const videoModelIds = new Set<string>(allModels.map((o) => o.value));
   const activeProfile = rawProfile && videoModelIds.has(rawProfile.model) ? rawProfile : null;
 
   const modelCapMap = indexCapabilities(capabilities?.dataset.autotag_models);
-  const filteredModels = filterOptionsByCapability(
-    VIDEO_CAPTION_MODEL_OPTIONS,
-    modelCapMap,
-    hideUnsupported,
-  );
+  const filteredModels = filterOptionsByCapability(allModels, modelCapMap, hideUnsupported);
 
   const desiredModel = (manualModel ?? activeProfile?.model ?? "qwen25vl3b") as VideoCaptionModel;
   const effectiveModel = (

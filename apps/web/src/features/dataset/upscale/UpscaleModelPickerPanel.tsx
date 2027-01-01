@@ -16,15 +16,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { formatGroupLabel, resolveGroupOrder } from "@/features/dataset/shared/datasetModelOptions";
 import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
 import { ModelChips } from "@/features/dataset/shared/ModelOptionRow";
 import { WorkerRuntimeInstallAlert } from "@/features/dataset/shared/WorkerModalShared";
 import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
+  getUpscaleModelOptions,
   type ItemUpscaleHealthEvaluation,
   UPSCALE_GROUP_LABELS,
   UPSCALE_GROUP_ORDER,
-  UPSCALE_MODELS,
   UPSCALE_TASK_PRESETS,
   type UpscaleTaskPresetId,
 } from "@/features/dataset/upscale/upscaleOptions";
@@ -133,9 +134,10 @@ export function UpscaleModelPickerPanel({
   onStartPreview,
   onStopPreview,
 }: UpscaleModelPickerPanelProps) {
+  const allModels = useMemo(() => getUpscaleModelOptions(capabilities), [capabilities]);
   const filteredModels = useMemo(
-    () => filterOptionsByCapability(UPSCALE_MODELS, modelCapMap, hideUnsupported),
-    [hideUnsupported, modelCapMap],
+    () => filterOptionsByCapability(allModels, modelCapMap, hideUnsupported),
+    [allModels, hideUnsupported, modelCapMap],
   );
 
   const candidateByModel = useMemo(() => {
@@ -283,13 +285,13 @@ export function UpscaleModelPickerPanel({
             </div>
           </div>
 
-          {UPSCALE_GROUP_ORDER.map((group) => {
+          {resolveGroupOrder(filteredModels.visible, UPSCALE_GROUP_ORDER).map((group) => {
             const groupItems = filteredModels.visible.filter((opt) => opt.group === group);
             if (groupItems.length === 0) return null;
             return (
               <div key={group} className="space-y-1.5">
                 <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  {UPSCALE_GROUP_LABELS[group]}
+                  {formatGroupLabel(group, UPSCALE_GROUP_LABELS)}
                 </div>
                 <div className="space-y-1">
                   {groupItems.map((opt) => {

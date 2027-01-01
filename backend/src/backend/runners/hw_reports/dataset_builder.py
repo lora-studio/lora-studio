@@ -8,6 +8,7 @@ import platform
 from typing import TYPE_CHECKING, Any
 
 from backend.config import APP_VERSION
+from backend.runners.catalog.registry import get_dataset_models
 from backend.runners.hw_reports.common import (
     COMMON_NON_HARDWARE_FAILURE_REASONS,
     MAX_REPORT_BYTES,
@@ -103,6 +104,10 @@ def _check_dataset_eligibility(
     if run.model.lower() in _EXCLUDED_MODELS or not MODEL_ID_RE.match(run.model):
         return "Offline fallback and custom models are excluded from compatibility reports."
 
+    ds_spec = get_dataset_models().get(run.model)
+    if ds_spec is not None and ds_spec.offline:
+        return "Offline fallback and custom models are excluded from compatibility reports."
+
     if run.total < 1 or run.total > 100_000:
         return "Run item count is outside the accepted range (1–100,000)."
     if run.status == "completed":
@@ -131,6 +136,18 @@ def _resolve_dataset_engine(
     profile: dict[str, Any],
     os_family: OsFamilyV1,
 ) -> DatasetEngineV1:
+    spec = get_dataset_models().get(model)
+    if spec is not None and spec.engines:
+        if (
+            "mlx-vlm" in spec.engines
+            and profile.get("quantization") == "4bit"
+            and os_family == "macos"
+        ):
+            return "mlx-vlm"
+        non_mlx = next((eng for eng in spec.engines if eng != "mlx-vlm"), None)
+        if non_mlx is not None:
+            return non_mlx
+        return spec.engines[0]
     if task == "upscale":
         return "spandrel"
     if task == "autocrop":

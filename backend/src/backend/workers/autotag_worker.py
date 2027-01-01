@@ -63,10 +63,36 @@ def main() -> int:
         emit({"type": "done", "processed": 0, "total": 0, "message": "No images to tag."})
         return 0
 
-    try:
+    driver = str(manifest.get("driver") or "").strip().lower()
+    if not driver:
         if model_name == "heuristic":
-            _run_heuristic(items, manifest)
+            driver = "heuristic"
         elif model_name in ("wd14_swinv2", "wd14_eva02"):
+            driver = "wd14"
+        elif model_name == "florence2":
+            driver = "florence2"
+        elif model_name in ("qwen25vl3b", "qwen25vl"):
+            driver = "qwen25vl"
+        elif model_name in ("joycaption", "joycaption_beta1"):
+            driver = "joycaption"
+
+    engines = manifest.get("engines")
+    has_mlx_engine = isinstance(engines, list) and "mlx-vlm" in engines
+    use_mlx = (
+        driver == "qwen25vl"
+        and str(manifest.get("quantization") or "4bit") == "4bit"
+        and sys.platform == "darwin"
+        and (
+            has_mlx_engine
+            or bool(manifest.get("mlx_hf_repo"))
+            or model_name in ("qwen25vl3b", "qwen25vl")
+        )
+    )
+
+    try:
+        if driver == "heuristic":
+            _run_heuristic(items, manifest)
+        elif driver == "wd14":
             missing_wd14 = [
                 pkg
                 for pkg in ("torch", "timm", "huggingface_hub", "numpy")
@@ -90,11 +116,7 @@ def main() -> int:
                 else "SmilingWolf/wd-eva02-large-tagger-v3"
             )
             _run_wd14(items, manifest, default_model_id=default_repo)
-        elif (
-            model_name in ("qwen25vl3b", "qwen25vl")
-            and str(manifest.get("quantization") or "4bit") == "4bit"
-            and sys.platform == "darwin"
-        ):
+        elif use_mlx:
             if importlib.util.find_spec("mlx_vlm") is None:
                 emit(
                     {
@@ -134,24 +156,22 @@ def main() -> int:
                 )
                 return 2
 
-            if model_name == "florence2":
+            if driver == "florence2":
                 _run_florence2(items, manifest)
-            elif model_name == "qwen25vl3b":
-                _run_qwen25vl(items, manifest, default_model_id="Qwen/Qwen2.5-VL-3B-Instruct")
-            elif model_name == "qwen25vl":
-                _run_qwen25vl(items, manifest, default_model_id="Qwen/Qwen2.5-VL-7B-Instruct")
-            elif model_name == "joycaption":
-                _run_joycaption(
-                    items,
-                    manifest,
-                    default_model_id="fancyfeast/llama-joycaption-alpha-two-hf-llava",
+            elif driver == "qwen25vl":
+                default_repo = (
+                    "Qwen/Qwen2.5-VL-3B-Instruct"
+                    if model_name == "qwen25vl3b"
+                    else "Qwen/Qwen2.5-VL-7B-Instruct"
                 )
-            elif model_name == "joycaption_beta1":
-                _run_joycaption(
-                    items,
-                    manifest,
-                    default_model_id="fancyfeast/llama-joycaption-beta-one-hf-llava",
+                _run_qwen25vl(items, manifest, default_model_id=default_repo)
+            elif driver == "joycaption":
+                default_repo = (
+                    "fancyfeast/llama-joycaption-beta-one-hf-llava"
+                    if model_name == "joycaption_beta1"
+                    else "fancyfeast/llama-joycaption-alpha-two-hf-llava"
                 )
+                _run_joycaption(items, manifest, default_model_id=default_repo)
             else:
                 emit({"type": "error", "message": f"Unknown model: {model_name}"})
                 return 2

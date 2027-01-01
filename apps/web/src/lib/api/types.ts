@@ -8,6 +8,7 @@ export type ActiveTasksResponse = components["schemas"]["ActiveTasksResponse"];
 export type AppSettingsResponse = components["schemas"]["AppSettingsResponse"];
 export type AppSettingsUpdate = components["schemas"]["AppSettingsUpdate"];
 export type OptionCapability = components["schemas"]["OptionCapability"];
+export type DatasetModelOption = components["schemas"]["DatasetModelOption"];
 export type QualitySpeedTier = components["schemas"]["AutotagProfilePreset"]["tier"];
 export type HardwareProfile = components["schemas"]["HardwareProfile"];
 export type HardwareCapabilitiesResponse = components["schemas"]["HardwareCapabilitiesResponse"];

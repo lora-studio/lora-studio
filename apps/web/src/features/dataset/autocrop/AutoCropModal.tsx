@@ -16,9 +16,9 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { AutoCropFormFields } from "@/features/dataset/autocrop/AutoCropFormFields";
 import {
-  AUTOCROP_MODEL_OPTIONS,
   AUTOCROP_TASK_PRESETS,
   type AutoCropTaskPresetId,
+  getAutoCropModelOptions,
   isYoloAutoCropModel,
 } from "@/features/dataset/autocrop/autocropOptions";
 import { pickFirstVisibleModel } from "@/features/dataset/shared/modelOptionHelpers";
@@ -127,13 +127,14 @@ export function AutoCropModal({
     () => capabilities?.dataset.autocrop_profiles?.find((p) => p.tier === qualityTier) ?? null,
     [capabilities, qualityTier],
   );
+  const allModels = useMemo(() => getAutoCropModelOptions(capabilities), [capabilities]);
   const modelCapMap = useMemo(
     () => indexCapabilities(capabilities?.dataset.autocrop_models),
     [capabilities],
   );
   const filteredModels = useMemo(
-    () => filterOptionsByCapability(AUTOCROP_MODEL_OPTIONS, modelCapMap, hideUnsupported),
-    [hideUnsupported, modelCapMap],
+    () => filterOptionsByCapability(allModels, modelCapMap, hideUnsupported),
+    [allModels, hideUnsupported, modelCapMap],
   );
   const desiredModel = (manualModel ?? activeProfile?.model ?? "florence2") as NonNullable<
     AutoCropStartRequest["model"]
@@ -144,8 +145,11 @@ export function AutoCropModal({
       : (pickRecommendedOption(filteredModels.visible, modelCapMap) ?? desiredModel)
   ) as NonNullable<AutoCropStartRequest["model"]>;
   const selectedModelCap = modelCapMap.get(effectiveModel);
-  const selectedModelOption = AUTOCROP_MODEL_OPTIONS.find((o) => o.value === effectiveModel);
-  const isYolo = isYoloAutoCropModel(effectiveModel);
+  const selectedModelOption = allModels.find((o) => o.value === effectiveModel);
+  const isYolo =
+    selectedModelOption?.driver === "yolo" ||
+    Boolean(selectedModelOption?.engines.includes("onnxruntime")) ||
+    isYoloAutoCropModel(effectiveModel);
 
   const handleTierChange = (nextTier: QualitySpeedTier) => {
     setQualityTier(nextTier);

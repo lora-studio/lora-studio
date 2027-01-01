@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from backend.runners.catalog.registry import get_dataset_models
 from backend.system.schemas import OptionCapability
 
 
@@ -90,7 +91,6 @@ def _build_autotag_model_quantizations(
     native_half = "bf16" if supports_bf16 else "fp16"
     bnb_ok = has_gpu and supports_bnb
     mlx_ok = has_gpu and supports_mlx
-    qwen_4bit_ok = bnb_ok or mlx_ok
     bnb_reason = (
         "4-bit NF4 (bitsandbytes) is currently supported on NVIDIA CUDA and Linux AMD ROCm."
         if has_gpu
@@ -231,77 +231,73 @@ def _build_autotag_model_quantizations(
 
         return out
 
-    return {
-        "qwen25vl3b": _quant_list(
-            allow_4bit=qwen_4bit_ok and vram_gb >= 5.5,
-            allow_native_half=has_gpu and vram_gb >= 10.5,
-            allow_none=False,
-            rec=native_half if (has_gpu and vram_gb >= 10.5) else "4bit",
-            half_reason_vram_gb=11.0,
-            four_bit_available=qwen_4bit_ok,
-        ),
-        "qwen25vl": _quant_list(
-            allow_4bit=qwen_4bit_ok and vram_gb >= 7.5,
-            allow_native_half=has_gpu and vram_gb >= 20.0,
-            allow_none=False,
-            rec=native_half if (has_gpu and vram_gb >= 20.0) else "4bit",
-            half_reason_vram_gb=20.0,
-            four_bit_available=qwen_4bit_ok,
-        ),
-        "joycaption": _quant_list(
-            allow_4bit=bnb_ok and vram_gb >= 7.5,
-            allow_native_half=has_gpu and vram_gb >= 22.0,
-            allow_none=False,
-            rec=native_half if (has_gpu and vram_gb >= 22.0) else "4bit",
-            half_reason_vram_gb=22.0,
-            four_bit_available=bnb_ok,
-            four_bit_unavail_reason=joy_4bit_reason,
-        ),
-        "joycaption_beta1": _quant_list(
-            allow_4bit=bnb_ok and vram_gb >= 7.5,
-            allow_native_half=has_gpu and vram_gb >= 22.0,
-            allow_none=False,
-            rec=native_half if (has_gpu and vram_gb >= 22.0) else "4bit",
-            half_reason_vram_gb=22.0,
-            four_bit_available=bnb_ok,
-            four_bit_unavail_reason=joy_4bit_reason,
-        ),
-        "wd14_swinv2": _quant_list(
-            allow_4bit=False,
-            allow_native_half=has_gpu,
-            allow_none=not has_gpu,
-            rec=native_half if has_gpu else "none",
-            four_bit_irrational_reason=(
-                "WD14 taggers are compact vision classifiers (~0.4–1.2 GB); "
-                "4-bit quantization is unnecessary."
-            ),
-        ),
-        "wd14_eva02": _quant_list(
-            allow_4bit=False,
-            allow_native_half=has_gpu,
-            allow_none=not has_gpu,
-            rec=native_half if has_gpu else "none",
-            four_bit_irrational_reason=(
-                "WD14 taggers are compact vision classifiers (~0.4–1.2 GB); "
-                "4-bit quantization is unnecessary."
-            ),
-        ),
-        "florence2": _quant_list(
-            allow_4bit=False,
-            allow_native_half=has_gpu,
-            allow_none=not has_gpu,
-            rec=native_half if has_gpu else "none",
-            four_bit_irrational_reason=(
-                "Florence-2 is already lightweight (~1.5 GB); 4-bit hurts quality with no benefit."
-            ),
-        ),
-        "heuristic": [
-            OptionCapability(
-                id=qid,
-                support="unsupported",
-                reason_code="irrational",
-                reason="Heuristic captioner does not use neural quantization.",
+    out_map: dict[str, list[OptionCapability]] = {}
+    caption_models = {}
+    for task in ("autotag", "video_caption"):
+        for model_id, spec in get_dataset_models(task=task).items():
+            caption_models.setdefault(model_id, spec)
+
+    for model_id, spec in caption_models.items():
+        if spec.offline:
+            out_map[model_id] = [
+                OptionCapability(
+                    id=qid,
+                    support="unsupported",
+                    reason_code="irrational",
+                    reason="Heuristic captioner does not use neural quantization.",
+                )
+                for qid in ("4bit", "bf16", "fp16", "none")
+            ]
+            continue
+
+        driver = spec.resolved_driver()
+        if driver == "wd14" or "timm" in spec.engines:
+            out_map[model_id] = _quant_list(
+                allow_4bit=False,
+                allow_native_half=has_gpu,
+                allow_none=not has_gpu,
+                rec=native_half if has_gpu else "none",
+                four_bit_irrational_reason=(
+                    "WD14 taggers are compact vision classifiers (~0.4–1.2 GB); "
+                    "4-bit quantization is unnecessary."
+                ),
             )
-            for qid in ("4bit", "bf16", "fp16", "none")
-        ],
-    }
+            continue
+
+        if driver == "florence2":
+            out_map[model_id] = _quant_list(
+                allow_4bit=False,
+                allow_native_half=has_gpu,
+                allow_none=not has_gpu,
+                rec=native_half if has_gpu else "none",
+                four_bit_irrational_reason=(
+                    "Florence-2 is already lightweight (~1.5 GB); "
+                    "4-bit hurts quality with no benefit."
+                ),
+            )
+            continue
+
+        is_joy = driver == "joycaption"
+        has_mlx = "mlx-vlm" in spec.engines or bool(spec.runtime.mlx_hf_repo)
+        four_bit_avail = bnb_ok if is_joy else (bnb_ok or (mlx_ok and has_mlx))
+        min_4bit_vram = max(float(spec.min_vram_gb) - 0.5, 0.0)
+        fp16_vram = (
+            float(spec.runtime.min_vram_fp16_gb)
+            if spec.runtime.min_vram_fp16_gb is not None
+            else (22.0 if is_joy else max(float(spec.min_vram_gb) * 2.5, 11.0))
+        )
+        half_check_vram = (
+            10.5 if spec.id == "qwen25vl3b" else (20.0 if spec.id == "qwen25vl" else fp16_vram)
+        )
+        supports_4bit = spec.runtime.supports_4bit is not False
+        out_map[model_id] = _quant_list(
+            allow_4bit=supports_4bit and four_bit_avail and vram_gb >= min_4bit_vram,
+            allow_native_half=has_gpu and vram_gb >= half_check_vram,
+            allow_none=False,
+            rec=native_half if (has_gpu and vram_gb >= half_check_vram) else "4bit",
+            half_reason_vram_gb=fp16_vram,
+            four_bit_available=four_bit_avail and supports_4bit,
+            four_bit_unavail_reason=joy_4bit_reason if is_joy else bnb_reason,
+        )
+
+    return out_map

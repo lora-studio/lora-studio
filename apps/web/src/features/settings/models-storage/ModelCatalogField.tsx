@@ -119,6 +119,9 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
           <Badge variant="outline" className="text-[10px] font-medium tabular-nums">
             Presets: {catalog.total_presets_count ?? 0}
           </Badge>
+          <Badge variant="outline" className="text-[10px] font-medium tabular-nums">
+            AI Tools: {catalog.total_dataset_models_count ?? 0}
+          </Badge>
           <Badge variant="default" className="text-[10px] font-medium tabular-nums">
             Total: {catalog.total_count}
           </Badge>
@@ -210,7 +213,11 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
                       key: `p:${id}`,
                       label: `preset:${id}`,
                     }));
-                    const allChips = [...modelChips, ...presetChips];
+                    const toolChips = (pack.dataset_model_ids ?? []).map((id) => ({
+                      key: `t:${id}`,
+                      label: `tool:${id}`,
+                    }));
+                    const allChips = [...modelChips, ...presetChips, ...toolChips];
                     const overflow = Math.max(0, allChips.length - 3);
                     return (
                       <>

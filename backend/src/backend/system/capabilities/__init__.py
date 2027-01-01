@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from backend.runners.catalog.registry import get_dataset_models
 from backend.system.capabilities.autotag import _build_autotag_models, _build_autotag_profiles
 from backend.system.capabilities.autotag_quantizations import (
     _build_autotag_model_quantizations,
@@ -88,6 +89,7 @@ def build_hardware_capabilities(
         hardware=profile,
         hide_unsupported_options=hide_unsupported,
         dataset=DatasetCapabilities(
+            models=list(get_dataset_models().values()),
             autotag_models=_build_autotag_models(
                 has_gpu=has_dataset_gpu,
                 vram_gb=vram_gb,

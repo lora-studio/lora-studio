@@ -175,10 +175,21 @@ def main() -> int:
         emit({"type": "done", "processed": 0, "total": 0, "message": "No images to auto-crop."})
         return 0
 
-    try:
+    driver = str(manifest.get("driver") or "").strip().lower()
+    if not driver:
         if model_name == "heuristic":
+            driver = "heuristic"
+        elif model_name in YOLO_AUTOCROP_REGISTRY or (
+            manifest.get("hf_model_id") and manifest.get("filename")
+        ):
+            driver = "yolo"
+        elif model_name == "florence2":
+            driver = "florence2"
+
+    try:
+        if driver == "heuristic":
             _run_heuristic(items, manifest)
-        elif model_name in YOLO_AUTOCROP_REGISTRY:
+        elif driver == "yolo":
             missing_yolo = [
                 pkg
                 for pkg in ("onnxruntime", "huggingface_hub", "numpy")
@@ -196,7 +207,7 @@ def main() -> int:
                 )
                 return 2
             _run_yolo(items, manifest, model_name)
-        elif model_name == "florence2":
+        elif driver == "florence2":
             if (
                 importlib.util.find_spec("torch") is None
                 or importlib.util.find_spec("transformers") is None

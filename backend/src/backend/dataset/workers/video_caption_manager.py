@@ -17,6 +17,7 @@ from backend.dataset.schemas import (
     VideoCaptionStartRequest,
 )
 from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
+from backend.runners.catalog.registry import get_dataset_models
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
@@ -40,6 +41,13 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             raise service.DatasetNotFoundError("Dataset not found")
         if ds.modality != "video":
             raise ValueError("Video Captioning is only supported for Video LoRA projects.")
+
+        spec = await asyncio.to_thread(
+            lambda: get_dataset_models(task="video_caption").get(req.model)
+        )
+        if spec is None:
+            raise ValueError(f"Unknown video caption model: {req.model}")
+        driver = spec.resolved_driver()
 
         ffmpeg_exe, _, _ = await asyncio.to_thread(resolve_ffmpeg_binaries)
         if not ffmpeg_exe:
@@ -99,6 +107,10 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             "job_id": job_id,
             "dataset_id": dataset_id,
             "model": req.model,
+            "driver": driver,
+            "hf_model_id": spec.hf_repo,
+            "mlx_hf_repo": spec.runtime.mlx_hf_repo,
+            "engines": list(spec.engines),
             "quantization": req.quantization,
             "prompt_style": req.prompt_style,
             "frame_count": req.frame_count,

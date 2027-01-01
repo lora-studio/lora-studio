@@ -5864,14 +5864,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "florence2",
-              "yolo_face",
-              "yolo_person",
-              "yolo_anime_face",
-              "yolo_anime_person",
-              "heuristic"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model",
             "default": "florence2"
           },
@@ -6116,16 +6109,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "florence2",
-              "qwen25vl3b",
-              "qwen25vl",
-              "joycaption",
-              "joycaption_beta1",
-              "wd14_swinv2",
-              "wd14_eva02",
-              "heuristic"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model",
             "default": "florence2"
           },
@@ -7072,6 +7056,28 @@
             "type": "integer",
             "title": "Total Presets",
             "default": 0
+          },
+          "imported_dataset_models": {
+            "type": "integer",
+            "title": "Imported Dataset Models",
+            "default": 0
+          },
+          "skipped_dataset_models": {
+            "type": "integer",
+            "title": "Skipped Dataset Models",
+            "default": 0
+          },
+          "dataset_model_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dataset Model Ids"
+          },
+          "total_dataset_models": {
+            "type": "integer",
+            "title": "Total Dataset Models",
+            "default": 0
           }
         },
         "type": "object",
@@ -7108,6 +7114,18 @@
           "preset_count": {
             "type": "integer",
             "title": "Preset Count",
+            "default": 0
+          },
+          "dataset_model_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dataset Model Ids"
+          },
+          "dataset_model_count": {
+            "type": "integer",
+            "title": "Dataset Model Count",
             "default": 0
           },
           "updated_at": {
@@ -7165,6 +7183,26 @@
           "total_presets_count": {
             "type": "integer",
             "title": "Total Presets Count",
+            "default": 0
+          },
+          "bundled_dataset_models_count": {
+            "type": "integer",
+            "title": "Bundled Dataset Models Count",
+            "default": 0
+          },
+          "remote_dataset_models_count": {
+            "type": "integer",
+            "title": "Remote Dataset Models Count",
+            "default": 0
+          },
+          "custom_dataset_models_count": {
+            "type": "integer",
+            "title": "Custom Dataset Models Count",
+            "default": 0
+          },
+          "total_dataset_models_count": {
+            "type": "integer",
+            "title": "Total Dataset Models Count",
             "default": 0
           },
           "custom_dir": {
@@ -7273,6 +7311,21 @@
           "total_presets": {
             "type": "integer",
             "title": "Total Presets",
+            "default": 0
+          },
+          "synced_dataset_models": {
+            "type": "integer",
+            "title": "Synced Dataset Models",
+            "default": 0
+          },
+          "skipped_dataset_models": {
+            "type": "integer",
+            "title": "Skipped Dataset Models",
+            "default": 0
+          },
+          "total_dataset_models": {
+            "type": "integer",
+            "title": "Total Dataset Models",
             "default": 0
           },
           "last_synced_at": {
@@ -8180,6 +8233,13 @@
       },
       "DatasetCapabilities": {
         "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetModelOption"
+            },
+            "type": "array",
+            "title": "Models"
+          },
           "autotag_models": {
             "items": {
               "$ref": "#/components/schemas/OptionCapability"
@@ -9452,6 +9512,266 @@
         },
         "type": "object",
         "title": "DatasetItemUpdate"
+      },
+      "DatasetModelChip": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "emerald",
+              "sky",
+              "amber",
+              "neutral"
+            ],
+            "title": "Tone",
+            "default": "neutral"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "DatasetModelChip"
+      },
+      "DatasetModelOption": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "hf_repo": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Hf Repo",
+            "default": ""
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "tasks": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale"
+              ]
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Tasks"
+          },
+          "engines": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "transformers",
+                "mlx-vlm",
+                "timm",
+                "onnxruntime",
+                "spandrel"
+              ]
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "modality": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video",
+              "both"
+            ],
+            "title": "Modality",
+            "default": "image"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "default": "vlm"
+          },
+          "min_vram_gb": {
+            "type": "integer",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Min Vram Gb",
+            "default": 0
+          },
+          "approx_size_gb": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Approx Size Gb",
+            "default": 0
+          },
+          "gated": {
+            "type": "boolean",
+            "title": "Gated",
+            "default": false
+          },
+          "offline": {
+            "type": "boolean",
+            "title": "Offline",
+            "default": false
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "chips": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetModelChip"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Chips"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/DatasetModelRuntime"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "tasks",
+          "description"
+        ],
+        "title": "DatasetModelOption"
+      },
+      "DatasetModelRuntime": {
+        "properties": {
+          "driver": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "qwen25vl",
+                  "florence2",
+                  "joycaption",
+                  "wd14",
+                  "yolo",
+                  "spandrel",
+                  "heuristic",
+                  "lanczos"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver"
+          },
+          "mlx_hf_repo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mlx Hf Repo"
+          },
+          "supports_4bit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports 4Bit"
+          },
+          "min_vram_fp16_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 512,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Vram Fp16 Gb"
+          },
+          "tile_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2048,
+                "minimum": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tile Size"
+          },
+          "overlap": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 256,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap"
+          },
+          "bbox_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "face",
+                  "person"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox Kind"
+          }
+        },
+        "type": "object",
+        "title": "DatasetModelRuntime"
       },
       "DatasetSummary": {
         "properties": {
@@ -15458,18 +15778,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "realesrgan_x2",
-              "realesrgan_x4",
-              "ultrasharp_x4",
-              "nomos8k_sc_x4",
-              "lsdir_x4",
-              "animesharp_x4",
-              "realesrgan_anime_x4",
-              "nomos8k_dat_x4",
-              "nomos8k_hat_x4",
-              "lanczos"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model"
           }
         },
@@ -15483,18 +15792,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "realesrgan_x2",
-              "realesrgan_x4",
-              "ultrasharp_x4",
-              "nomos8k_sc_x4",
-              "lsdir_x4",
-              "animesharp_x4",
-              "realesrgan_anime_x4",
-              "nomos8k_dat_x4",
-              "nomos8k_hat_x4",
-              "lanczos"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model"
           },
           "status": {
@@ -15670,18 +15968,7 @@
           "models": {
             "items": {
               "type": "string",
-              "enum": [
-                "realesrgan_x2",
-                "realesrgan_x4",
-                "ultrasharp_x4",
-                "nomos8k_sc_x4",
-                "lsdir_x4",
-                "animesharp_x4",
-                "realesrgan_anime_x4",
-                "nomos8k_dat_x4",
-                "nomos8k_hat_x4",
-                "lanczos"
-              ]
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
             },
             "type": "array",
             "maxItems": 4,
@@ -15744,18 +16031,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "realesrgan_x2",
-              "realesrgan_x4",
-              "ultrasharp_x4",
-              "nomos8k_sc_x4",
-              "lsdir_x4",
-              "animesharp_x4",
-              "realesrgan_anime_x4",
-              "nomos8k_dat_x4",
-              "nomos8k_hat_x4",
-              "lanczos"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model",
             "default": "realesrgan_x2"
           },
@@ -15941,12 +16217,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "qwen25vl3b",
-              "qwen25vl",
-              "florence2",
-              "heuristic"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model",
             "default": "qwen25vl3b"
           },

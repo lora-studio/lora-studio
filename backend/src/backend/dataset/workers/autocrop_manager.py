@@ -14,6 +14,7 @@ from backend.dataset.schemas import (
     DatasetItemUpdate,
 )
 from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
+from backend.runners.catalog.registry import get_dataset_models
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
@@ -35,6 +36,11 @@ class AutoCropManager(BaseDatasetWorkerManager[AutoCropJobStatus]):
         ds = await asyncio.to_thread(service.get_dataset, dataset_id)
         if ds is None:
             raise service.DatasetNotFoundError("Dataset not found")
+
+        spec = await asyncio.to_thread(lambda: get_dataset_models(task="autocrop").get(req.model))
+        if spec is None:
+            raise ValueError(f"Unknown auto-crop model: {req.model}")
+        driver = spec.resolved_driver()
 
         all_items = [
             it
@@ -60,6 +66,10 @@ class AutoCropManager(BaseDatasetWorkerManager[AutoCropJobStatus]):
             "job_id": job_id,
             "dataset_id": dataset_id,
             "model": req.model,
+            "driver": driver,
+            "hf_model_id": spec.hf_repo,
+            "filename": spec.filename,
+            "bbox_kind": spec.runtime.bbox_kind or "person",
             "aspect": req.aspect,
             "framing_preset": req.framing_preset,
             "confidence_threshold": req.confidence_threshold,

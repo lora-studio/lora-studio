@@ -1,4 +1,8 @@
 import { Box, Camera, Palette, Tags, User } from "lucide-react";
+import {
+  type DatasetToolModelOption,
+  getDatasetTaskModelOptions,
+} from "@/features/dataset/shared/datasetModelOptions";
 import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
 import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
@@ -12,9 +16,9 @@ import type {
   QualitySpeedTier,
 } from "@/lib/api";
 
-export type AutotagModelGroup = "vlm" | "booru" | "offline";
+export type AutotagModelGroup = string;
 
-export interface AutotagModelOption {
+export interface AutotagModelOption extends DatasetToolModelOption {
   value: NonNullable<AutotagStartRequest["model"]>;
   name: string;
   label: string;
@@ -22,7 +26,9 @@ export interface AutotagModelOption {
   group: AutotagModelGroup;
 }
 
-export const AUTOTAG_GROUP_LABELS: Record<AutotagModelGroup, string> = {
+export const AUTOTAG_GROUP_ORDER: readonly string[] = ["vlm", "booru", "offline"];
+
+export const AUTOTAG_GROUP_LABELS: Record<string, string> = {
   vlm: "Vision-Language Models",
   booru: "Danbooru Taggers (SDXL / Pony / Illustrious)",
   offline: "Offline Fallback",
@@ -38,6 +44,12 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
       { label: "Fast 8GB", tone: "emerald" },
     ],
     group: "vlm",
+    description:
+      "Compact 3B vision-language model for detailed image and multi-frame video captioning.",
+    engines: ["transformers", "mlx-vlm"],
+    driver: "qwen25vl",
+    offline: false,
+    minVramGb: 6,
   },
   {
     value: "qwen25vl",
@@ -48,6 +60,12 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
       { label: "Best", tone: "primary" },
     ],
     group: "vlm",
+    description:
+      "High-quality 7B vision-language model for rich image and multi-frame video descriptions.",
+    engines: ["transformers", "mlx-vlm"],
+    driver: "qwen25vl",
+    offline: false,
+    minVramGb: 8,
   },
   {
     value: "florence2",
@@ -58,6 +76,12 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
       { label: "Low VRAM", tone: "neutral" },
     ],
     group: "vlm",
+    description:
+      "Fast, lightweight vision-language model for image/video captioning and phrase-grounding auto-crop.",
+    engines: ["transformers"],
+    driver: "florence2",
+    offline: false,
+    minVramGb: 2,
   },
   {
     value: "joycaption_beta1",
@@ -68,6 +92,11 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
       { label: "Latest", tone: "primary" },
     ],
     group: "vlm",
+    description: "Updated JoyCaption Beta One VLM for detailed, natural-language image captioning.",
+    engines: ["transformers"],
+    driver: "joycaption",
+    offline: false,
+    minVramGb: 8,
   },
   {
     value: "joycaption",
@@ -75,6 +104,12 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
     label: "JoyCaption Alpha Two (Legacy)",
     chips: [{ label: "Legacy", tone: "neutral" }],
     group: "vlm",
+    description:
+      "Llama-based vision-language captioner tuned for descriptive LoRA training datasets.",
+    engines: ["transformers"],
+    driver: "joycaption",
+    offline: false,
+    minVramGb: 8,
   },
   {
     value: "wd14_swinv2",
@@ -85,6 +120,11 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
       { label: "Danbooru", tone: "sky" },
     ],
     group: "booru",
+    description: "Fast Danbooru tagger (SwinV2) suitable for anime datasets on GPU or CPU.",
+    engines: ["timm"],
+    driver: "wd14",
+    offline: false,
+    minVramGb: 0,
   },
   {
     value: "wd14_eva02",
@@ -95,6 +135,11 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
       { label: "Danbooru", tone: "sky" },
     ],
     group: "booru",
+    description: "High-accuracy Danbooru tagger (EVA02-Large) for anime and illustration datasets.",
+    engines: ["timm"],
+    driver: "wd14",
+    offline: false,
+    minVramGb: 0,
   },
   {
     value: "heuristic",
@@ -102,6 +147,11 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
     label: "Local Heuristic (Fallback · No AI)",
     chips: [{ label: "Offline", tone: "neutral" }],
     group: "offline",
+    description: "Instant offline Pillow heuristic fallback with zero ML dependencies.",
+    engines: [],
+    driver: "heuristic",
+    offline: true,
+    minVramGb: 0,
   },
 ];
 
@@ -210,8 +260,9 @@ export function resolveAutotagCapabilities({
   const activeProfile =
     capabilities?.dataset.autotag_profiles?.find((p) => p.tier === qualityTier) ?? null;
 
+  const allModels = getDatasetTaskModelOptions(capabilities, "autotag", MODEL_OPTIONS);
   const modelCapMap = indexCapabilities(capabilities?.dataset.autotag_models);
-  const filteredModels = filterOptionsByCapability(MODEL_OPTIONS, modelCapMap, hideUnsupported);
+  const filteredModels = filterOptionsByCapability(allModels, modelCapMap, hideUnsupported);
 
   const desiredModel = (manualModel ?? activeProfile?.model ?? "qwen25vl3b") as NonNullable<
     AutotagStartRequest["model"]
@@ -239,11 +290,16 @@ export function resolveAutotagCapabilities({
       : (pickRecommendedOption(filteredQuants.visible, quantCapMap) ?? desiredQuant)
   ) as NonNullable<AutotagStartRequest["quantization"]>;
 
+  const selectedModelOption = allModels.find((o) => o.value === effectiveModel);
   const selectedModelCap = modelCapMap.get(effectiveModel);
   const selectedQuantCap = quantCapMap.get(effectiveQuant);
-  const isWd14 = isWd14Model(effectiveModel);
-  const showQuantField = !hideUnsupported || (effectiveModel !== "heuristic" && !isWd14);
-  const countQuants = showQuantField && effectiveModel !== "heuristic";
+  const isWd14 =
+    selectedModelOption?.driver === "wd14" ||
+    Boolean(selectedModelOption?.engines.includes("timm")) ||
+    isWd14Model(effectiveModel);
+  const isOffline = Boolean(selectedModelOption?.offline) || effectiveModel === "heuristic";
+  const showQuantField = !hideUnsupported || (!isOffline && !isWd14);
+  const countQuants = showQuantField && !isOffline;
   const totalHiddenCount =
     filteredModels.hiddenCount + (countQuants ? filteredQuants.hiddenCount : 0);
   const totalUnsupportedCount =
@@ -251,6 +307,7 @@ export function resolveAutotagCapabilities({
 
   return {
     activeProfile,
+    allModels,
     modelCapMap,
     filteredModels,
     effectiveModel,
