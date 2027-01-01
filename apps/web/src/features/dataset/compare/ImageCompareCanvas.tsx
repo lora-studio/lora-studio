@@ -157,7 +157,7 @@ export function ImageCompareCanvas({
                   src={source.url}
                   alt={source.label}
                   draggable={false}
-                  className="block size-full object-contain"
+                  className="sdr-image block size-full object-contain"
                 />
               </div>
 
@@ -253,13 +253,13 @@ export function ImageCompareCanvas({
           src={left.url}
           alt={left.label}
           draggable={false}
-          className="block size-full object-contain"
+          className="sdr-image block size-full object-contain"
         />
         <img
           src={right.url}
           alt={right.label}
           draggable={false}
-          className="pointer-events-none absolute inset-0 block size-full object-contain"
+          className="sdr-image pointer-events-none absolute inset-0 block size-full object-contain"
           style={{ clipPath: `inset(0 0 0 ${splitPct}%)` }}
         />
       </div>

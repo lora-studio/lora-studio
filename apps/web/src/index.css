@@ -136,6 +136,9 @@
   a {
     -webkit-user-drag: none;
   }
+  .sdr-image {
+    dynamic-range-limit: standard;
+  }
   input,
   textarea,
   [contenteditable="true"] {
