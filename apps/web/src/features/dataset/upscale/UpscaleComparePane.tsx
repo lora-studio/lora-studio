@@ -189,7 +189,7 @@ export function UpscaleComparePane({
                     value={leftSource.id}
                     onValueChange={(val) => val && preview.setLeftSourceId(val)}
                   >
-                    <SelectTrigger size="sm" className="h-6 min-w-36 text-[11px]">
+                    <SelectTrigger size="sm" className="min-w-36 text-[11px] data-[size=sm]:h-7">
                       <SelectValue>{leftSource.label}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -203,7 +203,7 @@ export function UpscaleComparePane({
 
                   <Button
                     type="button"
-                    size="icon-xs"
+                    size="icon-sm"
                     variant="ghost"
                     aria-label="Swap left and right images"
                     onClick={preview.swapSides}
@@ -221,7 +221,7 @@ export function UpscaleComparePane({
                       }
                     }}
                   >
-                    <SelectTrigger size="sm" className="h-6 min-w-36 text-[11px]">
+                    <SelectTrigger size="sm" className="min-w-36 text-[11px] data-[size=sm]:h-7">
                       <SelectValue>{rightSource.label}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>

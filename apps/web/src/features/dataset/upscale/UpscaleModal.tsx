@@ -302,7 +302,7 @@ export function UpscaleModal({
                   <ButtonGroup>
                     <Button
                       type="button"
-                      size="icon-xs"
+                      size="icon-sm"
                       variant="outline"
                       aria-label="Previous photo"
                       disabled={activeCompareIndex <= 0}
@@ -316,7 +316,10 @@ export function UpscaleModal({
                       value={activeCompareItem.id}
                       onValueChange={(val) => val && setCompareItemId(val)}
                     >
-                      <SelectTrigger size="sm" className="h-6 max-w-52 rounded-none text-[11px]">
+                      <SelectTrigger
+                        size="sm"
+                        className="max-w-52 text-[11px] data-[size=sm]:h-7 data-[size=sm]:rounded-none"
+                      >
                         <SelectValue>
                           <span className="truncate">{activeCompareItem.filename}</span>
                         </SelectValue>
@@ -337,7 +340,7 @@ export function UpscaleModal({
                     </Select>
                     <Button
                       type="button"
-                      size="icon-xs"
+                      size="icon-sm"
                       variant="outline"
                       aria-label="Next photo"
                       disabled={activeCompareIndex >= compareCandidates.length - 1}

@@ -26,6 +26,25 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
+function computeDividerGeometry(
+  viewportSize: { width: number; height: number },
+  sliderDimensions: { width: number; height: number },
+  pan: { x: number; y: number },
+  zoom: number,
+  splitPct: number,
+) {
+  const scaledW = sliderDimensions.width * zoom;
+  const scaledH = sliderDimensions.height * zoom;
+  const boxLeft = viewportSize.width / 2 + pan.x - scaledW / 2;
+  const boxTop = viewportSize.height / 2 + pan.y - scaledH / 2;
+  const x = boxLeft + (splitPct / 100) * scaledW;
+  const visibleTop = Math.max(0, boxTop);
+  const visibleBottom = Math.min(viewportSize.height, boxTop + scaledH);
+  const height = Math.max(0, visibleBottom - visibleTop);
+  const isOffscreenX = x < 8 || x > viewportSize.width - 8;
+  return { scaledW, scaledH, boxLeft, boxTop, x, visibleTop, height, isOffscreenX };
+}
+
 interface UseCompareCanvasInteractionParams {
   viewMode: "slider" | "side-by-side";
   leftWidth: number;
@@ -57,6 +76,7 @@ export function useCompareCanvasInteraction({
 }: UseCompareCanvasInteractionParams) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const splitBoxRef = useRef<HTMLDivElement>(null);
+  const dividerOverlayRef = useRef<HTMLDivElement>(null);
   const leftPaneOuterRef = useRef<HTMLDivElement>(null);
   const rightPaneOuterRef = useRef<HTMLDivElement>(null);
   const leftPaneRef = useRef<HTMLDivElement>(null);
@@ -70,6 +90,9 @@ export function useCompareCanvasInteraction({
   const [isPanning, setIsPanning] = useState(false);
   const zoomRef = useRef(zoom);
   const panRef = useRef(pan);
+  const splitPctRef = useRef(splitPct);
+  const viewportSizeRef = useRef(viewportSize);
+  const sliderDimensionsRef = useRef<{ width: number; height: number } | null>(null);
 
   const [prevViewMode, setPrevViewMode] = useState(viewMode);
   if (viewMode !== prevViewMode) {
@@ -92,14 +115,28 @@ export function useCompareCanvasInteraction({
     );
   }, []);
 
+  const applyDividerOverlay = useCallback(
+    (nextPan: { x: number; y: number }, nextZoom: number, nextSplitPct: number) => {
+      const overlayEl = dividerOverlayRef.current;
+      const dims = sliderDimensionsRef.current;
+      const vp = viewportSizeRef.current;
+      if (!overlayEl || !dims || vp.width <= 0 || vp.height <= 0) return;
+      const geom = computeDividerGeometry(vp, dims, nextPan, nextZoom, nextSplitPct);
+      overlayEl.style.transform = `translate3d(${geom.x}px, ${geom.visibleTop}px, 0)`;
+      overlayEl.style.height = `${geom.height}px`;
+    },
+    [],
+  );
+
   const applyCompareTransforms = useCallback(
     (nextPan: { x: number; y: number }, nextZoom: number) => {
       const transform = `translate3d(${nextPan.x}px, ${nextPan.y}px, 0) scale(${nextZoom})`;
       for (const el of getTransformTargets()) {
         el.style.transform = transform;
       }
+      applyDividerOverlay(nextPan, nextZoom, splitPctRef.current);
     },
-    [getTransformTargets],
+    [applyDividerOverlay, getTransformTargets],
   );
 
   useLayoutEffect(() => {
@@ -114,16 +151,22 @@ export function useCompareCanvasInteraction({
       el.style.transition = "";
       el.style.willChange = "";
     }
+    const overlayEl = dividerOverlayRef.current;
+    if (overlayEl) {
+      overlayEl.style.transition = "";
+      overlayEl.style.willChange = "";
+    }
   }, [getTransformTargets, viewMode]);
 
   useLayoutEffect(() => {
     zoomRef.current = zoom;
+    splitPctRef.current = splitPct;
     const activePan = panDragRef.current ? panRef.current : pan;
     if (!panDragRef.current) {
       panRef.current = pan;
     }
     applyCompareTransforms(activePan, zoom);
-  }, [applyCompareTransforms, pan, viewMode, zoom]);
+  }, [applyCompareTransforms, pan, splitPct, viewMode, zoom]);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -150,6 +193,40 @@ export function useCompareCanvasInteraction({
     () => computeFittedStageSize(viewportSize.width, viewportSize.height, refWidth, refHeight),
     [viewportSize.width, viewportSize.height, refWidth, refHeight],
   );
+
+  useLayoutEffect(() => {
+    viewportSizeRef.current = viewportSize;
+    sliderDimensionsRef.current = sliderDimensions;
+    const activePan = panDragRef.current ? panRef.current : pan;
+    applyDividerOverlay(activePan, zoomRef.current, splitPctRef.current);
+  }, [applyDividerOverlay, pan, sliderDimensions, viewportSize]);
+
+  const hasDividerGeometry = Boolean(
+    sliderDimensions && viewportSize.width > 0 && viewportSize.height > 0,
+  );
+
+  const isDividerOffscreenX = useMemo(() => {
+    if (zoom <= 1 || !sliderDimensions || viewportSize.width <= 0 || viewportSize.height <= 0) {
+      return false;
+    }
+    return computeDividerGeometry(viewportSize, sliderDimensions, pan, zoom, splitPct).isOffscreenX;
+  }, [pan, sliderDimensions, splitPct, viewportSize, zoom]);
+
+  const centerSplitInViewport = useCallback(() => {
+    const dims = sliderDimensionsRef.current;
+    const vp = viewportSizeRef.current;
+    if (!dims || vp.width <= 0 || vp.height <= 0) return;
+    const geom = computeDividerGeometry(
+      vp,
+      dims,
+      panRef.current,
+      zoomRef.current,
+      splitPctRef.current,
+    );
+    if (geom.scaledW <= 0) return;
+    const pct = clamp01((vp.width / 2 - geom.boxLeft) / geom.scaledW) * 100;
+    setSplitPct(Math.round(pct * 2) / 2);
+  }, []);
 
   const sidePaneDimensions = useMemo(
     () =>
@@ -241,6 +318,11 @@ export function useCompareCanvasInteraction({
         el.style.transition = "none";
         el.style.willChange = "transform";
       }
+      const overlayEl = dividerOverlayRef.current;
+      if (overlayEl) {
+        overlayEl.style.transition = "none";
+        overlayEl.style.willChange = "transform";
+      }
       setHoverMetrics(null);
       setIsPanning(true);
     },
@@ -273,6 +355,11 @@ export function useCompareCanvasInteraction({
       for (const el of getTransformTargets()) {
         el.style.willChange = "";
         el.style.transition = "";
+      }
+      const overlayEl = dividerOverlayRef.current;
+      if (overlayEl) {
+        overlayEl.style.willChange = "";
+        overlayEl.style.transition = "";
       }
       setIsPanning(false);
       const finalPan = panRef.current;
@@ -308,6 +395,7 @@ export function useCompareCanvasInteraction({
   return {
     viewportRef,
     splitBoxRef,
+    dividerOverlayRef,
     leftPaneOuterRef,
     rightPaneOuterRef,
     leftPaneRef,
@@ -321,6 +409,9 @@ export function useCompareCanvasInteraction({
     sidePaneOuterSize,
     sliderDimensions,
     sidePaneDimensions,
+    hasDividerGeometry,
+    isDividerOffscreenX,
+    centerSplitInViewport,
     isPanning,
     updateSplitFromClientX,
     updateHoverMetrics,
