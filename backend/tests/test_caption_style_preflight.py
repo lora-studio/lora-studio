@@ -200,7 +200,7 @@ def test_preflight_warns_when_vlm_prose_paired_with_wd14_models(
         check = next(c for c in body["checks"] if c["id"] == "caption_style")
         assert check["status"] == "warning"
         assert check["action"] == "open_dataset"
-        assert check["action_label"] == "Open Prepare"
+        assert check["action_label"] == "Open Data"
         assert "WD14" in check["detail"]
 
     for ok_model in ("flux-dev", "juggernaut-xl", "sdxl", "custom"):
@@ -245,7 +245,7 @@ def test_preflight_warns_when_danbooru_tags_paired_with_vlm_models(
         check = next(c for c in body["checks"] if c["id"] == "caption_style")
         assert check["status"] == "warning"
         assert check["action"] == "open_dataset"
-        assert check["action_label"] == "Open Prepare"
+        assert check["action_label"] == "Open Data"
         assert "VLM" in check["detail"]
 
     for ok_model in ("pony-v6-xl", "illustrious-xl", "sdxl", "custom"):

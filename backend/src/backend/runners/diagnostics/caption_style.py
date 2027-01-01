@@ -215,11 +215,11 @@ def build_caption_style_check(
             detail=(
                 f"{prose_count} of {classified} analyzed captions look like VLM prose, "
                 f"whereas {model_meta.name} typically trains best with WD14 Danbooru "
-                "comma-separated tags. Re-caption with WD14 Tagger in Prepare if you want "
+                "comma-separated tags. Re-caption with WD14 Tagger in Data if you want "
                 "tag-based prompting."
             ),
             action="open_dataset",
-            action_label="Open Prepare",
+            action_label="Open Data",
         )
 
     if model_meta.recommended_captioner == "vlm" and (tags_count / classified) >= 0.7:
@@ -235,11 +235,11 @@ def build_caption_style_check(
             detail=(
                 f"{tags_count} of {classified} analyzed captions look like comma-separated "
                 f"Danbooru tags, whereas {model_meta.name} trains best with natural-language "
-                f"captions. Re-caption with {captioner_label} in Prepare for stronger prompt "
+                f"captions. Re-caption with {captioner_label} in Data for stronger prompt "
                 "adherence."
             ),
             action="open_dataset",
-            action_label="Open Prepare",
+            action_label="Open Data",
         )
 
     return None

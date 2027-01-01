@@ -11,6 +11,7 @@ import {
   DatasetPhotoRouteHost,
   DatasetWorkspaceOverlays,
 } from "@/features/dataset/studio/DatasetWorkspaceOverlays";
+import { DatasetHealthToolbar } from "@/features/dataset/studio/DatasetHealthToolbar";
 import { DatasetPickerView } from "@/features/dataset/studio/DatasetPickerView";
 import { DatasetSubbar } from "@/features/dataset/studio/DatasetSubbar";
 import { DatasetToolbar } from "@/features/dataset/studio/DatasetToolbar";
@@ -33,7 +34,7 @@ import { useSyncedResizablePanel } from "@/lib/app/workspace-layout";
 interface DatasetStudioProps {
   routeDatasetId: string | null;
   routeItemId: string | null;
-  routeStep: "data" | "prepare";
+  routeStep: "data" | "health";
   isActiveTab: boolean;
   pendingTaskAction?: DatasetTaskAction | null;
   onConsumeTaskAction?: () => void;
@@ -60,7 +61,7 @@ export function DatasetStudio({
   const isXlUp = useMediaQuery("(min-width: 1280px)", true);
 
   const activeDatasetId = routeDatasetId;
-  const viewMode: DatasetViewMode = routeStep === "prepare" ? "buckets" : "gallery";
+  const viewMode: DatasetViewMode = routeStep === "health" ? "buckets" : "gallery";
 
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>(() =>
     readStoredEnum(UI_STORAGE_KEYS.datasetInspectorTab, ["item", "batch", "tags"] as const, "item"),
@@ -84,10 +85,12 @@ export function DatasetStudio({
   const activeModality = data.activeDataset?.modality ?? "image";
   const galleryPrefs = useGalleryDisplayPrefs(activeModality);
 
+  const showInspector = Boolean(data.activeDataset) && viewMode === "gallery";
+
   const rightPanel = useSyncedResizablePanel({
     side: "right",
-    isActive: isActiveTab && isGalleryView,
-    enabled: isXlUp && Boolean(data.activeDataset),
+    isActive: isActiveTab && isGalleryView && viewMode === "gallery",
+    enabled: isXlUp && showInspector,
   });
 
   const modalState = useDatasetModalState({
@@ -153,7 +156,7 @@ export function DatasetStudio({
         clearSelection();
         resetFilters(true);
       }
-      onNavigateRoute(projectRoute(datasetId, nextView === "buckets" ? "prepare" : "data"));
+      onNavigateRoute(projectRoute(datasetId, nextView === "buckets" ? "health" : "data"));
     },
     [activeDatasetId, clearDatasetContents, clearSelection, onNavigateRoute, resetFilters],
   );
@@ -161,7 +164,7 @@ export function DatasetStudio({
   const navigateDatasetView = useCallback(
     (view: DatasetViewMode) => {
       if (activeDatasetId) {
-        onNavigateRoute(projectRoute(activeDatasetId, view === "buckets" ? "prepare" : "data"));
+        onNavigateRoute(projectRoute(activeDatasetId, view === "buckets" ? "health" : "data"));
       }
     },
     [activeDatasetId, onNavigateRoute],
@@ -213,7 +216,7 @@ export function DatasetStudio({
   const importState = useDatasetImport({
     activeDatasetId,
     isActiveTab,
-    isGalleryView,
+    isGalleryView: isGalleryView && viewMode === "gallery",
     loadDatasets: data.loadDatasets,
     loadDatasetContents: data.loadDatasetContents,
     navigateToDataset,
@@ -323,7 +326,7 @@ export function DatasetStudio({
   const workspaceMain = (
     <section
       className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-      {...importState.dragHandlers}
+      {...(!data.activeDataset || viewMode === "gallery" ? importState.dragHandlers : {})}
     >
       {importState.isDragging && (
         <DatasetDragOverlay
@@ -346,7 +349,7 @@ export function DatasetStudio({
             } else if (step === "export") {
               onNavigateRoute(projectRoute(id, "export"));
             } else {
-              navigateToDataset(id, step === "prepare" ? "buckets" : "gallery");
+              navigateToDataset(id, step === "health" ? "buckets" : "gallery");
             }
           }}
           onEditDataset={modalState.setEditDatasetTarget}
@@ -373,30 +376,41 @@ export function DatasetStudio({
         />
       ) : (
         <>
-          <DatasetToolbar
-            activeDataset={data.activeDataset}
-            analytics={data.analytics}
-            allItems={data.allItems}
-            importing={importState.importing}
-            isInspectorActive={isXlUp ? rightPanel.isOpen : inspectorSheetOpen}
-            onPickFiles={() => importState.fileInputRef.current?.click()}
-            onPickFolder={() => importState.folderInputRef.current?.click()}
-            onOpenExport={() => modalState.setExportOpen(true)}
-            onOpenAutoCrop={() => modalState.openAutoCrop(null)}
-            onOpenUpscale={() => modalState.openUpscale(null)}
-            onOpenAutotag={() => modalState.openAutotag(null)}
-            onOpenVideoSplit={() => modalState.openVideoSplit(null)}
-            onOpenVideoFps={() => modalState.openVideoFps(null)}
-            onOpenVideoCaption={() => modalState.openVideoCaption(null)}
-            onOpenDuplicates={() => modalState.setDuplicatesOpen(true)}
-            onFilterGallery={handleFilterGallery}
-            onRescanQuality={() => void mutations.handleRescanQuality()}
-            onTrainDataset={onTrainDataset}
-            onToggleInspector={() => {
-              if (isXlUp) rightPanel.toggle();
-              else setInspectorSheetOpen((v) => !v);
-            }}
-          />
+          {viewMode === "gallery" ? (
+            <DatasetToolbar
+              activeDataset={data.activeDataset}
+              analytics={data.analytics}
+              allItems={data.allItems}
+              importing={importState.importing}
+              isInspectorActive={isXlUp ? rightPanel.isOpen : inspectorSheetOpen}
+              onPickFiles={() => importState.fileInputRef.current?.click()}
+              onPickFolder={() => importState.folderInputRef.current?.click()}
+              onOpenExport={() => modalState.setExportOpen(true)}
+              onOpenAutoCrop={() => modalState.openAutoCrop(null)}
+              onOpenUpscale={() => modalState.openUpscale(null)}
+              onOpenAutotag={() => modalState.openAutotag(null)}
+              onOpenVideoSplit={() => modalState.openVideoSplit(null)}
+              onOpenVideoFps={() => modalState.openVideoFps(null)}
+              onOpenVideoCaption={() => modalState.openVideoCaption(null)}
+              onOpenDuplicates={() => modalState.setDuplicatesOpen(true)}
+              onFilterGallery={handleFilterGallery}
+              onRescanQuality={() => void mutations.handleRescanQuality()}
+              onTrainDataset={onTrainDataset}
+              onToggleInspector={() => {
+                if (isXlUp) rightPanel.toggle();
+                else setInspectorSheetOpen((v) => !v);
+              }}
+            />
+          ) : (
+            <DatasetHealthToolbar
+              activeDataset={data.activeDataset}
+              analytics={data.analytics}
+              allItems={data.allItems}
+              onOpenData={() => navigateDatasetView("gallery")}
+              onRescanQuality={mutations.handleRescanQuality}
+              onTrainDataset={onTrainDataset}
+            />
+          )}
 
           {viewMode === "gallery" && (
             <DatasetSubbar
@@ -455,6 +469,7 @@ export function DatasetStudio({
             onTrainDataset={onTrainDataset}
             onOpenPhoto={(itemId, mode) => navigateToPhoto(itemId, mode)}
             onExtractKeyframes={(item) => setKeyframesItem(item)}
+            onOpenData={() => navigateDatasetView("gallery")}
             onSwitchToBuckets={() => navigateDatasetView("buckets")}
             onFilterGallery={handleFilterGallery}
           />
@@ -466,12 +481,12 @@ export function DatasetStudio({
   return (
     <DatasetWorkspaceLayout
       isXlUp={isXlUp}
-      hasActiveDataset={Boolean(data.activeDataset)}
+      showInspector={showInspector}
       rightPanel={rightPanel}
       inspectorSheetOpen={inspectorSheetOpen}
       onInspectorSheetOpenChange={setInspectorSheetOpen}
       workspaceMain={workspaceMain}
-      inspectorPanelNode={inspectorPanelNode}
+      inspectorPanelNode={showInspector ? inspectorPanelNode : null}
       dialogsAndModals={
         <DatasetDialogsHost
           activeDataset={data.activeDataset}

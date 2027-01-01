@@ -98,7 +98,7 @@ export default function App() {
   const activeProjectId = route.view === "project" ? route.projectId : null;
   const activeStep = route.view === "project" ? route.step : null;
   const isDatasetViewport =
-    route.view === "projects" || activeStep === "data" || activeStep === "prepare";
+    route.view === "projects" || activeStep === "data" || activeStep === "health";
   const isTrainingViewport = activeStep === "train";
   const isExportViewport = activeStep === "export";
 
@@ -307,7 +307,7 @@ export default function App() {
 
   const prefetchStep = useCallback(
     (step: ProjectStep) => {
-      if (step === "data" || step === "prepare") {
+      if (step === "data" || step === "health") {
         void loadDatasetStudio();
       } else if (step === "train") {
         void loadTrainingStudio();
@@ -412,7 +412,7 @@ export default function App() {
                       routeItemId={
                         activeStep === "data" && route.view === "project" ? route.itemId : null
                       }
-                      routeStep={activeStep === "prepare" ? "prepare" : "data"}
+                      routeStep={activeStep === "health" ? "health" : "data"}
                       isActiveTab={isDatasetViewport}
                       pendingTaskAction={datasetTaskAction}
                       onConsumeTaskAction={clearDatasetTaskAction}

@@ -78,8 +78,8 @@ function parseRoute(pathname: string): StudioRoute | null {
       }
       return projectRoute(projectId, "data");
     }
-    if (stepSeg === "prepare" || stepSeg === "buckets") {
-      return projectRoute(projectId, "prepare");
+    if (stepSeg === "health" || stepSeg === "prepare" || stepSeg === "buckets") {
+      return projectRoute(projectId, "health");
     }
     if (stepSeg === "train") {
       const jobId = segments[3] ? safeDecode(segments[3]) : null;
@@ -97,7 +97,7 @@ function parseRoute(pathname: string): StudioRoute | null {
     if (!datasetId) return { view: "projects" };
     const sub = segments[2]?.toLowerCase();
     if (!sub) return projectRoute(datasetId, "data");
-    if (sub === "buckets") return projectRoute(datasetId, "prepare");
+    if (sub === "buckets") return projectRoute(datasetId, "health");
     if (sub === "photos" || sub === "items") {
       const itemId = segments[3] ? safeDecode(segments[3]) : null;
       return projectRoute(datasetId, "data", { itemId });
@@ -122,8 +122,8 @@ function formatRoute(route: StudioRoute): string {
       ? `/projects/${id}/data/items/${encodeURIComponent(route.itemId)}`
       : `/projects/${id}/data`;
   }
-  if (route.step === "prepare") {
-    return `/projects/${id}/prepare`;
+  if (route.step === "health") {
+    return `/projects/${id}/health`;
   }
   if (route.step === "train") {
     return route.jobId
@@ -177,7 +177,7 @@ function notifyListeners(): void {
 
 const STEP_ORDER: Record<ProjectStep, number> = {
   data: 0,
-  prepare: 1,
+  health: 1,
   train: 2,
   export: 3,
 };

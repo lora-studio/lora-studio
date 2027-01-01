@@ -1,10 +1,10 @@
 import { cn } from "cn";
-import { CheckCircle2, ChevronRight, Flame, Images, PackageCheck, Sparkles } from "lucide-react";
+import { CheckCircle2, ChevronRight, Flame, HeartPulse, Images, PackageCheck } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { DatasetSummary } from "@/lib/api";
 
-export type ProjectStep = "data" | "prepare" | "train" | "export";
+export type ProjectStep = "data" | "health" | "train" | "export";
 
 interface ProjectStepperProps {
   activeStep: ProjectStep;
@@ -22,7 +22,7 @@ interface StepDef {
 
 const STEPS: readonly StepDef[] = [
   { id: "data", order: 1, label: "Data", icon: Images },
-  { id: "prepare", order: 2, label: "Prepare", icon: Sparkles },
+  { id: "health", order: 2, label: "Health", icon: HeartPulse },
   { id: "train", order: 3, label: "Train", icon: Flame },
   { id: "export", order: 4, label: "Test / Export", icon: PackageCheck },
 ];
@@ -97,7 +97,7 @@ export function ProjectStepper({
 
   const isDone: Record<ProjectStep, boolean> = {
     data: itemCount > 0,
-    prepare: activeItems > 0 && taggedCount >= activeItems,
+    health: activeItems > 0 && taggedCount >= activeItems,
     train: artifactCount > 0,
     export: artifactCount > 0,
   };

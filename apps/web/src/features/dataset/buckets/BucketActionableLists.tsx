@@ -104,7 +104,7 @@ export function BucketActionableLists({
                   variant="outline"
                   onClick={() => onFilterGallery("blurry")}
                 >
-                  View in Gallery
+                  Review in Data
                 </Button>
               </CardHeader>
               <CardContent>

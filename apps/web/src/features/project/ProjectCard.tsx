@@ -5,12 +5,12 @@ import {
   Download,
   Flame,
   FolderOpen,
+  HeartPulse,
   MoreHorizontal,
   PackageCheck,
   Pencil,
   Pin,
   PinOff,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -59,7 +59,7 @@ interface ProjectCardProps {
   onBatchDelete?: () => void;
 }
 
-const MINI_STAGE_LABELS = ["Data", "Prepare", "Train", "Export"] as const;
+const MINI_STAGE_LABELS = ["Data", "Health", "Train", "Export"] as const;
 
 export function ProjectCard({
   project,
@@ -148,9 +148,9 @@ export function ProjectCard({
           <FolderOpen />
           Open Project
         </Item>
-        <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "prepare")}>
-          <Sparkles />
-          Prepare &amp; Health
+        <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "health")}>
+          <HeartPulse />
+          Dataset Health
         </Item>
         <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "train")}>
           <Flame />
