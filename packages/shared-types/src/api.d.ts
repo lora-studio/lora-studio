@@ -332,6 +332,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Presets */
+        get: operations["listUserPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/presets/{scope}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create User Preset */
+        post: operations["createUserPreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/presets/{scope}/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upsert User Preset */
+        put: operations["upsertUserPreset"];
+        post?: never;
+        /** Delete User Preset */
+        delete: operations["deleteUserPreset"];
+        options?: never;
+        head?: never;
+        /** Update User Preset */
+        patch: operations["updateUserPreset"];
+        trace?: never;
+    };
     "/api/system/runtime/status": {
         parameters: {
             query?: never;
@@ -2212,20 +2265,6 @@ export interface components {
             /** Item Ids */
             item_ids?: string[] | null;
         };
-        /** AutocropProfilePreset */
-        AutocropProfilePreset: {
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "fast" | "balanced" | "quality";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Model */
-            model: string;
-        };
         /** AutotagJobStatus */
         AutotagJobStatus: {
             /** Job Id */
@@ -2261,22 +2300,6 @@ export interface components {
             diagnosis_code?: string | null;
             /** Diagnosis Title */
             diagnosis_title?: string | null;
-        };
-        /** AutotagProfilePreset */
-        AutotagProfilePreset: {
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "fast" | "balanced" | "quality";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Model */
-            model: string;
-            /** Quantization */
-            quantization: string;
         };
         /** AutotagStartRequest */
         AutotagStartRequest: {
@@ -3234,16 +3257,10 @@ export interface components {
             autotag_model_quantizations?: {
                 [key: string]: components["schemas"]["OptionCapability"][];
             };
-            /** Autotag Profiles */
-            autotag_profiles?: components["schemas"]["AutotagProfilePreset"][];
             /** Autocrop Models */
             autocrop_models?: components["schemas"]["OptionCapability"][];
-            /** Autocrop Profiles */
-            autocrop_profiles?: components["schemas"]["AutocropProfilePreset"][];
             /** Upscale Models */
             upscale_models?: components["schemas"]["OptionCapability"][];
-            /** Upscale Profiles */
-            upscale_profiles?: components["schemas"]["UpscaleProfilePreset"][];
         };
         /** DatasetCreate */
         DatasetCreate: {
@@ -5400,8 +5417,6 @@ export interface components {
             optimizers?: components["schemas"]["OptionCapability"][];
             /** Preview Modes */
             preview_modes?: components["schemas"]["OptionCapability"][];
-            /** Profiles */
-            profiles?: components["schemas"]["TrainingProfilePreset"][];
         };
         /** TrainingCheckpoint */
         TrainingCheckpoint: {
@@ -5998,52 +6013,6 @@ export interface components {
             /** Community Presets */
             community_presets?: components["schemas"]["CommunityPreset"][];
         };
-        /** TrainingProfilePreset */
-        TrainingProfilePreset: {
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "fast" | "balanced" | "quality";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Base Model */
-            base_model: string;
-            /** Preset Id */
-            preset_id: string;
-            /** Lora Rank */
-            lora_rank: number;
-            /** Lora Alpha */
-            lora_alpha: number;
-            /** Steps */
-            steps: number;
-            /** Batch Size */
-            batch_size: number;
-            /** Gradient Accumulation */
-            gradient_accumulation: number;
-            /** Resolution */
-            resolution: number[];
-            /** Optimizer */
-            optimizer: string;
-            /** Dtype */
-            dtype: string;
-            /** Quantize */
-            quantize: boolean;
-            /** Low Vram */
-            low_vram: boolean;
-            /** Gradient Checkpointing */
-            gradient_checkpointing: boolean;
-            /** Cache Text Embeddings */
-            cache_text_embeddings: boolean;
-            /**
-             * Preview Mode
-             * @default during
-             * @enum {string}
-             */
-            preview_mode: "during" | "post_training" | "off";
-        };
         /** TrashListResponse */
         TrashListResponse: {
             /** Items */
@@ -6255,22 +6224,6 @@ export interface components {
              */
             scale: number;
         };
-        /** UpscaleProfilePreset */
-        UpscaleProfilePreset: {
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "fast" | "balanced" | "quality";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Model */
-            model: string;
-            /** Scale */
-            scale: number;
-        };
         /** UpscaleStartRequest */
         UpscaleStartRequest: {
             /**
@@ -6292,6 +6245,85 @@ export interface components {
             min_short_side?: number | null;
             /** Item Ids */
             item_ids?: string[] | null;
+        };
+        /** UserPreset */
+        UserPreset: {
+            /** Id */
+            id: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Is Builtin Override
+             * @default false
+             */
+            is_builtin_override: boolean;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** UserPresetCreate */
+        UserPresetCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+        };
+        /** UserPresetListResponse */
+        UserPresetListResponse: {
+            /** Presets */
+            presets?: components["schemas"]["UserPreset"][];
+        };
+        /** UserPresetUpdate */
+        UserPresetUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** UserPresetUpsert */
+        UserPresetUpsert: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Is Builtin Override
+             * @default false
+             */
+            is_builtin_override: boolean;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
         };
         /** ValidationError */
         ValidationError: {
@@ -7271,6 +7303,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelStorageResponse"];
+                };
+            };
+        };
+    };
+    listUserPresets: {
+        parameters: {
+            query?: {
+                scope?: ("autotag" | "video_caption" | "autocrop" | "upscale" | "training") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPresetListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createUserPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsertUserPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPresetUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteUserPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateUserPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPresetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

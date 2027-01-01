@@ -27,7 +27,6 @@ from backend.runners.mflux.config_builder import build_mflux_config
 from backend.runners.mflux.runner import extract_all_mflux_checkpoints
 from backend.runners.schedule import resolve_checkpoint_schedule
 from backend.runners.schemas import TrainingConfig, TrainingEngineHealth, TrainingJob
-from backend.system.capabilities.training_profiles import _build_training_profiles
 
 
 @pytest.fixture()
@@ -85,32 +84,13 @@ def _wait_for_compare(client: TestClient, job_id: str, timeout_s: float = 15.0) 
     return last
 
 
-def test_presets_and_profiles_preview_mode_defaults(client: TestClient) -> None:
+def test_presets_preview_mode_defaults(client: TestClient) -> None:
     _ = client
     presets_by_id = {p.id: p for p in build_training_presets().presets}
     assert presets_by_id["8gb"].overrides.preview_mode == "post_training"
     assert presets_by_id["12gb"].overrides.preview_mode == "post_training"
     assert presets_by_id["16gb"].overrides.preview_mode == "during"
     assert presets_by_id["24gb_plus"].overrides.preview_mode == "during"
-
-    for vram_gb, ram_gb in ((8.0, 16.0), (12.0, 32.0), (16.0, 32.0), (24.0, 64.0)):
-        profiles = _build_training_profiles(
-            has_gpu=True, vram_gb=vram_gb, ram_gb=ram_gb, supports_bf16=True
-        )
-        for prof in profiles:
-            expected = "post_training" if prof.preset_id in ("8gb", "12gb") else "during"
-            assert prof.preview_mode == expected, (vram_gb, prof.preset_id, prof.preview_mode)
-
-    apple_profiles = _build_training_profiles(
-        has_gpu=True,
-        vram_gb=24.0,
-        ram_gb=36.0,
-        supports_bf16=True,
-        is_apple_mflux=True,
-    )
-    for prof in apple_profiles:
-        expected = "post_training" if prof.preset_id in ("8gb", "12gb") else "during"
-        assert prof.preview_mode == expected
 
 
 def test_resolve_checkpoint_schedule_preserves_all_checkpoints() -> None:

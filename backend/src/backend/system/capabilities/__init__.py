@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 from backend.runners.catalog.registry import get_dataset_models
-from backend.system.capabilities.autotag import _build_autotag_models, _build_autotag_profiles
+from backend.system.capabilities.autotag import _build_autotag_models
 from backend.system.capabilities.autotag_quantizations import (
     _build_autotag_model_quantizations,
     _build_autotag_quantizations,
 )
 from backend.system.capabilities.dataset_tools import (
     _build_autocrop_models,
-    _build_autocrop_profiles,
     _build_upscale_models,
-    _build_upscale_profiles,
 )
 from backend.system.capabilities.training_options import (
     _build_training_base_models,
@@ -19,7 +17,6 @@ from backend.system.capabilities.training_options import (
     _build_training_preview_modes,
     _build_training_vram_presets,
 )
-from backend.system.capabilities.training_profiles import _build_training_profiles
 from backend.system.profiler import collect_system_info
 from backend.system.schemas import (
     DatasetCapabilities,
@@ -112,17 +109,8 @@ def build_hardware_capabilities(
                 supports_mlx=supports_mlx,
                 gpu_label=gpu_label,
             ),
-            autotag_profiles=_build_autotag_profiles(
-                has_gpu=has_dataset_gpu,
-                vram_gb=vram_gb,
-                supports_bf16=supports_bf16,
-                supports_bnb=supports_bnb,
-                supports_mlx=supports_mlx,
-            ),
             autocrop_models=_build_autocrop_models(has_gpu=has_dataset_gpu, vram_gb=vram_gb),
-            autocrop_profiles=_build_autocrop_profiles(has_gpu=has_dataset_gpu, vram_gb=vram_gb),
             upscale_models=_build_upscale_models(has_gpu=has_dataset_gpu, vram_gb=vram_gb),
-            upscale_profiles=_build_upscale_profiles(has_gpu=has_dataset_gpu, vram_gb=vram_gb),
         ),
         training=TrainingCapabilities(
             base_models=_build_training_base_models(
@@ -147,14 +135,6 @@ def build_hardware_capabilities(
                 has_gpu=has_training_gpu,
                 vram_gb=vram_gb,
                 ram_gb=ram_gb,
-                is_apple_mflux=is_apple_mflux,
-            ),
-            profiles=_build_training_profiles(
-                has_gpu=has_training_gpu,
-                vram_gb=vram_gb,
-                ram_gb=ram_gb,
-                supports_bf16=supports_bf16,
-                supports_bnb=supports_bnb,
                 is_apple_mflux=is_apple_mflux,
             ),
         ),

@@ -770,6 +770,304 @@
         }
       }
     },
+    "/api/system/presets": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "List User Presets",
+        "operationId": "listUserPresets",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "autotag",
+                    "video_caption",
+                    "autocrop",
+                    "upscale",
+                    "training"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPresetListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/presets/{scope}": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Create User Preset",
+        "operationId": "createUserPreset",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale",
+                "training"
+              ],
+              "type": "string",
+              "title": "Scope"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPresetCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreset"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/presets/{scope}/{preset_id}": {
+      "put": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Upsert User Preset",
+        "operationId": "upsertUserPreset",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale",
+                "training"
+              ],
+              "type": "string",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPresetUpsert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreset"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Update User Preset",
+        "operationId": "updateUserPreset",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale",
+                "training"
+              ],
+              "type": "string",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPresetUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreset"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Delete User Preset",
+        "operationId": "deleteUserPreset",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale",
+                "training"
+              ],
+              "type": "string",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/system/runtime/status": {
       "get": {
         "tags": [
@@ -5939,39 +6237,6 @@
         "type": "object",
         "title": "AutoCropStartRequest"
       },
-      "AutocropProfilePreset": {
-        "properties": {
-          "tier": {
-            "type": "string",
-            "enum": [
-              "fast",
-              "balanced",
-              "quality"
-            ],
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "model": {
-            "type": "string",
-            "title": "Model"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tier",
-          "label",
-          "description",
-          "model"
-        ],
-        "title": "AutocropProfilePreset"
-      },
       "AutotagJobStatus": {
         "properties": {
           "job_id": {
@@ -6066,44 +6331,6 @@
           "dataset_id"
         ],
         "title": "AutotagJobStatus"
-      },
-      "AutotagProfilePreset": {
-        "properties": {
-          "tier": {
-            "type": "string",
-            "enum": [
-              "fast",
-              "balanced",
-              "quality"
-            ],
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "model": {
-            "type": "string",
-            "title": "Model"
-          },
-          "quantization": {
-            "type": "string",
-            "title": "Quantization"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tier",
-          "label",
-          "description",
-          "model",
-          "quantization"
-        ],
-        "title": "AutotagProfilePreset"
       },
       "AutotagStartRequest": {
         "properties": {
@@ -8264,13 +8491,6 @@
             "type": "object",
             "title": "Autotag Model Quantizations"
           },
-          "autotag_profiles": {
-            "items": {
-              "$ref": "#/components/schemas/AutotagProfilePreset"
-            },
-            "type": "array",
-            "title": "Autotag Profiles"
-          },
           "autocrop_models": {
             "items": {
               "$ref": "#/components/schemas/OptionCapability"
@@ -8278,26 +8498,12 @@
             "type": "array",
             "title": "Autocrop Models"
           },
-          "autocrop_profiles": {
-            "items": {
-              "$ref": "#/components/schemas/AutocropProfilePreset"
-            },
-            "type": "array",
-            "title": "Autocrop Profiles"
-          },
           "upscale_models": {
             "items": {
               "$ref": "#/components/schemas/OptionCapability"
             },
             "type": "array",
             "title": "Upscale Models"
-          },
-          "upscale_profiles": {
-            "items": {
-              "$ref": "#/components/schemas/UpscaleProfilePreset"
-            },
-            "type": "array",
-            "title": "Upscale Profiles"
           }
         },
         "type": "object",
@@ -13912,13 +14118,6 @@
             },
             "type": "array",
             "title": "Preview Modes"
-          },
-          "profiles": {
-            "items": {
-              "$ref": "#/components/schemas/TrainingProfilePreset"
-            },
-            "type": "array",
-            "title": "Profiles"
           }
         },
         "type": "object",
@@ -15389,117 +15588,6 @@
         ],
         "title": "TrainingPresetsResponse"
       },
-      "TrainingProfilePreset": {
-        "properties": {
-          "tier": {
-            "type": "string",
-            "enum": [
-              "fast",
-              "balanced",
-              "quality"
-            ],
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "base_model": {
-            "type": "string",
-            "title": "Base Model"
-          },
-          "preset_id": {
-            "type": "string",
-            "title": "Preset Id"
-          },
-          "lora_rank": {
-            "type": "integer",
-            "title": "Lora Rank"
-          },
-          "lora_alpha": {
-            "type": "integer",
-            "title": "Lora Alpha"
-          },
-          "steps": {
-            "type": "integer",
-            "title": "Steps"
-          },
-          "batch_size": {
-            "type": "integer",
-            "title": "Batch Size"
-          },
-          "gradient_accumulation": {
-            "type": "integer",
-            "title": "Gradient Accumulation"
-          },
-          "resolution": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Resolution"
-          },
-          "optimizer": {
-            "type": "string",
-            "title": "Optimizer"
-          },
-          "dtype": {
-            "type": "string",
-            "title": "Dtype"
-          },
-          "quantize": {
-            "type": "boolean",
-            "title": "Quantize"
-          },
-          "low_vram": {
-            "type": "boolean",
-            "title": "Low Vram"
-          },
-          "gradient_checkpointing": {
-            "type": "boolean",
-            "title": "Gradient Checkpointing"
-          },
-          "cache_text_embeddings": {
-            "type": "boolean",
-            "title": "Cache Text Embeddings"
-          },
-          "preview_mode": {
-            "type": "string",
-            "enum": [
-              "during",
-              "post_training",
-              "off"
-            ],
-            "title": "Preview Mode",
-            "default": "during"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tier",
-          "label",
-          "description",
-          "base_model",
-          "preset_id",
-          "lora_rank",
-          "lora_alpha",
-          "steps",
-          "batch_size",
-          "gradient_accumulation",
-          "resolution",
-          "optimizer",
-          "dtype",
-          "quantize",
-          "low_vram",
-          "gradient_checkpointing",
-          "cache_text_embeddings"
-        ],
-        "title": "TrainingProfilePreset"
-      },
       "TrashListResponse": {
         "properties": {
           "items": {
@@ -15989,44 +16077,6 @@
         ],
         "title": "UpscalePreviewStartRequest"
       },
-      "UpscaleProfilePreset": {
-        "properties": {
-          "tier": {
-            "type": "string",
-            "enum": [
-              "fast",
-              "balanced",
-              "quality"
-            ],
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "model": {
-            "type": "string",
-            "title": "Model"
-          },
-          "scale": {
-            "type": "integer",
-            "title": "Scale"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tier",
-          "label",
-          "description",
-          "model",
-          "scale"
-        ],
-        "title": "UpscaleProfilePreset"
-      },
       "UpscaleStartRequest": {
         "properties": {
           "model": {
@@ -16077,6 +16127,174 @@
         },
         "type": "object",
         "title": "UpscaleStartRequest"
+      },
+      "UserPreset": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "autotag",
+              "video_caption",
+              "autocrop",
+              "upscale",
+              "training"
+            ],
+            "title": "Scope"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "is_builtin_override": {
+            "type": "boolean",
+            "title": "Is Builtin Override",
+            "default": false
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scope",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UserPreset"
+      },
+      "UserPresetCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "default": ""
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "UserPresetCreate"
+      },
+      "UserPresetListResponse": {
+        "properties": {
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/UserPreset"
+            },
+            "type": "array",
+            "title": "Presets"
+          }
+        },
+        "type": "object",
+        "title": "UserPresetListResponse"
+      },
+      "UserPresetUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "title": "UserPresetUpdate"
+      },
+      "UserPresetUpsert": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "default": ""
+          },
+          "is_builtin_override": {
+            "type": "boolean",
+            "title": "Is Builtin Override",
+            "default": false
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "UserPresetUpsert"
       },
       "ValidationError": {
         "properties": {
