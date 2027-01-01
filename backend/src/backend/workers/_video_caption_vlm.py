@@ -43,26 +43,26 @@ _CAMERA_TOKENS = {"vid", "mov", "clip", "scene", "video", "img", "dsc", "pxl"}
 def _default_video_prompt(style: str) -> str:
     if style == "concise":
         return (
-            "Start directly with the subject and action—never begin with filler phrases like "
-            "'In this video', 'This clip shows', or 'The video depicts'. "
-            "Write a single concise sentence describing the subject, main action, and camera "
-            "movement shown across these ordered video frames for Video LoRA training."
+            "Start directly with the subject in the present tense. Write a single concise, "
+            "factual sentence describing the subject, main action progression, and camera "
+            "movement across these ordered frames. Use plain objective language and omit "
+            "subjective adjectives and introductory filler phrases."
         )
     if style == "motion_focus":
         return (
-            "Start directly with the subject and action—never begin with filler phrases like "
-            "'In this video', 'This clip shows', or 'The video depicts'. "
-            "These ordered frames come from a single video clip. Focus on describing the "
-            "temporal motion, subject action progression, speed, and camera movement "
-            "(pan, tilt, zoom, tracking, or static), along with essential scene context "
-            "for Video LoRA training."
+            "Start directly with the subject performing the action in the present tense. "
+            "Describe the chronological progression across these ordered frames: starting "
+            "position, exact movement, speed, direction, and camera motion (static, pan, "
+            "tilt, dolly, tracking, handheld, or zoom) along with essential scene context. "
+            "Use plain, literal wording without subjective adjectives or introductory filler "
+            "phrases."
         )
     return (
-        "Start directly with the subject and action—never begin with filler phrases like "
-        "'In this video', 'This clip shows', or 'The video depicts'. "
-        "These ordered frames come from a single video clip. Write a detailed, objective "
-        "caption covering the subject, appearance, setting, lighting, actions over time, "
-        "and camera movement for Video LoRA training."
+        "Start directly with the subject in the present tense. Describe the chronological "
+        "progression across these ordered frames covering the subject, clothing, setting, "
+        "lighting, actions over time, and camera movement. Use plain, factual language and "
+        "omit subjective adjectives (e.g., beautiful, stunning, cinematic) and introductory "
+        "filler phrases."
     )
 
 

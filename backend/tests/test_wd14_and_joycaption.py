@@ -429,7 +429,7 @@ def test_joycaption_prompt_style_selection_with_mocked_transformers(
         "fancyfeast/llama-joycaption-beta-one-hf-llava",
     ]
     assert "Booru-style tags" in captured_prompts[0]
-    assert "straightforward, concise caption" in captured_prompts[1]
+    assert "single concise, factual caption" in captured_prompts[1]
 
 
 def test_hardware_capabilities_include_wd14_and_joycaption_beta1() -> None:

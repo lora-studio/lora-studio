@@ -42,21 +42,27 @@ def test_format_caption_prepends_trigger_without_duplication() -> None:
 def test_default_image_vlm_prompt_has_anti_filler_guidance(style: str) -> None:
     prompt = _default_image_vlm_prompt(style)
     low = prompt.lower()
-    assert "filler" in low or "preamble" in low
+    assert "lora training" not in low
+    assert "filler" in low
+    assert "subjective" in low
     if style == "booru_tags":
         assert "comma-separated" in low
     else:
+        assert "present tense" in low
         assert "start directly with the subject" in low
-        assert "in this image" in low
 
 
 @pytest.mark.parametrize("style", ["detailed", "motion_focus", "concise"])
 def test_default_video_prompt_has_anti_filler_guidance(style: str) -> None:
     prompt = _default_video_prompt(style)
     low = prompt.lower()
+    assert "lora training" not in low
+    assert "present tense" in low
     assert "start directly with the subject" in low
-    assert "in this video" in low
     assert "filler" in low
+    assert "subjective" in low
+    if style in ("detailed", "motion_focus"):
+        assert "chronological" in low
 
 
 def test_build_vlm_prompt_uses_custom_prompt_and_ignore_traits() -> None:
@@ -71,10 +77,7 @@ def test_build_vlm_prompt_uses_custom_prompt_and_ignore_traits() -> None:
         default,
     )
     assert with_ignore.startswith(custom)
-    assert (
-        "Do NOT mention or describe these intrinsic subject traits: blue eyes, freckles."
-        in with_ignore
-    )
+    assert "Leave out the following traits completely: blue eyes, freckles." in with_ignore
     assert "In this image" not in with_ignore
 
 

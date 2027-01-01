@@ -259,26 +259,28 @@ def _run_joycaption(
     style = cfg.get("prompt_style", "detailed")
     if style == "booru_tags":
         default_prompt = (
-            "Write a list of Booru-style tags for this image. "
-            "Output only comma-separated tags with no preamble or filler phrases."
+            "Write a list of factual Booru-style tags for this image. Output only "
+            "comma-separated tags with no preamble, subjective quality words, or filler phrases."
         )
     elif style == "concise":
         default_prompt = (
-            "Start directly with the subject—never begin with filler phrases like "
-            "'In this image' or 'This image shows'. "
-            "Write a straightforward, concise caption for this image."
+            "Start directly with the subject in the present tense. Write a single concise, "
+            "factual caption using plain objective language, omitting subjective adjectives "
+            "(e.g., beautiful, stunning, cinematic) and introductory filler phrases."
         )
     elif "beta-one" in str(model_id).lower():
         default_prompt = (
-            "Start directly with the subject—never begin with filler phrases like "
-            "'In this image' or 'This image shows'. "
-            "Write a long descriptive caption for this image in a formal tone."
+            "Start directly with the subject in the present tense. Write a long, detailed "
+            "caption in plain, factual language covering pose, clothing, setting, lighting, "
+            "and framing. Omit subjective adjectives (e.g., beautiful, stunning, cinematic) "
+            "and introductory filler phrases."
         )
     else:
         default_prompt = (
-            "Start directly with the subject—never begin with filler phrases like "
-            "'In this image' or 'This image shows'. "
-            "Write a descriptive caption for this image in a formal tone."
+            "Start directly with the subject in the present tense. Write a descriptive caption "
+            "in plain, factual language covering pose, clothing, setting, lighting, and framing. "
+            "Omit subjective adjectives (e.g., beautiful, stunning, cinematic) and introductory "
+            "filler phrases."
         )
 
     prompt = _build_vlm_prompt(cfg, default_prompt)
@@ -291,8 +293,9 @@ def _run_joycaption(
             {
                 "role": "system",
                 "content": (
-                    "You are a helpful image captioner. Output only the final caption directly "
-                    "with no introductory filler phrases."
+                    "You are a factual image captioner. Output only the final caption directly "
+                    "in the present tense with no introductory filler phrases or subjective "
+                    "quality buzzwords."
                 ),
             },
             {
@@ -312,8 +315,9 @@ def _run_joycaption(
                 {
                     "role": "system",
                     "content": (
-                        "You are a helpful image captioner. Output only the final caption directly "
-                        "with no introductory filler phrases."
+                        "You are a factual image captioner. Output only the final caption directly "
+                        "in the present tense with no introductory filler phrases or subjective "
+                        "quality buzzwords."
                     ),
                 },
                 {"role": "user", "content": f"<image>\n{prompt}"},

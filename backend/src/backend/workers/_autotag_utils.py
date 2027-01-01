@@ -62,20 +62,22 @@ def _format_caption(
 def _default_image_vlm_prompt(style: str) -> str:
     if style == "booru_tags":
         return (
-            "List 12 to 20 concise comma-separated descriptive tags for this photo. "
-            "Output only the comma-separated tags with no preamble, numbering, or filler phrases."
+            "List 12 to 20 concise comma-separated factual tags describing the visible subject, "
+            "clothing, pose, setting, and lighting. Output only the comma-separated tags with no "
+            "preamble, numbering, subjective quality words, or filler phrases."
         )
     if style == "concise":
         return (
-            "Start directly with the subject—never begin with filler phrases like "
-            "'In this image', 'This photo shows', or 'A picture of'. "
-            "Write a single concise, objective sentence describing this photo for LoRA training."
+            "Start directly with the subject in the present tense. Write a single concise, "
+            "factual sentence describing the subject, action, setting, and lighting. Use plain, "
+            "objective language and omit subjective adjectives (e.g., beautiful, stunning, "
+            "cinematic) and introductory filler phrases."
         )
     return (
-        "Start directly with the subject—never begin with filler phrases like "
-        "'In this image', 'This photo shows', or 'A picture of'. "
-        "Write a detailed, objective caption covering subject, pose, clothing, "
-        "background, lighting, and camera framing for LoRA training."
+        "Start directly with the subject in the present tense. Write a detailed, objective "
+        "caption covering the subject, pose, clothing, background environment, lighting, and "
+        "camera framing. Use plain, factual language and omit subjective adjectives (e.g., "
+        "beautiful, stunning, cinematic) and introductory filler phrases."
     )
 
 
@@ -84,7 +86,7 @@ def _build_vlm_prompt(cfg: dict[str, Any], default_prompt: str) -> str:
     base = custom if custom else default_prompt
     ignore_traits = str(cfg.get("ignore_traits") or "").strip()
     if ignore_traits:
-        base = f"{base} Do NOT mention or describe these intrinsic subject traits: {ignore_traits}."
+        base = f"{base} Leave out the following traits completely: {ignore_traits}."
     return base
 
 
