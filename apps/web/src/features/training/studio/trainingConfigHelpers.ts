@@ -2,11 +2,13 @@ import { type ModelChip, withCapabilityChip } from "@/features/dataset/shared/mo
 import type { TrainingQuickFix } from "@/features/training/studio/TrainingTroubleshootingCard";
 import type {
   BaseModelOption,
+  DatasetSummary,
   OptionCapability,
   TrainingConfig,
   TrainingJob,
   TrainingPresetsResponse,
 } from "@/lib/api";
+import { buildDefaultRunName } from "./trainingProjectSync";
 
 export const STEP_PRESETS = [500, 800, 1000, 1200, 1500, 2000] as const;
 
@@ -243,12 +245,19 @@ export function computeCheckpointSchedule(
   return { saveEvery, plannedSteps };
 }
 
-export function createInitialTrainingConfig(initialDatasetId?: string | null): TrainingConfig {
+export function createInitialTrainingConfig(
+  initialDatasetId?: string | null,
+  initialDataset?: DatasetSummary | null,
+): TrainingConfig {
+  const initialModality = initialDataset?.modality === "video" ? "video" : "image";
   return {
     dataset_id: initialDatasetId ?? "",
-    name: "my-photo-lora-v1",
+    name: buildDefaultRunName({
+      projectName: initialDataset?.name,
+      modality: initialModality,
+    }),
     base_model: "flux-dev",
-    trigger_word: "",
+    trigger_word: initialDataset?.trigger_word ?? "",
     lora_rank: 16,
     lora_alpha: 16,
     steps: 1000,

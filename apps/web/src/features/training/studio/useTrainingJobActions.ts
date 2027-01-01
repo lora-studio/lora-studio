@@ -20,12 +20,14 @@ import {
 import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { buildFinalTrainingConfig, buildQuickFixResult } from "./trainingConfigHelpers";
+import { incrementRunNameVersion } from "./trainingProjectSync";
 import type { TrainingTaskPresetId } from "./trainingTaskPresets";
 
 interface UseTrainingJobActionsParams {
   projectId: string;
   projectTriggerWord: string;
   setConfig: Dispatch<SetStateAction<TrainingConfig>>;
+  setIsRunNameCustom: Dispatch<SetStateAction<boolean>>;
   effectivePromptsText: string;
   setCustomPromptsText: Dispatch<SetStateAction<string | null>>;
   presetsData: TrainingPresetsResponse | null;
@@ -44,6 +46,7 @@ export function useTrainingJobActions({
   projectId,
   projectTriggerWord,
   setConfig,
+  setIsRunNameCustom,
   effectivePromptsText,
   setCustomPromptsText,
   presetsData,
@@ -85,12 +88,15 @@ export function useTrainingJobActions({
       appliedSmartDefaultRef.current = true;
       setActiveTaskPresetId(null);
       setActiveCommunityPresetId(null);
+      setIsRunNameCustom(true);
       setConfig({
         ...sourceJob.config,
         dataset_id: projectId,
         trigger_word: projectTriggerWord,
         name:
-          sourceJob.status === "completed" ? `${sourceJob.config.name}-v2` : sourceJob.config.name,
+          sourceJob.status === "completed"
+            ? incrementRunNameVersion(sourceJob.config.name)
+            : sourceJob.config.name,
       });
       setCustomPromptsText((sourceJob.config.sample_prompts ?? []).join("\n"));
       setError(null);
@@ -107,6 +113,7 @@ export function useTrainingJobActions({
       setConfig,
       setCustomPromptsText,
       setError,
+      setIsRunNameCustom,
     ],
   );
 
@@ -120,6 +127,7 @@ export function useTrainingJobActions({
       const next = buildQuickFixResult(sourceJob, fix, presetsData);
       setActiveTaskPresetId(null);
       setActiveCommunityPresetId(null);
+      setIsRunNameCustom(true);
       setConfig({
         ...next.config,
         preset_id: null,
@@ -141,6 +149,7 @@ export function useTrainingJobActions({
       setConfig,
       setCustomPromptsText,
       setError,
+      setIsRunNameCustom,
     ],
   );
 
@@ -237,6 +246,7 @@ export function useTrainingJobActions({
       );
       if (mountedRef.current) {
         setJobs((prev) => [job, ...prev]);
+        setIsRunNameCustom(false);
         if (activeProjectIdRef.current === reqProjectId) {
           openMonitorJob(job.id);
         }

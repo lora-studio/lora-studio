@@ -26,6 +26,7 @@ import {
 } from "./trainingConfigHelpers";
 import type { ModelMemoryProfile } from "./trainingMemoryProfile";
 import {
+  buildDefaultRunName,
   buildProjectSwitchConfigUpdate,
   filterTrainableIndexedModels,
 } from "./trainingProjectSync";
@@ -70,9 +71,11 @@ export function useTrainingStudioState({
     routeJobId ? "monitor" : "configure",
   );
 
-  const [config, setConfig] = useState<TrainingConfig>(() =>
-    createInitialTrainingConfig(projectId),
-  );
+  const [config, setConfig] = useState<TrainingConfig>(() => {
+    const initialDs = datasets.find((d) => d.id === projectId);
+    return createInitialTrainingConfig(projectId, initialDs);
+  });
+  const [isRunNameCustom, setIsRunNameCustom] = useState(false);
   const [customPromptsText, setCustomPromptsText] = useState<string | null>(null);
   const [activeTaskPresetId, setActiveTaskPresetId] = useState<TrainingTaskPresetId | null>(null);
   const [activeCommunityPresetId, setActiveCommunityPresetId] = useState<string | null>(null);
@@ -82,6 +85,9 @@ export function useTrainingStudioState({
   const [editProjectOpen, setEditProjectOpen] = useState(false);
 
   const selectedJobIdRef = useRef(selectedJobId);
+  const isRunNameCustomRef = useRef(isRunNameCustom);
+  const datasetsRef = useRef(datasets);
+  const jobsRef = useRef(jobs);
   const wasActiveTabRef = useRef(isActiveTab);
   const explicitConfigureRef = useRef(false);
   const isActiveTabRef = useRef(isActiveTab);
@@ -94,6 +100,9 @@ export function useTrainingStudioState({
 
   useEffect(() => {
     selectedJobIdRef.current = selectedJobId;
+    isRunNameCustomRef.current = isRunNameCustom;
+    datasetsRef.current = datasets;
+    jobsRef.current = jobs;
     isActiveTabRef.current = isActiveTab;
     routeJobIdRef.current = routeJobId;
     activeProjectIdRef.current = projectId;
@@ -153,6 +162,8 @@ export function useTrainingStudioState({
       setActiveCommunityPresetId(null);
     }
     setCustomPromptsText(null);
+    setIsRunNameCustom(false);
+    const nextProjectRunNames = jobs.filter((j) => j.dataset_id === projectId).map((j) => j.name);
     setConfig((prev) =>
       buildProjectSwitchConfigUpdate({
         prev,
@@ -161,6 +172,8 @@ export function useTrainingStudioState({
         models: presetsData?.models ?? [],
         modalityChanged,
         clearPresetOnSwitch: true,
+        existingRunNames: nextProjectRunNames,
+        preserveCustomName: false,
       }),
     );
     if (!routeJobId) {
@@ -298,6 +311,8 @@ export function useTrainingStudioState({
             chosenDs,
             models: presetRes.models,
             modalityChanged,
+            existingRunNames: projectJobList.map((j) => j.name),
+            preserveCustomName: isRunNameCustomRef.current,
           });
         });
       } catch {
@@ -391,10 +406,23 @@ export function useTrainingStudioState({
         setConfig((prev) => {
           const freshDs = dsList.find((d) => d.id === projectId);
           if (!freshDs) return prev;
+          const freshProjectRunNames = jobList
+            .filter((j) => j.dataset_id === projectId)
+            .map((j) => j.name);
+          const nextModality: "image" | "video" = freshDs.modality === "video" ? "video" : "image";
           return {
             ...prev,
             dataset_id: projectId,
             trigger_word: freshDs.trigger_word,
+            ...(!isRunNameCustomRef.current
+              ? {
+                  name: buildDefaultRunName({
+                    projectName: freshDs.name,
+                    modality: nextModality,
+                    existingRunNames: freshProjectRunNames,
+                  }),
+                }
+              : {}),
           };
         });
         setEngineRefreshNonce((n) => n + 1);
@@ -410,8 +438,29 @@ export function useTrainingStudioState({
     };
   }, [isActiveTab, onNavigateRoute, projectId]);
 
+  const handleRunNameChange = useCallback((nextName: string) => {
+    setIsRunNameCustom(nextName.trim().length > 0);
+    setConfig((prev) => ({ ...prev, name: nextName }));
+  }, []);
+
   const openConfigureMode = useCallback(() => {
     explicitConfigureRef.current = true;
+    if (!isRunNameCustomRef.current) {
+      const currentDs = datasetsRef.current.find((d) => d.id === projectId);
+      const currentModality: "image" | "video" =
+        currentDs?.modality === "video" ? "video" : "image";
+      const currentRunNames = jobsRef.current
+        .filter((j) => j.dataset_id === projectId)
+        .map((j) => j.name);
+      setConfig((prev) => ({
+        ...prev,
+        name: buildDefaultRunName({
+          projectName: currentDs?.name,
+          modality: currentModality,
+          existingRunNames: currentRunNames,
+        }),
+      }));
+    }
     setMode("configure");
     setSelectedJobId(null);
     onNavigateRoute(projectRoute(projectId, "train"));
@@ -434,10 +483,24 @@ export function useTrainingStudioState({
         if (!mountedRef.current) return;
         setDatasets((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
         if (updated.id === activeProjectIdRef.current) {
+          const updatedModality: "image" | "video" =
+            updated.modality === "video" ? "video" : "image";
+          const currentRunNames = jobsRef.current
+            .filter((j) => j.dataset_id === updated.id)
+            .map((j) => j.name);
           setConfig((prev) => ({
             ...prev,
             dataset_id: updated.id,
             trigger_word: updated.trigger_word,
+            ...(!isRunNameCustomRef.current
+              ? {
+                  name: buildDefaultRunName({
+                    projectName: updated.name,
+                    modality: updatedModality,
+                    existingRunNames: currentRunNames,
+                  }),
+                }
+              : {}),
           }));
           setEngineRefreshNonce((n) => n + 1);
         }
@@ -470,6 +533,7 @@ export function useTrainingStudioState({
     projectId,
     projectTriggerWord,
     setConfig,
+    setIsRunNameCustom,
     effectivePromptsText,
     setCustomPromptsText,
     presetsData,
@@ -508,6 +572,7 @@ export function useTrainingStudioState({
     editProjectOpen,
     setEditProjectOpen,
     handleUpdateProjectDataset,
+    handleRunNameChange,
     handleEngineHealthChanged,
     handleModelStorageUpdated,
     handleJobUpdated,
