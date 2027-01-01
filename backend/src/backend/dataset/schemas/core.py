@@ -186,6 +186,7 @@ class DatasetItem(BaseModel):
 
 
 class DatasetItemUpdate(BaseModel):
+    filename: str | None = Field(default=None, min_length=1, max_length=180)
     caption: str | None = None
     include_trigger: bool | None = None
     tags: list[str] | None = None

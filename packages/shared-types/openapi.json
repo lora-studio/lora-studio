@@ -9903,6 +9903,19 @@
       },
       "DatasetItemUpdate": {
         "properties": {
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 180,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
           "caption": {
             "anyOf": [
               {

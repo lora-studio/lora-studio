@@ -8,8 +8,10 @@ from collections import Counter
 from pathlib import Path
 
 from backend.config import get_item_variants_dir, get_project_uploads_dir
+from backend.dataset.media.image_formats import SUPPORTED_IMAGE_EXTENSIONS
 from backend.dataset.media.thumbnails import generate_thumbnail, get_thumb_path
 from backend.dataset.media.video_media import (
+    SUPPORTED_VIDEO_EXTENSIONS,
     generate_video_poster,
     generate_video_sprite,
     get_sprite_path,
@@ -23,9 +25,50 @@ from backend.dataset.service.common import (
 )
 from backend.dataset.service.datasets import get_dataset
 from backend.db import get_conn
+from backend.path_safety import validate_safe_segment
 from backend.utils import utc_now_iso
 
 logger = logging.getLogger(__name__)
+
+_MAX_ITEM_FILENAME_LENGTH = 180
+_FORBIDDEN_FILENAME_CHARS = frozenset('/\\:*?"<>|')
+_KNOWN_MEDIA_EXTENSIONS = (
+    SUPPORTED_IMAGE_EXTENSIONS | SUPPORTED_VIDEO_EXTENSIONS | {".heic", ".heif", ".avif"}
+)
+
+
+def _normalize_item_filename(raw_filename: str, existing_filename: str) -> str:
+    """Validate and normalize a logical item filename while preserving its extension."""
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_filename):
+        raise ValueError("Filename cannot contain control characters.")
+    cleaned = raw_filename.strip()
+    if not cleaned:
+        raise ValueError("Filename cannot be empty.")
+    if any(ch in _FORBIDDEN_FILENAME_CHARS for ch in cleaned):
+        raise ValueError('Filename cannot contain path or special characters (/ \\ : * ? " < > |).')
+
+    existing_ext = Path(existing_filename).suffix
+    if existing_ext:
+        if cleaned.lower().endswith(existing_ext.lower()):
+            stem = cleaned[: -len(existing_ext)]
+            final_name = cleaned
+        else:
+            candidate_ext = Path(cleaned).suffix.lower()
+            if candidate_ext in _KNOWN_MEDIA_EXTENSIONS:
+                raise ValueError(f"Cannot change file extension (keep {existing_ext}).")
+            stem = cleaned
+            final_name = f"{cleaned}{existing_ext}"
+        if not stem.strip(" ."):
+            raise ValueError("Filename cannot be empty.")
+        if stem.endswith((".", " ")):
+            raise ValueError("Filename cannot end with a dot or space before the extension.")
+    else:
+        final_name = cleaned
+
+    if len(final_name) > _MAX_ITEM_FILENAME_LENGTH:
+        raise ValueError(f"Filename must be {_MAX_ITEM_FILENAME_LENGTH} characters or fewer.")
+    validate_safe_segment(final_name, "filename")
+    return final_name
 
 
 def list_items(
@@ -209,6 +252,11 @@ def update_item(
     if existing is None:
         return None
 
+    filename = (
+        _normalize_item_filename(payload.filename, existing.filename)
+        if payload.filename is not None
+        else existing.filename
+    )
     caption = payload.caption if payload.caption is not None else existing.caption
     include_trigger = (
         payload.include_trigger if payload.include_trigger is not None else existing.include_trigger
@@ -272,15 +320,27 @@ def update_item(
         status = existing.status
 
     now = utc_now_iso()
-    with get_conn() as conn:
+    with get_conn(immediate=payload.filename is not None) as conn:
+        if payload.filename is not None:
+            conflict = conn.execute(
+                """
+                SELECT id FROM dataset_items
+                WHERE dataset_id = ? AND id != ? AND LOWER(filename) = LOWER(?)
+                LIMIT 1
+                """,
+                (dataset_id, item_id, filename),
+            ).fetchone()
+            if conflict is not None:
+                raise ValueError(f'An item named "{filename}" already exists in this dataset.')
         conn.execute(
             """
             UPDATE dataset_items
-            SET caption = ?, include_trigger = ?, tags_json = ?, crop_json = ?, status = ?,
-                trim_start_sec = ?, trim_end_sec = ?
+            SET filename = ?, caption = ?, include_trigger = ?, tags_json = ?, crop_json = ?,
+                status = ?, trim_start_sec = ?, trim_end_sec = ?
             WHERE dataset_id = ? AND id = ?
             """,
             (
+                filename,
                 caption,
                 int(include_trigger),
                 json.dumps(tags),
