@@ -8,9 +8,13 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from backend.config import get_project_thumbs_dir
+from backend.dataset.media.image_formats import (
+    SUPPORTED_IMAGE_EXTENSIONS,
+    ensure_image_codecs_registered,
+)
 from backend.path_safety import safe_subpath
 
-SUPPORTED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}
+SUPPORTED_EXTENSIONS = SUPPORTED_IMAGE_EXTENSIONS
 THUMB_MAX_SIZE = 384
 
 _THUMB_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="thumb-gen")
@@ -36,6 +40,7 @@ def get_thumb_path(dataset_id: str, item_id: str) -> Path:
 
 
 def generate_thumbnail(source_path: Path, thumb_path: Path) -> bool:
+    ensure_image_codecs_registered()
     tmp_path = thumb_path.with_name(f".{thumb_path.stem}.{uuid.uuid4().hex[:8]}.tmp.webp")
     try:
         thumb_path.parent.mkdir(parents=True, exist_ok=True)
