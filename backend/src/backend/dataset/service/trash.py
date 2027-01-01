@@ -7,6 +7,8 @@ from pathlib import Path
 
 from backend.config import get_project_dir, get_projects_dir, is_managed_job_dir
 from backend.dataset.schemas import (
+    BatchDatasetFailure,
+    BatchDatasetsActionResponse,
     DatasetSummary,
     TrashedDatasetSummary,
     TrashListResponse,
@@ -303,3 +305,41 @@ def purge_expired_trashed_datasets() -> TrashPurgeResponse:
             purged_count += 1
             freed_bytes += freed
     return TrashPurgeResponse(purged_count=purged_count, freed_bytes=freed_bytes)
+
+
+def batch_restore_datasets(dataset_ids: list[str]) -> BatchDatasetsActionResponse:
+    """Restore multiple soft-deleted datasets from Trash."""
+    succeeded_ids: list[str] = []
+    failed: list[BatchDatasetFailure] = []
+    for ds_id in dict.fromkeys(dataset_ids):
+        restored = restore_dataset(ds_id)
+        if restored is None:
+            failed.append(BatchDatasetFailure(dataset_id=ds_id, reason="Trashed dataset not found"))
+        else:
+            succeeded_ids.append(ds_id)
+    return BatchDatasetsActionResponse(succeeded_ids=succeeded_ids, failed=failed)
+
+
+def batch_permanently_delete_trashed_datasets(
+    dataset_ids: list[str],
+) -> BatchDatasetsActionResponse:
+    """Permanently delete multiple datasets currently in Trash."""
+    succeeded_ids: list[str] = []
+    failed: list[BatchDatasetFailure] = []
+    freed_bytes = 0
+    for ds_id in dict.fromkeys(dataset_ids):
+        try:
+            deleted, freed = permanently_delete_dataset(ds_id, require_trashed=True)
+        except DatasetBusyError as exc:
+            failed.append(BatchDatasetFailure(dataset_id=ds_id, reason=str(exc)))
+            continue
+        if not deleted:
+            failed.append(BatchDatasetFailure(dataset_id=ds_id, reason="Trashed dataset not found"))
+            continue
+        succeeded_ids.append(ds_id)
+        freed_bytes += freed
+    return BatchDatasetsActionResponse(
+        succeeded_ids=succeeded_ids,
+        failed=failed,
+        freed_bytes=freed_bytes,
+    )

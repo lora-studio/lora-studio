@@ -272,3 +272,26 @@ class ItemVariantsResponse(BaseModel):
 class VariantPruneResponse(BaseModel):
     deleted_count: int = 0
     freed_bytes: int = 0
+
+
+class BatchDatasetIdsRequest(BaseModel):
+    dataset_ids: list[str] = Field(min_length=1, max_length=500)
+
+
+class BatchDeleteDatasetsRequest(BatchDatasetIdsRequest):
+    permanent: bool = False
+
+
+class BatchPinDatasetsRequest(BatchDatasetIdsRequest):
+    pinned: bool
+
+
+class BatchDatasetFailure(BaseModel):
+    dataset_id: str
+    reason: str
+
+
+class BatchDatasetsActionResponse(BaseModel):
+    succeeded_ids: list[str] = Field(default_factory=list)
+    failed: list[BatchDatasetFailure] = Field(default_factory=list)
+    freed_bytes: int = 0
