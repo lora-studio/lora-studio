@@ -6,6 +6,7 @@ import {
   type DatasetSummary,
   type DatasetUpdate,
   type IndexedModelInfo,
+  type ModelStorageResponse,
   type RemoteServerConfigResponse,
   type TrainingConfig,
   type TrainingEngineHealth,
@@ -14,6 +15,7 @@ import {
   type TrainingPresetsResponse,
 } from "@/lib/api";
 import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { CACHE_KEYS, fetchWithCache, getCachedValue, setCachedValue } from "@/lib/app/query-cache";
 import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
 import { buildCommunityPresetConfigPatch } from "./communityPresets";
@@ -48,10 +50,20 @@ export function useTrainingStudioState({
   onNavigateRoute,
   appliedSmartDefaultRef,
 }: UseTrainingStudioStateParams) {
-  const [datasets, setDatasets] = useState<DatasetSummary[]>([]);
-  const [presetsData, setPresetsData] = useState<TrainingPresetsResponse | null>(null);
-  const [indexedModels, setIndexedModels] = useState<IndexedModelInfo[]>([]);
-  const [remoteConfig, setRemoteConfig] = useState<RemoteServerConfigResponse | null>(null);
+  const [datasets, setDatasets] = useState<DatasetSummary[]>(
+    () => getCachedValue<DatasetSummary[]>(CACHE_KEYS.datasets) ?? [],
+  );
+  const [presetsData, setPresetsData] = useState<TrainingPresetsResponse | null>(
+    () => getCachedValue<TrainingPresetsResponse>(CACHE_KEYS.trainingPresets) ?? null,
+  );
+  const [indexedModels, setIndexedModels] = useState<IndexedModelInfo[]>(() =>
+    filterTrainableIndexedModels(
+      getCachedValue<ModelStorageResponse>(CACHE_KEYS.modelStorage)?.models ?? [],
+    ),
+  );
+  const [remoteConfig, setRemoteConfig] = useState<RemoteServerConfigResponse | null>(
+    () => getCachedValue<RemoteServerConfigResponse>(CACHE_KEYS.remoteConfig) ?? null,
+  );
   const [jobs, setJobs] = useState<TrainingJob[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(() => routeJobId);
   const [mode, setMode] = useState<"configure" | "monitor">(() =>
@@ -165,16 +177,17 @@ export function useTrainingStudioState({
 
   const handleEngineHealthChanged = useCallback(
     (health: TrainingEngineHealth, options?: { fromInstall?: boolean }) => {
-      setPresetsData((prev) =>
-        prev
-          ? {
-              ...prev,
-              ai_toolkit_installed: Boolean(health.installed),
-              ai_toolkit_path: health.engine_path ?? null,
-              engine_health: health,
-            }
-          : prev,
-      );
+      setPresetsData((prev) => {
+        if (!prev) return prev;
+        const next: TrainingPresetsResponse = {
+          ...prev,
+          ai_toolkit_installed: Boolean(health.installed),
+          ai_toolkit_path: health.engine_path ?? null,
+          engine_health: health,
+        };
+        setCachedValue(CACHE_KEYS.trainingPresets, next);
+        return next;
+      });
       if (options?.fromInstall && health.ready) {
         setConfig((prev) => (prev.dry_run ? { ...prev, dry_run: false } : prev));
       }
@@ -210,79 +223,89 @@ export function useTrainingStudioState({
     [],
   );
 
-  const loadAll = useCallback(async () => {
-    const seq = ++loadSeqRef.current;
-    const reqProjectId = projectId;
-    try {
-      const [dsList, presetRes, jobList, storageRes, remoteRes] = await Promise.all([
-        api.listDatasets(),
-        api.getTrainingPresets(),
-        api.listTrainingJobs(),
-        api.getModelStorage().catch(() => null),
-        api.getRemoteServerConfig().catch(() => null),
-      ]);
-      if (
-        !mountedRef.current ||
-        seq !== loadSeqRef.current ||
-        activeProjectIdRef.current !== reqProjectId
-      ) {
-        return;
-      }
-      setDatasets(dsList);
-      setPresetsData(presetRes);
-      setJobs(jobList);
-      setRemoteConfig(remoteRes);
-      if (storageRes) {
-        setIndexedModels(filterTrainableIndexedModels(storageRes.models ?? []));
-      }
-
-      const projectJobList = jobList.filter((j) => j.dataset_id === reqProjectId);
-      if (
-        selectedJobIdRef.current &&
-        !projectJobList.some((j) => j.id === selectedJobIdRef.current)
-      ) {
-        setSelectedJobId(null);
-        setMode("configure");
-      } else if (
-        isActiveTabRef.current &&
-        !routeJobIdRef.current &&
-        !explicitConfigureRef.current
-      ) {
-        const activeJob = findActiveProjectJob(jobList, reqProjectId);
-        if (activeJob) {
-          setSelectedJobId(activeJob.id);
-          setMode("monitor");
-          onNavigateRoute(projectRoute(reqProjectId, "train", { jobId: activeJob.id }), {
-            replace: true,
-          });
+  const loadAll = useCallback(
+    async (options?: { forceCatalog?: boolean }) => {
+      const seq = ++loadSeqRef.current;
+      const reqProjectId = projectId;
+      try {
+        const [dsList, presetRes, jobList, storageRes, remoteRes] = await Promise.all([
+          fetchWithCache(CACHE_KEYS.datasets, () => api.listDatasets(), { staleMs: 5_000 }),
+          fetchWithCache(CACHE_KEYS.trainingPresets, () => api.getTrainingPresets(), {
+            force: options?.forceCatalog,
+            staleMs: 15_000,
+          }),
+          api.listTrainingJobs(),
+          fetchWithCache(CACHE_KEYS.modelStorage, () => api.getModelStorage(), {
+            staleMs: 15_000,
+          }).catch(() => null),
+          fetchWithCache(CACHE_KEYS.remoteConfig, () => api.getRemoteServerConfig(), {
+            staleMs: 15_000,
+          }).catch(() => null),
+        ]);
+        if (
+          !mountedRef.current ||
+          seq !== loadSeqRef.current ||
+          activeProjectIdRef.current !== reqProjectId
+        ) {
+          return;
         }
-      }
+        setDatasets(dsList);
+        setPresetsData(presetRes);
+        setJobs(jobList);
+        setRemoteConfig(remoteRes);
+        if (storageRes) {
+          setIndexedModels(filterTrainableIndexedModels(storageRes.models ?? []));
+        }
 
-      if (!appliedSmartDefaultRef.current) {
-        setConfig((prev) => ({
-          ...prev,
-          dry_run: !presetRes.engine_health?.ready,
-        }));
-      }
+        const projectJobList = jobList.filter((j) => j.dataset_id === reqProjectId);
+        if (
+          selectedJobIdRef.current &&
+          !projectJobList.some((j) => j.id === selectedJobIdRef.current)
+        ) {
+          setSelectedJobId(null);
+          setMode("configure");
+        } else if (
+          isActiveTabRef.current &&
+          !routeJobIdRef.current &&
+          !explicitConfigureRef.current
+        ) {
+          const activeJob = findActiveProjectJob(jobList, reqProjectId);
+          if (activeJob) {
+            setSelectedJobId(activeJob.id);
+            setMode("monitor");
+            onNavigateRoute(projectRoute(reqProjectId, "train", { jobId: activeJob.id }), {
+              replace: true,
+            });
+          }
+        }
 
-      setConfig((prev) => {
-        const chosenDs = dsList.find((d) => d.id === reqProjectId);
-        const targetModality = chosenDs?.modality ?? "image";
-        const modalityChanged =
-          prevProjectModalityRef.current !== null &&
-          prevProjectModalityRef.current !== targetModality;
-        return buildProjectSwitchConfigUpdate({
-          prev,
-          projectId: reqProjectId,
-          chosenDs,
-          models: presetRes.models,
-          modalityChanged,
+        if (!appliedSmartDefaultRef.current) {
+          setConfig((prev) => ({
+            ...prev,
+            dry_run: !presetRes.engine_health?.ready,
+          }));
+        }
+
+        setConfig((prev) => {
+          const chosenDs = dsList.find((d) => d.id === reqProjectId);
+          const targetModality = chosenDs?.modality ?? "image";
+          const modalityChanged =
+            prevProjectModalityRef.current !== null &&
+            prevProjectModalityRef.current !== targetModality;
+          return buildProjectSwitchConfigUpdate({
+            prev,
+            projectId: reqProjectId,
+            chosenDs,
+            models: presetRes.models,
+            modalityChanged,
+          });
         });
-      });
-    } catch {
-      // handled globally
-    }
-  }, [appliedSmartDefaultRef, onNavigateRoute, projectId]);
+      } catch {
+        // handled globally
+      }
+    },
+    [appliedSmartDefaultRef, onNavigateRoute, projectId],
+  );
 
   useEffect(() => {
     const ds = datasets.find((d) => d.id === projectId);
@@ -338,9 +361,8 @@ export function useTrainingStudioState({
   }, [loadAll, settingsVersion]);
 
   useCatalogAutoSync(
-    isActiveTab,
     useCallback(() => {
-      void loadAll();
+      void loadAll({ forceCatalog: true });
     }, [loadAll]),
   );
 

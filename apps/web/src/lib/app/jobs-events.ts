@@ -1,3 +1,5 @@
+import { CACHE_KEYS, invalidateCache } from "./query-cache";
+
 export const ACTIVE_JOBS_CHANGED_EVENT = "lora-studio:active-jobs-changed";
 export const PROJECT_SUMMARY_CHANGED_EVENT = "lora-studio:project-summary-changed";
 export const MODEL_CATALOG_CHANGED_EVENT = "lora-studio:model-catalog-changed";
@@ -12,6 +14,7 @@ export function notifyActiveJobsChanged(): void {
 }
 
 export function notifyProjectSummaryChanged(projectId?: string): void {
+  invalidateCache(CACHE_KEYS.datasets);
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent<ProjectSummaryChangedDetail>(PROJECT_SUMMARY_CHANGED_EVENT, {
@@ -21,6 +24,9 @@ export function notifyProjectSummaryChanged(projectId?: string): void {
 }
 
 export function notifyModelCatalogChanged(): void {
+  invalidateCache(CACHE_KEYS.trainingPresets);
+  invalidateCache(CACHE_KEYS.hardwareCapabilities);
+  invalidateCache(CACHE_KEYS.catalogStatus);
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(MODEL_CATALOG_CHANGED_EVENT));
 }
