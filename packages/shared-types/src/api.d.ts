@@ -779,6 +779,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/batch/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Pin Datasets */
+        post: operations["batchPinDatasets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/batch/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Delete Datasets */
+        post: operations["batchDeleteDatasets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/trash/batch/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Restore Datasets */
+        post: operations["batchRestoreDatasets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/trash/batch/permanent-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch Permanently Delete Datasets */
+        post: operations["batchPermanentlyDeleteDatasets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets/{dataset_id}": {
         parameters: {
             query?: never;
@@ -2589,12 +2657,53 @@ export interface components {
             /** Item Ids */
             item_ids?: string[] | null;
         };
+        /** BatchDatasetFailure */
+        BatchDatasetFailure: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Reason */
+            reason: string;
+        };
+        /** BatchDatasetIdsRequest */
+        BatchDatasetIdsRequest: {
+            /** Dataset Ids */
+            dataset_ids: string[];
+        };
+        /** BatchDatasetsActionResponse */
+        BatchDatasetsActionResponse: {
+            /** Succeeded Ids */
+            succeeded_ids?: string[];
+            /** Failed */
+            failed?: components["schemas"]["BatchDatasetFailure"][];
+            /**
+             * Freed Bytes
+             * @default 0
+             */
+            freed_bytes: number;
+        };
+        /** BatchDeleteDatasetsRequest */
+        BatchDeleteDatasetsRequest: {
+            /** Dataset Ids */
+            dataset_ids: string[];
+            /**
+             * Permanent
+             * @default false
+             */
+            permanent: boolean;
+        };
         /** BatchIncludeTriggerRequest */
         BatchIncludeTriggerRequest: {
             /** Include Trigger */
             include_trigger: boolean;
             /** Item Ids */
             item_ids?: string[] | null;
+        };
+        /** BatchPinDatasetsRequest */
+        BatchPinDatasetsRequest: {
+            /** Dataset Ids */
+            dataset_ids: string[];
+            /** Pinned */
+            pinned: boolean;
         };
         /** BatchPreviewSample */
         BatchPreviewSample: {
@@ -8234,6 +8343,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrashPurgeResponse"];
+                };
+            };
+        };
+    };
+    batchPinDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchPinDatasetsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDatasetsActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batchDeleteDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchDeleteDatasetsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDatasetsActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batchRestoreDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchDatasetIdsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDatasetsActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batchPermanentlyDeleteDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchDatasetIdsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDatasetsActionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

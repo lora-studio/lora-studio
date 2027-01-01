@@ -7,7 +7,13 @@ import uuid
 from pathlib import Path
 
 from backend.config import get_project_dir
-from backend.dataset.schemas import DatasetCreate, DatasetSummary, DatasetUpdate
+from backend.dataset.schemas import (
+    BatchDatasetFailure,
+    BatchDatasetsActionResponse,
+    DatasetCreate,
+    DatasetSummary,
+    DatasetUpdate,
+)
 from backend.dataset.service.common import (
     DatasetBusyError,
     DatasetNotFoundError,
@@ -260,3 +266,40 @@ async def delete_dataset_with_workers(
     if not await asyncio.to_thread(trash_dataset, dataset_id):
         raise DatasetNotFoundError("Dataset not found")
     return 0
+
+
+def batch_pin_datasets(dataset_ids: list[str], *, pinned: bool) -> BatchDatasetsActionResponse:
+    """Pin or unpin multiple active datasets, reporting missing IDs in ``failed``."""
+    succeeded_ids: list[str] = []
+    failed: list[BatchDatasetFailure] = []
+    for ds_id in dict.fromkeys(dataset_ids):
+        updated = update_dataset(ds_id, DatasetUpdate(pinned=pinned))
+        if updated is None:
+            failed.append(BatchDatasetFailure(dataset_id=ds_id, reason="Dataset not found"))
+        else:
+            succeeded_ids.append(ds_id)
+    return BatchDatasetsActionResponse(succeeded_ids=succeeded_ids, failed=failed)
+
+
+async def batch_delete_datasets_with_workers(
+    dataset_ids: list[str],
+    *,
+    permanent: bool = False,
+) -> BatchDatasetsActionResponse:
+    """Sequentially move to Trash or permanently delete multiple datasets."""
+    succeeded_ids: list[str] = []
+    failed: list[BatchDatasetFailure] = []
+    freed_bytes = 0
+    for ds_id in dict.fromkeys(dataset_ids):
+        try:
+            freed = await delete_dataset_with_workers(ds_id, permanent=permanent)
+        except (DatasetNotFoundError, DatasetBusyError) as exc:
+            failed.append(BatchDatasetFailure(dataset_id=ds_id, reason=str(exc)))
+            continue
+        succeeded_ids.append(ds_id)
+        freed_bytes += freed
+    return BatchDatasetsActionResponse(
+        succeeded_ids=succeeded_ids,
+        failed=failed,
+        freed_bytes=freed_bytes,
+    )

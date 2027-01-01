@@ -5,6 +5,10 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from backend.dataset import collection_importer, service
 from backend.dataset.media.analysis import DEFAULT_VLM_BLACKLIST
 from backend.dataset.schemas import (
+    BatchDatasetIdsRequest,
+    BatchDatasetsActionResponse,
+    BatchDeleteDatasetsRequest,
+    BatchPinDatasetsRequest,
     BlacklistPresetResponse,
     CollectionImportPathsRequest,
     CollectionImportResult,
@@ -92,6 +96,48 @@ def list_trashed_datasets() -> TrashListResponse:
 )
 def empty_dataset_trash() -> TrashPurgeResponse:
     return service.empty_trash()
+
+
+@router.post(
+    "/batch/pin",
+    response_model=BatchDatasetsActionResponse,
+    operation_id="batchPinDatasets",
+)
+def batch_pin_datasets(payload: BatchPinDatasetsRequest) -> BatchDatasetsActionResponse:
+    return service.batch_pin_datasets(payload.dataset_ids, pinned=payload.pinned)
+
+
+@router.post(
+    "/batch/delete",
+    response_model=BatchDatasetsActionResponse,
+    operation_id="batchDeleteDatasets",
+)
+async def batch_delete_datasets(
+    payload: BatchDeleteDatasetsRequest,
+) -> BatchDatasetsActionResponse:
+    return await service.batch_delete_datasets_with_workers(
+        payload.dataset_ids, permanent=payload.permanent
+    )
+
+
+@router.post(
+    "/trash/batch/restore",
+    response_model=BatchDatasetsActionResponse,
+    operation_id="batchRestoreDatasets",
+)
+def batch_restore_datasets(payload: BatchDatasetIdsRequest) -> BatchDatasetsActionResponse:
+    return service.batch_restore_datasets(payload.dataset_ids)
+
+
+@router.post(
+    "/trash/batch/permanent-delete",
+    response_model=BatchDatasetsActionResponse,
+    operation_id="batchPermanentlyDeleteDatasets",
+)
+def batch_permanently_delete_datasets(
+    payload: BatchDatasetIdsRequest,
+) -> BatchDatasetsActionResponse:
+    return service.batch_permanently_delete_trashed_datasets(payload.dataset_ids)
 
 
 @router.get("/{dataset_id}", response_model=DatasetSummary, operation_id="getDataset")

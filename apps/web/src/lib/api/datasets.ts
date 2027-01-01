@@ -2,6 +2,9 @@ import { buildUploadFormData, downloadBlobResponse, request, type UploadFileEntr
 import type {
   AnalyzeDatasetResult,
   BatchCleanRequest,
+  BatchDeleteDatasetsRequest,
+  BatchDatasetsActionResponse,
+  BatchPinDatasetsRequest,
   BatchReplaceRequest,
   BatchResult,
   BatchStatusRequest,
@@ -46,6 +49,26 @@ export const datasetsApi = {
     request<DatasetSummary>(`/api/datasets/${datasetId}/restore`, { method: "POST" }),
   permanentlyDeleteDataset: (datasetId: string) =>
     request<TrashPurgeResponse>(`/api/datasets/${datasetId}/permanent`, { method: "DELETE" }),
+  batchPinDatasets: (body: BatchPinDatasetsRequest) =>
+    request<BatchDatasetsActionResponse>("/api/datasets/batch/pin", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  batchDeleteDatasets: (body: BatchDeleteDatasetsRequest) =>
+    request<BatchDatasetsActionResponse>("/api/datasets/batch/delete", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  batchRestoreDatasets: (datasetIds: string[]) =>
+    request<BatchDatasetsActionResponse>("/api/datasets/trash/batch/restore", {
+      method: "POST",
+      body: JSON.stringify({ dataset_ids: datasetIds }),
+    }),
+  batchPermanentlyDeleteDatasets: (datasetIds: string[]) =>
+    request<BatchDatasetsActionResponse>("/api/datasets/trash/batch/permanent-delete", {
+      method: "POST",
+      body: JSON.stringify({ dataset_ids: datasetIds }),
+    }),
   getDataset: (datasetId: string) => request<DatasetSummary>(`/api/datasets/${datasetId}`),
   getBlacklistPreset: () => request<BlacklistPresetResponse>("/api/datasets/blacklist-preset"),
   createDataset: (body: DatasetCreate) =>

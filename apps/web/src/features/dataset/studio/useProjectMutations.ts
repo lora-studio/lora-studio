@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { api, type DatasetSummary, type DatasetUpdate } from "@/lib/api";
 import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 import type { StudioRoute } from "@/lib/app/router";
+import { formatFileSize } from "@/lib/format";
 import { getErrorMessage } from "@/lib/utils";
 
 interface UseProjectMutationsParams {
@@ -163,6 +164,123 @@ export function useProjectMutations({
     }
   }, [loadDatasets, loadTrash]);
 
+  const handleBatchPinDatasets = useCallback(
+    async (datasetIds: string[], pinned: boolean) => {
+      if (datasetIds.length === 0) return;
+      for (const id of datasetIds) pinningIdsRef.current.add(id);
+      setPinningIds(new Set(pinningIdsRef.current));
+      try {
+        const res = await api.batchPinDatasets({ dataset_ids: datasetIds, pinned });
+        const succeeded = res.succeeded_ids ?? [];
+        const failed = res.failed ?? [];
+        await loadDatasets();
+        notifyProjectSummaryChanged();
+        if (succeeded.length > 0) {
+          toast.success(
+            pinned
+              ? `Pinned ${succeeded.length} project(s)`
+              : `Unpinned ${succeeded.length} project(s)`,
+          );
+        }
+        if (failed.length > 0) {
+          toast.warning(`Skipped ${failed.length} project(s): ${failed[0].reason}`);
+        }
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Failed to update selected projects"));
+      } finally {
+        for (const id of datasetIds) pinningIdsRef.current.delete(id);
+        setPinningIds(new Set(pinningIdsRef.current));
+      }
+    },
+    [loadDatasets],
+  );
+
+  const handleBatchRestoreDatasets = useCallback(
+    async (datasetIds: string[]) => {
+      if (datasetIds.length === 0) return;
+      try {
+        const res = await api.batchRestoreDatasets(datasetIds);
+        const succeeded = res.succeeded_ids ?? [];
+        const failed = res.failed ?? [];
+        await Promise.all([loadDatasets(), loadTrash()]);
+        notifyProjectSummaryChanged();
+        if (succeeded.length > 0) {
+          toast.success(`Restored ${succeeded.length} project(s)`);
+        }
+        if (failed.length > 0) {
+          toast.warning(`Skipped ${failed.length} project(s): ${failed[0].reason}`);
+        }
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Failed to restore selected projects"));
+      }
+    },
+    [loadDatasets, loadTrash],
+  );
+
+  const handleBatchDeleteDatasets = useCallback(
+    async (datasetIds: string[]) => {
+      if (datasetIds.length === 0) return;
+      try {
+        const res = await api.batchDeleteDatasets({ dataset_ids: datasetIds, permanent: false });
+        const succeeded = res.succeeded_ids ?? [];
+        const failed = res.failed ?? [];
+        const freedBytes = res.freed_bytes ?? 0;
+        await Promise.all([loadDatasets(), loadTrash()]);
+        notifyProjectSummaryChanged();
+        if (succeeded.length > 0) {
+          const count = succeeded.length;
+          if (trashEnabled) {
+            toast.success(`Moved ${count} project(s) to Trash`, {
+              action: {
+                label: "Undo",
+                onClick: () => void handleBatchRestoreDatasets(succeeded),
+              },
+            });
+          } else {
+            toast.success(
+              freedBytes > 0
+                ? `Deleted ${count} project(s) (${formatFileSize(freedBytes)} freed)`
+                : `Deleted ${count} project(s) permanently`,
+            );
+          }
+        }
+        if (failed.length > 0) {
+          toast.warning(`Skipped ${failed.length} project(s): ${failed[0].reason}`);
+        }
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Failed to delete selected projects"));
+      }
+    },
+    [handleBatchRestoreDatasets, loadDatasets, loadTrash, trashEnabled],
+  );
+
+  const handleBatchPermanentDeleteDatasets = useCallback(
+    async (datasetIds: string[]) => {
+      if (datasetIds.length === 0) return;
+      try {
+        const res = await api.batchPermanentlyDeleteDatasets(datasetIds);
+        const succeeded = res.succeeded_ids ?? [];
+        const failed = res.failed ?? [];
+        const freedBytes = res.freed_bytes ?? 0;
+        await Promise.all([loadDatasets(), loadTrash()]);
+        notifyProjectSummaryChanged();
+        if (succeeded.length > 0) {
+          toast.success(
+            freedBytes > 0
+              ? `Permanently deleted ${succeeded.length} project(s) (${formatFileSize(freedBytes)} freed)`
+              : `Permanently deleted ${succeeded.length} project(s)`,
+          );
+        }
+        if (failed.length > 0) {
+          toast.warning(`Skipped ${failed.length} project(s): ${failed[0].reason}`);
+        }
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Failed to permanently delete selected projects"));
+      }
+    },
+    [loadDatasets, loadTrash],
+  );
+
   const handleConfirmDeleteDataset = async () => {
     if (!deleteDatasetTarget) return;
     const id = deleteDatasetTarget.id;
@@ -202,6 +320,10 @@ export function useProjectMutations({
     handleDiscardImportSetup,
     handleRestoreDataset,
     handlePermanentDeleteDataset,
+    handleBatchPinDatasets,
+    handleBatchDeleteDatasets,
+    handleBatchRestoreDatasets,
+    handleBatchPermanentDeleteDatasets,
     handleEmptyTrash,
     handleConfirmDeleteDataset,
   };

@@ -16,6 +16,8 @@ from backend.dataset.service.common import (
     parse_tags_from_caption,
 )
 from backend.dataset.service.datasets import (
+    batch_delete_datasets_with_workers,
+    batch_pin_datasets,
     create_dataset,
     delete_dataset,
     delete_dataset_with_workers,
@@ -53,6 +55,8 @@ from backend.dataset.service.quality import (
     get_tag_frequencies,
 )
 from backend.dataset.service.trash import (
+    batch_permanently_delete_trashed_datasets,
+    batch_restore_datasets,
     empty_trash,
     list_trashed_datasets,
     permanently_delete_dataset,
@@ -103,7 +107,11 @@ __all__ = [
     "apply_trigger_word",
     "apply_video_trim",
     "batch_clean_captions",
+    "batch_delete_datasets_with_workers",
     "batch_find_replace",
+    "batch_permanently_delete_trashed_datasets",
+    "batch_pin_datasets",
+    "batch_restore_datasets",
     "batch_set_include_trigger",
     "batch_set_status",
     "clear_batch_undo_store",
