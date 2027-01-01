@@ -2327,17 +2327,10 @@ export interface components {
             overwrite_existing: boolean;
             /** Trigger Word */
             trigger_word?: string | null;
-            /**
-             * Clean Vlm Filler
-             * @default true
-             */
-            clean_vlm_filler: boolean;
             /** Custom Prompt */
             custom_prompt?: string | null;
             /** Ignore Traits */
             ignore_traits?: string | null;
-            /** Strip Phrases */
-            strip_phrases?: string[];
             /** Item Ids */
             item_ids?: string[] | null;
             /**
@@ -6416,17 +6409,10 @@ export interface components {
             overwrite_existing: boolean;
             /** Trigger Word */
             trigger_word?: string | null;
-            /**
-             * Clean Vlm Filler
-             * @default true
-             */
-            clean_vlm_filler: boolean;
             /** Custom Prompt */
             custom_prompt?: string | null;
             /** Ignore Traits */
             ignore_traits?: string | null;
-            /** Strip Phrases */
-            strip_phrases?: string[];
             /** Item Ids */
             item_ids?: string[] | null;
         };

@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import type { PresetMetaDraft } from "@/features/dataset/shared/PresetEditorDialog";
 import {
   type WorkerDiagnosticReportRequest,
@@ -93,7 +94,6 @@ export function VideoCaptionModal({
   const [overwriteExisting, setOverwriteExisting] = useState(
     savedPrefs?.overwriteExisting ?? false,
   );
-  const [cleanVlmFiller, setCleanVlmFiller] = useState(savedPrefs?.cleanVlmFiller ?? true);
   const [ignoreTraits, setIgnoreTraits] = useState(savedPrefs?.ignoreTraits ?? "");
   const [customPrompt, setCustomPrompt] = useState(savedPrefs?.customPrompt ?? "");
   const [activePresetId, setActivePresetId] = useState<VideoCaptionPresetId | null>(
@@ -113,7 +113,6 @@ export function VideoCaptionModal({
         frameCount,
         samplingStrategy,
         useTrimRange,
-        cleanVlmFiller,
         ignoreTraits,
         customPrompt,
         overwriteExisting,
@@ -121,7 +120,6 @@ export function VideoCaptionModal({
     });
   }, [
     activePresetId,
-    cleanVlmFiller,
     customPrompt,
     datasetId,
     frameCount,
@@ -207,6 +205,14 @@ export function VideoCaptionModal({
   const isCompleted = jobStatus?.status === "completed" && jobStatus.total > 0;
   const isInstalling = installStatus?.status === "installing";
   const needsRuntime = resolved.effectiveModel !== "heuristic" && vlmReady === false;
+  const selectedModelOption = resolved.filteredModels.visible.find(
+    (o) => o.value === resolved.effectiveModel,
+  );
+  const isPromptUnsupported =
+    selectedModelOption?.driver === "florence2" ||
+    Boolean(selectedModelOption?.offline) ||
+    resolved.effectiveModel === "florence2" ||
+    resolved.effectiveModel === "heuristic";
 
   const applyPresetValues = useCallback(
     (preset: VideoCaptionPreset) => {
@@ -215,7 +221,6 @@ export function VideoCaptionModal({
       if (preset.ignoreTraits !== undefined) setIgnoreTraits(preset.ignoreTraits);
       if (preset.frameCount !== undefined) setFrameCount(preset.frameCount);
       if (preset.samplingStrategy !== undefined) setSamplingStrategy(preset.samplingStrategy);
-      if (preset.cleanVlmFiller !== undefined) setCleanVlmFiller(preset.cleanVlmFiller);
       if (preset.model && resolved.filteredModels.visible.some((o) => o.value === preset.model)) {
         setManualModel(preset.model);
         setManualQuant(preset.quantization ?? null);
@@ -246,16 +251,9 @@ export function VideoCaptionModal({
     ) {
       return true;
     }
-    if (
-      activePreset.cleanVlmFiller !== undefined &&
-      cleanVlmFiller !== activePreset.cleanVlmFiller
-    ) {
-      return true;
-    }
     return false;
   }, [
     activePreset,
-    cleanVlmFiller,
     customPrompt,
     frameCount,
     ignoreTraits,
@@ -273,7 +271,6 @@ export function VideoCaptionModal({
     ignoreTraits,
     frameCount,
     samplingStrategy,
-    cleanVlmFiller,
   });
 
   const handleSelectPreset = (id: VideoCaptionPresetId) => {
@@ -358,7 +355,6 @@ export function VideoCaptionModal({
         sampling_strategy: samplingStrategy,
         use_trim_range: useTrimRange,
         overwrite_existing: overwriteExisting,
-        clean_vlm_filler: cleanVlmFiller,
         ignore_traits: ignoreTraits.trim() || undefined,
         custom_prompt: customPrompt.trim() || undefined,
         item_ids: onlySelected && selectedIds.length > 0 ? selectedIds : undefined,
@@ -456,6 +452,34 @@ export function VideoCaptionModal({
             </div>
           </Field>
 
+          <Field>
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel htmlFor="vcap-prompt" className="text-xs text-muted-foreground">
+                VLM Prompt
+              </FieldLabel>
+              {customPrompt.trim() ? (
+                <span className="text-[10px] font-medium text-primary">Custom / Preset</span>
+              ) : (
+                <span className="text-[10px] text-muted-foreground">Default style prompt</span>
+              )}
+            </div>
+            <Textarea
+              id="vcap-prompt"
+              rows={3}
+              value={customPrompt}
+              disabled={isRunning || isPromptUnsupported}
+              placeholder="Leave blank to use the default prompt for the selected Caption Style, or pick a preset above to prefill and customize."
+              className="min-h-16 text-xs leading-relaxed"
+              onChange={(e) => setCustomPrompt(e.target.value)}
+            />
+            {isPromptUnsupported && (
+              <FieldDescription className="text-[11px] leading-snug">
+                Custom VLM prompts apply to LLM-based models (Qwen2.5-VL). Florence-2 and Local
+                Heuristic use built-in caption tasks.
+              </FieldDescription>
+            )}
+          </Field>
+
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <label className="flex cursor-pointer items-center gap-2 text-xs">
               <Checkbox
@@ -494,9 +518,7 @@ export function VideoCaptionModal({
             promptStyle={promptStyle}
             samplingStrategy={samplingStrategy}
             ignoreTraits={ignoreTraits}
-            customPrompt={customPrompt}
             useTrimRange={useTrimRange}
-            cleanVlmFiller={cleanVlmFiller}
             onModelChange={(model) => {
               setManualModel(model);
               setManualQuant(null);
@@ -505,9 +527,7 @@ export function VideoCaptionModal({
             onPromptStyleChange={setPromptStyle}
             onSamplingStrategyChange={setSamplingStrategy}
             onIgnoreTraitsChange={setIgnoreTraits}
-            onCustomPromptChange={setCustomPrompt}
             onUseTrimRangeChange={setUseTrimRange}
-            onCleanVlmFillerChange={setCleanVlmFiller}
           />
 
           {needsRuntime && (

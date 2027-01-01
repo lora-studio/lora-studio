@@ -14,7 +14,6 @@ import type { HardwareCapabilitiesResponse, UserPreset, VideoCaptionStartRequest
 import {
   asRecord,
   mergeTaskPresets,
-  pickBoolean,
   pickNumber,
   pickString,
 } from "@/features/dataset/shared/presetMergeHelpers";
@@ -116,7 +115,6 @@ export interface VideoCaptionPreset extends WorkerTaskPresetItem<VideoCaptionPre
   ignoreTraits?: string;
   frameCount?: number;
   samplingStrategy?: "uniform" | "scene";
-  cleanVlmFiller?: boolean;
 }
 
 export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
@@ -126,7 +124,7 @@ export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
     icon: Activity,
     promptStyle: "motion_focus",
     customPrompt:
-      "Describe the subject's motion progression across these ordered frames: what moves, direction, speed, transitions, and camera behavior. Keep descriptions objective for Video LoRA training.",
+      "Start directly with the subject performing the action in the present tense. Describe the chronological progression across the frames: starting position, exact movement, speed (slow, sudden, steady), direction, interactions with objects, and how the camera moves relative to the subject. Keep the wording literal and objective without introductory phrases.",
     hint: "Emphasizes temporal progression, action verbs, and motion speed.",
   },
   {
@@ -135,7 +133,7 @@ export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
     icon: User,
     promptStyle: "detailed",
     customPrompt:
-      "Describe the subject's clothing, pose changes, expression, movement, background, lighting, and camera framing across the clip. Avoid naming the person so identity stays in the trigger word.",
+      "Start directly with the subject in the present tense. Describe clothing, pose changes, actions, shifting facial expressions, gaze, environment, lighting, and camera framing across the clip. Focus on what changes over time and omit permanent identity traits. Avoid introductory phrases and subjective adjectives.",
     hint: "Keeps appearance & action descriptive while preserving trigger-word identity.",
   },
   {
@@ -144,7 +142,7 @@ export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
     icon: Camera,
     promptStyle: "motion_focus",
     customPrompt:
-      "Focus on camera movement (pan, tilt, dolly, handheld, zoom, static), framing changes, depth of field, and main subject motion across these frames.",
+      "Start directly with the shot type and camera behavior in the present tense. Explicitly specify the camera motion (static, slow pan left/right, tilt up/down, dolly in/out, tracking shot, handheld shake, zoom), speed, focal plane shifts, and how the framing of the main subject evolves from start to finish. Keep descriptions factual and concise.",
     hint: "Ideal for training cinematic camera motion or lens LoRAs.",
   },
   {
@@ -153,7 +151,7 @@ export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
     icon: Palette,
     promptStyle: "detailed",
     customPrompt:
-      "Describe only the subjects, actions, environment, lighting, and camera movement across the frames. Do NOT mention art style, medium, rendering technique, or film grain so the LoRA learns the style.",
+      "Start directly with the scene in the present tense. Describe strictly the concrete subjects, their actions, motion progression, environment, lighting direction, and camera movement from beginning to end. Use plain, literal phrasing focused solely on the scene content rather than visual styling or rendering.",
     hint: "Omits medium/style terms so the LoRA absorbs the visual aesthetic.",
   },
 ];
@@ -183,7 +181,6 @@ export function mergeVideoCaptionPresets(userPresets: readonly UserPreset[]): Vi
         ignoreTraits: pickString(cfg, "ignoreTraits") ?? builtin.ignoreTraits,
         frameCount: pickNumber(cfg, "frameCount") ?? builtin.frameCount,
         samplingStrategy: parseSamplingStrategy(cfg.samplingStrategy) ?? builtin.samplingStrategy,
-        cleanVlmFiller: pickBoolean(cfg, "cleanVlmFiller") ?? builtin.cleanVlmFiller,
       };
     },
     buildCustom: (row, defaultIcon) => {
@@ -200,7 +197,6 @@ export function mergeVideoCaptionPresets(userPresets: readonly UserPreset[]): Vi
         ignoreTraits: pickString(cfg, "ignoreTraits"),
         frameCount: pickNumber(cfg, "frameCount"),
         samplingStrategy: parseSamplingStrategy(cfg.samplingStrategy),
-        cleanVlmFiller: pickBoolean(cfg, "cleanVlmFiller"),
       };
     },
   });

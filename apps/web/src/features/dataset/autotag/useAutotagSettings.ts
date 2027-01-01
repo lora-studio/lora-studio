@@ -31,7 +31,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
   const [overwriteExisting, setOverwriteExisting] = useState(
     savedPrefs?.overwriteExisting ?? false,
   );
-  const [cleanVlmFiller, setCleanVlmFiller] = useState(savedPrefs?.cleanVlmFiller ?? true);
   const [ignoreTraits, setIgnoreTraits] = useState(savedPrefs?.ignoreTraits ?? "");
   const [customPrompt, setCustomPrompt] = useState(savedPrefs?.customPrompt ?? "");
   const [activePresetId, setActivePresetId] = useState<AutotagTaskPresetId | null>(
@@ -60,7 +59,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
         manualModel,
         manualQuant,
         promptStyle,
-        cleanVlmFiller,
         ignoreTraits,
         customPrompt,
         overwriteExisting,
@@ -73,7 +71,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
     });
   }, [
     activePresetId,
-    cleanVlmFiller,
     customPrompt,
     datasetId,
     ignoreTraits,
@@ -118,7 +115,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
       setPromptStyle(preset.promptStyle);
       setCustomPrompt(preset.customPrompt);
       if (preset.ignoreTraits !== undefined) setIgnoreTraits(preset.ignoreTraits);
-      if (preset.cleanVlmFiller !== undefined) setCleanVlmFiller(preset.cleanVlmFiller);
       if (preset.wd14GeneralThreshold !== undefined) {
         setWd14GeneralThreshold(preset.wd14GeneralThreshold);
       }
@@ -170,12 +166,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
       return true;
     }
     if (
-      activePreset.cleanVlmFiller !== undefined &&
-      cleanVlmFiller !== activePreset.cleanVlmFiller
-    ) {
-      return true;
-    }
-    if (
       activePreset.wd14GeneralThreshold !== undefined &&
       wd14GeneralThreshold !== activePreset.wd14GeneralThreshold
     ) {
@@ -208,7 +198,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
     return false;
   }, [
     activePreset,
-    cleanVlmFiller,
     customPrompt,
     ignoreTraits,
     promptStyle,
@@ -230,7 +219,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
       promptStyle: promptStyle ?? "detailed",
       customPrompt,
       ignoreTraits,
-      cleanVlmFiller,
       preferredModels: [resolved.effectiveModel],
       ...(mode === "booru"
         ? {
@@ -243,7 +231,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
         : {}),
     };
   }, [
-    cleanVlmFiller,
     customPrompt,
     ignoreTraits,
     promptStyle,
@@ -372,8 +359,6 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
     setPromptStyle,
     overwriteExisting,
     setOverwriteExisting,
-    cleanVlmFiller,
-    setCleanVlmFiller,
     ignoreTraits,
     setIgnoreTraits,
     customPrompt,

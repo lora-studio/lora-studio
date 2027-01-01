@@ -121,7 +121,6 @@ export function AutotagModal({
         quantization: resolved.effectiveQuant,
         prompt_style: settings.promptStyle,
         overwrite_existing: settings.overwriteExisting,
-        clean_vlm_filler: settings.cleanVlmFiller,
         ignore_traits: settings.ignoreTraits.trim() || undefined,
         custom_prompt: resolved.isWd14 ? undefined : settings.customPrompt.trim() || undefined,
         item_ids: onlySelected && selectedIds.length > 0 ? selectedIds : undefined,
@@ -218,7 +217,6 @@ export function AutotagModal({
             projectTriggerWord={defaultTriggerWord}
             ignoreTraits={settings.ignoreTraits}
             customPrompt={settings.customPrompt}
-            cleanVlmFiller={settings.cleanVlmFiller}
             overwriteExisting={settings.overwriteExisting}
             onlySelected={onlySelected}
             selectedCount={selectedIds.length}
@@ -237,7 +235,6 @@ export function AutotagModal({
             onCustomPromptChange={(value) => {
               settings.setCustomPrompt(value);
             }}
-            onCleanVlmFillerChange={settings.setCleanVlmFiller}
             onOverwriteExistingChange={(next) => {
               settings.setOverwriteExisting(next);
               clearEmptyStatus();

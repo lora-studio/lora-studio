@@ -8,7 +8,6 @@ from typing import Any
 
 from backend.config import get_backend_src_dir
 from backend.dataset import service
-from backend.dataset.media.analysis import DEFAULT_VLM_BLACKLIST
 from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.dataset.schemas import (
     DatasetItem,
@@ -75,11 +74,6 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
         job_id = uuid.uuid4().hex[:10]
         settings = await asyncio.to_thread(get_app_settings)
 
-        effective_strip_phrases: list[str] = []
-        if req.clean_vlm_filler:
-            effective_strip_phrases.extend(DEFAULT_VLM_BLACKLIST)
-        effective_strip_phrases.extend(p.strip() for p in req.strip_phrases if p.strip())
-
         manifest_items: list[dict[str, Any]] = []
         for it in target_items:
             dur = it.duration_sec or 1.0
@@ -118,7 +112,6 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             "trigger_word": "",
             "custom_prompt": (req.custom_prompt or "").strip(),
             "ignore_traits": (req.ignore_traits or "").strip(),
-            "strip_phrases": effective_strip_phrases,
             "offline_first": settings.hf_offline_first,
             "ffmpeg_exe": ffmpeg_exe,
             "items": manifest_items,
