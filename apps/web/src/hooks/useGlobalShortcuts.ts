@@ -12,8 +12,7 @@ export function useGlobalShortcuts(
 
   // Global desktop shortcuts: Ctrl/Cmd+B toggles inspector panel, Ctrl/Cmd+, opens Studio Settings
   useEffect(() => {
-    const canToggleInspector =
-      route.view === "project" && (route.step === "data" || route.step === "prepare");
+    const canToggleInspector = route.view === "project" && route.step === "data";
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
         if (e.key.toLowerCase() === "b" && canToggleInspector) {

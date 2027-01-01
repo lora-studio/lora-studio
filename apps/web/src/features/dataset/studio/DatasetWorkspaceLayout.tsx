@@ -7,7 +7,7 @@ type ResizablePanelController = ReturnType<typeof useSyncedResizablePanel>;
 
 interface DatasetWorkspaceLayoutProps {
   isXlUp: boolean;
-  hasActiveDataset: boolean;
+  showInspector: boolean;
   rightPanel: ResizablePanelController;
   inspectorSheetOpen: boolean;
   onInspectorSheetOpenChange: (open: boolean) => void;
@@ -18,7 +18,7 @@ interface DatasetWorkspaceLayoutProps {
 
 export function DatasetWorkspaceLayout({
   isXlUp,
-  hasActiveDataset,
+  showInspector,
   rightPanel,
   inspectorSheetOpen,
   onInspectorSheetOpenChange,
@@ -28,7 +28,7 @@ export function DatasetWorkspaceLayout({
 }: DatasetWorkspaceLayoutProps) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {isXlUp && hasActiveDataset ? (
+      {isXlUp && showInspector ? (
         <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
           <ResizablePanel id="datasets-main" minSize="35%" className="min-h-0 overflow-hidden">
             {workspaceMain}
@@ -53,7 +53,7 @@ export function DatasetWorkspaceLayout({
         workspaceMain
       )}
 
-      {!isXlUp && hasActiveDataset && (
+      {!isXlUp && showInspector && (
         <Sheet open={inspectorSheetOpen} onOpenChange={onInspectorSheetOpenChange}>
           <SheetContent side="right" className="w-80 gap-0 p-0 sm:max-w-sm" showCloseButton={false}>
             <SheetHeader className="sr-only">

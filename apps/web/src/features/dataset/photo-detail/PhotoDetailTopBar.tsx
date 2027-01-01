@@ -82,8 +82,8 @@ export function PhotoDetailTopBar({
   onToggleInspector,
 }: PhotoDetailTopBarProps) {
   const isVideo = item.media_type === "video";
-  const backLabel = returnView === "buckets" ? "Prepare" : "Gallery";
-  const backTooltip = returnView === "buckets" ? "Back to Prepare" : "Back to Gallery";
+  const backLabel = returnView === "buckets" ? "Health" : "Gallery";
+  const backTooltip = returnView === "buckets" ? "Back to Health" : "Back to Gallery";
   const prevLabel = isVideo ? "Previous clip" : "Previous photo";
   const nextLabel = isVideo ? "Next clip" : "Next photo";
   const deleteLabel = isVideo ? "Delete clip" : "Delete photo";

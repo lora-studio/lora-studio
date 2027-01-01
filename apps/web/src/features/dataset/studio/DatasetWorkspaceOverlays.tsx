@@ -197,7 +197,7 @@ export function DatasetPhotoRouteHost({
       onBack={() => {
         modalState.setPhotoInitialToolMode("view");
         onNavigateRoute(
-          projectRoute(dataset.id, modalState.photoReturnView === "buckets" ? "prepare" : "data"),
+          projectRoute(dataset.id, modalState.photoReturnView === "buckets" ? "health" : "data"),
         );
       }}
       onSelectPhoto={onSelectPhoto}

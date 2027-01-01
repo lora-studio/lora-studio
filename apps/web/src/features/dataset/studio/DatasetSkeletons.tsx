@@ -122,33 +122,12 @@ export function DatasetGallerySkeleton({
   );
 }
 
-export function DatasetPrepareSkeleton() {
+export function DatasetHealthSkeleton() {
   return (
-    <SkeletonRegion label="Loading dataset analytics..." className="space-y-5">
-      {/* GuidedPipelineCard */}
-      <Card size="sm">
-        <CardContent className="space-y-3 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <Skeleton className="size-4 rounded-sm" />
-              <Skeleton className="h-5 w-36" />
-              <Skeleton className="h-5 w-14 rounded-full" />
-              <Skeleton className="h-5 w-18 rounded-full" />
-            </div>
-            <Skeleton className="h-6 w-24 rounded-md" />
-          </div>
-          <Skeleton className="h-1.5 w-full rounded-full" />
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="space-y-1.5 rounded-lg border px-3 py-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-3 w-4/5" />
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
+    <SkeletonRegion
+      label="Loading dataset analytics..."
+      className="mx-auto w-full max-w-6xl space-y-5"
+    >
       {/* Top KPI Summary */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((idx) => (

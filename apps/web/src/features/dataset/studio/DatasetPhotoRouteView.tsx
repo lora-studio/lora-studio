@@ -123,7 +123,7 @@ export function DatasetPhotoRouteView({
           </EmptyHeader>
           <EmptyContent>
             <Button type="button" size="sm" onClick={onBack}>
-              {returnView === "buckets" ? "Back to Prepare" : "Back to Gallery"}
+              {returnView === "buckets" ? "Back to Health" : "Back to Gallery"}
             </Button>
           </EmptyContent>
         </Empty>

@@ -1,10 +1,10 @@
 import {
-  BarChart3,
   CheckSquare,
   Download,
   FileArchive,
   Film,
   FolderOpen,
+  HeartPulse,
   ImagePlus,
   RefreshCw,
   SearchX,
@@ -105,8 +105,8 @@ export function GalleryBackgroundMenuContent({
       {(onSwitchToBuckets || onRefresh) && <ContextMenuSeparator />}
       {onSwitchToBuckets && (
         <ContextMenuItem onClick={onSwitchToBuckets}>
-          <BarChart3 />
-          Inspect Buckets View
+          <HeartPulse />
+          Dataset Health
         </ContextMenuItem>
       )}
       {onRefresh && (

@@ -30,6 +30,7 @@ interface DatasetViewportHostProps {
   onTrainDataset: (datasetId: string) => void;
   onOpenPhoto: (itemId: string, mode?: PhotoOpenMode) => void;
   onExtractKeyframes: (item: DatasetItem) => void;
+  onOpenData: () => void;
   onSwitchToBuckets: () => void;
   onFilterGallery: (filter: string) => void;
 }
@@ -52,6 +53,7 @@ export function DatasetViewportHost({
   onTrainDataset,
   onOpenPhoto,
   onExtractKeyframes,
+  onOpenData,
   onSwitchToBuckets,
   onFilterGallery,
 }: DatasetViewportHostProps) {
@@ -60,7 +62,6 @@ export function DatasetViewportHost({
       viewMode={viewMode}
       activeDataset={activeDataset}
       items={data.items}
-      allItems={data.allItems}
       allItemsById={data.allItemsById}
       onTrainDataset={onTrainDataset}
       selectedIds={selection.selectedIds}
@@ -98,6 +99,7 @@ export function DatasetViewportHost({
         void data.loadDatasets();
         if (activeDatasetId) void data.loadDatasetContents(activeDatasetId);
       }}
+      onOpenData={onOpenData}
       onSwitchToBuckets={onSwitchToBuckets}
       onPickFiles={() => importState.fileInputRef.current?.click()}
       onPickFolder={() => importState.folderInputRef.current?.click()}
@@ -111,7 +113,6 @@ export function DatasetViewportHost({
           deduplicateTags: false,
         })
       }
-      onRescanQuality={() => void mutations.handleRescanQuality()}
       onFilterGallery={onFilterGallery}
       tileSize={tileSize}
       onTileSizeChange={onTileSizeChange}

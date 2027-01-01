@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   DatasetGallerySkeleton,
-  DatasetPrepareSkeleton,
+  DatasetHealthSkeleton,
 } from "@/features/dataset/studio/DatasetSkeletons";
 import { useDelayedPending } from "@/hooks/useDelayedPending";
 import { type PhotoOpenMode, VirtualGallery } from "@/features/dataset/gallery/VirtualGallery";
@@ -32,7 +32,6 @@ interface DatasetViewportProps {
   viewMode: DatasetViewMode;
   activeDataset: DatasetSummary | null;
   items: DatasetItem[];
-  allItems: DatasetItem[];
   allItemsById: Map<string, DatasetItem>;
   onTrainDataset: (datasetId: string) => void;
   selectedIds: Set<string>;
@@ -64,6 +63,7 @@ interface DatasetViewportProps {
   onSetSelection?: (ids: Set<string>, activeId: string | null) => void;
   keyboardEnabled?: boolean;
   onRefresh: () => void;
+  onOpenData?: () => void;
   onSwitchToBuckets: () => void;
   onPickFiles: () => void;
   onPickFolder: () => void;
@@ -71,7 +71,6 @@ interface DatasetViewportProps {
   onOpenUpscaleLowRes: () => void;
   onOpenAutoCrop: () => void;
   onCleanVlmFiller: () => void;
-  onRescanQuality: () => void;
   onFilterGallery: (filter: string) => void;
   tileSize: number;
   onTileSizeChange: (size: number) => void;
@@ -83,7 +82,6 @@ export function DatasetViewport({
   viewMode,
   activeDataset,
   items,
-  allItems,
   allItemsById,
   onTrainDataset,
   selectedIds,
@@ -115,6 +113,7 @@ export function DatasetViewport({
   onSetSelection,
   keyboardEnabled = true,
   onRefresh,
+  onOpenData,
   onSwitchToBuckets,
   onPickFiles,
   onPickFolder,
@@ -122,7 +121,6 @@ export function DatasetViewport({
   onOpenUpscaleLowRes,
   onOpenAutoCrop,
   onCleanVlmFiller,
-  onRescanQuality,
   onFilterGallery,
   tileSize,
   onTileSizeChange,
@@ -146,8 +144,8 @@ export function DatasetViewport({
     }
     return (
       <ScrollArea className="h-full">
-        <div className="p-3 sm:p-4">
-          <DatasetPrepareSkeleton />
+        <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+          <DatasetHealthSkeleton />
         </div>
       </ScrollArea>
     );
@@ -196,16 +194,16 @@ export function DatasetViewport({
         />
       ) : (
         <ScrollArea className="h-full">
-          <div className="p-3 sm:p-4">
-            <Suspense fallback={<DatasetPrepareSkeleton />}>
+          <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+            <Suspense fallback={<DatasetHealthSkeleton />}>
               {activeDataset?.modality === "video" ? (
                 <VideoHealthView
                   activeDataset={activeDataset}
-                  allItems={allItems}
                   distribution={buckets}
                   analytics={analytics}
                   itemsById={allItemsById}
                   onTrainDataset={onTrainDataset}
+                  onOpenData={onOpenData}
                   onPlayVideo={(item) => onOpenPhoto(item, "view")}
                   onOpenVideoSplit={() => onSplitScenes?.([])}
                   onOpenVideoFps={() => onResampleFps?.([])}
@@ -216,11 +214,10 @@ export function DatasetViewport({
               ) : (
                 <BucketVisualizer
                   activeDataset={activeDataset}
-                  allItems={allItems}
                   distribution={buckets}
                   analytics={analytics}
                   itemsById={allItemsById}
-                  onTrainDataset={onTrainDataset}
+                  onOpenData={onOpenData}
                   onOpenPhotoView={(item) => onOpenPhoto(item, "view")}
                   onOpenPhotoCrop={(item) => onOpenPhoto(item, "crop")}
                   onUpscalePhoto={(itemId) => onUpscaleItems([itemId])}
@@ -229,7 +226,6 @@ export function DatasetViewport({
                   onOpenUpscaleLowRes={onOpenUpscaleLowRes}
                   onOpenAutoCrop={onOpenAutoCrop}
                   onCleanVlmFiller={onCleanVlmFiller}
-                  onRescanQuality={onRescanQuality}
                   onFilterGallery={onFilterGallery}
                 />
               )}

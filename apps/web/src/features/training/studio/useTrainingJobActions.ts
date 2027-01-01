@@ -156,7 +156,7 @@ export function useTrainingJobActions({
   const handlePreflightAction = useCallback(
     (action: NonNullable<TrainingPreflightCheck["action"]>) => {
       if (action === "open_dataset") {
-        onNavigateRoute(projectRoute(projectId, "prepare"));
+        onNavigateRoute(projectRoute(projectId, "data"));
       } else if (action === "switch_sdxl") {
         const sdxlMeta = (presetsData?.models ?? []).find((m) => m.id === "sdxl");
         setConfig((prev) => ({

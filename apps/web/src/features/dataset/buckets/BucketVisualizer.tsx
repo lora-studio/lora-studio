@@ -1,8 +1,9 @@
-import { BarChart3 } from "lucide-react";
-import { useMemo } from "react";
+import { BarChart3, Images } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -17,16 +18,13 @@ import type {
 import { BucketActionableLists } from "./BucketActionableLists";
 import { BucketDistributionCharts } from "./BucketDistributionCharts";
 import { BucketHealthHeader } from "./BucketHealthHeader";
-import { DatasetGuidedPipelineCard } from "./DatasetGuidedPipelineCard";
-import { buildDatasetPipeline } from "@/features/dataset/studio/datasetPipeline";
 
 interface BucketVisualizerProps {
   activeDataset?: DatasetSummary | null;
-  allItems?: DatasetItem[];
   distribution: BucketDistributionResponse | null;
   analytics: DatasetAnalyticsResponse | null;
   itemsById: Map<string, DatasetItem>;
-  onTrainDataset?: (datasetId: string) => void;
+  onOpenData?: () => void;
   onOpenPhotoView: (item: DatasetItem) => void;
   onOpenPhotoCrop: (item: DatasetItem) => void;
   onUpscalePhoto: (itemId: string) => void;
@@ -35,17 +33,15 @@ interface BucketVisualizerProps {
   onOpenUpscaleLowRes: () => void;
   onOpenAutoCrop: () => void;
   onCleanVlmFiller: () => void;
-  onRescanQuality: () => void;
   onFilterGallery: (qualityFilter: string) => void;
 }
 
 export function BucketVisualizer({
   activeDataset = null,
-  allItems,
   distribution,
   analytics,
   itemsById,
-  onTrainDataset,
+  onOpenData,
   onOpenPhotoView,
   onOpenPhotoCrop,
   onUpscalePhoto,
@@ -54,18 +50,8 @@ export function BucketVisualizer({
   onOpenUpscaleLowRes,
   onOpenAutoCrop,
   onCleanVlmFiller,
-  onRescanQuality,
   onFilterGallery,
 }: BucketVisualizerProps) {
-  const pipelineItems = useMemo(
-    () => allItems ?? Array.from(itemsById.values()),
-    [allItems, itemsById],
-  );
-  const pipeline = useMemo(
-    () => buildDatasetPipeline({ activeDataset, analytics, allItems: pipelineItems }),
-    [activeDataset, analytics, pipelineItems],
-  );
-
   if (!distribution || distribution.total_items === 0) {
     return (
       <Card>
@@ -81,6 +67,14 @@ export function BucketVisualizer({
                 and caption quality.
               </EmptyDescription>
             </EmptyHeader>
+            {onOpenData && (
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={onOpenData}>
+                  <Images className="size-3.5" aria-hidden="true" />
+                  Go to Data to Import
+                </Button>
+              </EmptyContent>
+            )}
           </Empty>
         </CardContent>
       </Card>
@@ -102,30 +96,10 @@ export function BucketVisualizer({
 
   return (
     <div className="space-y-5">
-      <DatasetGuidedPipelineCard
-        pipeline={pipeline}
-        onRunStep={(stepId) => {
-          if (stepId === "clean") {
-            if (pipeline.duplicateGroupsCount > 0) onOpenDuplicates();
-            else if (pipeline.blurryCount > 0) onFilterGallery("blurry");
-            else onOpenDuplicates();
-          } else if (stepId === "crop") {
-            onOpenAutoCrop();
-          } else if (stepId === "upscale") {
-            onOpenUpscaleLowRes();
-          } else {
-            onOpenAutotag();
-          }
-        }}
-        onTrainDataset={
-          activeDataset && onTrainDataset ? () => onTrainDataset(activeDataset.id) : undefined
-        }
-      />
-
       <BucketHealthHeader
+        activeDataset={activeDataset}
         distribution={distribution}
         analytics={analytics}
-        onRescanQuality={onRescanQuality}
         onOpenAutotag={onOpenAutotag}
         onOpenDuplicates={onOpenDuplicates}
         onCleanVlmFiller={onCleanVlmFiller}

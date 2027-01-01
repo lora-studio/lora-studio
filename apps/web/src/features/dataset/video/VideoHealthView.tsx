@@ -11,7 +11,6 @@ import {
   Scissors,
   Sparkles,
 } from "lucide-react";
-import { useMemo } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -32,16 +32,14 @@ import type {
 } from "@/lib/api";
 import { formatDurationSec, formatFps } from "@/lib/format";
 import { getModalityTheme } from "@/lib/theme/modality-theme";
-import { VideoGuidedPipelineCard } from "./VideoGuidedPipelineCard";
-import { buildVideoPipeline } from "./videoPipeline";
 
 interface VideoHealthViewProps {
   activeDataset: DatasetSummary | null;
-  allItems: DatasetItem[];
   distribution: BucketDistributionResponse | null;
   analytics: DatasetAnalyticsResponse | null;
   itemsById: Map<string, DatasetItem>;
   onTrainDataset?: (datasetId: string) => void;
+  onOpenData?: () => void;
   onPlayVideo: (item: DatasetItem) => void;
   onOpenVideoSplit: () => void;
   onOpenVideoFps: () => void;
@@ -52,11 +50,11 @@ interface VideoHealthViewProps {
 
 export function VideoHealthView({
   activeDataset,
-  allItems,
   distribution,
   analytics,
   itemsById,
   onTrainDataset,
+  onOpenData,
   onPlayVideo,
   onOpenVideoSplit,
   onOpenVideoFps,
@@ -65,10 +63,6 @@ export function VideoHealthView({
   onFilterGallery,
 }: VideoHealthViewProps) {
   const video = analytics?.video ?? null;
-  const pipeline = useMemo(
-    () => buildVideoPipeline({ activeDataset, analytics, allItems }),
-    [activeDataset, analytics, allItems],
-  );
 
   if (!analytics || analytics.total_items === 0 || !video) {
     return (
@@ -85,6 +79,14 @@ export function VideoHealthView({
                 readiness, and caption coverage.
               </EmptyDescription>
             </EmptyHeader>
+            {onOpenData && (
+              <EmptyContent>
+                <Button type="button" size="sm" onClick={onOpenData}>
+                  <Film className="size-3.5" aria-hidden="true" />
+                  Go to Data to Import
+                </Button>
+              </EmptyContent>
+            )}
           </Empty>
         </CardContent>
       </Card>
@@ -105,18 +107,6 @@ export function VideoHealthView({
 
   return (
     <div className="space-y-5">
-      <VideoGuidedPipelineCard
-        pipeline={pipeline}
-        onRunStep={(stepId) => {
-          if (stepId === "split") onOpenVideoSplit();
-          else if (stepId === "fps") onOpenVideoFps();
-          else onOpenVideoCaption();
-        }}
-        onTrainDataset={
-          activeDataset && onTrainDataset ? () => onTrainDataset(activeDataset.id) : undefined
-        }
-      />
-
       {/* Top KPI Summary */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card size="sm">
@@ -204,7 +194,7 @@ export function VideoHealthView({
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <AlertTriangle className="size-4 text-amber-500" />
-              Video Health Checks ({analytics.warnings.length})
+              Video Health Checks &amp; Recommendations ({analytics.warnings.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -277,7 +267,7 @@ export function VideoHealthView({
                         onFilterGallery(w.code === "uncaptioned" ? "untagged" : w.code)
                       }
                     >
-                      Filter in Gallery
+                      Review in Data
                     </Button>
                   )}
                 </div>

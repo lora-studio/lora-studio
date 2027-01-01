@@ -6,18 +6,22 @@ import {
   Eraser,
   Info,
   Maximize2,
-  RefreshCw,
   Sparkles,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { BucketDistributionResponse, DatasetAnalyticsResponse } from "@/lib/api";
+import type {
+  BucketDistributionResponse,
+  DatasetAnalyticsResponse,
+  DatasetSummary,
+} from "@/lib/api";
 
 interface BucketHealthHeaderProps {
+  activeDataset?: DatasetSummary | null;
   distribution: BucketDistributionResponse;
   analytics: DatasetAnalyticsResponse | null;
-  onRescanQuality: () => void;
   onOpenAutotag: () => void;
   onOpenDuplicates: () => void;
   onCleanVlmFiller: () => void;
@@ -27,9 +31,9 @@ interface BucketHealthHeaderProps {
 }
 
 export function BucketHealthHeader({
+  activeDataset = null,
   distribution,
   analytics,
-  onRescanQuality,
   onOpenAutotag,
   onOpenDuplicates,
   onCleanVlmFiller,
@@ -37,6 +41,12 @@ export function BucketHealthHeader({
   onOpenAutoCrop,
   onFilterGallery,
 }: BucketHealthHeaderProps) {
+  const activeCount = analytics?.active_items ?? distribution.total_items;
+  const uncaptionedCount = analytics?.captions.uncaptioned_count ?? 0;
+  const captionedCount = Math.max(0, activeCount - uncaptionedCount);
+  const captionPct = activeCount > 0 ? Math.round((captionedCount / activeCount) * 100) : 0;
+  const triggerWord = activeDataset?.trigger_word.trim() ?? "";
+
   return (
     <>
       {/* Top KPI Summary */}
@@ -60,13 +70,33 @@ export function BucketHealthHeader({
 
         <Card size="sm">
           <CardContent className="space-y-1">
-            <div className="text-xs text-muted-foreground">Caption Length &amp; CLIP Tokens</div>
-            <div className="text-xl font-semibold tabular-nums">
-              {analytics ? `${analytics.captions.avg_words} words` : "—"}
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Caption Coverage</span>
+              {triggerWord ? (
+                <Badge variant="secondary" className="h-4 max-w-28 truncate px-1.5 text-[10px]">
+                  {triggerWord}
+                </Badge>
+              ) : (
+                <span className="text-[10px] text-muted-foreground/80">No trigger</span>
+              )}
+            </div>
+            <div className="flex items-baseline gap-2 text-xl font-semibold tabular-nums">
+              <span
+                className={
+                  uncaptionedCount > 0
+                    ? "text-amber-500 dark:text-amber-400"
+                    : "text-emerald-500 dark:text-emerald-400"
+                }
+              >
+                {captionPct}%
+              </span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {captionedCount}/{activeCount} captioned
+              </span>
             </div>
             <div className="text-[11px] text-muted-foreground">
               {analytics
-                ? `~${analytics.captions.avg_clip_tokens} CLIP tok · ${analytics.captions.over_clip_limit_count} over 75`
+                ? `${analytics.captions.avg_words} avg words · ~${analytics.captions.avg_clip_tokens} CLIP tok · ${analytics.captions.over_clip_limit_count} over 75`
                 : ""}
             </div>
           </CardContent>
@@ -134,21 +164,23 @@ export function BucketHealthHeader({
                 size="xs"
                 variant="ghost"
                 className="h-5 px-1.5 text-[11px]"
-                onClick={onRescanQuality}
-              >
-                <RefreshCw className="size-2.5" />
-                Rescan
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                className="h-5 px-1.5 text-[11px]"
                 onClick={onOpenDuplicates}
               >
                 <Copy className="size-2.5" />
-                Duplicates
+                {(analytics?.duplicate_groups_count ?? 0) > 0 ? "Clean Duplicates" : "Duplicates"}
               </Button>
+              {distribution.high_crop_loss_count > 0 && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  className="h-5 px-1.5 text-[11px]"
+                  onClick={() => onFilterGallery("high_crop_loss")}
+                >
+                  <Crop className="size-2.5" />
+                  Review Crop
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -160,7 +192,7 @@ export function BucketHealthHeader({
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <AlertTriangle className="size-4 text-amber-500" />
-              Dataset Health Checks ({analytics.warnings.length})
+              Health Checks &amp; Recommendations ({analytics.warnings.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -238,7 +270,7 @@ export function BucketHealthHeader({
                         onFilterGallery(w.code === "uncaptioned" ? "untagged" : w.code)
                       }
                     >
-                      Filter in Gallery
+                      Review in Data
                     </Button>
                   )}
                 </div>
