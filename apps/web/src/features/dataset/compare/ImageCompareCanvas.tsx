@@ -72,6 +72,7 @@ export function ImageCompareCanvas({
   const {
     viewportRef,
     splitBoxRef,
+    dividerOverlayRef,
     leftPaneOuterRef,
     rightPaneOuterRef,
     leftPaneRef,
@@ -85,6 +86,9 @@ export function ImageCompareCanvas({
     sidePaneOuterSize,
     sliderDimensions,
     sidePaneDimensions,
+    hasDividerGeometry,
+    isDividerOffscreenX,
+    centerSplitInViewport,
     isPanning,
     updateSplitFromClientX,
     updateHoverMetrics,
@@ -258,17 +262,11 @@ export function ImageCompareCanvas({
           className="pointer-events-none absolute inset-0 block size-full object-contain"
           style={{ clipPath: `inset(0 0 0 ${splitPct}%)` }}
         />
+      </div>
 
+      {hasDividerGeometry && (
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-white/95 shadow-[0_0_8px_rgba(0,0,0,0.85)]"
-          style={{ left: `${splitPct}%` }}
-        />
-
-        <button
-          type="button"
-          aria-label="Drag comparison divider. Use arrow keys to adjust."
-          onKeyDown={handleDividerKeyDown}
+          ref={dividerOverlayRef}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             e.stopPropagation();
@@ -277,28 +275,62 @@ export function ImageCompareCanvas({
             updateSplitFromClientX(e.clientX);
           }}
           onPointerMove={(e) => {
-            if (!draggingSplit) return;
-            e.stopPropagation();
-            updateSplitFromClientX(e.clientX);
+            if (draggingSplit) {
+              e.stopPropagation();
+              updateSplitFromClientX(e.clientX);
+            }
+            updateHoverMetrics(splitBoxRef.current, viewportRef.current, e.clientX, e.clientY);
           }}
           onPointerUp={(e) => {
             if (!draggingSplit) return;
             e.stopPropagation();
             setDraggingSplit(false);
           }}
+          onPointerCancel={() => setDraggingSplit(false)}
           onLostPointerCapture={() => setDraggingSplit(false)}
           onDoubleClick={(e) => {
             e.stopPropagation();
             setSplitPct(50);
           }}
-          className={`absolute top-1/2 z-20 flex size-8 -translate-x-1/2 -translate-y-1/2 touch-pan-y items-center justify-center rounded-full border border-white/80 bg-zinc-950/90 text-white shadow-lg transition-transform select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-            draggingSplit ? "scale-110 cursor-grabbing" : "cursor-grab hover:scale-105"
-          }`}
-          style={{ left: `${splitPct}%`, WebkitUserSelect: "none" }}
+          className={`absolute top-0 left-0 z-20 -ml-3 w-6 touch-none select-none ${
+            isPanning || draggingSplit
+              ? ""
+              : "motion-safe:transition-transform motion-safe:duration-75"
+          } ${draggingSplit ? "cursor-grabbing" : "cursor-ew-resize"}`}
         >
-          <MoveHorizontal className="size-4" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white/95 shadow-[0_0_8px_rgba(0,0,0,0.85)]"
+          />
+
+          <button
+            type="button"
+            aria-label="Drag comparison divider. Use arrow keys to adjust."
+            onKeyDown={handleDividerKeyDown}
+            className={`absolute top-1/2 left-1/2 flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-zinc-950/90 text-white shadow-lg transition-transform select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+              draggingSplit ? "scale-110 cursor-grabbing" : "cursor-grab hover:scale-105"
+            }`}
+            style={{ WebkitUserSelect: "none" }}
+          >
+            <MoveHorizontal className="size-4" />
+          </button>
+        </div>
+      )}
+
+      {isDividerOffscreenX && (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onClick={centerSplitInViewport}
+          className={`absolute left-1/2 z-20 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-black/80 px-3 py-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-xs transition-colors hover:bg-black/95 ${
+            showSliderControl ? "bottom-12" : "bottom-3"
+          }`}
+        >
+          <MoveHorizontal className="size-3.5" />
+          <span>Bring divider here</span>
         </button>
-      </div>
+      )}
 
       {loupeEnabled && hoverMetrics && (
         <DualSplitLoupe
