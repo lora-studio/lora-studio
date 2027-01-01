@@ -480,10 +480,9 @@ export function useUpscalePreviewSession({
     onCloseRef.current();
   }, [closeStreams]);
 
-  const applySelectedSource = useCallback(
-    async (opts?: { closeAfter?: boolean }): Promise<DatasetItem | null> => {
+  const activateSourceById = useCallback(
+    async (targetId: string, opts?: { closeAfter?: boolean }): Promise<DatasetItem | null> => {
       const closeAfter = opts?.closeAfter ?? true;
-      const targetId = selectedSourceId;
       if (!targetId || applyingRef.current) return null;
       const reqItemKey = `${datasetId}:${item.id}`;
       applyingRef.current = true;
@@ -512,7 +511,15 @@ export function useUpscalePreviewSession({
         if (mountedRef.current) setApplying(false);
       }
     },
-    [datasetId, item.id, selectedSourceId, variants],
+    [datasetId, item.id, variants],
+  );
+
+  const applySelectedSource = useCallback(
+    async (opts?: { closeAfter?: boolean }): Promise<DatasetItem | null> => {
+      if (!selectedSourceId) return null;
+      return activateSourceById(selectedSourceId, opts);
+    },
+    [activateSourceById, selectedSourceId],
   );
 
   const deleteSavedVariant = useCallback(
@@ -591,6 +598,7 @@ export function useUpscalePreviewSession({
     handleInstallRuntime,
     startPreview,
     stopPreview,
+    activateSourceById,
     applySelectedSource,
     deleteSavedVariant,
     pruneInactiveVariants,

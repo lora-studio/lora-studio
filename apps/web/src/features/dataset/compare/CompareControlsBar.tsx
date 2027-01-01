@@ -1,4 +1,4 @@
-import { Columns2, Search, SlidersHorizontal, ZoomIn, ZoomOut } from "lucide-react";
+import { Columns2, LayoutGrid, Search, SlidersHorizontal, ZoomIn, ZoomOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group";
@@ -9,6 +9,8 @@ import type { LoupeMagnification } from "@/features/dataset/compare/ImageCompare
 interface CompareControlsBarProps {
   viewMode: CompareViewMode;
   onViewModeChange: (mode: CompareViewMode) => void;
+  showGridMode?: boolean;
+  gridSourcesCount?: number;
   loupeEnabled: boolean;
   onToggleLoupe: () => void;
   loupeZoom: LoupeMagnification;
@@ -24,11 +26,13 @@ interface CompareControlsBarProps {
 const LOUPE_LEVELS: readonly LoupeMagnification[] = [2, 4, 6];
 
 /**
- * Shared controls strip for switching Slider / Side-by-Side mode, Loupe zoom, and stage zoom.
+ * Shared controls strip for switching Slider / Side-by-Side / All Grid mode, Loupe zoom, and stage zoom.
  */
 export function CompareControlsBar({
   viewMode,
   onViewModeChange,
+  showGridMode = false,
+  gridSourcesCount,
   loupeEnabled,
   onToggleLoupe,
   loupeZoom,
@@ -62,6 +66,12 @@ export function CompareControlsBar({
             <Columns2 className="size-3" />
             Side by Side
           </ToggleGroupItem>
+          {showGridMode && (
+            <ToggleGroupItem value="grid" className="text-[11px]">
+              <LayoutGrid className="size-3" />
+              All{gridSourcesCount && gridSourcesCount > 0 ? ` (${gridSourcesCount})` : ""}
+            </ToggleGroupItem>
+          )}
         </ToggleGroup>
 
         <div className="flex items-center gap-1">
