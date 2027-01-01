@@ -15,12 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatGroupLabel, resolveGroupOrder } from "@/features/dataset/shared/datasetModelOptions";
 import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
 import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import {
   UPSCALE_GROUP_LABELS,
   UPSCALE_GROUP_ORDER,
-  UPSCALE_MODELS,
   UPSCALE_TASK_PRESETS,
 } from "@/features/dataset/upscale/upscaleOptions";
 import type {
@@ -110,7 +110,7 @@ export function UpscaleBatchPane({
   const imageTheme = getModalityTheme("image");
   const effectiveScale = shared.manualScale ?? targets.recommendedScale;
   const selectedModelCap = shared.modelCapMap.get(shared.effectiveModel);
-  const selectedModelOption = UPSCALE_MODELS.find((o) => o.value === shared.effectiveModel);
+  const selectedModelOption = shared.allModels.find((o) => o.value === shared.effectiveModel);
 
   const isRunning = jobStatus?.status === "running";
   const isEmptyJobStatus = jobStatus?.status === "completed" && jobStatus.total === 0;
@@ -209,29 +209,31 @@ export function UpscaleBatchPane({
                   align="start"
                   className="w-auto min-w-(--anchor-width) max-w-[min(34rem,calc(100vw-2rem))]"
                 >
-                  {UPSCALE_GROUP_ORDER.map((group) => {
-                    const groupItems = shared.filteredModels.visible.filter(
-                      (o) => o.group === group,
-                    );
-                    if (groupItems.length === 0) return null;
-                    return (
-                      <SelectGroup key={group}>
-                        <SelectLabel>{UPSCALE_GROUP_LABELS[group]}</SelectLabel>
-                        {groupItems.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            <ModelSelectItemContent
-                              name={opt.name}
-                              chips={withCapabilityChip(
-                                opt.chips,
-                                shared.modelCapMap.get(opt.value),
-                                "Slow on CPU",
-                              )}
-                            />
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    );
-                  })}
+                  {resolveGroupOrder(shared.filteredModels.visible, UPSCALE_GROUP_ORDER).map(
+                    (group) => {
+                      const groupItems = shared.filteredModels.visible.filter(
+                        (o) => o.group === group,
+                      );
+                      if (groupItems.length === 0) return null;
+                      return (
+                        <SelectGroup key={group}>
+                          <SelectLabel>{formatGroupLabel(group, UPSCALE_GROUP_LABELS)}</SelectLabel>
+                          {groupItems.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              <ModelSelectItemContent
+                                name={opt.name}
+                                chips={withCapabilityChip(
+                                  opt.chips,
+                                  shared.modelCapMap.get(opt.value),
+                                  "Slow on CPU",
+                                )}
+                              />
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      );
+                    },
+                  )}
                 </SelectContent>
               </Select>
               {selectedModelOption?.description && (

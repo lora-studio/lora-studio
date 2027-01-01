@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { formatGroupLabel, resolveGroupOrder } from "@/features/dataset/shared/datasetModelOptions";
 import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
 import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
@@ -114,12 +115,12 @@ export function AutoCropFormFields({
               align="start"
               className="w-auto min-w-(--anchor-width) max-w-[min(34rem,calc(100vw-2rem))]"
             >
-              {AUTOCROP_GROUP_ORDER.map((group) => {
+              {resolveGroupOrder(visibleModels, AUTOCROP_GROUP_ORDER).map((group) => {
                 const groupItems = visibleModels.filter((o) => o.group === group);
                 if (groupItems.length === 0) return null;
                 return (
                   <SelectGroup key={group}>
-                    <SelectLabel>{AUTOCROP_GROUP_LABELS[group]}</SelectLabel>
+                    <SelectLabel>{formatGroupLabel(group, AUTOCROP_GROUP_LABELS)}</SelectLabel>
                     {groupItems.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         <ModelSelectItemContent

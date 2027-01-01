@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from backend.system.schemas.core import GpuVendor, VramTier
+from backend.system.schemas.dataset_models import DatasetModelOption
 
 
 class DiagnosticReportRequest(BaseModel):
@@ -119,6 +120,7 @@ class HardwareProfile(BaseModel):
 
 
 class DatasetCapabilities(BaseModel):
+    models: list[DatasetModelOption] = Field(default_factory=list)
     autotag_models: list[OptionCapability] = Field(default_factory=list)
     autotag_quantizations: list[OptionCapability] = Field(default_factory=list)
     autotag_model_quantizations: dict[str, list[OptionCapability]] = Field(default_factory=dict)

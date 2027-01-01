@@ -204,8 +204,23 @@ def _run_spandrel(items: list[dict[str, Any]], cfg: dict[str, Any], model_key: s
     import torch  # type: ignore[import-not-found]
     from huggingface_hub import hf_hub_download  # type: ignore[import-not-found]
 
-    spec = UPSCALE_MODEL_SPECS[model_key]
-    repo_id, filename = spec.hf_repo, spec.filename
+    spec = UPSCALE_MODEL_SPECS.get(model_key)
+    repo_id = str(cfg.get("hf_model_id") or (spec.hf_repo if spec is not None else "")).strip()
+    filename = str(cfg.get("filename") or (spec.filename if spec is not None else "")).strip()
+    if not repo_id or not filename:
+        raise ValueError(f"Upscale model '{model_key}' is missing hf_model_id or filename.")
+    raw_tile_size = cfg.get("tile_size")
+    tile_size = (
+        int(raw_tile_size)
+        if isinstance(raw_tile_size, int) and raw_tile_size >= 64
+        else (spec.tile_size if spec is not None else 512)
+    )
+    raw_overlap = cfg.get("overlap")
+    overlap = (
+        int(raw_overlap)
+        if isinstance(raw_overlap, int) and raw_overlap >= 0
+        else (spec.overlap if spec is not None else 32)
+    )
     offline_first = bool(cfg.get("offline_first", True))
     req_scale = int(cfg.get("scale", 2))
     device = select_torch_device(torch)
@@ -253,8 +268,8 @@ def _run_spandrel(items: list[dict[str, Any]], cfg: dict[str, Any], model_key: s
                 model_scale,
                 device=device,
                 use_fp16=use_fp16,
-                tile_size=spec.tile_size,
-                overlap=spec.overlap,
+                tile_size=tile_size,
+                overlap=overlap,
                 multiple_of=multiple_of,
                 minimum=minimum,
                 square=square,
@@ -297,10 +312,19 @@ def main() -> int:
         emit({"type": "done", "processed": 0, "total": 0, "message": "No images to upscale."})
         return 0
 
-    try:
+    driver = str(manifest.get("driver") or "").strip().lower()
+    if not driver:
         if model_name == "lanczos":
+            driver = "lanczos"
+        elif model_name in _MODEL_REGISTRY or (
+            manifest.get("hf_model_id") and manifest.get("filename")
+        ):
+            driver = "spandrel"
+
+    try:
+        if driver == "lanczos":
             _run_lanczos(items, manifest)
-        elif model_name in _MODEL_REGISTRY:
+        elif driver == "spandrel":
             missing = [
                 pkg
                 for pkg in ("torch", "spandrel", "huggingface_hub", "numpy")

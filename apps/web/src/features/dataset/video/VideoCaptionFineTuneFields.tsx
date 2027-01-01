@@ -16,7 +16,6 @@ import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/sha
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { HardwareCapabilitiesResponse, KeyframeStrategy } from "@/lib/api";
 import {
-  VIDEO_CAPTION_MODEL_OPTIONS,
   VIDEO_CAPTION_QUANT_OPTIONS,
   VIDEO_CAPTION_STYLE_OPTIONS,
   type VideoCaptionModel,
@@ -84,7 +83,7 @@ export function VideoCaptionFineTuneFields({
   onUseTrimRangeChange,
   onCleanVlmFillerChange,
 }: VideoCaptionFineTuneFieldsProps) {
-  const activeModelOption = VIDEO_CAPTION_MODEL_OPTIONS.find((o) => o.value === effectiveModel);
+  const activeModelOption = visibleModels.find((o) => o.value === effectiveModel);
 
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
@@ -115,7 +114,7 @@ export function VideoCaptionFineTuneFields({
               value={effectiveModel}
               disabled={isRunning}
               onValueChange={(next) => {
-                const match = VIDEO_CAPTION_MODEL_OPTIONS.find((o) => o.value === next);
+                const match = visibleModels.find((o) => o.value === next);
                 if (match) onModelChange(match.value);
               }}
             >

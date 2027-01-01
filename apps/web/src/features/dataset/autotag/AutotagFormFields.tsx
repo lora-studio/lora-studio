@@ -17,20 +17,18 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { formatGroupLabel, resolveGroupOrder } from "@/features/dataset/shared/datasetModelOptions";
 import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
 import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import type { AutotagStartRequest, OptionCapability } from "@/lib/api";
 import {
   AUTOTAG_GROUP_LABELS,
-  type AutotagModelGroup,
+  AUTOTAG_GROUP_ORDER,
   type AutotagModelOption,
-  MODEL_OPTIONS,
   QUANT_OPTIONS,
   STYLE_OPTIONS,
 } from "./autotagOptions";
 import { Wd14OptionsFields } from "./Wd14OptionsFields";
-
-const GROUP_ORDER: AutotagModelGroup[] = ["vlm", "booru", "offline"];
 
 interface AutotagFormFieldsProps {
   isRunning: boolean;
@@ -125,10 +123,11 @@ export function AutotagFormFields({
   onWd14IncludeCharacterTagsChange,
   onWd14IncludeRatingTagsChange,
 }: AutotagFormFieldsProps) {
-  const selectedModelOption = MODEL_OPTIONS.find((o) => o.value === effectiveModel);
+  const selectedModelOption = visibleModels.find((o) => o.value === effectiveModel);
   const selectedModelChips = selectedModelOption
     ? withCapabilityChip(selectedModelOption.chips, selectedModelCap, "Tight fit")
     : [];
+  const groupOrder = resolveGroupOrder(visibleModels, AUTOTAG_GROUP_ORDER);
   const activeMode = isWd14 ? "booru" : "vlm";
   const fineTuneHintBadge = isWd14
     ? "WD14 thresholds"
@@ -197,12 +196,12 @@ export function AutotagFormFields({
             align="start"
             className="w-auto min-w-(--anchor-width) max-w-[min(34rem,calc(100vw-2rem))]"
           >
-            {GROUP_ORDER.map((group) => {
+            {groupOrder.map((group) => {
               const items = visibleModels.filter((opt) => opt.group === group);
               if (items.length === 0) return null;
               return (
                 <SelectGroup key={group}>
-                  <SelectLabel>{AUTOTAG_GROUP_LABELS[group]}</SelectLabel>
+                  <SelectLabel>{formatGroupLabel(group, AUTOTAG_GROUP_LABELS)}</SelectLabel>
                   {items.map((opt) => {
                     const chips = withCapabilityChip(
                       opt.chips,

@@ -53,6 +53,7 @@ export interface DatasetWorkerPrefs {
 
 const STORAGE_PREFIX = "lora-studio:dataset-worker-prefs:";
 
+const MODEL_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const QUALITY_TIERS: readonly QualitySpeedTier[] = ["fast", "balanced", "quality"];
 const UPSCALE_PRESET_IDS: readonly UpscaleTaskPresetId[] = [
   "natural_photo",
@@ -61,32 +62,12 @@ const UPSCALE_PRESET_IDS: readonly UpscaleTaskPresetId[] = [
   "anime_art",
   "preserve_grain",
 ];
-const UPSCALE_MODELS: readonly NonNullable<UpscaleStartRequest["model"]>[] = [
-  "realesrgan_x2",
-  "realesrgan_x4",
-  "ultrasharp_x4",
-  "nomos8k_sc_x4",
-  "lsdir_x4",
-  "animesharp_x4",
-  "realesrgan_anime_x4",
-  "nomos8k_dat_x4",
-  "nomos8k_hat_x4",
-  "lanczos",
-];
 const AUTOCROP_PRESET_IDS: readonly AutoCropTaskPresetId[] = [
   "portrait_photo",
   "full_body",
   "anime_character",
   "product_object",
   "wide_scene",
-];
-const AUTOCROP_MODELS: readonly NonNullable<AutoCropStartRequest["model"]>[] = [
-  "florence2",
-  "yolo_face",
-  "yolo_person",
-  "yolo_anime_face",
-  "yolo_anime_person",
-  "heuristic",
 ];
 const AUTOCROP_ASPECTS: readonly NonNullable<AutoCropStartRequest["aspect"]>[] = [
   "auto_bucket",
@@ -112,16 +93,6 @@ const AUTOTAG_PRESET_IDS: readonly AutotagTaskPresetId[] = [
   "style",
   "camera_filter",
   "anime_booru",
-];
-const AUTOTAG_MODELS: readonly NonNullable<AutotagStartRequest["model"]>[] = [
-  "florence2",
-  "qwen25vl3b",
-  "qwen25vl",
-  "joycaption",
-  "joycaption_beta1",
-  "wd14_swinv2",
-  "wd14_eva02",
-  "heuristic",
 ];
 const AUTOTAG_QUANTS: readonly NonNullable<AutotagStartRequest["quantization"]>[] = [
   "4bit",
@@ -151,6 +122,14 @@ function asNullableOneOf<T extends string>(
 ): T | null | undefined {
   if (value === null) return null;
   return asOneOf(value, allowed);
+}
+
+function asNullableModelId(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value === "string" && MODEL_ID_RE.test(value)) {
+    return value;
+  }
+  return undefined;
 }
 
 function asFiniteNumber(value: unknown): number | undefined {
@@ -185,7 +164,7 @@ function sanitizeUpscalePrefs(raw: unknown): UpscaleDatasetPrefs | undefined {
   return {
     qualityTier: asOneOf(raw.qualityTier, QUALITY_TIERS),
     activePresetId: asNullableOneOf(raw.activePresetId, UPSCALE_PRESET_IDS),
-    manualModel: asNullableOneOf(raw.manualModel, UPSCALE_MODELS),
+    manualModel: asNullableModelId(raw.manualModel),
     manualScale,
     customMinShortSide,
   };
@@ -196,7 +175,7 @@ function sanitizeAutoCropPrefs(raw: unknown): AutoCropDatasetPrefs | undefined {
   return {
     qualityTier: asOneOf(raw.qualityTier, QUALITY_TIERS),
     activePresetId: asNullableOneOf(raw.activePresetId, AUTOCROP_PRESET_IDS),
-    manualModel: asNullableOneOf(raw.manualModel, AUTOCROP_MODELS),
+    manualModel: asNullableModelId(raw.manualModel),
     aspect: asOneOf(raw.aspect, AUTOCROP_ASPECTS),
     framingPreset: asOneOf(raw.framingPreset, AUTOCROP_FRAMINGS),
     subjectPrompt: asString(raw.subjectPrompt),
@@ -210,7 +189,7 @@ function sanitizeAutotagPrefs(raw: unknown): AutotagDatasetPrefs | undefined {
   return {
     qualityTier: asOneOf(raw.qualityTier, QUALITY_TIERS),
     activePresetId: asNullableOneOf(raw.activePresetId, AUTOTAG_PRESET_IDS),
-    manualModel: asNullableOneOf(raw.manualModel, AUTOTAG_MODELS),
+    manualModel: asNullableModelId(raw.manualModel),
     manualQuant: asNullableOneOf(raw.manualQuant, AUTOTAG_QUANTS),
     promptStyle: asOneOf(raw.promptStyle, AUTOTAG_STYLES),
     cleanVlmFiller: asBoolean(raw.cleanVlmFiller),

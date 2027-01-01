@@ -27,6 +27,7 @@ from backend.dataset.schemas import (
 from backend.dataset.workers.upscale_preview_runner import run_preview_model_subprocess
 from backend.path_safety import safe_subpath, validate_safe_segment
 from backend.process_utils import terminate_process_tree
+from backend.runners.catalog.registry import get_dataset_models
 from backend.sse import EventBroker
 from backend.system.ml_runtime import format_exception
 from backend.system.settings import get_app_settings
@@ -138,12 +139,16 @@ class UpscalePreviewManager:
         if not await asyncio.to_thread(source_path.is_file):
             raise FileNotFoundError(f"Source image missing: {source_path}")
 
+        upscale_models = await asyncio.to_thread(lambda: get_dataset_models(task="upscale"))
+        for model in req.models:
+            validate_safe_segment(model, "model")
+            if model not in upscale_models:
+                raise ValueError(f"Unknown upscale model: {model}")
+
         await self._discard_existing_for_item(dataset_id, item_id)
 
         session_id = uuid.uuid4().hex[:12]
         validate_safe_segment(session_id, "session_id")
-        for model in req.models:
-            validate_safe_segment(model, "model")
         suffix = source_path.suffix or ".png"
 
         def _prepare_session_paths() -> tuple[Path, dict[str, Path]]:

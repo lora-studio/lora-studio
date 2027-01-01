@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { pickFirstVisibleModel } from "@/features/dataset/shared/modelOptionHelpers";
 import {
-  UPSCALE_MODELS,
+  getUpscaleModelOptions,
   UPSCALE_TASK_PRESETS,
   type UpscaleTaskPresetId,
 } from "@/features/dataset/upscale/upscaleOptions";
@@ -75,13 +75,14 @@ export function useUpscaleSharedSettings({
     () => capabilities?.dataset.upscale_profiles?.find((p) => p.tier === qualityTier) ?? null,
     [capabilities, qualityTier],
   );
+  const allModels = useMemo(() => getUpscaleModelOptions(capabilities), [capabilities]);
   const modelCapMap = useMemo(
     () => indexCapabilities(capabilities?.dataset.upscale_models),
     [capabilities],
   );
   const filteredModels = useMemo(
-    () => filterOptionsByCapability(UPSCALE_MODELS, modelCapMap, hideUnsupported),
-    [hideUnsupported, modelCapMap],
+    () => filterOptionsByCapability(allModels, modelCapMap, hideUnsupported),
+    [allModels, hideUnsupported, modelCapMap],
   );
 
   const desiredModel = (manualModel ?? activeProfile?.model ?? "realesrgan_x2") as UpscaleModelId;
@@ -136,6 +137,7 @@ export function useUpscaleSharedSettings({
     capabilities,
     hideUnsupported,
     activeProfile,
+    allModels,
     modelCapMap,
     filteredModels,
     effectiveModel,

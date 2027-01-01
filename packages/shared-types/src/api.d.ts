@@ -2175,9 +2175,8 @@ export interface components {
             /**
              * Model
              * @default florence2
-             * @enum {string}
              */
-            model: "florence2" | "yolo_face" | "yolo_person" | "yolo_anime_face" | "yolo_anime_person" | "heuristic";
+            model: string;
             /**
              * Aspect
              * @default auto_bucket
@@ -2284,9 +2283,8 @@ export interface components {
             /**
              * Model
              * @default florence2
-             * @enum {string}
              */
-            model: "florence2" | "qwen25vl3b" | "qwen25vl" | "joycaption" | "joycaption_beta1" | "wd14_swinv2" | "wd14_eva02" | "heuristic";
+            model: string;
             /**
              * Quantization
              * @default 4bit
@@ -2755,6 +2753,23 @@ export interface components {
              * @default 0
              */
             total_presets: number;
+            /**
+             * Imported Dataset Models
+             * @default 0
+             */
+            imported_dataset_models: number;
+            /**
+             * Skipped Dataset Models
+             * @default 0
+             */
+            skipped_dataset_models: number;
+            /** Dataset Model Ids */
+            dataset_model_ids?: string[];
+            /**
+             * Total Dataset Models
+             * @default 0
+             */
+            total_dataset_models: number;
         };
         /** CatalogCustomPackInfo */
         CatalogCustomPackInfo: {
@@ -2774,6 +2789,13 @@ export interface components {
              * @default 0
              */
             preset_count: number;
+            /** Dataset Model Ids */
+            dataset_model_ids?: string[];
+            /**
+             * Dataset Model Count
+             * @default 0
+             */
+            dataset_model_count: number;
             /** Updated At */
             updated_at: string;
         };
@@ -2808,6 +2830,26 @@ export interface components {
              * @default 0
              */
             total_presets_count: number;
+            /**
+             * Bundled Dataset Models Count
+             * @default 0
+             */
+            bundled_dataset_models_count: number;
+            /**
+             * Remote Dataset Models Count
+             * @default 0
+             */
+            remote_dataset_models_count: number;
+            /**
+             * Custom Dataset Models Count
+             * @default 0
+             */
+            custom_dataset_models_count: number;
+            /**
+             * Total Dataset Models Count
+             * @default 0
+             */
+            total_dataset_models_count: number;
             /** Custom Dir */
             custom_dir: string;
             /** Custom Packs */
@@ -2860,6 +2902,21 @@ export interface components {
              * @default 0
              */
             total_presets: number;
+            /**
+             * Synced Dataset Models
+             * @default 0
+             */
+            synced_dataset_models: number;
+            /**
+             * Skipped Dataset Models
+             * @default 0
+             */
+            skipped_dataset_models: number;
+            /**
+             * Total Dataset Models
+             * @default 0
+             */
+            total_dataset_models: number;
             /** Last Synced At */
             last_synced_at?: string | null;
         };
@@ -3167,6 +3224,8 @@ export interface components {
         };
         /** DatasetCapabilities */
         DatasetCapabilities: {
+            /** Models */
+            models?: components["schemas"]["DatasetModelOption"][];
             /** Autotag Models */
             autotag_models?: components["schemas"]["OptionCapability"][];
             /** Autotag Quantizations */
@@ -3614,6 +3673,93 @@ export interface components {
             reset_trim: boolean;
             /** Status */
             status?: ("ready" | "tagged" | "excluded") | null;
+        };
+        /** DatasetModelChip */
+        DatasetModelChip: {
+            /** Label */
+            label: string;
+            /**
+             * Tone
+             * @default neutral
+             * @enum {string}
+             */
+            tone: "primary" | "emerald" | "sky" | "amber" | "neutral";
+        };
+        /** DatasetModelOption */
+        DatasetModelOption: {
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Hf Repo
+             * @default
+             */
+            hf_repo: string;
+            /** Filename */
+            filename?: string | null;
+            /** Tasks */
+            tasks: ("autotag" | "video_caption" | "autocrop" | "upscale")[];
+            /** Engines */
+            engines?: ("transformers" | "mlx-vlm" | "timm" | "onnxruntime" | "spandrel")[];
+            /**
+             * Modality
+             * @default image
+             * @enum {string}
+             */
+            modality: "image" | "video" | "both";
+            /**
+             * Group
+             * @default vlm
+             */
+            group: string;
+            /**
+             * Min Vram Gb
+             * @default 0
+             */
+            min_vram_gb: number;
+            /**
+             * Approx Size Gb
+             * @default 0
+             */
+            approx_size_gb: number;
+            /**
+             * Gated
+             * @default false
+             */
+            gated: boolean;
+            /**
+             * Offline
+             * @default false
+             */
+            offline: boolean;
+            /** Description */
+            description: string;
+            /** Chips */
+            chips?: components["schemas"]["DatasetModelChip"][];
+            runtime?: components["schemas"]["DatasetModelRuntime"];
+        };
+        /** DatasetModelRuntime */
+        DatasetModelRuntime: {
+            /** Driver */
+            driver?: ("qwen25vl" | "florence2" | "joycaption" | "wd14" | "yolo" | "spandrel" | "heuristic" | "lanczos") | null;
+            /** Mlx Hf Repo */
+            mlx_hf_repo?: string | null;
+            /** Supports 4Bit */
+            supports_4bit?: boolean | null;
+            /** Min Vram Fp16 Gb */
+            min_vram_fp16_gb?: number | null;
+            /** Tile Size */
+            tile_size?: number | null;
+            /** Overlap */
+            overlap?: number | null;
+            /** Bbox Kind */
+            bbox_kind?: ("face" | "person") | null;
         };
         /** DatasetSummary */
         DatasetSummary: {
@@ -6036,19 +6182,13 @@ export interface components {
         };
         /** UpscalePreviewApplyRequest */
         UpscalePreviewApplyRequest: {
-            /**
-             * Model
-             * @enum {string}
-             */
-            model: "realesrgan_x2" | "realesrgan_x4" | "ultrasharp_x4" | "nomos8k_sc_x4" | "lsdir_x4" | "animesharp_x4" | "realesrgan_anime_x4" | "nomos8k_dat_x4" | "nomos8k_hat_x4" | "lanczos";
+            /** Model */
+            model: string;
         };
         /** UpscalePreviewCandidate */
         UpscalePreviewCandidate: {
-            /**
-             * Model
-             * @enum {string}
-             */
-            model: "realesrgan_x2" | "realesrgan_x4" | "ultrasharp_x4" | "nomos8k_sc_x4" | "lsdir_x4" | "animesharp_x4" | "realesrgan_anime_x4" | "nomos8k_dat_x4" | "nomos8k_hat_x4" | "lanczos";
+            /** Model */
+            model: string;
             /**
              * Status
              * @default queued
@@ -6108,7 +6248,7 @@ export interface components {
         /** UpscalePreviewStartRequest */
         UpscalePreviewStartRequest: {
             /** Models */
-            models: ("realesrgan_x2" | "realesrgan_x4" | "ultrasharp_x4" | "nomos8k_sc_x4" | "lsdir_x4" | "animesharp_x4" | "realesrgan_anime_x4" | "nomos8k_dat_x4" | "nomos8k_hat_x4" | "lanczos")[];
+            models: string[];
             /**
              * Scale
              * @default 2
@@ -6136,9 +6276,8 @@ export interface components {
             /**
              * Model
              * @default realesrgan_x2
-             * @enum {string}
              */
-            model: "realesrgan_x2" | "realesrgan_x4" | "ultrasharp_x4" | "nomos8k_sc_x4" | "lsdir_x4" | "animesharp_x4" | "realesrgan_anime_x4" | "nomos8k_dat_x4" | "nomos8k_hat_x4" | "lanczos";
+            model: string;
             /**
              * Scale
              * @default 2
@@ -6208,9 +6347,8 @@ export interface components {
             /**
              * Model
              * @default qwen25vl3b
-             * @enum {string}
              */
-            model: "qwen25vl3b" | "qwen25vl" | "florence2" | "heuristic";
+            model: string;
             /**
              * Quantization
              * @default 4bit

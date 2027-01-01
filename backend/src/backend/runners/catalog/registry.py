@@ -9,15 +9,23 @@ from typing import Any
 from pydantic import ValidationError
 
 from backend.config import get_catalog_dir, get_custom_catalog_dir, get_data_dir
-from backend.runners.schemas import BaseModelOption, CommunityPreset, ToolkitModelTemplate
+from backend.runners.schemas import (
+    BaseModelOption,
+    CommunityPreset,
+    DatasetModelOption,
+    DatasetModelTask,
+    ToolkitModelTemplate,
+)
 
 logger = logging.getLogger(__name__)
 
 SUPPORTED_CATALOG_SCHEMA_VERSION = 1
 REMOTE_INDEX_FILENAME = "remote_index.json"
 REMOTE_META_FILENAME = "remote_meta.json"
+_RESERVED_REMOTE_DATASET_MODEL_IDS = frozenset({"custom", "heuristic", "lanczos"})
 
 _REGISTRY_PATH = Path(__file__).with_name("base_models.json")
+_DATASET_MODELS_PATH = Path(__file__).with_name("dataset_models.json")
 
 
 @dataclass(frozen=True)
@@ -29,6 +37,10 @@ class LayeredCatalogStats:
     remote_presets_count: int = 0
     custom_presets_count: int = 0
     total_presets_count: int = 0
+    bundled_dataset_models_count: int = 0
+    remote_dataset_models_count: int = 0
+    custom_dataset_models_count: int = 0
+    total_dataset_models_count: int = 0
 
 
 def _load_bundled_base_models() -> dict[str, BaseModelOption]:
@@ -42,20 +54,35 @@ def _load_bundled_base_models() -> dict[str, BaseModelOption]:
     return models
 
 
+def _load_bundled_dataset_models() -> dict[str, DatasetModelOption]:
+    raw_entries = json.loads(_DATASET_MODELS_PATH.read_text(encoding="utf-8"))
+    if not isinstance(raw_entries, list):
+        raise ValueError("dataset_models.json must contain a JSON array.")
+    models: dict[str, DatasetModelOption] = {}
+    for entry in raw_entries:
+        option = DatasetModelOption.model_validate(entry)
+        models[option.id] = option
+    return models
+
+
 BASE_MODELS: dict[str, BaseModelOption] = _load_bundled_base_models()
+DATASET_MODELS: dict[str, DatasetModelOption] = _load_bundled_dataset_models()
 
 _layer_cache_key: tuple[str, tuple[int, int] | None, tuple[tuple[str, int, int], ...]] | None = None
 _layer_cache_models: dict[str, BaseModelOption] | None = None
 _layer_cache_presets: dict[str, CommunityPreset] | None = None
+_layer_cache_dataset_models: dict[str, DatasetModelOption] | None = None
 _layer_cache_stats: LayeredCatalogStats | None = None
 
 
 def invalidate_base_models_cache() -> None:
     """Clear the cached 3-layer catalog registry so the next read reloads from disk."""
-    global _layer_cache_key, _layer_cache_models, _layer_cache_presets, _layer_cache_stats
+    global _layer_cache_key, _layer_cache_models, _layer_cache_presets
+    global _layer_cache_dataset_models, _layer_cache_stats
     _layer_cache_key = None
     _layer_cache_models = None
     _layer_cache_presets = None
+    _layer_cache_dataset_models = None
     _layer_cache_stats = None
 
 
@@ -101,9 +128,22 @@ def _is_preset_manifest(entry: Any) -> bool:
     return isinstance(entry, dict) and "overrides" in entry and "toolkit" not in entry
 
 
+def _is_dataset_model_manifest(entry: Any) -> bool:
+    return (
+        isinstance(entry, dict)
+        and "tasks" in entry
+        and "engines" in entry
+        and "toolkit" not in entry
+    )
+
+
 def _extract_model_entries(payload: Any, source_label: str) -> list[Any] | None:
     if isinstance(payload, list):
-        return [entry for entry in payload if not _is_preset_manifest(entry)]
+        return [
+            entry
+            for entry in payload
+            if not _is_preset_manifest(entry) and not _is_dataset_model_manifest(entry)
+        ]
     if isinstance(payload, dict):
         if not _check_schema_version(payload.get("schema_version"), source_label):
             return None
@@ -113,7 +153,12 @@ def _extract_model_entries(payload: Any, source_label: str) -> list[Any] | None:
                 logger.warning("Skipping %s: 'models' field must be a list.", source_label)
                 return None
             return raw_models
-        if "presets" in payload or _is_preset_manifest(payload):
+        if (
+            "presets" in payload
+            or "dataset_models" in payload
+            or _is_preset_manifest(payload)
+            or _is_dataset_model_manifest(payload)
+        ):
             return []
         # Single model manifest
         return [payload]
@@ -134,6 +179,25 @@ def _extract_preset_entries(payload: Any, source_label: str) -> list[Any] | None
                 return None
             return raw_presets
         if _is_preset_manifest(payload):
+            return [payload]
+        return []
+    logger.warning("Skipping %s: expected JSON object or array.", source_label)
+    return None
+
+
+def _extract_dataset_model_entries(payload: Any, source_label: str) -> list[Any] | None:
+    if isinstance(payload, list):
+        return [entry for entry in payload if _is_dataset_model_manifest(entry)]
+    if isinstance(payload, dict):
+        if not _check_schema_version(payload.get("schema_version"), source_label):
+            return None
+        if "dataset_models" in payload:
+            raw_models = payload["dataset_models"]
+            if not isinstance(raw_models, list):
+                logger.warning("Skipping %s: 'dataset_models' field must be a list.", source_label)
+                return None
+            return raw_models
+        if _is_dataset_model_manifest(payload):
             return [payload]
         return []
     logger.warning("Skipping %s: expected JSON object or array.", source_label)
@@ -204,6 +268,48 @@ def _parse_models_payload(
     return valid, skipped
 
 
+def _parse_dataset_models_payload(
+    payload: Any, source_label: str
+) -> tuple[dict[str, DatasetModelOption], int]:
+    """Validate dataset model entries, skipping invalid, reserved, or newer-schema items."""
+    raw_entries = _extract_dataset_model_entries(payload, source_label)
+    if raw_entries is None:
+        return {}, 0
+
+    valid: dict[str, DatasetModelOption] = {}
+    skipped = 0
+    for idx, entry in enumerate(raw_entries):
+        item_label = f"{source_label}:dataset_models[{idx}]"
+        if not isinstance(entry, dict):
+            logger.warning("Skipping %s: dataset model entry must be a JSON object.", item_label)
+            skipped += 1
+            continue
+        model_id = entry.get("id")
+        if isinstance(model_id, str) and model_id.strip():
+            item_label = f"{source_label}:dataset_model:{model_id.strip()}"
+            if model_id.strip().lower() in _RESERVED_REMOTE_DATASET_MODEL_IDS:
+                logger.warning("Skipping reserved dataset model id %s.", item_label)
+                skipped += 1
+                continue
+        if not _check_schema_version(entry.get("schema_version"), item_label):
+            skipped += 1
+            continue
+        try:
+            option = DatasetModelOption.model_validate(entry)
+        except ValidationError as exc:
+            logger.warning(
+                "Skipping invalid dataset model entry %s: %s", item_label, exc.errors()[0]
+            )
+            skipped += 1
+            continue
+        if option.offline:
+            logger.warning("Skipping offline dataset model %s from external layer.", item_label)
+            skipped += 1
+            continue
+        valid[option.id] = option
+    return valid, skipped
+
+
 def _load_json_file(path: Path) -> Any | None:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -213,15 +319,22 @@ def _load_json_file(path: Path) -> Any | None:
 
 
 def _load_layered_catalog() -> tuple[
-    dict[str, BaseModelOption], dict[str, CommunityPreset], LayeredCatalogStats
+    dict[str, BaseModelOption],
+    dict[str, CommunityPreset],
+    dict[str, DatasetModelOption],
+    LayeredCatalogStats,
 ]:
     merged_models: dict[str, BaseModelOption] = dict(BASE_MODELS)
     merged_presets: dict[str, CommunityPreset] = {}
+    merged_dataset_models: dict[str, DatasetModelOption] = dict(DATASET_MODELS)
     bundled_count = len(BASE_MODELS)
     remote_count = 0
     custom_count = 0
     remote_presets_count = 0
     custom_presets_count = 0
+    bundled_dataset_models_count = len(DATASET_MODELS)
+    remote_dataset_models_count = 0
+    custom_dataset_models_count = 0
 
     # Layer 2: cached remote index.json
     remote_path = get_catalog_dir() / REMOTE_INDEX_FILENAME
@@ -230,10 +343,15 @@ def _load_layered_catalog() -> tuple[
         if remote_payload is not None:
             remote_models, _ = _parse_models_payload(remote_payload, REMOTE_INDEX_FILENAME)
             remote_presets, _ = _parse_presets_payload(remote_payload, REMOTE_INDEX_FILENAME)
+            remote_ds_models, _ = _parse_dataset_models_payload(
+                remote_payload, REMOTE_INDEX_FILENAME
+            )
             remote_count = len(remote_models)
             remote_presets_count = len(remote_presets)
+            remote_dataset_models_count = len(remote_ds_models)
             merged_models.update(remote_models)
             merged_presets.update(remote_presets)
+            merged_dataset_models.update(remote_ds_models)
 
     # Layer 3: local drop-in custom/*.json packs
     custom_dir = get_custom_catalog_dir()
@@ -245,15 +363,24 @@ def _load_layered_catalog() -> tuple[
             label = f"custom/{custom_file.name}"
             custom_models, _ = _parse_models_payload(custom_payload, label)
             custom_presets, _ = _parse_presets_payload(custom_payload, label)
+            custom_ds_models, _ = _parse_dataset_models_payload(custom_payload, label)
             custom_count += len(custom_models)
             custom_presets_count += len(custom_presets)
+            custom_dataset_models_count += len(custom_ds_models)
             merged_models.update(custom_models)
             merged_presets.update(custom_presets)
+            merged_dataset_models.update(custom_ds_models)
 
     # Keep the built-in "custom" placeholder at the end of iteration order.
     if "custom" in merged_models:
         custom_placeholder = merged_models.pop("custom")
         merged_models["custom"] = custom_placeholder
+
+    # Keep built-in offline dataset fallbacks pinned at the end of iteration order.
+    for offline_id in ("heuristic", "lanczos"):
+        if offline_id in merged_dataset_models:
+            offline_entry = merged_dataset_models.pop(offline_id)
+            merged_dataset_models[offline_id] = offline_entry
 
     stats = LayeredCatalogStats(
         bundled_count=bundled_count,
@@ -263,46 +390,73 @@ def _load_layered_catalog() -> tuple[
         remote_presets_count=remote_presets_count,
         custom_presets_count=custom_presets_count,
         total_presets_count=len(merged_presets),
+        bundled_dataset_models_count=bundled_dataset_models_count,
+        remote_dataset_models_count=remote_dataset_models_count,
+        custom_dataset_models_count=custom_dataset_models_count,
+        total_dataset_models_count=len(merged_dataset_models),
     )
-    return merged_models, merged_presets, stats
+    return merged_models, merged_presets, merged_dataset_models, stats
 
 
 def _ensure_catalog_loaded(
     *, force_reload: bool = False
-) -> tuple[dict[str, BaseModelOption], dict[str, CommunityPreset], LayeredCatalogStats]:
-    global _layer_cache_key, _layer_cache_models, _layer_cache_presets, _layer_cache_stats
+) -> tuple[
+    dict[str, BaseModelOption],
+    dict[str, CommunityPreset],
+    dict[str, DatasetModelOption],
+    LayeredCatalogStats,
+]:
+    global _layer_cache_key, _layer_cache_models, _layer_cache_presets
+    global _layer_cache_dataset_models, _layer_cache_stats
     key = _compute_cache_key()
     if (
         not force_reload
         and _layer_cache_models is not None
         and _layer_cache_presets is not None
+        and _layer_cache_dataset_models is not None
         and _layer_cache_stats is not None
         and _layer_cache_key == key
     ):
-        return _layer_cache_models, _layer_cache_presets, _layer_cache_stats
-    models, presets, stats = _load_layered_catalog()
+        return (
+            _layer_cache_models,
+            _layer_cache_presets,
+            _layer_cache_dataset_models,
+            _layer_cache_stats,
+        )
+    models, presets, dataset_models, stats = _load_layered_catalog()
     _layer_cache_key = key
     _layer_cache_models = models
     _layer_cache_presets = presets
+    _layer_cache_dataset_models = dataset_models
     _layer_cache_stats = stats
-    return models, presets, stats
+    return models, presets, dataset_models, stats
 
 
 def get_base_models(*, force_reload: bool = False) -> dict[str, BaseModelOption]:
     """Return merged base models from bundled JSON, cached remote index, and local custom packs."""
-    models, _, _ = _ensure_catalog_loaded(force_reload=force_reload)
+    models, _, _, _ = _ensure_catalog_loaded(force_reload=force_reload)
     return models
 
 
 def get_community_presets(*, force_reload: bool = False) -> dict[str, CommunityPreset]:
     """Return merged community presets from cached remote index and local custom packs."""
-    _, presets, _ = _ensure_catalog_loaded(force_reload=force_reload)
+    _, presets, _, _ = _ensure_catalog_loaded(force_reload=force_reload)
     return presets
+
+
+def get_dataset_models(
+    *, task: DatasetModelTask | None = None, force_reload: bool = False
+) -> dict[str, DatasetModelOption]:
+    """Return merged AI tool dataset models, optionally filtered by task."""
+    _, _, dataset_models, _ = _ensure_catalog_loaded(force_reload=force_reload)
+    if task is None:
+        return dataset_models
+    return {mid: opt for mid, opt in dataset_models.items() if task in opt.tasks}
 
 
 def load_layered_catalog_stats() -> LayeredCatalogStats:
     """Return counts for each layer in the current merged catalog registry."""
-    _, _, stats = _ensure_catalog_loaded()
+    _, _, _, stats = _ensure_catalog_loaded()
     return stats
 
 

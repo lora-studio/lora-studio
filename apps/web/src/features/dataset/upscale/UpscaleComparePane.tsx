@@ -26,7 +26,7 @@ import {
 import type { LoupeMagnification } from "@/features/dataset/compare/ImageCompareLoupe";
 import { UpscaleModelPickerPanel } from "@/features/dataset/upscale/UpscaleModelPickerPanel";
 import {
-  UPSCALE_MODELS,
+  getUpscaleModelOptions,
   type UpscaleTaskPresetId,
 } from "@/features/dataset/upscale/upscaleOptions";
 import type { UpscaleModelId } from "@/features/dataset/upscale/useUpscaleSharedSettings";
@@ -34,10 +34,6 @@ import type { SettingsScope } from "@/features/settings/SettingsModal";
 import { type DatasetItem, type QualitySpeedTier, resolveApiUrl } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 import type { useUpscalePreviewSession } from "./useUpscalePreviewSession";
-
-const MODEL_LABEL_MAP = new Map<string, string>(
-  UPSCALE_MODELS.map((opt) => [opt.value, opt.label]),
-);
 
 interface UpscaleComparePaneProps {
   item: DatasetItem;
@@ -102,6 +98,14 @@ export function UpscaleComparePane({
     setPan({ x: 0, y: 0 });
   }, []);
 
+  const modelLabelMap = useMemo(
+    () =>
+      new Map<string, string>(
+        getUpscaleModelOptions(capabilities).map((opt) => [opt.value, opt.label]),
+      ),
+    [capabilities],
+  );
+
   const originalUrl = useMemo(() => {
     const base = resolveApiUrl(item.image_url);
     return imageRevision > 0 ? `${base}?v=${imageRevision}` : base;
@@ -121,7 +125,7 @@ export function UpscaleComparePane({
       if (!cand.preview_url || !cand.width || !cand.height) continue;
       map.set(cand.model, {
         id: cand.model,
-        label: MODEL_LABEL_MAP.get(cand.model) ?? cand.model,
+        label: modelLabelMap.get(cand.model) ?? cand.model,
         sublabel: `${cand.width}×${cand.height}${cand.file_size ? ` · ${formatFileSize(cand.file_size)}` : ""}`,
         url: resolveApiUrl(cand.preview_url),
         width: cand.width,
@@ -129,7 +133,14 @@ export function UpscaleComparePane({
       });
     }
     return map;
-  }, [item.file_size, item.height, item.width, originalUrl, preview.completedCandidates]);
+  }, [
+    item.file_size,
+    item.height,
+    item.width,
+    modelLabelMap,
+    originalUrl,
+    preview.completedCandidates,
+  ]);
 
   const leftSource = sourcesById.get(preview.leftSourceId) ?? sourcesById.get("original")!;
   const rightSource = sourcesById.get(preview.rightSourceId) ?? sourcesById.get("original")!;
@@ -301,7 +312,7 @@ export function UpscaleComparePane({
                     {isAppliedSelection && <Check className="size-3.5 text-primary" />}
                     <div>
                       <div className="font-medium">
-                        {MODEL_LABEL_MAP.get(cand.model) ?? cand.model}
+                        {modelLabelMap.get(cand.model) ?? cand.model}
                       </div>
                       <div className="text-[10px] text-muted-foreground tabular-nums">
                         {isReady
@@ -325,7 +336,7 @@ export function UpscaleComparePane({
             <span>
               Selected:{" "}
               <strong className="font-medium text-foreground">
-                {MODEL_LABEL_MAP.get(applyCandidate.model) ?? applyCandidate.model}
+                {modelLabelMap.get(applyCandidate.model) ?? applyCandidate.model}
               </strong>{" "}
               ({applyCandidate.width}×{applyCandidate.height}
               {applyCandidate.file_size ? ` · ${formatFileSize(applyCandidate.file_size)}` : ""})

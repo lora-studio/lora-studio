@@ -46,8 +46,9 @@ def _run_qwen25vl_mlx(
     from mlx_vlm.prompt_utils import apply_chat_template  # type: ignore[import-not-found]
     from mlx_vlm.utils import load_config  # type: ignore[import-not-found]
 
+    explicit_mlx = str(cfg.get("mlx_hf_repo") or "").strip()
     raw_model_id = str(cfg.get("hf_model_id") or default_model_id)
-    mlx_repo = resolve_mlx_vlm_repo(raw_model_id)
+    mlx_repo = explicit_mlx or resolve_mlx_vlm_repo(raw_model_id)
     emit({"type": "status", "message": f"Loading {mlx_repo} (4-bit MLX on Apple Silicon)..."})
 
     model, processor = load(mlx_repo)

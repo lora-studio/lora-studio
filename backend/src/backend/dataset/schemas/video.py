@@ -9,11 +9,11 @@ from backend.dataset.schemas.core import (
     DatasetSummary,
     validate_trigger_word,
 )
-from backend.dataset.schemas.jobs import AutotagQuantization, WorkerJobStatus
+from backend.dataset.schemas.jobs import AutotagQuantization, DatasetModelId, WorkerJobStatus
 
 KeyframeStrategy = Literal["uniform", "scene"]
 VideoSplitSourceAction = Literal["exclude", "keep", "delete"]
-VideoCaptionModel = Literal["qwen25vl3b", "qwen25vl", "florence2", "heuristic"]
+VideoCaptionModel = DatasetModelId
 VideoCaptionPromptStyle = Literal["detailed", "concise", "motion_focus"]
 
 
