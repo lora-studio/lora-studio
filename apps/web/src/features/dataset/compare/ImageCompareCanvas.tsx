@@ -9,7 +9,7 @@ import {
 } from "@/features/dataset/compare/ImageCompareLoupe";
 import { useCompareCanvasInteraction } from "@/features/dataset/compare/useCompareCanvasInteraction";
 
-export type CompareViewMode = "slider" | "side-by-side";
+export type CompareViewMode = "slider" | "side-by-side" | "grid";
 
 export interface CompareSource {
   id: string;
@@ -23,7 +23,7 @@ export interface CompareSource {
 interface ImageCompareCanvasProps {
   left: CompareSource;
   right: CompareSource;
-  viewMode: CompareViewMode;
+  viewMode: Exclude<CompareViewMode, "grid">;
   loupeEnabled: boolean;
   loupeZoom: LoupeMagnification;
   zoom: number;

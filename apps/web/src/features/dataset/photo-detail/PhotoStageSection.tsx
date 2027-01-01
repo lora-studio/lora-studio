@@ -1,11 +1,17 @@
 import type { ComponentProps, RefObject } from "react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CompareControlsBar } from "@/features/dataset/compare/CompareControlsBar";
+import { CompareGridSourceFilter } from "@/features/dataset/compare/CompareGridSourceFilter";
+import {
+  DEFAULT_MAX_GRID_VISIBLE,
+  resolveVisibleGridSources,
+} from "@/features/dataset/compare/compareGridLayout";
 import {
   type CompareSource,
   type CompareViewMode,
   ImageCompareCanvas,
 } from "@/features/dataset/compare/ImageCompareCanvas";
+import { ImageCompareGrid } from "@/features/dataset/compare/ImageCompareGrid";
 import type { LoupeMagnification } from "@/features/dataset/compare/ImageCompareLoupe";
 import { PhotoCropCanvas } from "@/features/dataset/photo-detail/PhotoCropCanvas";
 import { PhotoCropStrip } from "@/features/dataset/photo-detail/PhotoCropStrip";
@@ -14,6 +20,7 @@ import { PhotoStageToolbar } from "@/features/dataset/photo-detail/PhotoStageToo
 import { PhotoVariantCompareBar } from "@/features/dataset/photo-detail/PhotoVariantCompareBar";
 import { PhotoViewCanvas } from "@/features/dataset/photo-detail/PhotoViewCanvas";
 import { PhotoFilmstrip } from "@/features/dataset/shared/PhotoFilmstrip";
+import { UPSCALE_MODELS } from "@/features/dataset/upscale/upscaleOptions";
 import {
   type CropBox,
   type DatasetItem,
@@ -23,6 +30,10 @@ import {
   type UpscalePreviewSessionStatus,
 } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
+
+const MODEL_LABEL_MAP = new Map<string, string>(
+  UPSCALE_MODELS.map((opt) => [opt.value, opt.label]),
+);
 
 interface PhotoStageSectionProps {
   item: DatasetItem;
@@ -173,6 +184,17 @@ export function PhotoStageSection({
 }: PhotoStageSectionProps) {
   const [leftCompareId, setLeftCompareId] = useState<string>("original");
   const [rightCompareId, setRightCompareId] = useState<string>("__default__");
+  const [hiddenGridIds, setHiddenGridIds] = useState<Set<string>>(() => new Set());
+  const [showAllGrid, setShowAllGrid] = useState(false);
+
+  const [trackedItemId, setTrackedItemId] = useState(item.id);
+  if (item.id !== trackedItemId) {
+    setTrackedItemId(item.id);
+    setLeftCompareId("original");
+    setRightCompareId("__default__");
+    setHiddenGridIds(new Set());
+    setShowAllGrid(false);
+  }
 
   const variantSources = useMemo<CompareSource[]>(() => {
     const saved = variantsData?.variants ?? [];
@@ -190,7 +212,7 @@ export function PhotoStageSection({
     for (const v of saved) {
       list.push({
         id: v.id,
-        label: `${v.model} · ${v.scale}×`,
+        label: `${MODEL_LABEL_MAP.get(v.model) ?? v.model} · ${v.scale}×`,
         sublabel: `${v.width}×${v.height} · ${formatFileSize(v.file_size)}`,
         url: resolveApiUrl(v.image_url),
         width: v.width,
@@ -201,6 +223,40 @@ export function PhotoStageSection({
   }, [variantsData]);
 
   const hasVariantCompare = variantSources.length > 1;
+  const effectiveCompareMode: CompareViewMode =
+    compareMode === "grid" && !hasVariantCompare ? "slider" : compareMode;
+  const activeCompareId = variantsData?.active_variant_id ?? item.active_variant_id ?? "original";
+
+  const gridResolution = useMemo(
+    () =>
+      resolveVisibleGridSources(
+        variantSources,
+        hiddenGridIds,
+        activeCompareId,
+        DEFAULT_MAX_GRID_VISIBLE,
+        showAllGrid,
+      ),
+    [activeCompareId, hiddenGridIds, showAllGrid, variantSources],
+  );
+  const visibleGridIds = useMemo(
+    () => new Set(gridResolution.visible.map((s) => s.id)),
+    [gridResolution.visible],
+  );
+  const toggleGridSource = useCallback(
+    (id: string) => {
+      setHiddenGridIds((prev) => {
+        const next = prev.size === 0 ? new Set(gridResolution.effectiveHiddenIds) : new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    },
+    [gridResolution.effectiveHiddenIds],
+  );
+  const showAllGridSources = useCallback(() => {
+    setHiddenGridIds(new Set());
+    setShowAllGrid(true);
+  }, []);
   const effectiveLeftSource = useMemo(() => {
     if (!hasVariantCompare) return null;
     return variantSources.find((s) => s.id === leftCompareId) ?? variantSources[0];
@@ -258,8 +314,10 @@ export function PhotoStageSection({
 
       {toolMode === "compare" && canCompareOriginal && (
         <CompareControlsBar
-          viewMode={compareMode}
+          viewMode={effectiveCompareMode}
           onViewModeChange={onCompareModeChange}
+          showGridMode={hasVariantCompare}
+          gridSourcesCount={variantSources.length}
           loupeEnabled={loupeEnabled}
           onToggleLoupe={onToggleLoupe}
           loupeZoom={loupeZoom}
@@ -269,23 +327,35 @@ export function PhotoStageSection({
           onZoomInStep={onZoomInStep}
           onResetZoom={onResetZoom}
           leftSlot={
-            hasVariantCompare && effectiveLeftSource && effectiveRightSource ? (
-              <PhotoVariantCompareBar
-                sourceOptions={variantSources}
-                leftSource={effectiveLeftSource}
-                rightSource={effectiveRightSource}
-                activeVariantId={variantsData?.active_variant_id ?? item.active_variant_id ?? null}
-                busyVariantId={busyVariantId}
-                onSelectLeft={setLeftCompareId}
-                onSelectRight={setRightCompareId}
-                onSwap={() => {
-                  const prevLeft = effectiveLeftSource.id;
-                  setLeftCompareId(effectiveRightSource.id);
-                  setRightCompareId(prevLeft);
-                }}
-                onActivateVariant={(id) => onActivateVariant?.(id)}
-                onActivateOriginal={() => onActivateOriginal?.()}
-              />
+            hasVariantCompare ? (
+              effectiveCompareMode === "grid" ? (
+                <CompareGridSourceFilter
+                  sources={variantSources}
+                  visibleIds={visibleGridIds}
+                  activeSourceId={activeCompareId}
+                  onToggleSource={toggleGridSource}
+                  onShowAll={showAllGridSources}
+                />
+              ) : effectiveLeftSource && effectiveRightSource ? (
+                <PhotoVariantCompareBar
+                  sourceOptions={variantSources}
+                  leftSource={effectiveLeftSource}
+                  rightSource={effectiveRightSource}
+                  activeVariantId={
+                    variantsData?.active_variant_id ?? item.active_variant_id ?? null
+                  }
+                  busyVariantId={busyVariantId}
+                  onSelectLeft={setLeftCompareId}
+                  onSelectRight={setRightCompareId}
+                  onSwap={() => {
+                    const prevLeft = effectiveLeftSource.id;
+                    setLeftCompareId(effectiveRightSource.id);
+                    setRightCompareId(prevLeft);
+                  }}
+                  onActivateVariant={(id) => onActivateVariant?.(id)}
+                  onActivateOriginal={() => onActivateOriginal?.()}
+                />
+              ) : undefined
             ) : undefined
           }
         />
@@ -332,11 +402,33 @@ export function PhotoStageSection({
             onDoubleClick={onStageDoubleClick}
           />
         ) : toolMode === "compare" ? (
-          effectiveLeftSource && effectiveRightSource ? (
+          effectiveCompareMode === "grid" && hasVariantCompare ? (
+            <ImageCompareGrid
+              sources={gridResolution.visible}
+              activeSourceId={activeCompareId}
+              busySourceId={busyVariantId}
+              loupeEnabled={loupeEnabled}
+              loupeZoom={loupeZoom}
+              zoom={zoom}
+              pan={pan}
+              onAdjustZoom={onAdjustZoom}
+              onSetZoom={onSetZoom}
+              onPanChange={onSetPan}
+              onResetZoom={onResetZoom}
+              onActivateSource={(id) =>
+                id === "original" ? onActivateOriginal?.() : onActivateVariant?.(id)
+              }
+              onInspectPair={(id) => {
+                setLeftCompareId("original");
+                setRightCompareId(id);
+                onCompareModeChange("slider");
+              }}
+            />
+          ) : effectiveLeftSource && effectiveRightSource ? (
             <ImageCompareCanvas
               left={effectiveLeftSource}
               right={effectiveRightSource}
-              viewMode={compareMode}
+              viewMode={effectiveCompareMode === "grid" ? "slider" : effectiveCompareMode}
               loupeEnabled={loupeEnabled}
               loupeZoom={loupeZoom}
               zoom={zoom}
@@ -363,7 +455,7 @@ export function PhotoStageSection({
                 width: item.width,
                 height: item.height,
               }}
-              viewMode={compareMode}
+              viewMode={effectiveCompareMode === "grid" ? "slider" : effectiveCompareMode}
               loupeEnabled={loupeEnabled}
               loupeZoom={loupeZoom}
               zoom={zoom}
