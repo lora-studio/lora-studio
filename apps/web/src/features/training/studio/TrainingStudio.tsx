@@ -285,6 +285,7 @@ export function TrainingStudio({
                   baseModelCapMap={caps.baseModelCapMap}
                   selectedModelCap={caps.selectedModelCap}
                   onSelectBaseModel={caps.handleSelectBaseModel}
+                  onRunNameChange={studio.handleRunNameChange}
                   onEditProject={() => studio.setEditProjectOpen(true)}
                   onOpenSettings={onOpenSettings}
                 />

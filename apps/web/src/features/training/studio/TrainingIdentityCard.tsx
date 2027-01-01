@@ -93,6 +93,7 @@ interface TrainingIdentityCardProps {
   baseModelCapMap: Map<string, OptionCapability>;
   selectedModelCap?: OptionCapability;
   onSelectBaseModel?: (modelId: NonNullable<TrainingConfig["base_model"]>) => void;
+  onRunNameChange?: (name: string) => void;
   onEditProject?: () => void;
   onOpenSettings?: (scope: SettingsScope) => void;
 }
@@ -112,6 +113,7 @@ export function TrainingIdentityCard({
   baseModelCapMap,
   selectedModelCap,
   onSelectBaseModel,
+  onRunNameChange,
   onEditProject,
   onOpenSettings,
 }: TrainingIdentityCardProps) {
@@ -188,7 +190,13 @@ export function TrainingIdentityCard({
               type="text"
               required
               value={config.name}
-              onChange={(e) => setConfig((c) => ({ ...c, name: e.target.value }))}
+              onChange={(e) => {
+                if (onRunNameChange) {
+                  onRunNameChange(e.target.value);
+                } else {
+                  setConfig((c) => ({ ...c, name: e.target.value }));
+                }
+              }}
             />
           </Field>
 
