@@ -25,6 +25,7 @@ interface GalleryPhotoCardProps {
   aspectMode: GalleryAspectMode;
   onSelect: (itemId: string, opts: { multi: boolean; range: boolean }) => void;
   onOpenPhoto: (item: DatasetItem, mode?: "view" | "crop") => void;
+  onRenameItem?: (item: DatasetItem) => void;
   onToggleExclude?: (item: DatasetItem) => void;
   onToggleExcludeItems?: (itemIds: string[]) => void;
   onTransformImage?: (itemId: string, req: ImageTransformRequest) => void;
@@ -49,6 +50,7 @@ export function GalleryPhotoCard({
   aspectMode,
   onSelect,
   onOpenPhoto,
+  onRenameItem,
   onToggleExclude,
   onToggleExcludeItems,
   onTransformImage,
@@ -207,6 +209,7 @@ export function GalleryPhotoCard({
         bulkTargetIds={bulkTargetIds}
         onSelect={onSelect}
         onOpenPhoto={onOpenPhoto}
+        onRenameItem={onRenameItem}
         onToggleExclude={onToggleExclude}
         onToggleExcludeItems={onToggleExcludeItems}
         onTransformImage={onTransformImage}

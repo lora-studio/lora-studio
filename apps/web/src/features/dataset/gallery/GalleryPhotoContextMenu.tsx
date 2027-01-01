@@ -8,6 +8,7 @@ import {
   FlipHorizontal,
   FlipVertical,
   Maximize2,
+  Pencil,
   RotateCcw,
   RotateCw,
   Sparkles,
@@ -32,6 +33,7 @@ interface GalleryPhotoContextMenuProps {
   bulkTargetIds: string[];
   onSelect: (itemId: string, opts: { multi: boolean; range: boolean }) => void;
   onOpenPhoto: (item: DatasetItem, mode?: "view" | "crop") => void;
+  onRenameItem?: (item: DatasetItem) => void;
   onToggleExclude?: (item: DatasetItem) => void;
   onToggleExcludeItems?: (itemIds: string[]) => void;
   onTransformImage?: (itemId: string, req: ImageTransformRequest) => void;
@@ -48,6 +50,7 @@ export function GalleryPhotoContextMenu({
   bulkTargetIds,
   onSelect,
   onOpenPhoto,
+  onRenameItem,
   onToggleExclude,
   onToggleExcludeItems,
   onTransformImage,
@@ -163,6 +166,13 @@ export function GalleryPhotoContextMenu({
         <FileText />
         Copy Filename
       </ContextMenuItem>
+      {!isMultiSelected && onRenameItem && (
+        <ContextMenuItem onClick={() => onRenameItem(item)}>
+          <Pencil />
+          Rename...
+          <ContextMenuShortcut>F2</ContextMenuShortcut>
+        </ContextMenuItem>
+      )}
       <ContextMenuSeparator />
       {canToggleExclude && (
         <ContextMenuItem

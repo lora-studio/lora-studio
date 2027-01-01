@@ -190,7 +190,7 @@ def _stream_export(
         stem = (
             f"{exported + 1:04d}"
             if req.rename_sequential
-            else _unique_stem(source.stem, used_stems)
+            else _unique_stem(Path(item.filename).stem or source.stem, used_stems)
         )
         image_filename = f"{stem}{ext}"
         rel_image_path = f"{prefix}{image_filename}"

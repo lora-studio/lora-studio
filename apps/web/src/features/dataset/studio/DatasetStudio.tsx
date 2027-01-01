@@ -266,6 +266,7 @@ export function DatasetStudio({
       onCloseKeyframes={() => setKeyframesItem(null)}
       onRefreshDatasets={data.loadDatasets}
       onOpenDataset={(id) => navigateToDataset(id)}
+      onRenameItem={mutations.handleRenameItem}
       onOpenSettings={onOpenSettings}
     />
   ) : null;

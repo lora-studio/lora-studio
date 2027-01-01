@@ -18,6 +18,7 @@ import {
   hasTriggerPlaceholder,
   TRIGGER_PLACEHOLDER,
 } from "@/features/dataset/shared/triggerCaptionUtils";
+import { InlineItemFilename } from "@/features/dataset/shared/InlineItemFilename";
 import { type DatasetItem, resolveApiUrl } from "@/lib/api";
 import { VideoInspectorSection } from "./VideoInspectorSection";
 
@@ -104,6 +105,7 @@ interface InspectorItemTabProps {
   onToggleExclude: (item: DatasetItem) => Promise<void>;
   onRevertOriginal: (itemId: string) => Promise<void>;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean | void>;
+  onRenameItem: (itemId: string, filename: string) => Promise<boolean>;
   onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onResetVideoTrim: (itemId: string) => Promise<void>;
@@ -121,6 +123,7 @@ export function InspectorItemTab({
   onToggleExclude,
   onRevertOriginal,
   onSaveCaption,
+  onRenameItem,
   onToggleIncludeTrigger,
   onSaveVideoTrim,
   onResetVideoTrim,
@@ -148,6 +151,7 @@ export function InspectorItemTab({
           activeItem={activeItem}
           imageRevision={imageRevision}
           onExpandPlayer={(item) => onOpenPhoto(item.id, "view")}
+          onRenameItem={onRenameItem}
           onToggleExclude={onToggleExclude}
           onSaveVideoTrim={onSaveVideoTrim}
           onResetVideoTrim={onResetVideoTrim}
@@ -225,9 +229,11 @@ export function InspectorItemTab({
       </ContextMenu>
 
       <div className="space-y-1 text-xs">
-        <div className="truncate font-semibold" title={activeItem.filename}>
-          {activeItem.filename}
-        </div>
+        <InlineItemFilename
+          key={activeItem.id}
+          filename={activeItem.filename}
+          onRename={(next) => onRenameItem(activeItem.id, next)}
+        />
         <div className="tabular-nums text-muted-foreground">
           {activeItem.width}×{activeItem.height}
           {activeItem.crop

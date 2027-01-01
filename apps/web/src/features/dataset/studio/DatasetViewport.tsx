@@ -46,6 +46,7 @@ interface DatasetViewportProps {
   onClearFilters?: () => void;
   onSelect: (itemId: string, opts: { multi: boolean; range: boolean }) => void;
   onOpenPhoto: (item: DatasetItem, mode?: PhotoOpenMode) => void;
+  onRenameItem?: (item: DatasetItem) => void;
   onExtractKeyframes?: (item: DatasetItem) => void;
   onSplitScenes?: (itemIds: string[]) => void;
   onResampleFps?: (itemIds: string[]) => void;
@@ -96,6 +97,7 @@ export function DatasetViewport({
   onClearFilters,
   onSelect,
   onOpenPhoto,
+  onRenameItem,
   onExtractKeyframes,
   onSplitScenes,
   onResampleFps,
@@ -163,6 +165,7 @@ export function DatasetViewport({
           imageRevisions={imageRevisions}
           onSelect={onSelect}
           onOpenPhoto={onOpenPhoto}
+          onRenameItem={onRenameItem}
           onExtractKeyframes={onExtractKeyframes}
           onSplitScenes={onSplitScenes}
           onResampleFps={onResampleFps}

@@ -35,6 +35,7 @@ interface DatasetInspectorProps {
   onToggleExclude: (item: DatasetItem) => Promise<void>;
   onRevertOriginal: (itemId: string) => Promise<void>;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean | void>;
+  onRenameItem: (itemId: string, filename: string) => Promise<boolean>;
   onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onResetVideoTrim: (itemId: string) => Promise<void>;
@@ -80,6 +81,7 @@ export function DatasetInspector({
   onToggleExclude,
   onRevertOriginal,
   onSaveCaption,
+  onRenameItem,
   onToggleIncludeTrigger,
   onSaveVideoTrim,
   onResetVideoTrim,
@@ -150,6 +152,7 @@ export function DatasetInspector({
               onToggleExclude={onToggleExclude}
               onRevertOriginal={onRevertOriginal}
               onSaveCaption={onSaveCaption}
+              onRenameItem={onRenameItem}
               onToggleIncludeTrigger={onToggleIncludeTrigger}
               onSaveVideoTrim={onSaveVideoTrim}
               onResetVideoTrim={onResetVideoTrim}

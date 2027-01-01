@@ -36,6 +36,8 @@ interface VideoDetailViewProps {
   onBack: () => void;
   onSelectPhoto: (itemId: string) => void;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean>;
+  onRenameItem?: (itemId: string, filename: string) => Promise<boolean>;
+  onRequestRename?: (item: DatasetItem) => void;
   onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onResetVideoTrim: (itemId: string) => Promise<void>;
@@ -62,6 +64,8 @@ export function VideoDetailView({
   onBack,
   onSelectPhoto,
   onSaveCaption,
+  onRenameItem,
+  onRequestRename,
   onToggleIncludeTrigger,
   onSaveVideoTrim,
   onResetVideoTrim,
@@ -202,6 +206,7 @@ export function VideoDetailView({
     onSelectPhoto: guardedSelectPhoto,
     onBack: guardedBack,
     onOpenDeleteConfirm: () => setConfirmDeleteOpen(true),
+    onRequestRename: onRequestRename ? () => onRequestRename(item) : undefined,
     onToggleExclude,
   });
 
@@ -364,6 +369,7 @@ export function VideoDetailView({
         returnView={returnView}
         onBack={guardedBack}
         onSelectPhoto={guardedSelectPhoto}
+        onRenameItem={onRenameItem ? (filename) => onRenameItem(item.id, filename) : undefined}
         onExtractKeyframes={onExtractKeyframes}
         onOpenVideoSplitSingle={onOpenVideoSplitSingle}
         onOpenVideoFpsSingle={onOpenVideoFpsSingle}

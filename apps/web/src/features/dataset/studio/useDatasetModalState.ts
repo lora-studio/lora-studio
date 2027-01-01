@@ -55,6 +55,7 @@ export function useDatasetModalState({
   const [pendingImportSetup, setPendingImportSetup] = useState<PendingImportSetup | null>(null);
   const [deleteDatasetTarget, setDeleteDatasetTarget] = useState<DatasetSummary | null>(null);
   const [deleteItemTargets, setDeleteItemTargets] = useState<string[] | null>(null);
+  const [renameItemTarget, setRenameItemTarget] = useState<DatasetItem | null>(null);
 
   const [photoInitialToolMode, setPhotoInitialToolMode] = useState<PhotoOpenMode>("view");
   const [photoReturnView, setPhotoReturnView] = useState<DatasetViewMode>("gallery");
@@ -98,7 +99,8 @@ export function useDatasetModalState({
     videoFpsOpen ||
     videoCaptionOpen ||
     deleteDatasetTarget ||
-    deleteItemTargets,
+    deleteItemTargets ||
+    renameItemTarget,
   );
 
   const openAutotag = useCallback((overrideIds: string[] | null = null) => {
@@ -270,6 +272,8 @@ export function useDatasetModalState({
     setDeleteDatasetTarget,
     deleteItemTargets,
     setDeleteItemTargets,
+    renameItemTarget,
+    setRenameItemTarget,
     photoInitialToolMode,
     setPhotoInitialToolMode,
     photoReturnView,

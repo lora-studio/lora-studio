@@ -25,6 +25,7 @@ interface VideoGalleryCardProps {
   displayMode: GalleryDisplayMode;
   onSelect: (itemId: string, opts: { multi: boolean; range: boolean }) => void;
   onPlayVideo: (item: DatasetItem) => void;
+  onRenameItem?: (item: DatasetItem) => void;
   onExtractKeyframes?: (item: DatasetItem) => void;
   onSplitScenes?: (itemIds: string[]) => void;
   onResampleFps?: (itemIds: string[]) => void;
@@ -48,6 +49,7 @@ export function VideoGalleryCard({
   displayMode,
   onSelect,
   onPlayVideo,
+  onRenameItem,
   onExtractKeyframes,
   onSplitScenes,
   onResampleFps,
@@ -245,6 +247,7 @@ export function VideoGalleryCard({
         bulkTargetIds={bulkTargetIds}
         onSelect={onSelect}
         onPlayVideo={onPlayVideo}
+        onRenameItem={onRenameItem}
         onExtractKeyframes={onExtractKeyframes}
         onSplitScenes={onSplitScenes}
         onResampleFps={onResampleFps}

@@ -44,6 +44,8 @@ interface PhotoDetailViewProps {
   onBack: () => void;
   onSelectPhoto: (itemId: string) => void;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean>;
+  onRenameItem?: (itemId: string, filename: string) => Promise<boolean>;
+  onRequestRename?: (item: DatasetItem) => void;
   onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveCrop: (itemId: string, crop: CropBox | null) => Promise<void>;
   onTransformImage: (itemId: string, req: ImageTransformRequest) => Promise<void>;
@@ -69,6 +71,8 @@ export function PhotoDetailView({
   onBack,
   onSelectPhoto,
   onSaveCaption,
+  onRenameItem,
+  onRequestRename,
   onToggleIncludeTrigger,
   onSaveCrop,
   onTransformImage,
@@ -235,6 +239,7 @@ export function PhotoDetailView({
     onToggleToolMode: () => setToolMode((m) => (m === "view" ? "crop" : "view")),
     onExitCropMode: () => setToolMode("view"),
     onOpenDeleteConfirm: () => setConfirmDeleteOpen(true),
+    onRequestRename: onRequestRename ? () => onRequestRename(item) : undefined,
     onChangeOrientation: cropState.handleOrientationChange,
     onToggleExclude,
     onRunTransform: runTransform,
@@ -383,6 +388,7 @@ export function PhotoDetailView({
         returnView={returnView}
         onBack={guardedBack}
         onSelectPhoto={guardedSelectPhoto}
+        onRenameItem={onRenameItem ? (filename) => onRenameItem(item.id, filename) : undefined}
         onOpenAutoCropSingle={onOpenAutoCropSingle}
         onOpenUpscaleSingle={onOpenUpscaleSingle}
         onOpenAutotagSingle={onOpenAutotagSingle}

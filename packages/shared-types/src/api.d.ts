@@ -3752,6 +3752,8 @@ export interface components {
         };
         /** DatasetItemUpdate */
         DatasetItemUpdate: {
+            /** Filename */
+            filename?: string | null;
             /** Caption */
             caption?: string | null;
             /** Include Trigger */

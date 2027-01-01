@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { VideoPlayer, type VideoTrimRange } from "@/components/video-player";
+import { InlineItemFilename } from "@/features/dataset/shared/InlineItemFilename";
 import { type DatasetItem, resolveApiUrl } from "@/lib/api";
 import { formatDurationSec, formatFileSize, formatFps } from "@/lib/format";
 import { VideoTrimControls } from "./VideoTrimControls";
@@ -11,6 +12,7 @@ interface VideoInspectorSectionProps {
   activeItem: DatasetItem;
   imageRevision: number;
   onExpandPlayer: (item: DatasetItem) => void;
+  onRenameItem: (itemId: string, filename: string) => Promise<boolean>;
   onToggleExclude: (item: DatasetItem) => Promise<void>;
   onSaveVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onResetVideoTrim: (itemId: string) => Promise<void>;
@@ -23,6 +25,7 @@ export function VideoInspectorSection({
   activeItem,
   imageRevision,
   onExpandPlayer,
+  onRenameItem,
   onToggleExclude,
   onSaveVideoTrim,
   onResetVideoTrim,
@@ -95,9 +98,11 @@ export function VideoInspectorSection({
       )}
 
       <div className="space-y-1 text-xs">
-        <div className="truncate font-semibold" title={activeItem.filename}>
-          {activeItem.filename}
-        </div>
+        <InlineItemFilename
+          key={activeItem.id}
+          filename={activeItem.filename}
+          onRename={(next) => onRenameItem(activeItem.id, next)}
+        />
         <div className="tabular-nums text-muted-foreground">
           {activeItem.width}×{activeItem.height} ·{" "}
           {formatDurationSec(activeItem.effective_duration_sec ?? activeItem.duration_sec)} ·{" "}
