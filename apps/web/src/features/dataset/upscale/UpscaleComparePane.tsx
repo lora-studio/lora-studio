@@ -25,13 +25,15 @@ import {
 } from "@/features/dataset/compare/ImageCompareCanvas";
 import type { LoupeMagnification } from "@/features/dataset/compare/ImageCompareLoupe";
 import { UpscaleModelPickerPanel } from "@/features/dataset/upscale/UpscaleModelPickerPanel";
+import type { PresetMetaDraft } from "@/features/dataset/shared/PresetEditorDialog";
 import {
   getUpscaleModelOptions,
+  type UpscaleTaskPreset,
   type UpscaleTaskPresetId,
 } from "@/features/dataset/upscale/upscaleOptions";
 import type { UpscaleModelId } from "@/features/dataset/upscale/useUpscaleSharedSettings";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
-import { type DatasetItem, type QualitySpeedTier, resolveApiUrl } from "@/lib/api";
+import { type DatasetItem, resolveApiUrl } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 import type { useUpscalePreviewSession } from "./useUpscalePreviewSession";
 
@@ -41,10 +43,14 @@ interface UpscaleComparePaneProps {
   remainingBatchCount: number;
   capabilities: Parameters<typeof UpscaleModelPickerPanel>[0]["capabilities"];
   hideUnsupported: boolean;
-  qualityTier: QualitySpeedTier;
-  activeProfileDescription?: string;
-  onTierChange: (tier: QualitySpeedTier) => void;
+  presets: readonly UpscaleTaskPreset[];
   activePresetId: UpscaleTaskPresetId | null;
+  savingPreset?: boolean;
+  onSaveActivePreset?: () => Promise<void> | void;
+  onSaveAsNewPreset?: (meta: PresetMetaDraft) => Promise<void> | void;
+  onRenameActivePreset?: (meta: PresetMetaDraft) => Promise<void> | void;
+  onResetActivePreset?: () => Promise<void> | void;
+  onDeleteActivePreset?: () => Promise<void> | void;
   preview: ReturnType<typeof useUpscalePreviewSession>;
   onOpenSettings?: (scope?: SettingsScope) => void;
   onApplyAndSave: (closeAfter: boolean) => void;
@@ -62,10 +68,14 @@ export function UpscaleComparePane({
   remainingBatchCount,
   capabilities,
   hideUnsupported,
-  qualityTier,
-  activeProfileDescription,
-  onTierChange,
+  presets,
   activePresetId,
+  savingPreset,
+  onSaveActivePreset,
+  onSaveAsNewPreset,
+  onRenameActivePreset,
+  onResetActivePreset,
+  onDeleteActivePreset,
   preview,
   onOpenSettings,
   onApplyAndSave,
@@ -154,14 +164,17 @@ export function UpscaleComparePane({
         <UpscaleModelPickerPanel
           capabilities={capabilities}
           hideUnsupported={hideUnsupported}
-          qualityTier={qualityTier}
-          activeProfileDescription={activeProfileDescription}
-          onTierChange={(tier) => {
-            onTierChange(tier);
-            preview.resetSelectionToDefaults();
-          }}
+          presets={presets}
           activePresetId={activePresetId}
           onSelectPreset={preview.applyPreset}
+          isPresetModified={preview.isPresetModified}
+          savingPreset={savingPreset}
+          onSaveActivePreset={onSaveActivePreset}
+          onRevertActivePreset={preview.revertPreset}
+          onSaveAsNewPreset={onSaveAsNewPreset}
+          onRenameActivePreset={onRenameActivePreset}
+          onResetActivePreset={onResetActivePreset}
+          onDeleteActivePreset={onDeleteActivePreset}
           modelCapMap={preview.modelCapMap}
           selectedModels={preview.selectedModels}
           onToggleModel={preview.toggleModel}

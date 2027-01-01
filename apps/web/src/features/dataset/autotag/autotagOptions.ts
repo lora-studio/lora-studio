@@ -10,11 +10,15 @@ import {
   indexCapabilities,
   pickRecommendedOption,
 } from "@/hooks/useHardwareCapabilities";
-import type {
-  AutotagStartRequest,
-  HardwareCapabilitiesResponse,
-  QualitySpeedTier,
-} from "@/lib/api";
+import type { AutotagStartRequest, HardwareCapabilitiesResponse, UserPreset } from "@/lib/api";
+import {
+  asRecord,
+  mergeTaskPresets,
+  pickBoolean,
+  pickNumber,
+  pickString,
+  pickStringArray,
+} from "@/features/dataset/shared/presetMergeHelpers";
 
 export type AutotagModelGroup = string;
 
@@ -155,13 +159,22 @@ export const MODEL_OPTIONS: AutotagModelOption[] = [
   },
 ];
 
-export type AutotagTaskPresetId = "portrait" | "object" | "style" | "camera_filter" | "anime_booru";
+export type AutotagTaskPresetId = string;
 
 export interface AutotagTaskPreset extends WorkerTaskPresetItem<AutotagTaskPresetId> {
   mode: "vlm" | "booru";
   promptStyle: NonNullable<AutotagStartRequest["prompt_style"]>;
   customPrompt: string;
   preferredModels: readonly NonNullable<AutotagStartRequest["model"]>[];
+  model?: NonNullable<AutotagStartRequest["model"]>;
+  quantization?: NonNullable<AutotagStartRequest["quantization"]>;
+  ignoreTraits?: string;
+  cleanVlmFiller?: boolean;
+  wd14GeneralThreshold?: number;
+  wd14CharacterThreshold?: number;
+  wd14ReplaceUnderscores?: boolean;
+  wd14IncludeCharacterTags?: boolean;
+  wd14IncludeRatingTags?: boolean;
 }
 
 export const AUTOTAG_TASK_PRESETS: readonly AutotagTaskPreset[] = [
@@ -225,6 +238,81 @@ export function isWd14Model(model: string): boolean {
   return model === "wd14_swinv2" || model === "wd14_eva02";
 }
 
+function parseAutotagMode(raw: unknown, fallback: "vlm" | "booru"): "vlm" | "booru" {
+  return raw === "booru" || raw === "vlm" ? raw : fallback;
+}
+
+function parsePromptStyle(
+  raw: unknown,
+  fallback: NonNullable<AutotagStartRequest["prompt_style"]>,
+): NonNullable<AutotagStartRequest["prompt_style"]> {
+  return raw === "detailed" || raw === "booru_tags" || raw === "concise" ? raw : fallback;
+}
+
+function parseQuantization(
+  raw: unknown,
+): NonNullable<AutotagStartRequest["quantization"]> | undefined {
+  return raw === "4bit" || raw === "bf16" || raw === "fp16" || raw === "none" ? raw : undefined;
+}
+
+export function mergeAutotagPresets(userPresets: readonly UserPreset[]): AutotagTaskPreset[] {
+  return mergeTaskPresets(AUTOTAG_TASK_PRESETS, userPresets, {
+    applyOverride: (builtin, row) => {
+      const cfg = asRecord(row.config);
+      const model = pickString(cfg, "model") ?? builtin.model;
+      const mode = parseAutotagMode(cfg.mode, model && isWd14Model(model) ? "booru" : builtin.mode);
+      return {
+        ...builtin,
+        mode,
+        model,
+        quantization: parseQuantization(cfg.quantization) ?? builtin.quantization,
+        promptStyle: parsePromptStyle(cfg.promptStyle, builtin.promptStyle),
+        customPrompt: pickString(cfg, "customPrompt") ?? builtin.customPrompt,
+        ignoreTraits: pickString(cfg, "ignoreTraits") ?? builtin.ignoreTraits,
+        cleanVlmFiller: pickBoolean(cfg, "cleanVlmFiller") ?? builtin.cleanVlmFiller,
+        preferredModels: pickStringArray(cfg, "preferredModels") ?? builtin.preferredModels,
+        wd14GeneralThreshold:
+          pickNumber(cfg, "wd14GeneralThreshold") ?? builtin.wd14GeneralThreshold,
+        wd14CharacterThreshold:
+          pickNumber(cfg, "wd14CharacterThreshold") ?? builtin.wd14CharacterThreshold,
+        wd14ReplaceUnderscores:
+          pickBoolean(cfg, "wd14ReplaceUnderscores") ?? builtin.wd14ReplaceUnderscores,
+        wd14IncludeCharacterTags:
+          pickBoolean(cfg, "wd14IncludeCharacterTags") ?? builtin.wd14IncludeCharacterTags,
+        wd14IncludeRatingTags:
+          pickBoolean(cfg, "wd14IncludeRatingTags") ?? builtin.wd14IncludeRatingTags,
+      };
+    },
+    buildCustom: (row, defaultIcon) => {
+      const cfg = asRecord(row.config);
+      const model = pickString(cfg, "model");
+      const mode = parseAutotagMode(cfg.mode, model && isWd14Model(model) ? "booru" : "vlm");
+      return {
+        id: row.id,
+        label: row.name,
+        hint: row.description,
+        icon: defaultIcon,
+        mode,
+        model,
+        quantization: parseQuantization(cfg.quantization),
+        promptStyle: parsePromptStyle(
+          cfg.promptStyle,
+          mode === "booru" ? "booru_tags" : "detailed",
+        ),
+        customPrompt: pickString(cfg, "customPrompt") ?? "",
+        ignoreTraits: pickString(cfg, "ignoreTraits"),
+        cleanVlmFiller: pickBoolean(cfg, "cleanVlmFiller"),
+        preferredModels: pickStringArray(cfg, "preferredModels") ?? (model ? [model] : []),
+        wd14GeneralThreshold: pickNumber(cfg, "wd14GeneralThreshold"),
+        wd14CharacterThreshold: pickNumber(cfg, "wd14CharacterThreshold"),
+        wd14ReplaceUnderscores: pickBoolean(cfg, "wd14ReplaceUnderscores"),
+        wd14IncludeCharacterTags: pickBoolean(cfg, "wd14IncludeCharacterTags"),
+        wd14IncludeRatingTags: pickBoolean(cfg, "wd14IncludeRatingTags"),
+      };
+    },
+  });
+}
+
 export const QUANT_OPTIONS: Array<{
   value: NonNullable<AutotagStartRequest["quantization"]>;
   label: string;
@@ -247,30 +335,26 @@ export const STYLE_OPTIONS: Array<{
 export function resolveAutotagCapabilities({
   capabilities,
   hideUnsupported,
-  qualityTier,
   manualModel,
   manualQuant,
 }: {
   capabilities: HardwareCapabilitiesResponse | null;
   hideUnsupported: boolean;
-  qualityTier: QualitySpeedTier;
   manualModel: AutotagStartRequest["model"] | null;
   manualQuant: AutotagStartRequest["quantization"] | null;
 }) {
-  const activeProfile =
-    capabilities?.dataset.autotag_profiles?.find((p) => p.tier === qualityTier) ?? null;
-
   const allModels = getDatasetTaskModelOptions(capabilities, "autotag", MODEL_OPTIONS);
   const modelCapMap = indexCapabilities(capabilities?.dataset.autotag_models);
   const filteredModels = filterOptionsByCapability(allModels, modelCapMap, hideUnsupported);
 
-  const desiredModel = (manualModel ?? activeProfile?.model ?? "qwen25vl3b") as NonNullable<
+  const recommendedModel = pickRecommendedOption(filteredModels.visible, modelCapMap);
+  const desiredModel = (manualModel ?? recommendedModel ?? "qwen25vl3b") as NonNullable<
     AutotagStartRequest["model"]
   >;
   const effectiveModel = (
     filteredModels.visible.some((o) => o.value === desiredModel)
       ? desiredModel
-      : (pickRecommendedOption(filteredModels.visible, modelCapMap) ?? desiredModel)
+      : (recommendedModel ?? desiredModel)
   ) as NonNullable<AutotagStartRequest["model"]>;
 
   const quantCapMap = indexCapabilities(
@@ -279,15 +363,15 @@ export function resolveAutotagCapabilities({
   );
   const filteredQuants = filterOptionsByCapability(QUANT_OPTIONS, quantCapMap, hideUnsupported);
 
-  const desiredQuant = (manualQuant ??
-    (activeProfile && activeProfile.model === effectiveModel ? activeProfile.quantization : null) ??
-    pickRecommendedOption(filteredQuants.visible, quantCapMap) ??
-    "4bit") as NonNullable<AutotagStartRequest["quantization"]>;
+  const recommendedQuant = pickRecommendedOption(filteredQuants.visible, quantCapMap);
+  const desiredQuant = (manualQuant ?? recommendedQuant ?? "4bit") as NonNullable<
+    AutotagStartRequest["quantization"]
+  >;
 
   const effectiveQuant = (
     filteredQuants.visible.some((o) => o.value === desiredQuant)
       ? desiredQuant
-      : (pickRecommendedOption(filteredQuants.visible, quantCapMap) ?? desiredQuant)
+      : (recommendedQuant ?? desiredQuant)
   ) as NonNullable<AutotagStartRequest["quantization"]>;
 
   const selectedModelOption = allModels.find((o) => o.value === effectiveModel);
@@ -306,7 +390,6 @@ export function resolveAutotagCapabilities({
     filteredModels.unsupportedCount + (countQuants ? filteredQuants.unsupportedCount : 0);
 
   return {
-    activeProfile,
     allModels,
     modelCapMap,
     filteredModels,

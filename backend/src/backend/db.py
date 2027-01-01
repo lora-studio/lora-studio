@@ -165,6 +165,21 @@ CREATE TABLE IF NOT EXISTS model_usage (
     use_count INTEGER NOT NULL DEFAULT 1,
     last_context TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS user_presets (
+    scope TEXT NOT NULL,
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    is_builtin_override INTEGER NOT NULL DEFAULT 0,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (scope, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_presets_scope
+    ON user_presets(scope, updated_at DESC);
 """
 
 

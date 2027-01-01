@@ -350,7 +350,7 @@ def test_hardware_capabilities_amd_linux_and_windows() -> None:
     assert caps_linux.hardware.has_cuda is False
     assert _by_id(caps_linux.dataset.autotag_quantizations)["4bit"].support == "supported"
     assert _by_id(caps_linux.training.optimizers)["adamw8bit"].support == "supported"
-    assert {p.tier: p for p in caps_linux.training.profiles}["quality"].base_model == "flux-dev"
+    assert _by_id(caps_linux.training.base_models)["flux-dev"].support == "supported"
 
     caps_rdna2 = build_hardware_capabilities(
         _make_amd_sys_info(
@@ -384,9 +384,9 @@ def test_hardware_capabilities_amd_linux_and_windows() -> None:
     assert _by_id(caps_win.training.optimizers)["adamw8bit"].reason_code == "no_cuda_quantization"
     assert _by_id(caps_win.training.vram_presets)["8gb"].reason_code == "no_gpu"
     assert _by_id(caps_win.training.vram_presets)["16gb"].support == "unsupported"
-    win_at = {p.tier: p for p in caps_win.dataset.autotag_profiles}
-    assert win_at["quality"].model == "florence2"
-    assert win_at["quality"].quantization == "none"
+    win_at_models = _by_id(caps_win.dataset.autotag_models)
+    assert win_at_models["florence2"].support == "warning"
+    assert win_at_models["qwen25vl"].support == "unsupported"
 
 
 def test_preflight_and_engine_inspection_for_amd_rocm(

@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
+import { sameStringArray } from "@/features/dataset/shared/presetMergeHelpers";
 import type { UpscalePreviewSessionStatus } from "@/lib/api";
 import {
   pickPresetCompareModels,
-  UPSCALE_TASK_PRESETS,
   type UpscaleModelOption,
+  type UpscaleTaskPreset,
   type UpscaleTaskPresetId,
 } from "./upscaleOptions";
 import type { UpscaleModelId } from "./useUpscaleSharedSettings";
@@ -11,18 +12,22 @@ import type { UpscaleModelId } from "./useUpscaleSharedSettings";
 interface UseUpscaleCompareSelectionParams {
   session: UpscalePreviewSessionStatus | null;
   visibleModels: readonly UpscaleModelOption[];
+  presets: readonly UpscaleTaskPreset[];
   activePresetId: UpscaleTaskPresetId | null;
   onActivePresetChange: (presetId: UpscaleTaskPresetId | null) => void;
   effectiveModel: UpscaleModelId;
+  manualScale: number | null;
   onManualScaleChange: (scale: number | null) => void;
 }
 
 export function useUpscaleCompareSelection({
   session,
   visibleModels,
+  presets,
   activePresetId,
   onActivePresetChange,
   effectiveModel,
+  manualScale,
   onManualScaleChange,
 }: UseUpscaleCompareSelectionParams) {
   const [selectedModels, setSelectedModels] = useState<UpscaleModelId[]>([]);
@@ -31,12 +36,25 @@ export function useUpscaleCompareSelection({
   const [rightSourceId, setRightSourceId] = useState<string>("original");
   const [selectedApplyModel, setSelectedApplyModel] = useState<UpscaleModelId | null>(null);
 
-  const defaultModels = useMemo<UpscaleModelId[]>(() => {
-    if (activePresetId) {
-      const preset = UPSCALE_TASK_PRESETS.find((p) => p.id === activePresetId);
-      if (preset) {
-        return pickPresetCompareModels(preset, visibleModels, 3);
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === activePresetId) ?? null,
+    [activePresetId, presets],
+  );
+
+  const resolvePresetModels = useCallback(
+    (preset: UpscaleTaskPreset): UpscaleModelId[] => {
+      if (preset.models && preset.models.length > 0) {
+        const visible = preset.models.filter((m) => visibleModels.some((opt) => opt.value === m));
+        if (visible.length > 0) return visible.slice(0, 4);
       }
+      return pickPresetCompareModels(preset, visibleModels, 3);
+    },
+    [visibleModels],
+  );
+
+  const defaultModels = useMemo<UpscaleModelId[]>(() => {
+    if (activePreset) {
+      return resolvePresetModels(activePreset);
     }
     if (visibleModels.some((opt) => opt.value === effectiveModel)) {
       return [effectiveModel];
@@ -45,12 +63,25 @@ export function useUpscaleCompareSelection({
       return [visibleModels[0].value];
     }
     return [effectiveModel];
-  }, [activePresetId, effectiveModel, visibleModels]);
+  }, [activePreset, effectiveModel, resolvePresetModels, visibleModels]);
 
   const effectiveSelectedModels = useMemo(
     () => (hasEditedSelection ? selectedModels : defaultModels),
     [defaultModels, hasEditedSelection, selectedModels],
   );
+
+  const isPresetModified = useMemo(() => {
+    if (!activePreset) return false;
+    const expectedModels = resolvePresetModels(activePreset);
+    if (!sameStringArray(effectiveSelectedModels, expectedModels)) return true;
+    if (
+      activePreset.scale !== undefined &&
+      (manualScale ?? null) !== (activePreset.scale ?? null)
+    ) {
+      return true;
+    }
+    return false;
+  }, [activePreset, effectiveSelectedModels, manualScale, resolvePresetModels]);
 
   const completedCandidates = useMemo(
     () => (session?.candidates ?? []).filter((c) => c.status === "completed"),
@@ -116,7 +147,6 @@ export function useUpscaleCompareSelection({
 
   const toggleModel = useCallback(
     (model: UpscaleModelId) => {
-      onActivePresetChange(null);
       setHasEditedSelection(true);
       setSelectedModels((prev) => {
         const base = hasEditedSelection ? prev : defaultModels;
@@ -127,7 +157,7 @@ export function useUpscaleCompareSelection({
         return [...base, model];
       });
     },
-    [defaultModels, hasEditedSelection, onActivePresetChange],
+    [defaultModels, hasEditedSelection],
   );
 
   const applyPreset = useCallback(
@@ -136,15 +166,22 @@ export function useUpscaleCompareSelection({
         onActivePresetChange(null);
         return;
       }
-      const preset = UPSCALE_TASK_PRESETS.find((p) => p.id === presetId);
+      const preset = presets.find((p) => p.id === presetId);
       if (!preset) return;
       onActivePresetChange(presetId);
-      onManualScaleChange(null);
-      setSelectedModels(pickPresetCompareModels(preset, visibleModels, 3));
+      onManualScaleChange(preset.scale ?? null);
+      setSelectedModels(resolvePresetModels(preset));
       setHasEditedSelection(true);
     },
-    [activePresetId, onActivePresetChange, onManualScaleChange, visibleModels],
+    [activePresetId, onActivePresetChange, onManualScaleChange, presets, resolvePresetModels],
   );
+
+  const revertPreset = useCallback(() => {
+    if (!activePreset) return;
+    onManualScaleChange(activePreset.scale ?? null);
+    setSelectedModels(resolvePresetModels(activePreset));
+    setHasEditedSelection(true);
+  }, [activePreset, onManualScaleChange, resolvePresetModels]);
 
   const resetSelectionToDefaults = useCallback(() => {
     setHasEditedSelection(false);
@@ -160,6 +197,7 @@ export function useUpscaleCompareSelection({
     selectedModels: effectiveSelectedModels,
     setSelectedModels,
     setHasEditedSelection,
+    isPresetModified,
     completedCandidates,
     leftSourceId: effectiveLeftSourceId,
     setLeftSourceId,
@@ -170,6 +208,7 @@ export function useUpscaleCompareSelection({
     setSelectedApplyModel,
     toggleModel,
     applyPreset,
+    revertPreset,
     resetSelectionToDefaults,
     resetCompareSources,
     resetForItemSwitch,

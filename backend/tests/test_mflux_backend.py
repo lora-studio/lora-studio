@@ -336,10 +336,6 @@ def test_mflux_preflight_and_capabilities_on_apple_silicon(
     assert opts_36["adamw"].recommended is True
     assert opts_36["adamw8bit"].support == "unsupported"
     assert opts_36["prodigy"].support == "unsupported"
-    assert all(
-        p.base_model.startswith("flux") and p.optimizer == "adamw"
-        for p in caps_36.training.profiles
-    )
 
     monkeypatch.setattr(diag_pkg, "collect_system_info", lambda: sys_36)
     monkeypatch.setattr(

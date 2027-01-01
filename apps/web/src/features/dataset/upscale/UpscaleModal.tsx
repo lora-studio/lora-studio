@@ -457,6 +457,7 @@ function UpscaleCompareBridge({
     minShortSide: shared.minShortSide,
     modelCapMap: shared.modelCapMap,
     visibleModels: shared.filteredModels.visible,
+    presets: shared.presets,
     activePresetId: shared.activePresetId,
     onActivePresetChange: shared.setActivePresetId,
     effectiveModel: shared.effectiveModel,
@@ -465,6 +466,13 @@ function UpscaleCompareBridge({
     onItemUpdated,
     onCompleted,
     onClose,
+  });
+
+  const buildComparePresetConfig = () => ({
+    model: preview.selectedModels[0] ?? null,
+    models: [...preview.selectedModels],
+    preferredModels: [...preview.selectedModels],
+    scale: shared.manualScale,
   });
 
   const handleApplyAndBatch = async (model: UpscaleModelId, scale: number) => {
@@ -492,10 +500,14 @@ function UpscaleCompareBridge({
       remainingBatchCount={remainingBatchCount}
       capabilities={shared.capabilities}
       hideUnsupported={shared.hideUnsupported}
-      qualityTier={shared.qualityTier}
-      activeProfileDescription={shared.activeProfile?.description}
-      onTierChange={shared.handleTierChange}
+      presets={shared.presets}
       activePresetId={shared.activePresetId}
+      savingPreset={shared.savingPreset}
+      onSaveActivePreset={() => shared.saveActivePreset(buildComparePresetConfig())}
+      onSaveAsNewPreset={(meta) => shared.saveAsNewPreset(meta, buildComparePresetConfig())}
+      onRenameActivePreset={(meta) => shared.renameActivePreset(meta, buildComparePresetConfig())}
+      onResetActivePreset={shared.resetActivePreset}
+      onDeleteActivePreset={shared.deleteActivePreset}
       preview={preview}
       onOpenSettings={onOpenSettings}
       onApplyAndSave={(closeAfter) => void preview.applyCandidate({ closeAfter })}

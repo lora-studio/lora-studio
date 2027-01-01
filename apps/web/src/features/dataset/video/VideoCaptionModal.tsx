@@ -1,8 +1,8 @@
 import { cn } from "cn";
 import { Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { getModalityTheme } from "@/lib/theme/modality-theme";
-import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import type { PresetMetaDraft } from "@/features/dataset/shared/PresetEditorDialog";
 import {
   type WorkerDiagnosticReportRequest,
   WorkerEmptyTargetsNotice,
@@ -21,17 +22,23 @@ import {
   WorkerModalFooter,
   WorkerRuntimeInstallAlert,
 } from "@/features/dataset/shared/WorkerModalShared";
+import {
+  readDatasetWorkerPrefs,
+  writeDatasetWorkerPrefs,
+} from "@/features/dataset/shared/workerPrefsStorage";
 import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
 import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import { useDatasetWorkerJob } from "@/hooks/useDatasetWorkerJob";
 import { useHardwareCapabilities } from "@/hooks/useHardwareCapabilities";
-import { api, type DatasetItem, type KeyframeStrategy, type QualitySpeedTier } from "@/lib/api";
+import { useUserPresets } from "@/hooks/useUserPresets";
+import { api, type DatasetItem, type KeyframeStrategy } from "@/lib/api";
 import { VideoCaptionFineTuneFields } from "./VideoCaptionFineTuneFields";
 import {
+  mergeVideoCaptionPresets,
   resolveVideoCaptionCapabilities,
-  VIDEO_CAPTION_PRESETS,
   type VideoCaptionModel,
+  type VideoCaptionPreset,
   type VideoCaptionPresetId,
   type VideoCaptionQuant,
   type VideoCaptionStyle,
@@ -68,23 +75,75 @@ export function VideoCaptionModal({
   onItemUpdated,
   onCompleted,
 }: VideoCaptionModalProps) {
-  const [qualityTier, setQualityTier] = useState<QualitySpeedTier>("quality");
-  const [manualModel, setManualModel] = useState<VideoCaptionModel | null>(null);
-  const [manualQuant, setManualQuant] = useState<VideoCaptionQuant | null>(null);
-  const [promptStyle, setPromptStyle] = useState<VideoCaptionStyle>("detailed");
-  const [frameCount, setFrameCount] = useState(6);
-  const [samplingStrategy, setSamplingStrategy] = useState<KeyframeStrategy>("uniform");
-  const [useTrimRange, setUseTrimRange] = useState(true);
-  const [overwriteExisting, setOverwriteExisting] = useState(false);
-  const [cleanVlmFiller, setCleanVlmFiller] = useState(true);
-  const [ignoreTraits, setIgnoreTraits] = useState("");
-  const [customPrompt, setCustomPrompt] = useState("");
-  const [activePresetId, setActivePresetId] = useState<VideoCaptionPresetId | null>(null);
+  const savedPrefs = useMemo(() => readDatasetWorkerPrefs(datasetId).videoCaption, [datasetId]);
+  const [manualModel, setManualModel] = useState<VideoCaptionModel | null>(
+    savedPrefs?.manualModel ?? null,
+  );
+  const [manualQuant, setManualQuant] = useState<VideoCaptionQuant | null>(
+    savedPrefs?.manualQuant ?? null,
+  );
+  const [promptStyle, setPromptStyle] = useState<VideoCaptionStyle>(
+    savedPrefs?.promptStyle ?? "detailed",
+  );
+  const [frameCount, setFrameCount] = useState(savedPrefs?.frameCount ?? 6);
+  const [samplingStrategy, setSamplingStrategy] = useState<KeyframeStrategy>(
+    savedPrefs?.samplingStrategy ?? "uniform",
+  );
+  const [useTrimRange, setUseTrimRange] = useState(savedPrefs?.useTrimRange ?? true);
+  const [overwriteExisting, setOverwriteExisting] = useState(
+    savedPrefs?.overwriteExisting ?? false,
+  );
+  const [cleanVlmFiller, setCleanVlmFiller] = useState(savedPrefs?.cleanVlmFiller ?? true);
+  const [ignoreTraits, setIgnoreTraits] = useState(savedPrefs?.ignoreTraits ?? "");
+  const [customPrompt, setCustomPrompt] = useState(savedPrefs?.customPrompt ?? "");
+  const [activePresetId, setActivePresetId] = useState<VideoCaptionPresetId | null>(
+    savedPrefs?.activePresetId ?? null,
+  );
   const [onlySelected, setOnlySelected] = useState(defaultOnlySelected && selectedIds.length > 0);
   const [fineTuneOverride, setFineTuneOverride] = useState<boolean | null>(null);
   const [isStarting, setIsStarting] = useState(false);
 
+  useEffect(() => {
+    writeDatasetWorkerPrefs(datasetId, {
+      videoCaption: {
+        activePresetId,
+        manualModel,
+        manualQuant,
+        promptStyle,
+        frameCount,
+        samplingStrategy,
+        useTrimRange,
+        cleanVlmFiller,
+        ignoreTraits,
+        customPrompt,
+        overwriteExisting,
+      },
+    });
+  }, [
+    activePresetId,
+    cleanVlmFiller,
+    customPrompt,
+    datasetId,
+    frameCount,
+    ignoreTraits,
+    manualModel,
+    manualQuant,
+    overwriteExisting,
+    promptStyle,
+    samplingStrategy,
+    useTrimRange,
+  ]);
+
   const { capabilities, hideUnsupported } = useHardwareCapabilities(open);
+  const userPresetsState = useUserPresets("video_caption", open);
+  const presets = useMemo(
+    () => mergeVideoCaptionPresets(userPresetsState.presets),
+    [userPresetsState.presets],
+  );
+  const activePreset = useMemo(
+    () => presets.find((p) => p.id === activePresetId) ?? null,
+    [activePresetId, presets],
+  );
   const fineTuneOpen = fineTuneOverride ?? !hideUnsupported;
 
   const resolved = useMemo(
@@ -92,11 +151,10 @@ export function VideoCaptionModal({
       resolveVideoCaptionCapabilities({
         capabilities,
         hideUnsupported,
-        qualityTier,
         manualModel,
         manualQuant,
       }),
-    [capabilities, hideUnsupported, manualModel, manualQuant, qualityTier],
+    [capabilities, hideUnsupported, manualModel, manualQuant],
   );
 
   const {
@@ -150,17 +208,141 @@ export function VideoCaptionModal({
   const isInstalling = installStatus?.status === "installing";
   const needsRuntime = resolved.effectiveModel !== "heuristic" && vlmReady === false;
 
+  const applyPresetValues = useCallback(
+    (preset: VideoCaptionPreset) => {
+      setPromptStyle(preset.promptStyle);
+      setCustomPrompt(preset.customPrompt);
+      if (preset.ignoreTraits !== undefined) setIgnoreTraits(preset.ignoreTraits);
+      if (preset.frameCount !== undefined) setFrameCount(preset.frameCount);
+      if (preset.samplingStrategy !== undefined) setSamplingStrategy(preset.samplingStrategy);
+      if (preset.cleanVlmFiller !== undefined) setCleanVlmFiller(preset.cleanVlmFiller);
+      if (preset.model && resolved.filteredModels.visible.some((o) => o.value === preset.model)) {
+        setManualModel(preset.model);
+        setManualQuant(preset.quantization ?? null);
+      } else if (preset.quantization) {
+        setManualQuant(preset.quantization);
+      }
+    },
+    [resolved.filteredModels.visible],
+  );
+
+  const isPresetModified = useMemo(() => {
+    if (!activePreset) return false;
+    if (promptStyle !== activePreset.promptStyle) return true;
+    if (customPrompt !== activePreset.customPrompt) return true;
+    if (activePreset.model && resolved.effectiveModel !== activePreset.model) return true;
+    if (activePreset.quantization && resolved.effectiveQuant !== activePreset.quantization) {
+      return true;
+    }
+    if (activePreset.ignoreTraits !== undefined && ignoreTraits !== activePreset.ignoreTraits) {
+      return true;
+    }
+    if (activePreset.frameCount !== undefined && frameCount !== activePreset.frameCount) {
+      return true;
+    }
+    if (
+      activePreset.samplingStrategy !== undefined &&
+      samplingStrategy !== activePreset.samplingStrategy
+    ) {
+      return true;
+    }
+    if (
+      activePreset.cleanVlmFiller !== undefined &&
+      cleanVlmFiller !== activePreset.cleanVlmFiller
+    ) {
+      return true;
+    }
+    return false;
+  }, [
+    activePreset,
+    cleanVlmFiller,
+    customPrompt,
+    frameCount,
+    ignoreTraits,
+    promptStyle,
+    resolved.effectiveModel,
+    resolved.effectiveQuant,
+    samplingStrategy,
+  ]);
+
+  const buildCurrentPresetConfig = () => ({
+    model: resolved.effectiveModel,
+    quantization: resolved.effectiveQuant,
+    promptStyle,
+    customPrompt,
+    ignoreTraits,
+    frameCount,
+    samplingStrategy,
+    cleanVlmFiller,
+  });
+
   const handleSelectPreset = (id: VideoCaptionPresetId) => {
     if (activePresetId === id) {
       setActivePresetId(null);
       setCustomPrompt("");
       return;
     }
-    const preset = VIDEO_CAPTION_PRESETS.find((p) => p.id === id);
+    const preset = presets.find((p) => p.id === id);
     if (!preset) return;
     setActivePresetId(id);
-    setPromptStyle(preset.promptStyle);
-    setCustomPrompt(preset.customPrompt);
+    applyPresetValues(preset);
+  };
+
+  const handleSaveActivePreset = async () => {
+    if (!activePreset) return;
+    const config = buildCurrentPresetConfig();
+    if (activePreset.isCustom) {
+      await userPresetsState.updatePreset("video_caption", activePreset.id, { config });
+    } else {
+      await userPresetsState.upsertPreset("video_caption", activePreset.id, {
+        name: activePreset.label,
+        description: activePreset.hint,
+        is_builtin_override: true,
+        config,
+      });
+    }
+    toast.success(`Saved preset "${activePreset.label}"`);
+  };
+
+  const handleSaveAsNewPreset = async (meta: PresetMetaDraft) => {
+    const created = await userPresetsState.createPreset("video_caption", {
+      name: meta.name,
+      description: meta.description,
+      config: buildCurrentPresetConfig(),
+    });
+    setActivePresetId(created.id);
+    toast.success(`Created preset "${created.name}"`);
+  };
+
+  const handleRenameActivePreset = async (meta: PresetMetaDraft) => {
+    if (!activePreset) return;
+    if (activePreset.isCustom || activePreset.isBuiltinOverride) {
+      await userPresetsState.updatePreset("video_caption", activePreset.id, {
+        name: meta.name,
+        description: meta.description,
+      });
+    } else {
+      await userPresetsState.upsertPreset("video_caption", activePreset.id, {
+        name: meta.name,
+        description: meta.description,
+        is_builtin_override: true,
+        config: buildCurrentPresetConfig(),
+      });
+    }
+    toast.success(`Updated preset "${meta.name}"`);
+  };
+
+  const handleResetActivePreset = async () => {
+    if (!activePreset?.isBuiltinOverride) return;
+    await userPresetsState.deletePreset("video_caption", activePreset.id);
+    toast.success(`Reset "${activePreset.label}" to default`);
+  };
+
+  const handleDeleteActivePreset = async () => {
+    if (!activePreset?.isCustom) return;
+    await userPresetsState.deletePreset("video_caption", activePreset.id);
+    setActivePresetId(null);
+    toast.success(`Deleted preset "${activePreset.label}"`);
   };
 
   const handleStart = async () => {
@@ -226,27 +408,19 @@ export function VideoCaptionModal({
             </Alert>
           )}
 
-          {hideUnsupported && (
-            <QualitySpeedControl
-              compact
-              value={qualityTier}
-              onChange={(nextTier) => {
-                setQualityTier(nextTier);
-                setManualModel(null);
-                setManualQuant(null);
-                setActivePresetId(null);
-              }}
-              description={resolved.activeProfile?.description}
-              hardware={capabilities?.hardware}
-              disabled={isRunning}
-            />
-          )}
-
           <WorkerTaskPresets
-            presets={VIDEO_CAPTION_PRESETS}
+            presets={presets}
             activePresetId={activePresetId}
             onSelect={handleSelectPreset}
             disabled={isRunning}
+            isModified={isPresetModified}
+            saving={userPresetsState.saving}
+            onSaveActive={handleSaveActivePreset}
+            onRevertActive={() => activePreset && applyPresetValues(activePreset)}
+            onSaveAsNew={handleSaveAsNewPreset}
+            onRenameActive={handleRenameActivePreset}
+            onResetActiveToDefault={handleResetActivePreset}
+            onDeleteActive={handleDeleteActivePreset}
           />
 
           <FieldDescription className="rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 text-[11px] leading-snug">
@@ -331,10 +505,7 @@ export function VideoCaptionModal({
             onPromptStyleChange={setPromptStyle}
             onSamplingStrategyChange={setSamplingStrategy}
             onIgnoreTraitsChange={setIgnoreTraits}
-            onCustomPromptChange={(value) => {
-              setCustomPrompt(value);
-              setActivePresetId(null);
-            }}
+            onCustomPromptChange={setCustomPrompt}
             onUseTrimRangeChange={setUseTrimRange}
             onCleanVlmFillerChange={setCleanVlmFiller}
           />

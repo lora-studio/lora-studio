@@ -6,7 +6,19 @@ import {
 import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
 import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
 import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
-import type { DatasetItem, HardwareCapabilitiesResponse, UpscaleStartRequest } from "@/lib/api";
+import {
+  asRecord,
+  mergeTaskPresets,
+  pickNullableNumber,
+  pickString,
+  pickStringArray,
+} from "@/features/dataset/shared/presetMergeHelpers";
+import type {
+  DatasetItem,
+  HardwareCapabilitiesResponse,
+  UpscaleStartRequest,
+  UserPreset,
+} from "@/lib/api";
 
 export type UpscaleModelGroup = string;
 
@@ -187,15 +199,13 @@ export function getUpscaleModelOptions(
   return getDatasetTaskModelOptions(capabilities, "upscale", UPSCALE_MODELS);
 }
 
-export type UpscaleTaskPresetId =
-  | "natural_photo"
-  | "vintage_degraded"
-  | "crisp_detail"
-  | "anime_art"
-  | "preserve_grain";
+export type UpscaleTaskPresetId = string;
 
 export interface UpscaleTaskPreset extends WorkerTaskPresetItem<UpscaleTaskPresetId> {
   preferredModels: readonly NonNullable<UpscaleStartRequest["model"]>[];
+  model?: NonNullable<UpscaleStartRequest["model"]>;
+  models?: readonly NonNullable<UpscaleStartRequest["model"]>[];
+  scale?: number | null;
 }
 
 export const UPSCALE_TASK_PRESETS: readonly UpscaleTaskPreset[] = [
@@ -237,6 +247,48 @@ export const UPSCALE_TASK_PRESETS: readonly UpscaleTaskPreset[] = [
 ];
 
 const BUCKET_DIM_RE = /\((\d+)[×x](\d+)\)/;
+
+function parseUpscaleScale(raw: unknown): number | null | undefined {
+  if (raw === null) return null;
+  if (typeof raw === "number" && [2, 3, 4].includes(raw)) return raw;
+  return undefined;
+}
+
+export function mergeUpscalePresets(userPresets: readonly UserPreset[]): UpscaleTaskPreset[] {
+  return mergeTaskPresets(UPSCALE_TASK_PRESETS, userPresets, {
+    applyOverride: (builtin, row) => {
+      const cfg = asRecord(row.config);
+      const models = pickStringArray(cfg, "models");
+      const preferred =
+        pickStringArray(cfg, "preferredModels") ?? models ?? builtin.preferredModels;
+      const scale = parseUpscaleScale(pickNullableNumber(cfg, "scale"));
+      return {
+        ...builtin,
+        model: pickString(cfg, "model") ?? builtin.model,
+        models: models ?? builtin.models,
+        preferredModels: preferred,
+        scale: scale !== undefined ? scale : builtin.scale,
+      };
+    },
+    buildCustom: (row, defaultIcon) => {
+      const cfg = asRecord(row.config);
+      const model = pickString(cfg, "model");
+      const models = pickStringArray(cfg, "models") ?? (model ? [model] : []);
+      const preferred = pickStringArray(cfg, "preferredModels") ?? models;
+      const scale = parseUpscaleScale(pickNullableNumber(cfg, "scale"));
+      return {
+        id: row.id,
+        label: row.name,
+        hint: row.description,
+        icon: defaultIcon,
+        model,
+        models,
+        preferredModels: preferred,
+        scale,
+      };
+    },
+  });
+}
 
 function resolveItemHealthThreshold(
   item: DatasetItem,

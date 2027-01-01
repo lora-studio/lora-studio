@@ -28,6 +28,7 @@ import type {
   ModelPathToggleRequest,
   ModelStorageResponse,
   ModelStorageUpdateRequest,
+  PresetScope,
   ReleaseInfoResponse,
   RemoteServerConfigResponse,
   RemoteServerConfigUpdate,
@@ -40,6 +41,11 @@ import type {
   StorageCleanupResult,
   StorageOverviewResponse,
   SystemInfoResponse,
+  UserPreset,
+  UserPresetCreate,
+  UserPresetListResponse,
+  UserPresetUpdate,
+  UserPresetUpsert,
 } from "./types";
 
 export const systemApi = {
@@ -183,4 +189,36 @@ export const systemApi = {
     request<HostAccessRotateResponse>("/api/system/remote/host/token", { method: "POST" }),
   revokeHostAccessToken: () =>
     request<HostAccessStatusResponse>("/api/system/remote/host/token", { method: "DELETE" }),
+  listUserPresets: (scope?: PresetScope) =>
+    request<UserPresetListResponse>(
+      scope ? `/api/system/presets?scope=${encodeURIComponent(scope)}` : "/api/system/presets",
+    ),
+  createUserPreset: (scope: PresetScope, body: UserPresetCreate) =>
+    request<UserPreset>(`/api/system/presets/${encodeURIComponent(scope)}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  upsertUserPreset: (scope: PresetScope, presetId: string, body: UserPresetUpsert) =>
+    request<UserPreset>(
+      `/api/system/presets/${encodeURIComponent(scope)}/${encodeURIComponent(presetId)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(body),
+      },
+    ),
+  updateUserPreset: (scope: PresetScope, presetId: string, body: UserPresetUpdate) =>
+    request<UserPreset>(
+      `/api/system/presets/${encodeURIComponent(scope)}/${encodeURIComponent(presetId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      },
+    ),
+  deleteUserPreset: (scope: PresetScope, presetId: string) =>
+    request<void>(
+      `/api/system/presets/${encodeURIComponent(scope)}/${encodeURIComponent(presetId)}`,
+      {
+        method: "DELETE",
+      },
+    ),
 };

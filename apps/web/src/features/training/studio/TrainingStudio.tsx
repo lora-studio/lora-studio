@@ -32,6 +32,7 @@ import {
 } from "./trainingTaskPresets";
 import { TrainingWorkspaceToolbar } from "./TrainingWorkspaceToolbar";
 import { useTrainingCapabilities } from "./useTrainingCapabilities";
+import { useTrainingEditablePresets } from "./useTrainingEditablePresets";
 import { useTrainingStudioState } from "./useTrainingStudioState";
 import { VideoTrainingParamsCard } from "./VideoTrainingParamsCard";
 
@@ -55,6 +56,7 @@ export function TrainingStudio({
   settingsVersion = 0,
 }: TrainingStudioProps) {
   const [advancedOverride, setAdvancedOverride] = useState<boolean | null>(null);
+  const [isPresetDirty, setIsPresetDirty] = useState(false);
   const appliedSmartDefaultRef = useRef(false);
 
   const studio = useTrainingStudioState({
@@ -100,10 +102,10 @@ export function TrainingStudio({
       setStudioConfig(finalNext);
       if (trackedChanged) {
         setActiveTaskPresetId(null);
-        setActiveCommunityPresetId(null);
+        setIsPresetDirty(true);
       }
     },
-    [setActiveCommunityPresetId, setActiveTaskPresetId, setStudioConfig],
+    [setActiveTaskPresetId, setStudioConfig],
   );
 
   const selectedJob = studio.jobs.find((j) => j.id === studio.selectedJobId) ?? null;
@@ -149,6 +151,24 @@ export function TrainingStudio({
   const targetLabel = isRemoteTarget
     ? (remoteGpu?.name ?? "Remote GPU")
     : (studio.presetsData?.detected_gpu ?? "CPU mode");
+
+  const editablePresets = useTrainingEditablePresets({
+    isActiveTab,
+    modality: activeModality,
+    effectiveBaseModel: caps.effectiveBaseModel,
+    availableVramMb,
+    config: studio.config,
+    communityPresets: studio.presetsData?.community_presets ?? [],
+    activeCommunityPresetId: studio.activeCommunityPresetId,
+    setActiveCommunityPresetId,
+    isPresetDirty,
+    setIsPresetDirty,
+  });
+
+  const mergedVisibleCommunityPresets = caps.filteredCommunityPresets.visible.map((item) => {
+    const merged = editablePresets.mergedCommunityPresets.find((p) => p.id === item.preset.id);
+    return merged ? { ...item, preset: merged } : item;
+  });
 
   const workspaceMain = (
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -274,18 +294,89 @@ export function TrainingStudio({
                   datasetItemCount={selectedDataset?.item_count}
                   effectiveHideUnsupported={caps.effectiveHideUnsupported}
                   activeTaskPresetId={studio.activeTaskPresetId}
-                  communityPresets={caps.filteredCommunityPresets.visible}
+                  communityPresets={mergedVisibleCommunityPresets}
+                  overriddenCommunityIds={editablePresets.overriddenCommunityIds}
                   hiddenCommunityPresetsCount={caps.filteredCommunityPresets.hiddenCount}
                   hiddenCommunityVramSummary={caps.filteredCommunityPresets.hiddenVramSummary}
                   activeCommunityPresetId={studio.activeCommunityPresetId}
-                  onApplyCommunityPreset={(preset) =>
+                  customPresets={editablePresets.customPresets}
+                  availableVramGb={availableVramMb / 1024}
+                  hasUnsavedPresetChanges={editablePresets.hasUnsavedPresetChanges}
+                  savingPreset={editablePresets.saving}
+                  isActiveCustomPreset={Boolean(editablePresets.activeCustomPreset)}
+                  isActiveOverridden={editablePresets.isActiveOverridden}
+                  activePresetName={
+                    editablePresets.activeCustomPreset?.name ??
+                    editablePresets.activeCommunityPreset?.name
+                  }
+                  activePresetDescription={
+                    editablePresets.activeCustomPreset?.description ??
+                    editablePresets.activeCommunityPreset?.description
+                  }
+                  onApplyCommunityPreset={(preset) => {
+                    setIsPresetDirty(false);
                     studio.applyCommunityPreset(preset, {
                       modality: activeModality,
                       datasetItemCount: selectedDataset?.item_count,
                       recommendedMemory: caps.recommendedMemory,
                       autoTuneMemory: caps.effectiveHideUnsupported,
-                    })
-                  }
+                    });
+                  }}
+                  onApplyCustomPreset={(preset) => {
+                    setIsPresetDirty(false);
+                    setActiveTaskPresetId(null);
+                    setActiveCommunityPresetId(preset.id);
+                    const o = preset.overrides;
+                    setStudioConfig((prev) => ({
+                      ...prev,
+                      preset_id: null,
+                      ...(o.lora_rank != null ? { lora_rank: o.lora_rank } : {}),
+                      ...(o.lora_alpha != null ? { lora_alpha: o.lora_alpha } : {}),
+                      ...(o.steps != null ? { steps: o.steps } : {}),
+                      ...(o.learning_rate != null ? { learning_rate: o.learning_rate } : {}),
+                      ...(o.batch_size != null ? { batch_size: o.batch_size } : {}),
+                      ...(o.gradient_accumulation != null
+                        ? { gradient_accumulation: o.gradient_accumulation }
+                        : {}),
+                      ...(o.resolution && o.resolution.length > 0
+                        ? { resolution: [...o.resolution] }
+                        : {}),
+                      ...(o.optimizer != null ? { optimizer: o.optimizer } : {}),
+                      ...(o.dtype != null ? { dtype: o.dtype } : {}),
+                      ...(o.quantize != null ? { quantize: o.quantize } : {}),
+                      ...(o.quantization_precision != null
+                        ? { quantization_precision: o.quantization_precision }
+                        : {}),
+                      ...(o.low_vram != null ? { low_vram: o.low_vram } : {}),
+                      ...(o.gradient_checkpointing != null
+                        ? { gradient_checkpointing: o.gradient_checkpointing }
+                        : {}),
+                      ...(o.cache_text_embeddings != null
+                        ? { cache_text_embeddings: o.cache_text_embeddings }
+                        : {}),
+                      ...(o.preview_mode != null ? { preview_mode: o.preview_mode } : {}),
+                      ...(o.checkpoint_count != null
+                        ? { checkpoint_count: o.checkpoint_count }
+                        : {}),
+                      ...(activeModality === "video" && o.video_num_frames != null
+                        ? { video_num_frames: o.video_num_frames }
+                        : {}),
+                      ...(activeModality === "video" && o.video_fps != null
+                        ? { video_fps: o.video_fps, sample_fps: o.video_fps }
+                        : {}),
+                    }));
+                  }}
+                  onSaveActivePreset={editablePresets.handleSaveActive}
+                  onSaveAsNewPreset={editablePresets.handleSaveAsNew}
+                  onRenameActivePreset={editablePresets.handleRenameActive}
+                  onResetActivePreset={async () => {
+                    if (studio.activeCommunityPresetId) {
+                      await editablePresets.handleResetCommunityPreset(
+                        studio.activeCommunityPresetId,
+                      );
+                    }
+                  }}
+                  onDeleteCustomPreset={editablePresets.handleDeleteCustomPreset}
                   onOpenSettings={onOpenSettings}
                   autoManageMemory={caps.autoManageMemory}
                   memoryAutoTuned={caps.memoryAutoTuned}

@@ -1,14 +1,28 @@
-import { Check, Cpu } from "lucide-react";
-import type { ReactNode } from "react";
+import { Check, Cpu, MoreHorizontal, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  PresetEditorDialog,
+  type PresetMetaDraft,
+} from "@/features/dataset/shared/PresetEditorDialog";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { CommunityPreset, TrainingConfig } from "@/lib/api";
 import type { EvaluatedCommunityPreset } from "./communityPresets";
 import { CommunityPresetsSection } from "./CommunityPresetsSection";
 import { formatQuantizationBadgeLabel } from "./trainingConfigHelpers";
 import type { TrainingTaskPresetId } from "./trainingTaskPresets";
+import { TrainingUserPresetsSection } from "./TrainingUserPresetsSection";
+import type { TrainingCustomPreset } from "./useTrainingEditablePresets";
 
 interface TrainingProfileCardProps {
   modality: "image" | "video";
@@ -16,10 +30,25 @@ interface TrainingProfileCardProps {
   effectiveHideUnsupported: boolean;
   activeTaskPresetId: TrainingTaskPresetId | null;
   communityPresets: readonly EvaluatedCommunityPreset[];
+  overriddenCommunityIds?: ReadonlySet<string>;
   hiddenCommunityPresetsCount: number;
   hiddenCommunityVramSummary: string | null;
   activeCommunityPresetId: string | null;
+  customPresets: readonly TrainingCustomPreset[];
+  availableVramGb: number;
+  hasUnsavedPresetChanges: boolean;
+  savingPreset: boolean;
+  isActiveCustomPreset: boolean;
+  isActiveOverridden: boolean;
+  activePresetName?: string;
+  activePresetDescription?: string;
   onApplyCommunityPreset: (preset: CommunityPreset) => void;
+  onApplyCustomPreset: (preset: TrainingCustomPreset) => void;
+  onSaveActivePreset: () => Promise<void>;
+  onSaveAsNewPreset: (meta: PresetMetaDraft) => Promise<void>;
+  onRenameActivePreset: (meta: PresetMetaDraft) => Promise<void>;
+  onResetActivePreset: () => Promise<void>;
+  onDeleteCustomPreset: (presetId: string) => Promise<void>;
   onOpenSettings?: (scope: SettingsScope) => void;
   autoManageMemory: boolean;
   memoryAutoTuned: boolean;
@@ -41,10 +70,25 @@ export function TrainingProfileCard({
   effectiveHideUnsupported,
   activeTaskPresetId,
   communityPresets,
+  overriddenCommunityIds,
   hiddenCommunityPresetsCount,
   hiddenCommunityVramSummary,
   activeCommunityPresetId,
+  customPresets,
+  availableVramGb,
+  hasUnsavedPresetChanges,
+  savingPreset,
+  isActiveCustomPreset,
+  isActiveOverridden,
+  activePresetName,
+  activePresetDescription,
   onApplyCommunityPreset,
+  onApplyCustomPreset,
+  onSaveActivePreset,
+  onSaveAsNewPreset,
+  onRenameActivePreset,
+  onResetActivePreset,
+  onDeleteCustomPreset,
   onOpenSettings,
   autoManageMemory,
   memoryAutoTuned,
@@ -59,11 +103,13 @@ export function TrainingProfileCard({
   config,
   headerNotice,
 }: TrainingProfileCardProps) {
+  const [editorMode, setEditorMode] = useState<"create" | "edit" | null>(null);
   const modelLabel = selectedBaseModelName ?? effectiveBaseModel;
   const resolutionLabel =
     modality === "video"
       ? `${(config.resolution ?? []).join(" / ")}px · ${config.video_num_frames ?? 49}f @ ${config.video_fps ?? 16}fps`
       : `${(config.resolution ?? []).join(" / ")}px`;
+  const hasSelectedPreset = Boolean(activeCommunityPresetId && activePresetName);
 
   return (
     <Card>
@@ -76,20 +122,107 @@ export function TrainingProfileCard({
                 Custom
               </Badge>
             )}
+            {hasSelectedPreset && hasUnsavedPresetChanges && (
+              <Badge
+                variant="outline"
+                className="h-5 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+              >
+                Modified
+              </Badge>
+            )}
           </div>
-          {headerNotice}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {headerNotice}
+            {hasSelectedPreset && hasUnsavedPresetChanges && (
+              <Button
+                type="button"
+                size="xs"
+                variant="secondary"
+                disabled={savingPreset}
+                onClick={() => void onSaveActivePreset()}
+                className="h-6 gap-1 px-2 text-[11px]"
+              >
+                {savingPreset ? <Spinner className="size-3" /> : <Save className="size-3" />}
+                Save
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={savingPreset}
+              onClick={() => setEditorMode("create")}
+              className="h-6 gap-1 px-2 text-[11px]"
+            >
+              <Plus className="size-3" />
+              Save New
+            </Button>
+            {hasSelectedPreset && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      variant="ghost"
+                      disabled={savingPreset}
+                      aria-label="Training preset actions"
+                      className="size-6"
+                    />
+                  }
+                >
+                  <MoreHorizontal className="size-3.5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => setEditorMode("edit")}>
+                    <Pencil className="size-3.5" />
+                    Edit name &amp; description...
+                  </DropdownMenuItem>
+                  {isActiveOverridden && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => void onResetActivePreset()}>
+                        <RotateCcw className="size-3.5" />
+                        Reset to default
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  {isActiveCustomPreset && activeCommunityPresetId && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => void onDeleteCustomPreset(activeCommunityPresetId)}
+                      >
+                        <Trash2 className="size-3.5" />
+                        Delete preset
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </div>
         <CardDescription className="text-xs">
           Tuned for <span className="font-medium text-foreground">{modelLabel}</span> on{" "}
-          {targetLabel}. Presets adjust training depth &amp; memory without changing your base
-          model.
+          {targetLabel}. Save custom presets or edit any registry preset directly.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-3.5">
+        <TrainingUserPresetsSection
+          presets={customPresets}
+          activePresetId={activeCommunityPresetId}
+          availableVramGb={availableVramGb}
+          onApply={onApplyCustomPreset}
+          onDelete={(id) => void onDeleteCustomPreset(id)}
+        />
+
         <CommunityPresetsSection
           presets={communityPresets}
           activeCommunityPresetId={activeCommunityPresetId}
+          overriddenPresetIds={overriddenCommunityIds}
           selectedModelLabel={modelLabel}
           modality={modality}
           datasetItemCount={datasetItemCount}
@@ -159,6 +292,24 @@ export function TrainingProfileCard({
           )}
         </div>
       </CardContent>
+
+      {editorMode && (
+        <PresetEditorDialog
+          open
+          mode={editorMode}
+          saving={savingPreset}
+          initialName={editorMode === "edit" ? (activePresetName ?? "") : ""}
+          initialDescription={editorMode === "edit" ? (activePresetDescription ?? "") : ""}
+          onClose={() => setEditorMode(null)}
+          onSubmit={async (meta) => {
+            if (editorMode === "create") {
+              await onSaveAsNewPreset(meta);
+            } else {
+              await onRenameActivePreset(meta);
+            }
+          }}
+        />
+      )}
     </Card>
   );
 }
