@@ -1,6 +1,5 @@
-import { ArrowLeft, Clock, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { ModalityBadge } from "@/components/ModalityBadge";
+import { ArrowLeft, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,7 +12,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Empty,
   EmptyContent,
@@ -25,9 +23,13 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ProjectSelectionBar } from "@/features/project/ProjectSelectionBar";
+import { TrashedProjectCard } from "@/features/project/TrashedProjectCard";
+import { useCardGridSelection } from "@/features/project/useCardGridSelection";
+import { useCardMarqueeSelection } from "@/features/project/useCardMarqueeSelection";
 import { useRetainedValue } from "@/hooks/useRetainedValue";
 import type { TrashedDatasetSummary, TrashListResponse } from "@/lib/api";
-import { formatFileSize, formatRelativeDate } from "@/lib/format";
+import { formatFileSize } from "@/lib/format";
 
 interface ProjectTrashViewProps {
   trash: TrashListResponse | null;
@@ -35,17 +37,9 @@ interface ProjectTrashViewProps {
   onRefresh: () => void;
   onRestore: (datasetId: string, name: string) => Promise<void>;
   onDeleteForever: (datasetId: string, name: string) => Promise<void>;
+  onBatchRestore: (datasetIds: string[]) => Promise<void>;
+  onBatchDeleteForever: (datasetIds: string[]) => Promise<void>;
   onEmptyTrash: () => Promise<void>;
-}
-
-function formatExpiryLabel(item: TrashedDatasetSummary): string {
-  if (item.days_remaining === null || item.days_remaining === undefined) {
-    return "Never expires";
-  }
-  if (item.days_remaining <= 0) {
-    return "Expires today";
-  }
-  return item.days_remaining === 1 ? "Expires in 1 day" : `Expires in ${item.days_remaining} days`;
 }
 
 export function ProjectTrashView({
@@ -54,16 +48,24 @@ export function ProjectTrashView({
   onRefresh,
   onRestore,
   onDeleteForever,
+  onBatchRestore,
+  onBatchDeleteForever,
   onEmptyTrash,
 }: ProjectTrashViewProps) {
   const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [emptying, setEmptying] = useState(false);
   const [confirmEmptyOpen, setConfirmEmptyOpen] = useState(false);
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<TrashedDatasetSummary | null>(
     null,
   );
+  const [confirmBatchDeleteIds, setConfirmBatchDeleteIds] = useState<string[] | null>(null);
   const displayDeleteTarget = useRetainedValue(confirmDeleteTarget);
+  const displayBatchDeleteIds = useRetainedValue(
+    confirmBatchDeleteIds && confirmBatchDeleteIds.length > 0 ? confirmBatchDeleteIds : null,
+  );
   const busyIdsRef = useRef<Set<string>>(new Set());
+  const contentRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -73,10 +75,43 @@ export function ProjectTrashView({
     };
   }, []);
 
-  const items = trash?.items ?? [];
+  const items = useMemo(() => trash?.items ?? [], [trash?.items]);
+  const orderedIds = useMemo(() => items.map((item) => item.id), [items]);
   const totalCount = trash?.total_count ?? items.length;
   const totalSize = trash?.total_size_bytes ?? 0;
   const retentionDays = trash?.retention_days ?? 30;
+  const hasBlockingModal =
+    confirmEmptyOpen || Boolean(confirmDeleteTarget) || Boolean(confirmBatchDeleteIds);
+
+  const selection = useCardGridSelection({
+    orderedIds,
+    enabled: items.length > 0,
+    hasBlockingModal,
+  });
+
+  const { marqueeRect, onCanvasPointerDown } = useCardMarqueeSelection({
+    contentRef,
+    selectedIds: selection.selectedIds,
+    onSetSelection: selection.setSelection,
+    onClearSelection: selection.clearSelection,
+    enabled: items.length > 0 && !hasBlockingModal,
+  });
+
+  const selectedItems = useMemo(
+    () => items.filter((item) => selection.selectedIds.has(item.id)),
+    [items, selection.selectedIds],
+  );
+  const selectedSizeBytes = useMemo(
+    () => selectedItems.reduce((sum, item) => sum + item.size_bytes, 0),
+    [selectedItems],
+  );
+  const displayBatchSizeBytes = useMemo(() => {
+    if (!displayBatchDeleteIds) return 0;
+    const idSet = new Set(displayBatchDeleteIds);
+    return items
+      .filter((item) => idSet.has(item.id))
+      .reduce((sum, item) => sum + item.size_bytes, 0);
+  }, [displayBatchDeleteIds, items]);
 
   const handleRestore = async (item: TrashedDatasetSummary) => {
     if (busyIdsRef.current.has(item.id)) return;
@@ -117,21 +152,70 @@ export function ProjectTrashView({
     }
   };
 
+  const handleBatchRestoreClick = async () => {
+    const ids = Array.from(selection.selectedIds);
+    if (ids.length === 0 || bulkBusy || emptying) return;
+    setBulkBusy(true);
+    try {
+      await onBatchRestore(ids);
+      selection.clearSelection();
+    } finally {
+      if (mountedRef.current) setBulkBusy(false);
+    }
+  };
+
+  const handleConfirmBatchDelete = async () => {
+    if (!confirmBatchDeleteIds || confirmBatchDeleteIds.length === 0) return;
+    const ids = confirmBatchDeleteIds;
+    setConfirmBatchDeleteIds(null);
+    setBulkBusy(true);
+    try {
+      await onBatchDeleteForever(ids);
+      selection.clearSelection();
+    } finally {
+      if (mountedRef.current) setBulkBusy(false);
+    }
+  };
+
   const handleConfirmEmpty = async () => {
     setConfirmEmptyOpen(false);
     setEmptying(true);
     try {
       await onEmptyTrash();
+      selection.clearSelection();
     } finally {
-      setEmptying(false);
+      if (mountedRef.current) setEmptying(false);
     }
   };
+
+  const selectedCount = selection.selectedIds.size;
+  const anyBulkDisabled = bulkBusy || emptying;
 
   return (
     <>
       <ScrollArea className="min-h-0 flex-1">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          ref={contentRef}
+          onPointerDown={onCanvasPointerDown}
+          className="relative mx-auto flex min-h-full w-full max-w-5xl flex-col gap-5 p-6 sm:p-8"
+        >
+          {marqueeRect && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute z-30 rounded border border-primary bg-primary/15"
+              style={{
+                left: marqueeRect.left,
+                top: marqueeRect.top,
+                width: marqueeRect.width,
+                height: marqueeRect.height,
+              }}
+            />
+          )}
+
+          <div
+            data-marquee-ignore="true"
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -181,7 +265,7 @@ export function ProjectTrashView({
                 type="button"
                 size="sm"
                 variant="destructive"
-                disabled={totalCount === 0 || emptying}
+                disabled={totalCount === 0 || anyBulkDisabled}
                 onClick={() => setConfirmEmptyOpen(true)}
               >
                 {emptying ? <Spinner className="size-3.5" /> : <Trash2 className="size-3.5" />}
@@ -189,6 +273,45 @@ export function ProjectTrashView({
               </Button>
             </div>
           </div>
+
+          <ProjectSelectionBar
+            selectedCount={selectedCount}
+            totalCount={items.length}
+            allSelected={items.length > 0 && selectedCount === items.length}
+            meta={
+              selectedSizeBytes > 0 ? (
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px] tabular-nums">
+                  {formatFileSize(selectedSizeBytes)}
+                </Badge>
+              ) : null
+            }
+            onSelectAll={selection.selectAll}
+            onClear={selection.clearSelection}
+            actions={
+              <>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={anyBulkDisabled}
+                  onClick={() => void handleBatchRestoreClick()}
+                >
+                  {bulkBusy ? <Spinner className="size-3" /> : <RotateCcw className="size-3" />}
+                  Restore ({selectedCount})
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="destructive"
+                  disabled={anyBulkDisabled}
+                  onClick={() => setConfirmBatchDeleteIds(Array.from(selection.selectedIds))}
+                >
+                  <Trash2 className="size-3" />
+                  Delete Forever ({selectedCount})
+                </Button>
+              </>
+            }
+          />
 
           {items.length === 0 ? (
             <Empty className="rounded-xl border border-dashed border-border/70 p-10">
@@ -212,80 +335,25 @@ export function ProjectTrashView({
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item) => {
-                const isBusy = busyIds.has(item.id);
-                const deletedLabel = formatRelativeDate(item.deleted_at);
-                const runCount = item.run_count ?? 0;
-                const itemUnit = item.modality === "video" ? "clips" : "images";
-
+                const isSelected = selection.selectedIds.has(item.id);
                 return (
-                  <Card key={item.id} size="sm" className="flex flex-col justify-between gap-3">
-                    <CardHeader className="space-y-2 pb-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <ModalityBadge modality={item.modality} />
-                        <Badge
-                          variant="outline"
-                          className="h-5 gap-1 px-1.5 text-[10px] tabular-nums text-muted-foreground"
-                        >
-                          <Clock className="size-3" aria-hidden="true" />
-                          {formatExpiryLabel(item)}
-                        </Badge>
-                      </div>
-                      <div className="space-y-0.5">
-                        <CardTitle className="truncate text-sm">{item.name}</CardTitle>
-                        <CardDescription className="line-clamp-1 text-xs">
-                          {item.description || `${item.target_resolution}px target`}
-                        </CardDescription>
-                      </div>
-                    </CardHeader>
-
-                    <CardContent className="space-y-3 pt-0">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
-                        <span>
-                          {item.item_count} {itemUnit} · {runCount} runs
-                        </span>
-                        <span className="font-medium text-foreground">
-                          {formatFileSize(item.size_bytes)}
-                        </span>
-                      </div>
-
-                      {deletedLabel && (
-                        <div
-                          className="text-[10px] text-muted-foreground/80"
-                          title={item.deleted_at}
-                        >
-                          Moved to Trash {deletedLabel}
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-2 border-t border-border/50 pt-2.5">
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          className="flex-1"
-                          disabled={isBusy || emptying}
-                          onClick={() => void handleRestore(item)}
-                        >
-                          {isBusy ? (
-                            <Spinner className="size-3" />
-                          ) : (
-                            <RotateCcw className="size-3" />
-                          )}
-                          Restore
-                        </Button>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="destructive"
-                          disabled={isBusy || emptying}
-                          onClick={() => setConfirmDeleteTarget(item)}
-                        >
-                          <Trash2 className="size-3" />
-                          Delete Forever
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <TrashedProjectCard
+                    key={item.id}
+                    item={item}
+                    isBusy={busyIds.has(item.id)}
+                    disabled={anyBulkDisabled}
+                    isSelected={isSelected}
+                    hasAnySelection={selectedCount > 0}
+                    isMultiSelected={isSelected && selectedCount > 1}
+                    selectedCount={selectedCount}
+                    onSelect={selection.handleSelect}
+                    onRestore={(target) => void handleRestore(target)}
+                    onDeleteForever={(target) => setConfirmDeleteTarget(target)}
+                    onBatchRestore={() => void handleBatchRestoreClick()}
+                    onBatchDeleteForever={() =>
+                      setConfirmBatchDeleteIds(Array.from(selection.selectedIds))
+                    }
+                  />
                 );
               })}
             </div>
@@ -337,6 +405,36 @@ export function ProjectTrashView({
               variant="destructive"
               size="sm"
               onClick={() => void handleConfirmDeleteForever()}
+            >
+              Delete Forever
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(confirmBatchDeleteIds && confirmBatchDeleteIds.length > 0)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmBatchDeleteIds(null);
+        }}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {displayBatchDeleteIds?.length ?? 0} projects forever?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete {displayBatchDeleteIds?.length ?? 0} selected projects
+              and free {formatFileSize(displayBatchSizeBytes)} of managed files. External folders on
+              disk will not be touched.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel size="sm">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              size="sm"
+              onClick={() => void handleConfirmBatchDelete()}
             >
               Delete Forever
             </AlertDialogAction>

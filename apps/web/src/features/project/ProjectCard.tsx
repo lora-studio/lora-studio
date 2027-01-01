@@ -18,6 +18,7 @@ import { ModalityBadge } from "@/components/ModalityBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -48,6 +49,14 @@ interface ProjectCardProps {
   onTogglePin: (project: DatasetSummary) => void;
   isPinPending?: boolean;
   trashEnabled?: boolean;
+  isSelected?: boolean;
+  hasAnySelection?: boolean;
+  isMultiSelected?: boolean;
+  selectedCount?: number;
+  allSelectedPinned?: boolean;
+  onSelect?: (projectId: string, opts: { multi: boolean; range: boolean }) => void;
+  onBatchTogglePin?: (pinned: boolean) => void;
+  onBatchDelete?: () => void;
 }
 
 const MINI_STAGE_LABELS = ["Data", "Prepare", "Train", "Export"] as const;
@@ -61,6 +70,14 @@ export function ProjectCard({
   onTogglePin,
   isPinPending = false,
   trashEnabled = true,
+  isSelected = false,
+  hasAnySelection = false,
+  isMultiSelected = false,
+  selectedCount = 0,
+  allSelectedPinned = false,
+  onSelect,
+  onBatchTogglePin,
+  onBatchDelete,
 }: ProjectCardProps) {
   const isPinned = Boolean(project.pinned);
   const activeItems = Math.max(0, project.item_count - project.excluded_count);
@@ -110,50 +127,65 @@ export function ProjectCard({
   const renderMenuItems = (
     Item: typeof DropdownMenuItem | typeof ContextMenuItem,
     Separator: typeof DropdownMenuSeparator | typeof ContextMenuSeparator,
-  ) => (
-    <>
-      <Item onClick={() => onOpenProject(project.id, "data")}>
-        <FolderOpen />
-        Open Project
-      </Item>
-      <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "prepare")}>
-        <Sparkles />
-        Prepare &amp; Health
-      </Item>
-      <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "train")}>
-        <Flame />
-        Train LoRA
-      </Item>
-      <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "export")}>
-        <PackageCheck />
-        Test &amp; Export
-      </Item>
-      <Separator />
-      <Item disabled={isPinPending} onClick={() => onTogglePin(project)}>
-        {isPinned ? <PinOff /> : <Pin />}
-        {isPinned ? "Unpin Project" : "Pin Project"}
-      </Item>
-      <Item onClick={() => onEditProject(project)}>
-        <Pencil />
-        Edit Project Settings...
-      </Item>
-      <Item disabled={!isDataDone} onClick={() => onOpenExportArchive(project.id)}>
-        <Download />
-        Export Dataset Archive...
-      </Item>
-      {hasTrigger && (
-        <Item onClick={handleCopyTrigger}>
-          <Copy />
-          Copy Trigger Word
+  ) =>
+    isMultiSelected && onBatchTogglePin && onBatchDelete ? (
+      <>
+        <Item onClick={() => onBatchTogglePin(!allSelectedPinned)}>
+          {allSelectedPinned ? <PinOff /> : <Pin />}
+          {allSelectedPinned ? `Unpin ${selectedCount} Projects` : `Pin ${selectedCount} Projects`}
         </Item>
-      )}
-      <Separator />
-      <Item variant="destructive" onClick={() => onDeleteProject(project)}>
-        <Trash2 />
-        {trashEnabled ? "Move to Trash..." : "Delete Project..."}
-      </Item>
-    </>
-  );
+        <Separator />
+        <Item variant="destructive" onClick={onBatchDelete}>
+          <Trash2 />
+          {trashEnabled
+            ? `Move ${selectedCount} Projects to Trash...`
+            : `Delete ${selectedCount} Projects...`}
+        </Item>
+      </>
+    ) : (
+      <>
+        <Item onClick={() => onOpenProject(project.id, "data")}>
+          <FolderOpen />
+          Open Project
+        </Item>
+        <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "prepare")}>
+          <Sparkles />
+          Prepare &amp; Health
+        </Item>
+        <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "train")}>
+          <Flame />
+          Train LoRA
+        </Item>
+        <Item disabled={!isDataDone} onClick={() => onOpenProject(project.id, "export")}>
+          <PackageCheck />
+          Test &amp; Export
+        </Item>
+        <Separator />
+        <Item disabled={isPinPending} onClick={() => onTogglePin(project)}>
+          {isPinned ? <PinOff /> : <Pin />}
+          {isPinned ? "Unpin Project" : "Pin Project"}
+        </Item>
+        <Item onClick={() => onEditProject(project)}>
+          <Pencil />
+          Edit Project Settings...
+        </Item>
+        <Item disabled={!isDataDone} onClick={() => onOpenExportArchive(project.id)}>
+          <Download />
+          Export Dataset Archive...
+        </Item>
+        {hasTrigger && (
+          <Item onClick={handleCopyTrigger}>
+            <Copy />
+            Copy Trigger Word
+          </Item>
+        )}
+        <Separator />
+        <Item variant="destructive" onClick={() => onDeleteProject(project)}>
+          <Trash2 />
+          {trashEnabled ? "Move to Trash..." : "Delete Project..."}
+        </Item>
+      </>
+    );
 
   return (
     <ContextMenu>
@@ -161,18 +193,61 @@ export function ProjectCard({
         render={
           <Card
             size="sm"
+            data-project-card-id={project.id}
+            aria-selected={isSelected}
             className={cn(
-              "group relative transition focus-within:ring-2",
-              isPinned && "border-primary/35",
-              modalityTheme.cardHoverClass,
+              "group relative overflow-visible transition select-none focus-within:ring-2",
+              isSelected
+                ? "border-primary/60 ring-2 ring-primary ring-offset-2 ring-offset-background"
+                : isPinned
+                  ? "border-primary/35"
+                  : "",
+              !isSelected && modalityTheme.cardHoverClass,
             )}
           />
         }
       >
+        {onSelect && (
+          <div
+            data-marquee-ignore="true"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            className={cn(
+              "absolute -top-2 -left-2 z-20 transition-opacity duration-150",
+              isSelected || hasAnySelection
+                ? "opacity-100"
+                : "opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100",
+            )}
+          >
+            <Checkbox
+              aria-label={`Select ${project.name}`}
+              checked={isSelected}
+              onCheckedChange={() => onSelect(project.id, { multi: true, range: false })}
+              className="size-5 rounded-full border-[1.5px] border-border bg-background/95 shadow-sm transition-all duration-150 hover:scale-105 hover:border-primary/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/60 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground"
+            />
+          </div>
+        )}
+
         <button
           type="button"
           aria-label={`Open project ${project.name}`}
-          onClick={() => onOpenProject(project.id, "data")}
+          onClick={(e) => {
+            if (onSelect && (e.ctrlKey || e.metaKey)) {
+              onSelect(project.id, { multi: true, range: false });
+              return;
+            }
+            if (onSelect && e.shiftKey) {
+              onSelect(project.id, { multi: false, range: true });
+              return;
+            }
+            if (onSelect && hasAnySelection) {
+              onSelect(project.id, { multi: true, range: false });
+              return;
+            }
+            onOpenProject(project.id, "data");
+          }}
+          onDoubleClick={() => onOpenProject(project.id, "data")}
           className="absolute inset-0 z-0 cursor-pointer rounded-xl outline-none"
         />
 

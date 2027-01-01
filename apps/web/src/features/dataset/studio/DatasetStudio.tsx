@@ -362,6 +362,10 @@ export function DatasetStudio({
           onRefreshTrash={() => void data.loadTrash()}
           onRestoreDataset={mutations.handleRestoreDataset}
           onPermanentDeleteDataset={mutations.handlePermanentDeleteDataset}
+          onBatchPinDatasets={mutations.handleBatchPinDatasets}
+          onBatchDeleteDatasets={mutations.handleBatchDeleteDatasets}
+          onBatchRestoreDatasets={mutations.handleBatchRestoreDatasets}
+          onBatchPermanentDeleteDatasets={mutations.handleBatchPermanentDeleteDatasets}
           onEmptyTrash={mutations.handleEmptyTrash}
           onCreateDataset={() => modalState.setCreateOpen(true)}
           onImportCollectionArchive={() => importState.collectionArchiveInputRef.current?.click()}
