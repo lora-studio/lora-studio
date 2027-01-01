@@ -132,7 +132,7 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
         <div className="min-w-0">
           <div className="text-xs font-medium">Auto-sync remote registry</div>
           <div className="text-[11px] text-muted-foreground">
-            Checks for new base models and community presets in the background with ETag caching and
+            Checks for new base models and community presets on app startup with ETag caching and
             offline fallback.
           </div>
         </div>

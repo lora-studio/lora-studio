@@ -21,7 +21,10 @@ from backend.runners.catalog.registry import (
     get_base_models,
     invalidate_base_models_cache,
 )
-from backend.runners.catalog.registry_sync import sync_remote_catalog
+from backend.runners.catalog.registry_sync import (
+    run_startup_catalog_sync,
+    sync_remote_catalog,
+)
 from backend.runners.schemas import BaseModelOption, ToolkitModelTemplate, TrainingConfig
 from backend.system.schemas import (
     DEFAULT_MODEL_REGISTRY_URL,
@@ -396,3 +399,114 @@ def test_import_and_delete_custom_catalog_pack(client: TestClient) -> None:
 
     missing_res = client.delete("/api/training/catalog/custom/moss-test.json")
     assert missing_res.status_code == 404
+
+
+def test_lifespan_startup_catalog_sync_populates_models(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    import time
+
+    remote_model = _sample_model_entry("startup-synced-model", name="Startup Synced Model")
+    remote_payload = json.dumps({"schema_version": 1, "models": [remote_model]}).encode("utf-8")
+    sync_done = threading.Event()
+
+    class _FakeResp(io.BytesIO):
+        headers = {"ETag": '"etag-startup-1"'}
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            self.close()
+
+    calls = 0
+
+    def _fake_urlopen(req: Any, timeout: float = 10.0) -> _FakeResp:
+        nonlocal calls
+        calls += 1
+        sync_done.set()
+        return _FakeResp(remote_payload)
+
+    monkeypatch.delenv("LORA_STUDIO_DISABLE_AUTO_CATALOG_SYNC", raising=False)
+    monkeypatch.setenv("LORA_STUDIO_DISABLE_AUTO_DISCOVERY", "1")
+    monkeypatch.setattr(
+        "backend.runners.catalog.registry_sync.urllib.request.urlopen", _fake_urlopen
+    )
+
+    app = create_app()
+    with TestClient(app) as tc:
+        assert sync_done.wait(timeout=5.0)
+        deadline = time.monotonic() + 5.0
+        while "startup-synced-model" not in get_base_models() and time.monotonic() < deadline:
+            time.sleep(0.02)
+
+        assert calls == 1
+        assert "startup-synced-model" in get_base_models()
+        presets_res = tc.get("/api/training/presets")
+        assert presets_res.status_code == 200
+        assert any(m["id"] == "startup-synced-model" for m in presets_res.json()["models"])
+
+
+def test_lifespan_skips_startup_catalog_sync_when_disabled(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+
+    def _fake_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        nonlocal calls
+        calls += 1
+        raise AssertionError("urlopen should not be called when startup sync is disabled")
+
+    monkeypatch.setenv("LORA_STUDIO_DISABLE_AUTO_CATALOG_SYNC", "1")
+    monkeypatch.setenv("LORA_STUDIO_DISABLE_AUTO_DISCOVERY", "1")
+    monkeypatch.setattr(
+        "backend.runners.catalog.registry_sync.urllib.request.urlopen", _fake_urlopen
+    )
+
+    app = create_app()
+    with TestClient(app) as tc:
+        res = tc.get("/api/training/catalog")
+        assert res.status_code == 200
+    assert calls == 0
+
+
+def test_run_startup_catalog_sync_respects_setting_offline_and_cancel(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    from backend.system.schemas import AppSettingsUpdate
+    from backend.system.settings import update_app_settings
+
+    calls = 0
+
+    def _offline_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        nonlocal calls
+        calls += 1
+        raise urllib.error.URLError("offline")
+
+    monkeypatch.setattr(
+        "backend.runners.catalog.registry_sync.urllib.request.urlopen", _offline_urlopen
+    )
+
+    # Cancel event already set -> exits early without network call
+    cancel = threading.Event()
+    cancel.set()
+    assert run_startup_catalog_sync(cancel) is None
+    assert calls == 0
+
+    # Sync disabled in settings -> no network call, returns disabled status
+    update_app_settings(AppSettingsUpdate(model_registry_sync_enabled=False))
+    disabled_res = run_startup_catalog_sync()
+    assert disabled_res is not None
+    assert disabled_res.status == "disabled"
+    assert calls == 0
+
+    # Offline fallback -> does not raise and keeps bundled models loaded
+    update_app_settings(AppSettingsUpdate(model_registry_sync_enabled=True))
+    offline_res = run_startup_catalog_sync()
+    assert offline_res is not None
+    assert offline_res.status == "offline_fallback"
+    assert calls == 1
+    assert set(BASE_MODELS.keys()).issubset(set(get_base_models().keys()))

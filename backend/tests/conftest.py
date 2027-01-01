@@ -14,6 +14,7 @@ from backend.dataset.workers.video_caption_manager import video_caption_manager
 from backend.dataset.workers.video_fps_manager import video_fps_manager
 from backend.dataset.workers.video_split_manager import video_split_manager
 from backend.db import init_db
+from backend.runners.catalog.registry import invalidate_base_models_cache
 from backend.runners.jobs import training_manager
 from backend.system.auth import invalidate_host_api_token_cache
 from backend.system.ml_runtime import ml_runtime_manager
@@ -36,6 +37,8 @@ def _isolate_app_data_dir(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
 def _isolate_test_singletons(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Prevent startup host model discovery and isolate module-level singletons between tests."""
     monkeypatch.setenv("LORA_STUDIO_DISABLE_AUTO_DISCOVERY", "1")
+    monkeypatch.setenv("LORA_STUDIO_DISABLE_AUTO_CATALOG_SYNC", "1")
+    invalidate_base_models_cache()
     invalidate_host_api_token_cache()
     invalidate_environment_cache()
     yield
@@ -48,6 +51,7 @@ def _isolate_test_singletons(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     video_caption_manager.clear_sessions()
     training_manager.clear_active_for_tests()
     ml_runtime_manager.reset_for_tests()
+    invalidate_base_models_cache()
     invalidate_host_api_token_cache()
     invalidate_environment_cache()
 

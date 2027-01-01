@@ -4,6 +4,7 @@ import contextlib
 import json
 import logging
 import re
+import threading
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime
@@ -36,6 +37,7 @@ from backend.utils import atomic_write_json, utc_now_iso
 logger = logging.getLogger(__name__)
 
 _MAX_REMOTE_INDEX_BYTES = 5 * 1024 * 1024
+_SYNC_LOCK = threading.Lock()
 _CUSTOM_PACK_STEM_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$")
 _RESERVED_WINDOWS_NAMES = frozenset(
     {
@@ -197,6 +199,15 @@ def sync_remote_catalog(
     timeout: float = 10.0,
 ) -> CatalogSyncResponse:
     """Fetch and cache the remote model registry index with ETag and offline fallback."""
+    with _SYNC_LOCK:
+        return _sync_remote_catalog_locked(url_override=url_override, timeout=timeout)
+
+
+def _sync_remote_catalog_locked(
+    url_override: str | None = None,
+    *,
+    timeout: float = 10.0,
+) -> CatalogSyncResponse:
     settings = get_app_settings()
     if not settings.model_registry_sync_enabled and url_override is None:
         stats = load_layered_catalog_stats()
@@ -374,3 +385,18 @@ def sync_remote_catalog(
         total_presets=len(merged_presets),
         last_synced_at=now,
     )
+
+
+def run_startup_catalog_sync(
+    cancel_event: threading.Event | None = None,
+) -> CatalogSyncResponse | None:
+    """Warm local catalog layers in memory and sync remote index on app startup."""
+    try:
+        get_base_models()
+        get_community_presets()
+        if cancel_event is not None and cancel_event.is_set():
+            return None
+        return sync_remote_catalog(timeout=8.0)
+    except Exception as exc:
+        logger.warning("Startup model catalog sync failed: %s", exc)
+        return None

@@ -29,6 +29,7 @@ from backend.dataset.workers.video_caption_manager import video_caption_manager
 from backend.dataset.workers.video_fps_manager import video_fps_manager
 from backend.dataset.workers.video_split_manager import video_split_manager
 from backend.db import init_db
+from backend.runners.catalog.registry_sync import run_startup_catalog_sync
 from backend.runners.compare.manager import training_comparison_manager
 from backend.runners.engine_installer import training_engine_manager
 from backend.runners.jobs import training_manager
@@ -78,6 +79,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         discovery_task = asyncio.create_task(
             asyncio.to_thread(ensure_initial_model_discovery, discovery_cancel)
         )
+    catalog_sync_cancel = threading.Event()
+    catalog_sync_task: asyncio.Task[object] | None = None
+    if os.environ.get("LORA_STUDIO_DISABLE_AUTO_CATALOG_SYNC") != "1":
+        catalog_sync_task = asyncio.create_task(
+            asyncio.to_thread(run_startup_catalog_sync, catalog_sync_cancel)
+        )
     try:
         yield
     finally:
@@ -90,6 +97,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             discovery_task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await asyncio.wait_for(discovery_task, timeout=3.0)
+        catalog_sync_cancel.set()
+        if catalog_sync_task is not None:
+            catalog_sync_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await asyncio.wait_for(catalog_sync_task, timeout=3.0)
         await asyncio.gather(
             training_manager.stop_all_active(),
             training_comparison_manager.stop_all_active(),

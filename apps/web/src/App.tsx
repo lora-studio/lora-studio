@@ -27,7 +27,7 @@ import {
   PROJECT_SUMMARY_CHANGED_EVENT,
   type ProjectSummaryChangedDetail,
 } from "@/lib/app/jobs-events";
-import { CACHE_KEYS, clearQueryCache, fetchWithCache } from "@/lib/app/query-cache";
+import { CACHE_KEYS, clearQueryCache, fetchWithCache, setCachedValue } from "@/lib/app/query-cache";
 import {
   hadInitialLegacySystemRoute,
   projectRoute,
@@ -174,6 +174,7 @@ export default function App() {
     void api
       .listDatasets()
       .then((list) => {
+        setCachedValue(CACHE_KEYS.datasets, list);
         if (!cancelled && mountedRef.current && seq === projectsSeqRef.current) {
           setProjects(list);
         }
@@ -181,6 +182,15 @@ export default function App() {
       .catch(() => {
         // ignore transient error
       });
+    void fetchWithCache(CACHE_KEYS.trainingPresets, () => api.getTrainingPresets(), {
+      staleMs: 15_000,
+    }).catch(() => {});
+    void fetchWithCache(CACHE_KEYS.hardwareCapabilities, () => api.getHardwareCapabilities(), {
+      staleMs: 30_000,
+    }).catch(() => {});
+    void fetchWithCache(CACHE_KEYS.catalogStatus, () => api.getTrainingCatalogStatus(), {
+      staleMs: 15_000,
+    }).catch(() => {});
     return () => {
       cancelled = true;
       projectsSeqRef.current += 1;
@@ -295,15 +305,28 @@ export default function App() {
     [],
   );
 
-  const prefetchStep = useCallback((step: ProjectStep) => {
-    if (step === "data" || step === "prepare") {
-      void loadDatasetStudio();
-    } else if (step === "train") {
-      void loadTrainingStudio();
-    } else if (step === "export") {
-      void loadProjectExportView();
-    }
-  }, []);
+  const prefetchStep = useCallback(
+    (step: ProjectStep) => {
+      if (step === "data" || step === "prepare") {
+        void loadDatasetStudio();
+      } else if (step === "train") {
+        void loadTrainingStudio();
+        if (backendStatus.state === "ready") {
+          void fetchWithCache(CACHE_KEYS.trainingPresets, () => api.getTrainingPresets(), {
+            staleMs: 10_000,
+          }).catch(() => {});
+          void fetchWithCache(
+            CACHE_KEYS.hardwareCapabilities,
+            () => api.getHardwareCapabilities(),
+            { staleMs: 30_000 },
+          ).catch(() => {});
+        }
+      } else if (step === "export") {
+        void loadProjectExportView();
+      }
+    },
+    [backendStatus.state],
+  );
 
   const prefetchSettings = useCallback(() => {
     void import("@/features/settings/SettingsModal");
