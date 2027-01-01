@@ -6,10 +6,20 @@ import {
   type HardwareProfile,
   type OptionCapability,
 } from "@/lib/api";
+import { MODEL_CATALOG_CHANGED_EVENT } from "@/lib/app/jobs-events";
+import {
+  CACHE_KEYS,
+  fetchWithCache,
+  getCachedValue,
+  invalidateCache,
+  setCachedValue,
+  subscribeCacheKey,
+} from "@/lib/app/query-cache";
 
 const HW_CAPABILITIES_CHANGED_EVENT = "lora-studio:hw-capabilities-changed";
 
 export function notifyHardwareCapabilitiesChanged(): void {
+  invalidateCache(CACHE_KEYS.hardwareCapabilities);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(HW_CAPABILITIES_CHANGED_EVENT));
   }
@@ -82,7 +92,9 @@ export function formatHardwareLabel(hw: HardwareProfile | undefined): string {
 }
 
 export function useHardwareCapabilities(enabled = true) {
-  const [capabilities, setCapabilities] = useState<HardwareCapabilitiesResponse | null>(null);
+  const [capabilities, setCapabilities] = useState<HardwareCapabilitiesResponse | null>(
+    () => getCachedValue<HardwareCapabilitiesResponse>(CACHE_KEYS.hardwareCapabilities) ?? null,
+  );
   const [loading, setLoading] = useState(false);
   const [savingMode, setSavingMode] = useState(false);
 
@@ -98,11 +110,29 @@ export function useHardwareCapabilities(enabled = true) {
     };
   }, []);
 
-  const refresh = useCallback(async () => {
+  useEffect(() => {
+    return subscribeCacheKey<HardwareCapabilitiesResponse>(
+      CACHE_KEYS.hardwareCapabilities,
+      (data) => {
+        if (mountedRef.current) {
+          setCapabilities(data);
+        }
+      },
+    );
+  }, []);
+
+  const refresh = useCallback(async (options?: { force?: boolean }) => {
     const seq = ++seqRef.current;
-    setLoading(true);
+    const hasCached = Boolean(getCachedValue(CACHE_KEYS.hardwareCapabilities));
+    if (!hasCached) {
+      setLoading(true);
+    }
     try {
-      const data = await api.getHardwareCapabilities();
+      const data = await fetchWithCache(
+        CACHE_KEYS.hardwareCapabilities,
+        () => api.getHardwareCapabilities(),
+        { force: options?.force, staleMs: 30_000 },
+      );
       if (!mountedRef.current || seq !== seqRef.current) return;
       setCapabilities(data);
     } catch {
@@ -121,13 +151,15 @@ export function useHardwareCapabilities(enabled = true) {
     }, 0);
 
     const onChanged = () => {
-      void refresh();
+      void refresh({ force: true });
     };
     window.addEventListener(HW_CAPABILITIES_CHANGED_EVENT, onChanged);
+    window.addEventListener(MODEL_CATALOG_CHANGED_EVENT, onChanged);
     return () => {
       window.clearTimeout(timer);
       seqRef.current += 1;
       window.removeEventListener(HW_CAPABILITIES_CHANGED_EVENT, onChanged);
+      window.removeEventListener(MODEL_CATALOG_CHANGED_EVENT, onChanged);
     };
   }, [enabled, refresh]);
 
@@ -136,6 +168,13 @@ export function useHardwareCapabilities(enabled = true) {
       if (savingModeRef.current) return;
       savingModeRef.current = true;
       setSavingMode(true);
+      const cached = getCachedValue<HardwareCapabilitiesResponse>(CACHE_KEYS.hardwareCapabilities);
+      if (cached) {
+        setCachedValue(CACHE_KEYS.hardwareCapabilities, {
+          ...cached,
+          hide_unsupported_options: hide,
+        });
+      }
       setCapabilities((prev) => (prev ? { ...prev, hide_unsupported_options: hide } : prev));
       try {
         await api.updateAppSettings({ clear_hf_token: false, hide_unsupported_options: hide });
@@ -148,7 +187,7 @@ export function useHardwareCapabilities(enabled = true) {
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to update hardware filter mode");
         if (mountedRef.current) {
-          void refresh();
+          void refresh({ force: true });
         }
       } finally {
         savingModeRef.current = false;

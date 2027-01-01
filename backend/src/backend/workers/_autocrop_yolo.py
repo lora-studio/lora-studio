@@ -203,10 +203,17 @@ def _run_yolo(items: list[dict[str, Any]], cfg: dict[str, Any], model_key: str) 
     import numpy as np  # type: ignore[import-not-found]
     import onnxruntime as ort  # type: ignore[import-not-found]
 
-    spec = YOLO_AUTOCROP_REGISTRY[model_key]
+    spec = YOLO_AUTOCROP_REGISTRY.get(model_key)
+    hf_repo = str(cfg.get("hf_model_id") or (spec.hf_repo if spec is not None else "")).strip()
+    filename = str(cfg.get("filename") or (spec.filename if spec is not None else "")).strip()
+    if not hf_repo or not filename:
+        raise ValueError(f"YOLO auto-crop model '{model_key}' is missing hf_model_id or filename.")
+    default_bbox_kind = str(
+        cfg.get("bbox_kind") or (spec.bbox_kind if spec is not None else "person")
+    ).strip()
     offline_first = bool(cfg.get("offline_first", True))
-    emit({"type": "status", "message": f"Loading {spec.filename} ({spec.hf_repo})..."})
-    model_path = _download_onnx_cached(spec.hf_repo, spec.filename, offline_first=offline_first)
+    emit({"type": "status", "message": f"Loading {filename} ({hf_repo})..."})
+    model_path = _download_onnx_cached(hf_repo, filename, offline_first=offline_first)
 
     session = ort.InferenceSession(model_path, providers=select_onnx_providers(ort))
     input_meta = session.get_inputs()[0]
@@ -242,7 +249,7 @@ def _run_yolo(items: list[dict[str, Any]], cfg: dict[str, Any], model_key: str) 
             conf_threshold=conf_threshold,
         )
         chosen_bbox = select_primary_subject(detections, orig_w, orig_h)
-        bbox_kind = spec.bbox_kind
+        bbox_kind = default_bbox_kind
         if chosen_bbox is None:
             chosen_bbox = _heuristic_detect_bbox(img)
             bbox_kind = "person"

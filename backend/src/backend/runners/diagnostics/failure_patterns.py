@@ -16,14 +16,20 @@ _HF_AUTH_TOKENS = (
 _RATE_LIMIT_TOKENS = ("429 too many requests", "rate limit", "too many requests")
 _OOM_TOKENS = (
     "cuda out of memory",
+    "cuda error: out of memory",
+    "cudaerrormemoryallocation",
     "outofmemoryerror",
     "torch.outofmemoryerror",
     "cudnn_status_alloc_failed",
+    "cublas_status_alloc_failed",
     "hip out of memory",
+    "hip error: out of memory",
+    "hiperrormemoryallocation",
     "rocm out of memory",
     "out of memory on hip",
     "miopenstatusallocfailed",
     "hipstatusallocfailed",
+    "mps backend out of memory",
 )
 _RAM_TOKENS = (
     "0xc0000005",
@@ -35,6 +41,17 @@ _RAM_TOKENS = (
     "std::bad_alloc",
     "unable to allocate",
     "oom killer",
+    "paging file is too small",
+    "(os error 1455)",
+    "[winerror 1455]",
+    "winerror 1455",
+    "error_commitment_limit",
+    "(os error 8)",
+    "[winerror 8]",
+    "not enough memory resources",
+    "[errno 12]",
+    "(os error 12)",
+    "cannot allocate memory",
 )
 _DISK_TOKENS = (
     "no space left on device",
@@ -207,7 +224,7 @@ def match_auth_or_resource_failure(
                 "Switch to SDXL 1.0 Base (~6.9 GB) if your system has 16 GB RAM or less.",
                 (
                     "On Windows, increase Virtual Memory (Pagefile) to 32 GB+ on an SSD "
-                    "if training FLUX."
+                    "when training large models or loading large text encoders."
                 ),
             ],
             actions=actions,

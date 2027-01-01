@@ -8,6 +8,7 @@ import { recommendStepsForDataset } from "./trainingConfigHelpers";
 interface CommunityPresetsSectionProps {
   presets: readonly EvaluatedCommunityPreset[];
   activeCommunityPresetId: string | null;
+  overriddenPresetIds?: ReadonlySet<string>;
   selectedModelLabel: string;
   modality?: "image" | "video";
   datasetItemCount?: number;
@@ -21,6 +22,7 @@ interface CommunityPresetsSectionProps {
 export function CommunityPresetsSection({
   presets,
   activeCommunityPresetId,
+  overriddenPresetIds,
   selectedModelLabel,
   modality = "image",
   datasetItemCount,
@@ -93,6 +95,14 @@ export function CommunityPresetsSection({
                 <div className="flex w-full items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-xs font-semibold">{preset.name}</span>
+                    {overriddenPresetIds?.has(preset.id) && (
+                      <Badge
+                        variant="outline"
+                        className="ml-1.5 h-4 border-amber-500/40 bg-amber-500/10 px-1 text-[9px] font-medium text-amber-700 dark:text-amber-300"
+                      >
+                        Edited
+                      </Badge>
+                    )}
                     {preset.author && (
                       <span className="ml-1.5 text-[10px] text-muted-foreground">
                         by {preset.author}

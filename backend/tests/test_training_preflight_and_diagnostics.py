@@ -334,6 +334,131 @@ def test_diagnose_training_failure_classifications() -> None:
     assert diagnose_training_failure(None, [], status="stopped") is None
 
 
+def test_diagnose_accelerator_and_cuda_runtime_oom_errors() -> None:
+    from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
+    from backend.runners.ai_toolkit.log_parser import format_subprocess_exit_error
+
+    # 1. Exact user diagnostic failure with moss-image-sft-fp8
+    err_oom = "ai-toolkit exited with code 1: Error running job: CUDA error: out of memory"
+    diag = diagnose_training_failure(
+        err_oom,
+        [
+            "Error running job: CUDA error: out of memory",
+            (
+                "Search for `cudaErrorMemoryAllocation' in "
+                "https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html "
+                "for more information."
+            ),
+            "torch.AcceleratorError: CUDA error: out of memory",
+        ],
+        base_model="moss-image-sft-fp8",
+    )
+    assert diag is not None
+    assert diag.code == "cuda_oom"
+    assert any(a.kind == "apply_lower_vram" for a in diag.actions)
+    assert any(a.kind == "switch_sdxl" for a in diag.actions)
+    assert "out of memory" in (diag.matched_line or "").lower()
+
+    # 2. Standalone runtime/allocator OOM variants (incl. HIP not falling through to missing_cuda)
+    for sample in (
+        "cudaErrorMemoryAllocation",
+        "HIP error: out of memory",
+        "hipErrorMemoryAllocation",
+        "CUBLAS_STATUS_ALLOC_FAILED",
+        "RuntimeError: MPS backend out of memory",
+    ):
+        d = diagnose_training_failure(sample, [])
+        assert d is not None, sample
+        assert d.code == "cuda_oom", sample
+
+    # 3. Log parser surfaces torch.AcceleratorError lines
+    formatted = format_subprocess_exit_error(
+        1,
+        [
+            "Traceback (most recent call last):",
+            "torch.AcceleratorError: CUDA error: out of memory",
+        ],
+    )
+    assert "torch.AcceleratorError: CUDA error: out of memory" in formatted
+
+    # 4. Dataset Studio worker diagnosis shares _OOM_TOKENS
+    worker_diag = diagnose_dataset_worker_failure(
+        "autotag",
+        "qwen2.5-vl",
+        "torch.AcceleratorError: CUDA error: out of memory",
+    )
+    assert worker_diag is not None
+    assert worker_diag.code == "cuda_oom"
+
+
+def test_diagnose_windows_pagefile_and_host_memory_errors() -> None:
+    from backend.dataset.workers.worker_diagnosis import diagnose_dataset_worker_failure
+
+    # 1. Exact user diagnostic error with moss-image-sft-fp8
+    err_1455 = (
+        "ai-toolkit exited with code 1: "
+        "OSError: The paging file is too small for this operation to complete. (os error 1455)"
+    )
+    diag = diagnose_training_failure(
+        err_1455,
+        [
+            r"Loading Qwen3.5 text encoder from C:\Users\demo\qwen3.5_9b_bf16.safetensors",
+            "OSError: The paging file is too small for this operation to complete. (os error 1455)",
+        ],
+        base_model="moss-image-sft-fp8",
+    )
+    assert diag is not None
+    assert diag.code == "system_ram_oom"
+    assert any(a.kind == "switch_sdxl" for a in diag.actions)
+    assert any(a.kind == "apply_lower_vram" for a in diag.actions)
+    assert "1455" in (diag.matched_line or "")
+
+    # 2. Localized Windows os error 1455
+    diag_loc = diagnose_training_failure(
+        "OSError: Файл подкачки слишком мал для завершения операции. (os error 1455)",
+        [],
+    )
+    assert diag_loc is not None
+    assert diag_loc.code == "system_ram_oom"
+
+    # 3. Python [WinError 1455]
+    diag_winerr = diagnose_training_failure(
+        "OSError: [WinError 1455] The paging file is too small for this operation to complete",
+        [],
+    )
+    assert diag_winerr is not None
+    assert diag_winerr.code == "system_ram_oom"
+
+    # 4. Windows ERROR_NOT_ENOUGH_MEMORY and POSIX ENOMEM
+    for sample in (
+        "OSError: [WinError 8] Not enough storage is available to process this command",
+        "OSError: Not enough memory resources are available to process this command. (os error 8)",
+        "OSError: Not enough memory resources",
+        "OSError: [Errno 12] Cannot allocate memory",
+    ):
+        d = diagnose_training_failure(sample, [])
+        assert d is not None, sample
+        assert d.code == "system_ram_oom", sample
+
+    # 5. Negative regression checks (avoid substring prefix collisions)
+    for unrelated in (
+        "OSError: The parameter is incorrect. (os error 87)",
+        "OSError: [Errno 122] Disk quota exceeded",
+    ):
+        d = diagnose_training_failure(unrelated, [])
+        assert d is not None, unrelated
+        assert d.code == "unknown", unrelated
+
+    # 6. Dataset Studio worker diagnosis shares _RAM_TOKENS
+    worker_diag = diagnose_dataset_worker_failure(
+        "autotag",
+        "qwen2.5-vl",
+        "OSError: The paging file is too small for this operation to complete. (os error 1455)",
+    )
+    assert worker_diag is not None
+    assert worker_diag.code == "system_ram_oom"
+
+
 def test_persistent_train_log_download_and_restart_diagnosis(
     client: TestClient,
     tmp_path: Path,

@@ -17,20 +17,18 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { formatGroupLabel, resolveGroupOrder } from "@/features/dataset/shared/datasetModelOptions";
 import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
 import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import type { AutotagStartRequest, OptionCapability } from "@/lib/api";
 import {
   AUTOTAG_GROUP_LABELS,
-  type AutotagModelGroup,
+  AUTOTAG_GROUP_ORDER,
   type AutotagModelOption,
-  MODEL_OPTIONS,
   QUANT_OPTIONS,
   STYLE_OPTIONS,
 } from "./autotagOptions";
 import { Wd14OptionsFields } from "./Wd14OptionsFields";
-
-const GROUP_ORDER: AutotagModelGroup[] = ["vlm", "booru", "offline"];
 
 interface AutotagFormFieldsProps {
   isRunning: boolean;
@@ -55,7 +53,6 @@ interface AutotagFormFieldsProps {
   projectTriggerWord: string;
   ignoreTraits: string;
   customPrompt: string;
-  cleanVlmFiller: boolean;
   overwriteExisting: boolean;
   onlySelected: boolean;
   selectedCount: number;
@@ -69,7 +66,6 @@ interface AutotagFormFieldsProps {
   onPromptStyleChange: (style: AutotagStartRequest["prompt_style"]) => void;
   onIgnoreTraitsChange: (value: string) => void;
   onCustomPromptChange: (value: string) => void;
-  onCleanVlmFillerChange: (checked: boolean) => void;
   onOverwriteExistingChange: (checked: boolean) => void;
   onOnlySelectedChange: (checked: boolean) => void;
   onWd14GeneralThresholdChange: (value: number) => void;
@@ -102,7 +98,6 @@ export function AutotagFormFields({
   projectTriggerWord,
   ignoreTraits,
   customPrompt,
-  cleanVlmFiller,
   overwriteExisting,
   onlySelected,
   selectedCount,
@@ -116,7 +111,6 @@ export function AutotagFormFields({
   onPromptStyleChange,
   onIgnoreTraitsChange,
   onCustomPromptChange,
-  onCleanVlmFillerChange,
   onOverwriteExistingChange,
   onOnlySelectedChange,
   onWd14GeneralThresholdChange,
@@ -125,18 +119,22 @@ export function AutotagFormFields({
   onWd14IncludeCharacterTagsChange,
   onWd14IncludeRatingTagsChange,
 }: AutotagFormFieldsProps) {
-  const selectedModelOption = MODEL_OPTIONS.find((o) => o.value === effectiveModel);
+  const selectedModelOption = visibleModels.find((o) => o.value === effectiveModel);
   const selectedModelChips = selectedModelOption
     ? withCapabilityChip(selectedModelOption.chips, selectedModelCap, "Tight fit")
     : [];
+  const groupOrder = resolveGroupOrder(visibleModels, AUTOTAG_GROUP_ORDER);
   const activeMode = isWd14 ? "booru" : "vlm";
+  const isPromptUnsupported =
+    selectedModelOption?.driver === "florence2" ||
+    Boolean(selectedModelOption?.offline) ||
+    effectiveModel === "florence2" ||
+    effectiveModel === "heuristic";
   const fineTuneHintBadge = isWd14
     ? "WD14 thresholds"
-    : customPrompt.trim()
-      ? "Custom prompt active"
-      : showQuantField && effectiveModel !== "heuristic"
-        ? effectiveQuant
-        : null;
+    : showQuantField && !isPromptUnsupported
+      ? `${effectiveQuant} · ${promptStyle}`
+      : promptStyle;
 
   return (
     <>
@@ -197,12 +195,12 @@ export function AutotagFormFields({
             align="start"
             className="w-auto min-w-(--anchor-width) max-w-[min(34rem,calc(100vw-2rem))]"
           >
-            {GROUP_ORDER.map((group) => {
+            {groupOrder.map((group) => {
               const items = visibleModels.filter((opt) => opt.group === group);
               if (items.length === 0) return null;
               return (
                 <SelectGroup key={group}>
-                  <SelectLabel>{AUTOTAG_GROUP_LABELS[group]}</SelectLabel>
+                  <SelectLabel>{formatGroupLabel(group, AUTOTAG_GROUP_LABELS)}</SelectLabel>
                   {items.map((opt) => {
                     const chips = withCapabilityChip(
                       opt.chips,
@@ -249,6 +247,36 @@ export function AutotagFormFields({
         )}
       </FieldDescription>
 
+      {!isWd14 && (
+        <Field>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor="autotag-custom" className="text-xs text-muted-foreground">
+              VLM Prompt
+            </FieldLabel>
+            {customPrompt.trim() ? (
+              <span className="text-[10px] font-medium text-primary">Custom / Preset</span>
+            ) : (
+              <span className="text-[10px] text-muted-foreground">Default style prompt</span>
+            )}
+          </div>
+          <Textarea
+            id="autotag-custom"
+            rows={3}
+            value={customPrompt}
+            onChange={(e) => onCustomPromptChange(e.target.value)}
+            placeholder="Leave blank to use the default prompt for the selected Caption Style, or pick a preset above to prefill and customize."
+            className="min-h-16 text-xs leading-relaxed"
+            disabled={isRunning || isPromptUnsupported}
+          />
+          {isPromptUnsupported && (
+            <FieldDescription className="text-[11px] leading-snug">
+              Custom VLM prompts apply to LLM-based models (Qwen2.5-VL, JoyCaption). Florence-2 and
+              Local Heuristic use built-in caption tasks.
+            </FieldDescription>
+          )}
+        </Field>
+      )}
+
       <div className="flex flex-wrap items-center gap-4 text-xs">
         <Field orientation="horizontal" className="w-auto">
           <Checkbox
@@ -293,7 +321,7 @@ export function AutotagFormFields({
               )}
               aria-hidden="true"
             />
-            <span>Fine-tune Prompt &amp; Details</span>
+            <span>Fine-tune Details</span>
             {!fineTuneOpen && fineTuneHintBadge && (
               <Badge
                 variant="outline"
@@ -413,25 +441,6 @@ export function AutotagFormFields({
                 />
               </Field>
             )}
-
-            {!isWd14 && (
-              <Field className="sm:col-span-2">
-                <FieldLabel htmlFor="autotag-custom" className="text-xs text-muted-foreground">
-                  Custom Prompt Override (optional)
-                </FieldLabel>
-                <Textarea
-                  id="autotag-custom"
-                  rows={2}
-                  value={customPrompt}
-                  onChange={(e) => onCustomPromptChange(e.target.value)}
-                  placeholder="Leave blank for default LoRA prompt"
-                  className="min-h-14 text-xs"
-                  disabled={
-                    isRunning || effectiveModel === "heuristic" || effectiveModel === "florence2"
-                  }
-                />
-              </Field>
-            )}
           </div>
 
           {isWd14 && (
@@ -448,23 +457,6 @@ export function AutotagFormFields({
               onIncludeCharacterTagsChange={onWd14IncludeCharacterTagsChange}
               onIncludeRatingTagsChange={onWd14IncludeRatingTagsChange}
             />
-          )}
-
-          {!isWd14 && (
-            <Field orientation="horizontal" className="w-auto">
-              <Checkbox
-                id="autotag-clean-filler"
-                checked={cleanVlmFiller}
-                onCheckedChange={(checked) => onCleanVlmFillerChange(checked === true)}
-                disabled={isRunning}
-              />
-              <FieldLabel
-                htmlFor="autotag-clean-filler"
-                className="cursor-pointer text-xs font-normal"
-              >
-                Auto-strip VLM filler phrases (&ldquo;In this image...&rdquo;)
-              </FieldLabel>
-            </Field>
           )}
         </CollapsibleContent>
       </Collapsible>

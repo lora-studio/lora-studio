@@ -3,10 +3,11 @@ from __future__ import annotations
 import json
 import logging
 import mimetypes
+import shutil
 from collections import Counter
 from pathlib import Path
 
-from backend.config import get_project_uploads_dir
+from backend.config import get_item_variants_dir, get_project_uploads_dir
 from backend.dataset.media.thumbnails import generate_thumbnail, get_thumb_path
 from backend.dataset.media.video_media import (
     generate_video_poster,
@@ -48,8 +49,21 @@ def list_items(
 
     with get_conn() as conn:
         rows = conn.execute(query, params).fetchall()
+        variant_rows = conn.execute(
+            "SELECT item_id, COUNT(*) AS cnt FROM dataset_item_variants "
+            "WHERE dataset_id = ? GROUP BY item_id",
+            (dataset_id,),
+        ).fetchall()
+    variant_counts = {str(r["item_id"]): int(r["cnt"]) for r in variant_rows}
 
-    items = [_row_to_item(dict(row), ds.target_resolution) for row in rows]
+    items = [
+        _row_to_item(
+            dict(row),
+            ds.target_resolution,
+            variant_count=variant_counts.get(str(row["id"]), 0),
+        )
+        for row in rows
+    ]
     if search:
         needle = search.lower().strip()
         items = [
@@ -171,9 +185,19 @@ def get_item(dataset_id: str, item_id: str) -> DatasetItem | None:
             "SELECT * FROM dataset_items WHERE dataset_id = ? AND id = ?",
             (dataset_id, item_id),
         ).fetchone()
+        cnt_row = (
+            conn.execute(
+                "SELECT COUNT(*) AS cnt FROM dataset_item_variants "
+                "WHERE dataset_id = ? AND item_id = ?",
+                (dataset_id, item_id),
+            ).fetchone()
+            if row is not None
+            else None
+        )
     if row is None:
         return None
-    return _row_to_item(dict(row), ds.target_resolution)
+    variant_count = int(cnt_row["cnt"]) if cnt_row is not None else 0
+    return _row_to_item(dict(row), ds.target_resolution, variant_count=variant_count)
 
 
 def update_item(
@@ -320,6 +344,13 @@ def delete_items(dataset_id: str, item_ids: list[str]) -> int:
             path.unlink(missing_ok=True)
         except OSError as exc:
             logger.warning("Failed to remove deleted item file %s: %s", path, exc)
+    for item_id in unique_ids:
+        try:
+            variants_dir = get_item_variants_dir(dataset_id, item_id, create=False).resolve()
+            if variants_dir.is_dir() and variants_dir.is_relative_to(ds_uploads_root):
+                shutil.rmtree(variants_dir, ignore_errors=True)
+        except (OSError, ValueError) as exc:
+            logger.warning("Failed to remove variants dir for item %s: %s", item_id, exc)
     return deleted_total
 
 

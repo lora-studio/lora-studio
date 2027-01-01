@@ -6,7 +6,6 @@ from typing import Any
 
 from backend.config import get_backend_src_dir
 from backend.dataset import service
-from backend.dataset.media.analysis import DEFAULT_VLM_BLACKLIST
 from backend.dataset.schemas import (
     AutotagJobStatus,
     AutotagStartRequest,
@@ -19,10 +18,9 @@ from backend.dataset.workers.worker_base import (
 from backend.dataset.workers.worker_base import (
     format_tqdm_status as _format_tqdm_status,
 )
+from backend.runners.catalog.registry import get_dataset_models
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
-
-_WD14_MODELS = frozenset({"wd14_swinv2", "wd14_eva02"})
 
 __all__ = ["AutotagManager", "autotag_manager", "_format_tqdm_status"]
 
@@ -44,6 +42,11 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
         ds = await asyncio.to_thread(service.get_dataset, dataset_id)
         if ds is None:
             raise service.DatasetNotFoundError("Dataset not found")
+
+        spec = await asyncio.to_thread(lambda: get_dataset_models(task="autotag").get(req.model))
+        if spec is None:
+            raise ValueError(f"Unknown autotag model: {req.model}")
+        driver = spec.resolved_driver()
 
         all_items = [
             it
@@ -68,21 +71,19 @@ class AutotagManager(BaseDatasetWorkerManager[AutotagJobStatus]):
         job_id = uuid.uuid4().hex[:10]
         settings = await asyncio.to_thread(get_app_settings)
 
-        effective_strip_phrases: list[str] = []
-        if req.clean_vlm_filler and req.model not in _WD14_MODELS:
-            effective_strip_phrases.extend(DEFAULT_VLM_BLACKLIST)
-        effective_strip_phrases.extend(p.strip() for p in req.strip_phrases if p.strip())
-
         manifest = {
             "job_id": job_id,
             "dataset_id": dataset_id,
             "model": req.model,
+            "driver": driver,
+            "hf_model_id": spec.hf_repo,
+            "mlx_hf_repo": spec.runtime.mlx_hf_repo,
+            "engines": list(spec.engines),
             "quantization": req.quantization,
             "prompt_style": req.prompt_style,
             "trigger_word": "",
             "custom_prompt": (req.custom_prompt or "").strip(),
             "ignore_traits": (req.ignore_traits or "").strip(),
-            "strip_phrases": effective_strip_phrases,
             "wd14_general_threshold": req.wd14_general_threshold,
             "wd14_character_threshold": req.wd14_character_threshold,
             "wd14_replace_underscores": req.wd14_replace_underscores,

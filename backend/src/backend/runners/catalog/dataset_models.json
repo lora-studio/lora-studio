@@ -1,0 +1,465 @@
+[
+  {
+    "schema_version": 1,
+    "id": "qwen25vl3b",
+    "name": "Qwen2.5-VL-3B",
+    "hf_repo": "Qwen/Qwen2.5-VL-3B-Instruct",
+    "tasks": ["autotag", "video_caption"],
+    "engines": ["transformers", "mlx-vlm"],
+    "modality": "both",
+    "group": "vlm",
+    "min_vram_gb": 6,
+    "description": "Compact 3B vision-language model for detailed image and multi-frame video captioning.",
+    "chips": [
+      { "label": "4-bit", "tone": "sky" },
+      { "label": "Fast 8GB", "tone": "emerald" }
+    ],
+    "runtime": {
+      "driver": "qwen25vl",
+      "mlx_hf_repo": "mlx-community/Qwen2.5-VL-3B-Instruct-4bit",
+      "supports_4bit": true,
+      "min_vram_fp16_gb": 11
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "qwen25vl",
+    "name": "Qwen2.5-VL-7B",
+    "hf_repo": "Qwen/Qwen2.5-VL-7B-Instruct",
+    "tasks": ["autotag", "video_caption"],
+    "engines": ["transformers", "mlx-vlm"],
+    "modality": "both",
+    "group": "vlm",
+    "min_vram_gb": 8,
+    "description": "High-quality 7B vision-language model for rich image and multi-frame video descriptions.",
+    "chips": [
+      { "label": "4-bit", "tone": "sky" },
+      { "label": "Best", "tone": "primary" }
+    ],
+    "runtime": {
+      "driver": "qwen25vl",
+      "mlx_hf_repo": "mlx-community/Qwen2.5-VL-7B-Instruct-4bit",
+      "supports_4bit": true,
+      "min_vram_fp16_gb": 20
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "florence2",
+    "name": "Florence-2",
+    "hf_repo": "microsoft/Florence-2-base",
+    "tasks": ["autotag", "video_caption", "autocrop"],
+    "engines": ["transformers"],
+    "modality": "both",
+    "group": "vlm",
+    "min_vram_gb": 2,
+    "description": "Fast, lightweight vision-language model for image/video captioning and phrase-grounding auto-crop.",
+    "chips": [
+      { "label": "Ultra-Fast", "tone": "emerald" },
+      { "label": "Low VRAM", "tone": "neutral" }
+    ],
+    "runtime": {
+      "driver": "florence2",
+      "supports_4bit": false
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "joycaption_beta1",
+    "name": "JoyCaption Beta One",
+    "hf_repo": "fancyfeast/llama-joycaption-beta-one-hf-llava",
+    "tasks": ["autotag"],
+    "engines": ["transformers"],
+    "modality": "image",
+    "group": "vlm",
+    "min_vram_gb": 8,
+    "description": "Updated JoyCaption Beta One VLM for detailed, natural-language image captioning.",
+    "chips": [
+      { "label": "Uncensored", "tone": "amber" },
+      { "label": "Latest", "tone": "primary" }
+    ],
+    "runtime": {
+      "driver": "joycaption",
+      "supports_4bit": true,
+      "min_vram_fp16_gb": 22
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "joycaption",
+    "name": "JoyCaption Alpha Two",
+    "hf_repo": "fancyfeast/llama-joycaption-alpha-two-hf-llava",
+    "tasks": ["autotag"],
+    "engines": ["transformers"],
+    "modality": "image",
+    "group": "vlm",
+    "min_vram_gb": 8,
+    "description": "Llama-based vision-language captioner tuned for descriptive LoRA training datasets.",
+    "chips": [{ "label": "Legacy", "tone": "neutral" }],
+    "runtime": {
+      "driver": "joycaption",
+      "supports_4bit": true,
+      "min_vram_fp16_gb": 22
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "wd14_swinv2",
+    "name": "WD14 SwinV2 v3",
+    "hf_repo": "SmilingWolf/wd-swinv2-tagger-v3",
+    "tasks": ["autotag"],
+    "engines": ["timm"],
+    "modality": "image",
+    "group": "booru",
+    "min_vram_gb": 0,
+    "description": "Fast Danbooru tagger (SwinV2) suitable for anime datasets on GPU or CPU.",
+    "chips": [
+      { "label": "Fast", "tone": "emerald" },
+      { "label": "Danbooru", "tone": "sky" }
+    ],
+    "runtime": {
+      "driver": "wd14",
+      "supports_4bit": false
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "wd14_eva02",
+    "name": "WD14 EVA02-Large v3",
+    "hf_repo": "SmilingWolf/wd-eva02-large-tagger-v3",
+    "tasks": ["autotag"],
+    "engines": ["timm"],
+    "modality": "image",
+    "group": "booru",
+    "min_vram_gb": 0,
+    "description": "High-accuracy Danbooru tagger (EVA02-Large) for anime and illustration datasets.",
+    "chips": [
+      { "label": "Best", "tone": "primary" },
+      { "label": "Danbooru", "tone": "sky" }
+    ],
+    "runtime": {
+      "driver": "wd14",
+      "supports_4bit": false
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "yolo_face",
+    "name": "YOLOv11s Face",
+    "hf_repo": "deepghs/yolo-face",
+    "filename": "yolov11s-face/model.onnx",
+    "tasks": ["autocrop"],
+    "engines": ["onnxruntime"],
+    "modality": "image",
+    "group": "yolo",
+    "min_vram_gb": 0,
+    "description": "Fast face detector for precise headshot, upper-body, and portrait centering without GPU VRAM.",
+    "chips": [
+      { "label": "Photo", "tone": "sky" },
+      { "label": "Fast ONNX", "tone": "emerald" },
+      { "label": "No VRAM", "tone": "neutral" }
+    ],
+    "runtime": {
+      "driver": "yolo",
+      "bbox_kind": "face"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "yolo_person",
+    "name": "YOLOv11s Person",
+    "hf_repo": "deepghs/real_person_detection",
+    "filename": "person_detect_v0_s_yv11/model.onnx",
+    "tasks": ["autocrop"],
+    "engines": ["onnxruntime"],
+    "modality": "image",
+    "group": "yolo",
+    "min_vram_gb": 0,
+    "description": "Detects full human silhouettes for upper-body or full-body photo LoRA framing.",
+    "chips": [
+      { "label": "Photo", "tone": "sky" },
+      { "label": "Full Body", "tone": "primary" },
+      { "label": "Fast ONNX", "tone": "emerald" }
+    ],
+    "runtime": {
+      "driver": "yolo",
+      "bbox_kind": "person"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "yolo_anime_face",
+    "name": "YOLOv8s Anime Face",
+    "hf_repo": "deepghs/anime_face_detection",
+    "filename": "face_detect_v1.4_s/model.onnx",
+    "tasks": ["autocrop"],
+    "engines": ["onnxruntime"],
+    "modality": "image",
+    "group": "yolo",
+    "min_vram_gb": 0,
+    "description": "Tuned for anime and 2D illustration faces with accurate headshot/bust framing.",
+    "chips": [
+      { "label": "Anime", "tone": "amber" },
+      { "label": "Face", "tone": "sky" },
+      { "label": "ONNX", "tone": "emerald" }
+    ],
+    "runtime": {
+      "driver": "yolo",
+      "bbox_kind": "face"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "yolo_anime_person",
+    "name": "YOLOv8s Anime Person",
+    "hf_repo": "deepghs/anime_person_detection",
+    "filename": "person_detect_v1.3_s/model.onnx",
+    "tasks": ["autocrop"],
+    "engines": ["onnxruntime"],
+    "modality": "image",
+    "group": "yolo",
+    "min_vram_gb": 0,
+    "description": "Detects full anime/illustration characters for body-aware cropping.",
+    "chips": [
+      { "label": "Anime", "tone": "amber" },
+      { "label": "Full Body", "tone": "primary" },
+      { "label": "ONNX", "tone": "emerald" }
+    ],
+    "runtime": {
+      "driver": "yolo",
+      "bbox_kind": "person"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "nomos8k_sc_x4",
+    "name": "4xNomos8kSC",
+    "hf_repo": "Phips/4xNomos8kSC",
+    "filename": "4xNomos8kSC.safetensors",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "photo",
+    "min_vram_gb": 6,
+    "description": "Preserves natural skin texture, film grain, and fabric without over-sharpening — ideal for photo LoRAs.",
+    "chips": [
+      { "label": "Natural Skin", "tone": "emerald" },
+      { "label": "Best Photo", "tone": "primary" }
+    ],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 512,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "lsdir_x4",
+    "name": "4xLSDIR Compact",
+    "hf_repo": "Phips/4xLSDIRCompactC3",
+    "filename": "4xLSDIRCompactC3.safetensors",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "photo",
+    "min_vram_gb": 4,
+    "description": "Lightweight 4× natural photo upscaler that runs smoothly on 4–6 GB GPUs.",
+    "chips": [
+      { "label": "Fast", "tone": "emerald" },
+      { "label": "4–6GB", "tone": "sky" }
+    ],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 512,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "realesrgan_x2",
+    "name": "Real-ESRGAN 2×",
+    "hf_repo": "ai-forever/Real-ESRGAN",
+    "filename": "RealESRGAN_x2.pth",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "photo",
+    "min_vram_gb": 4,
+    "description": "Fast 2× restoration for mildly soft photos.",
+    "chips": [
+      { "label": "2× Mild", "tone": "sky" },
+      { "label": "Fast", "tone": "emerald" }
+    ],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 512,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "realesrgan_x4",
+    "name": "Real-ESRGAN 4×",
+    "hf_repo": "ai-forever/Real-ESRGAN",
+    "filename": "RealESRGAN_x4.pth",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "photo",
+    "min_vram_gb": 6,
+    "description": "Classic 4× general-purpose photo restoration.",
+    "chips": [{ "label": "4× General", "tone": "sky" }],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 512,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "ultrasharp_x4",
+    "name": "4x-UltraSharp",
+    "hf_repo": "Kim2091/UltraSharp",
+    "filename": "4x-UltraSharp.pth",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "photo",
+    "min_vram_gb": 6,
+    "description": "High-sharpness detail enhancement for textures and edges.",
+    "chips": [
+      { "label": "Crisp Edges", "tone": "amber" },
+      { "label": "Textures", "tone": "neutral" }
+    ],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 512,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "animesharp_x4",
+    "name": "4x-AnimeSharp",
+    "hf_repo": "Kim2091/AnimeSharp",
+    "filename": "4x-AnimeSharp.safetensors",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "anime",
+    "min_vram_gb": 6,
+    "description": "Keeps anime and illustration line-art sharp without plastic artifacts.",
+    "chips": [
+      { "label": "Anime", "tone": "amber" },
+      { "label": "Sharp Lines", "tone": "primary" }
+    ],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 512,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "realesrgan_anime_x4",
+    "name": "Real-ESRGAN Anime 6B",
+    "hf_repo": "ximso/RealESRGAN_x4plus_anime_6B",
+    "filename": "RealESRGAN_x4plus_anime_6B.pth",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "anime",
+    "min_vram_gb": 4,
+    "description": "Ultra-lightweight 6-block model tuned for anime/2D artwork on ≥4 GB GPUs.",
+    "chips": [
+      { "label": "Anime", "tone": "amber" },
+      { "label": "Fast 4GB", "tone": "emerald" }
+    ],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 512,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "nomos8k_dat_x4",
+    "name": "4xNomos8kDAT",
+    "hf_repo": "Phips/4xNomos8kDAT",
+    "filename": "4xNomos8kDAT.safetensors",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "transformer",
+    "min_vram_gb": 8,
+    "description": "Dual Aggregation Transformer for heavily compressed or degraded photos (≥8 GB VRAM).",
+    "chips": [
+      { "label": "Degraded / JPEG", "tone": "amber" },
+      { "label": "8GB+", "tone": "sky" }
+    ],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 256,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "nomos8k_hat_x4",
+    "name": "4xNomos8kHAT-L",
+    "hf_repo": "Phips/4xNomos8kHAT-L_otf",
+    "filename": "4xNomos8kHAT-L_otf.safetensors",
+    "tasks": ["upscale"],
+    "engines": ["spandrel"],
+    "modality": "image",
+    "group": "transformer",
+    "min_vram_gb": 8,
+    "description": "Hybrid Attention Transformer Large for maximum recovery of low-quality sources (≥8 GB VRAM).",
+    "chips": [
+      { "label": "Max Recovery", "tone": "primary" },
+      { "label": "Heavy 8GB+", "tone": "amber" }
+    ],
+    "runtime": {
+      "driver": "spandrel",
+      "tile_size": 256,
+      "overlap": 32
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "heuristic",
+    "name": "Local Heuristic",
+    "hf_repo": "",
+    "tasks": ["autotag", "video_caption", "autocrop"],
+    "engines": [],
+    "modality": "both",
+    "group": "offline",
+    "min_vram_gb": 0,
+    "offline": true,
+    "description": "Instant offline Pillow heuristic fallback with zero ML dependencies.",
+    "chips": [{ "label": "Offline", "tone": "neutral" }],
+    "runtime": {
+      "driver": "heuristic"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "lanczos",
+    "name": "Lanczos + Sharpen",
+    "hf_repo": "",
+    "tasks": ["upscale"],
+    "engines": [],
+    "modality": "image",
+    "group": "offline",
+    "min_vram_gb": 0,
+    "offline": true,
+    "description": "Instant CPU resize with mild unsharp mask.",
+    "chips": [
+      { "label": "Offline", "tone": "neutral" },
+      { "label": "Keeps Grain", "tone": "emerald" }
+    ],
+    "runtime": {
+      "driver": "lanczos"
+    }
+  }
+]

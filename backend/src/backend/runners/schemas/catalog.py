@@ -5,6 +5,16 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from backend.system.schemas.dataset_models import (
+    DatasetModelChip,
+    DatasetModelChipTone,
+    DatasetModelDriver,
+    DatasetModelEngine,
+    DatasetModelOption,
+    DatasetModelRuntime,
+    DatasetModelTask,
+)
+
 BaseModelId = str
 BaseModelModality = Literal["image", "video", "both"]
 BaseModelGroup = str
@@ -13,6 +23,7 @@ BaseModelDomain = Literal["general", "photorealism", "anime", "video", "custom"]
 RecommendedCaptioner = Literal["vlm", "wd14"]
 OptimizerType = Literal["adamw8bit", "prodigy", "adamw"]
 PrecisionType = Literal["bf16", "fp16"]
+QuantizationPrecision = Literal["auto", "qfloat8", "uint4", "uint3"]
 TrainingPreviewMode = Literal["during", "post_training", "off"]
 TrainingEngineKind = Literal["ai-toolkit", "mflux", "remote"]
 
@@ -20,6 +31,16 @@ _MODEL_ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
 _GROUP_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 _SCHEDULER_RE = re.compile(r"^[a-zA-Z0-9_.-]{1,64}$")
 _CUSTOM_ARCH_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+
+__all__ = [
+    "DatasetModelChip",
+    "DatasetModelChipTone",
+    "DatasetModelDriver",
+    "DatasetModelEngine",
+    "DatasetModelOption",
+    "DatasetModelRuntime",
+    "DatasetModelTask",
+]
 
 
 class ToolkitModelTemplate(BaseModel):
@@ -204,6 +225,8 @@ class CatalogCustomPackInfo(BaseModel):
     model_count: int = 0
     preset_ids: list[str] = Field(default_factory=list)
     preset_count: int = 0
+    dataset_model_ids: list[str] = Field(default_factory=list)
+    dataset_model_count: int = 0
     updated_at: str
 
 
@@ -222,6 +245,10 @@ class CatalogCustomImportResponse(BaseModel):
     skipped_presets: int = 0
     preset_ids: list[str] = Field(default_factory=list)
     total_presets: int = 0
+    imported_dataset_models: int = 0
+    skipped_dataset_models: int = 0
+    dataset_model_ids: list[str] = Field(default_factory=list)
+    total_dataset_models: int = 0
 
 
 class CatalogStatusResponse(BaseModel):
@@ -235,6 +262,10 @@ class CatalogStatusResponse(BaseModel):
     remote_presets_count: int = 0
     custom_presets_count: int = 0
     total_presets_count: int = 0
+    bundled_dataset_models_count: int = 0
+    remote_dataset_models_count: int = 0
+    custom_dataset_models_count: int = 0
+    total_dataset_models_count: int = 0
     custom_dir: str
     custom_packs: list[CatalogCustomPackInfo] = Field(default_factory=list)
     etag: str | None = None
@@ -252,4 +283,7 @@ class CatalogSyncResponse(BaseModel):
     synced_presets: int = 0
     skipped_presets: int = 0
     total_presets: int = 0
+    synced_dataset_models: int = 0
+    skipped_dataset_models: int = 0
+    total_dataset_models: int = 0
     last_synced_at: str | None = None

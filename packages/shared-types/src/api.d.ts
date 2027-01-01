@@ -332,6 +332,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Presets */
+        get: operations["listUserPresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/presets/{scope}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create User Preset */
+        post: operations["createUserPreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/presets/{scope}/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upsert User Preset */
+        put: operations["upsertUserPreset"];
+        post?: never;
+        /** Delete User Preset */
+        delete: operations["deleteUserPreset"];
+        options?: never;
+        head?: never;
+        /** Update User Preset */
+        patch: operations["updateUserPreset"];
+        trace?: never;
+    };
     "/api/system/runtime/status": {
         parameters: {
             query?: never;
@@ -1665,6 +1718,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/{dataset_id}/items/{item_id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Item Variants */
+        get: operations["listItemVariants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/original/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Item Original */
+        post: operations["activateItemOriginal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/{variant_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Item Variant */
+        post: operations["activateItemVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/{variant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Item Variant */
+        delete: operations["deleteItemVariant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/variants/prune-inactive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prune Inactive Dataset Variants */
+        post: operations["pruneInactiveDatasetVariants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/training/presets": {
         parameters: {
             query?: never;
@@ -2175,9 +2313,8 @@ export interface components {
             /**
              * Model
              * @default florence2
-             * @enum {string}
              */
-            model: "florence2" | "yolo_face" | "yolo_person" | "yolo_anime_face" | "yolo_anime_person" | "heuristic";
+            model: string;
             /**
              * Aspect
              * @default auto_bucket
@@ -2212,20 +2349,6 @@ export interface components {
             overwrite_existing: boolean;
             /** Item Ids */
             item_ids?: string[] | null;
-        };
-        /** AutocropProfilePreset */
-        AutocropProfilePreset: {
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "fast" | "balanced" | "quality";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Model */
-            model: string;
         };
         /** AutotagJobStatus */
         AutotagJobStatus: {
@@ -2263,30 +2386,13 @@ export interface components {
             /** Diagnosis Title */
             diagnosis_title?: string | null;
         };
-        /** AutotagProfilePreset */
-        AutotagProfilePreset: {
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "fast" | "balanced" | "quality";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Model */
-            model: string;
-            /** Quantization */
-            quantization: string;
-        };
         /** AutotagStartRequest */
         AutotagStartRequest: {
             /**
              * Model
              * @default florence2
-             * @enum {string}
              */
-            model: "florence2" | "qwen25vl3b" | "qwen25vl" | "joycaption" | "joycaption_beta1" | "wd14_swinv2" | "wd14_eva02" | "heuristic";
+            model: string;
             /**
              * Quantization
              * @default 4bit
@@ -2306,17 +2412,10 @@ export interface components {
             overwrite_existing: boolean;
             /** Trigger Word */
             trigger_word?: string | null;
-            /**
-             * Clean Vlm Filler
-             * @default true
-             */
-            clean_vlm_filler: boolean;
             /** Custom Prompt */
             custom_prompt?: string | null;
             /** Ignore Traits */
             ignore_traits?: string | null;
-            /** Strip Phrases */
-            strip_phrases?: string[];
             /** Item Ids */
             item_ids?: string[] | null;
             /**
@@ -2755,6 +2854,23 @@ export interface components {
              * @default 0
              */
             total_presets: number;
+            /**
+             * Imported Dataset Models
+             * @default 0
+             */
+            imported_dataset_models: number;
+            /**
+             * Skipped Dataset Models
+             * @default 0
+             */
+            skipped_dataset_models: number;
+            /** Dataset Model Ids */
+            dataset_model_ids?: string[];
+            /**
+             * Total Dataset Models
+             * @default 0
+             */
+            total_dataset_models: number;
         };
         /** CatalogCustomPackInfo */
         CatalogCustomPackInfo: {
@@ -2774,6 +2890,13 @@ export interface components {
              * @default 0
              */
             preset_count: number;
+            /** Dataset Model Ids */
+            dataset_model_ids?: string[];
+            /**
+             * Dataset Model Count
+             * @default 0
+             */
+            dataset_model_count: number;
             /** Updated At */
             updated_at: string;
         };
@@ -2808,6 +2931,26 @@ export interface components {
              * @default 0
              */
             total_presets_count: number;
+            /**
+             * Bundled Dataset Models Count
+             * @default 0
+             */
+            bundled_dataset_models_count: number;
+            /**
+             * Remote Dataset Models Count
+             * @default 0
+             */
+            remote_dataset_models_count: number;
+            /**
+             * Custom Dataset Models Count
+             * @default 0
+             */
+            custom_dataset_models_count: number;
+            /**
+             * Total Dataset Models Count
+             * @default 0
+             */
+            total_dataset_models_count: number;
             /** Custom Dir */
             custom_dir: string;
             /** Custom Packs */
@@ -2860,6 +3003,21 @@ export interface components {
              * @default 0
              */
             total_presets: number;
+            /**
+             * Synced Dataset Models
+             * @default 0
+             */
+            synced_dataset_models: number;
+            /**
+             * Skipped Dataset Models
+             * @default 0
+             */
+            skipped_dataset_models: number;
+            /**
+             * Total Dataset Models
+             * @default 0
+             */
+            total_dataset_models: number;
             /** Last Synced At */
             last_synced_at?: string | null;
         };
@@ -3167,6 +3325,8 @@ export interface components {
         };
         /** DatasetCapabilities */
         DatasetCapabilities: {
+            /** Models */
+            models?: components["schemas"]["DatasetModelOption"][];
             /** Autotag Models */
             autotag_models?: components["schemas"]["OptionCapability"][];
             /** Autotag Quantizations */
@@ -3175,16 +3335,10 @@ export interface components {
             autotag_model_quantizations?: {
                 [key: string]: components["schemas"]["OptionCapability"][];
             };
-            /** Autotag Profiles */
-            autotag_profiles?: components["schemas"]["AutotagProfilePreset"][];
             /** Autocrop Models */
             autocrop_models?: components["schemas"]["OptionCapability"][];
-            /** Autocrop Profiles */
-            autocrop_profiles?: components["schemas"]["AutocropProfilePreset"][];
             /** Upscale Models */
             upscale_models?: components["schemas"]["OptionCapability"][];
-            /** Upscale Profiles */
-            upscale_profiles?: components["schemas"]["UpscaleProfilePreset"][];
         };
         /** DatasetCreate */
         DatasetCreate: {
@@ -3483,6 +3637,13 @@ export interface components {
              * @default false
              */
             has_original_backup: boolean;
+            /** Active Variant Id */
+            active_variant_id?: string | null;
+            /**
+             * Variant Count
+             * @default 0
+             */
+            variant_count: number;
             /** Filename */
             filename: string;
             /** Width */
@@ -3614,6 +3775,93 @@ export interface components {
             reset_trim: boolean;
             /** Status */
             status?: ("ready" | "tagged" | "excluded") | null;
+        };
+        /** DatasetModelChip */
+        DatasetModelChip: {
+            /** Label */
+            label: string;
+            /**
+             * Tone
+             * @default neutral
+             * @enum {string}
+             */
+            tone: "primary" | "emerald" | "sky" | "amber" | "neutral";
+        };
+        /** DatasetModelOption */
+        DatasetModelOption: {
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Hf Repo
+             * @default
+             */
+            hf_repo: string;
+            /** Filename */
+            filename?: string | null;
+            /** Tasks */
+            tasks: ("autotag" | "video_caption" | "autocrop" | "upscale")[];
+            /** Engines */
+            engines?: ("transformers" | "mlx-vlm" | "timm" | "onnxruntime" | "spandrel")[];
+            /**
+             * Modality
+             * @default image
+             * @enum {string}
+             */
+            modality: "image" | "video" | "both";
+            /**
+             * Group
+             * @default vlm
+             */
+            group: string;
+            /**
+             * Min Vram Gb
+             * @default 0
+             */
+            min_vram_gb: number;
+            /**
+             * Approx Size Gb
+             * @default 0
+             */
+            approx_size_gb: number;
+            /**
+             * Gated
+             * @default false
+             */
+            gated: boolean;
+            /**
+             * Offline
+             * @default false
+             */
+            offline: boolean;
+            /** Description */
+            description: string;
+            /** Chips */
+            chips?: components["schemas"]["DatasetModelChip"][];
+            runtime?: components["schemas"]["DatasetModelRuntime"];
+        };
+        /** DatasetModelRuntime */
+        DatasetModelRuntime: {
+            /** Driver */
+            driver?: ("qwen25vl" | "florence2" | "joycaption" | "wd14" | "yolo" | "spandrel" | "heuristic" | "lanczos") | null;
+            /** Mlx Hf Repo */
+            mlx_hf_repo?: string | null;
+            /** Supports 4Bit */
+            supports_4bit?: boolean | null;
+            /** Min Vram Fp16 Gb */
+            min_vram_fp16_gb?: number | null;
+            /** Tile Size */
+            tile_size?: number | null;
+            /** Overlap */
+            overlap?: number | null;
+            /** Bbox Kind */
+            bbox_kind?: ("face" | "person") | null;
         };
         /** DatasetSummary */
         DatasetSummary: {
@@ -4594,6 +4842,64 @@ export interface components {
             /** Crop Loss Pct */
             crop_loss_pct: number;
         };
+        /** ItemVariant */
+        ItemVariant: {
+            /** Id */
+            id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Kind
+             * @default upscale
+             * @constant
+             */
+            kind: "upscale";
+            /** Model */
+            model: string;
+            /** Scale */
+            scale: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** File Size */
+            file_size: number;
+            /** Elapsed Ms */
+            elapsed_ms?: number | null;
+            /** Image Url */
+            image_url: string;
+            /**
+             * Is Active
+             * @default false
+             */
+            is_active: boolean;
+            /** Created At */
+            created_at: string;
+        };
+        /** ItemVariantsResponse */
+        ItemVariantsResponse: {
+            /** Item Id */
+            item_id: string;
+            /** Active Variant Id */
+            active_variant_id?: string | null;
+            /** Original Width */
+            original_width: number;
+            /** Original Height */
+            original_height: number;
+            /** Original File Size */
+            original_file_size: number;
+            /** Original Url */
+            original_url: string;
+            /**
+             * Total Size Bytes
+             * @default 0
+             */
+            total_size_bytes: number;
+            /** Variants */
+            variants?: components["schemas"]["ItemVariant"][];
+        };
         /** KeyframeCommitToDatasetRequest */
         KeyframeCommitToDatasetRequest: {
             /** Session Id */
@@ -5254,8 +5560,6 @@ export interface components {
             optimizers?: components["schemas"]["OptionCapability"][];
             /** Preview Modes */
             preview_modes?: components["schemas"]["OptionCapability"][];
-            /** Profiles */
-            profiles?: components["schemas"]["TrainingProfilePreset"][];
         };
         /** TrainingCheckpoint */
         TrainingCheckpoint: {
@@ -5443,6 +5747,12 @@ export interface components {
              * @default true
              */
             quantize: boolean;
+            /**
+             * Quantization Precision
+             * @default auto
+             * @enum {string}
+             */
+            quantization_precision: "auto" | "qfloat8" | "uint4" | "uint3";
             /**
              * Low Vram
              * @default true
@@ -5846,52 +6156,6 @@ export interface components {
             /** Community Presets */
             community_presets?: components["schemas"]["CommunityPreset"][];
         };
-        /** TrainingProfilePreset */
-        TrainingProfilePreset: {
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "fast" | "balanced" | "quality";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Base Model */
-            base_model: string;
-            /** Preset Id */
-            preset_id: string;
-            /** Lora Rank */
-            lora_rank: number;
-            /** Lora Alpha */
-            lora_alpha: number;
-            /** Steps */
-            steps: number;
-            /** Batch Size */
-            batch_size: number;
-            /** Gradient Accumulation */
-            gradient_accumulation: number;
-            /** Resolution */
-            resolution: number[];
-            /** Optimizer */
-            optimizer: string;
-            /** Dtype */
-            dtype: string;
-            /** Quantize */
-            quantize: boolean;
-            /** Low Vram */
-            low_vram: boolean;
-            /** Gradient Checkpointing */
-            gradient_checkpointing: boolean;
-            /** Cache Text Embeddings */
-            cache_text_embeddings: boolean;
-            /**
-             * Preview Mode
-             * @default during
-             * @enum {string}
-             */
-            preview_mode: "during" | "post_training" | "off";
-        };
         /** TrashListResponse */
         TrashListResponse: {
             /** Items */
@@ -6030,25 +6294,21 @@ export interface components {
         };
         /** UpscalePreviewApplyRequest */
         UpscalePreviewApplyRequest: {
-            /**
-             * Model
-             * @enum {string}
-             */
-            model: "realesrgan_x2" | "realesrgan_x4" | "ultrasharp_x4" | "nomos8k_sc_x4" | "lsdir_x4" | "animesharp_x4" | "realesrgan_anime_x4" | "nomos8k_dat_x4" | "nomos8k_hat_x4" | "lanczos";
+            /** Model */
+            model: string;
         };
         /** UpscalePreviewCandidate */
         UpscalePreviewCandidate: {
-            /**
-             * Model
-             * @enum {string}
-             */
-            model: "realesrgan_x2" | "realesrgan_x4" | "ultrasharp_x4" | "nomos8k_sc_x4" | "lsdir_x4" | "animesharp_x4" | "realesrgan_anime_x4" | "nomos8k_dat_x4" | "nomos8k_hat_x4" | "lanczos";
+            /** Model */
+            model: string;
             /**
              * Status
              * @default queued
              * @enum {string}
              */
             status: "queued" | "running" | "completed" | "failed" | "cancelled";
+            /** Variant Id */
+            variant_id?: string | null;
             /** Width */
             width?: number | null;
             /** Height */
@@ -6102,27 +6362,11 @@ export interface components {
         /** UpscalePreviewStartRequest */
         UpscalePreviewStartRequest: {
             /** Models */
-            models: ("realesrgan_x2" | "realesrgan_x4" | "ultrasharp_x4" | "nomos8k_sc_x4" | "lsdir_x4" | "animesharp_x4" | "realesrgan_anime_x4" | "nomos8k_dat_x4" | "nomos8k_hat_x4" | "lanczos")[];
+            models: string[];
             /**
              * Scale
              * @default 2
              */
-            scale: number;
-        };
-        /** UpscaleProfilePreset */
-        UpscaleProfilePreset: {
-            /**
-             * Tier
-             * @enum {string}
-             */
-            tier: "fast" | "balanced" | "quality";
-            /** Label */
-            label: string;
-            /** Description */
-            description: string;
-            /** Model */
-            model: string;
-            /** Scale */
             scale: number;
         };
         /** UpscaleStartRequest */
@@ -6130,9 +6374,8 @@ export interface components {
             /**
              * Model
              * @default realesrgan_x2
-             * @enum {string}
              */
-            model: "realesrgan_x2" | "realesrgan_x4" | "ultrasharp_x4" | "nomos8k_sc_x4" | "lsdir_x4" | "animesharp_x4" | "realesrgan_anime_x4" | "nomos8k_dat_x4" | "nomos8k_hat_x4" | "lanczos";
+            model: string;
             /**
              * Scale
              * @default 2
@@ -6148,6 +6391,85 @@ export interface components {
             /** Item Ids */
             item_ids?: string[] | null;
         };
+        /** UserPreset */
+        UserPreset: {
+            /** Id */
+            id: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Is Builtin Override
+             * @default false
+             */
+            is_builtin_override: boolean;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** UserPresetCreate */
+        UserPresetCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+        };
+        /** UserPresetListResponse */
+        UserPresetListResponse: {
+            /** Presets */
+            presets?: components["schemas"]["UserPreset"][];
+        };
+        /** UserPresetUpdate */
+        UserPresetUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** UserPresetUpsert */
+        UserPresetUpsert: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Is Builtin Override
+             * @default false
+             */
+            is_builtin_override: boolean;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -6160,6 +6482,19 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VariantPruneResponse */
+        VariantPruneResponse: {
+            /**
+             * Deleted Count
+             * @default 0
+             */
+            deleted_count: number;
+            /**
+             * Freed Bytes
+             * @default 0
+             */
+            freed_bytes: number;
         };
         /** VideoCaptionJobStatus */
         VideoCaptionJobStatus: {
@@ -6202,9 +6537,8 @@ export interface components {
             /**
              * Model
              * @default qwen25vl3b
-             * @enum {string}
              */
-            model: "qwen25vl3b" | "qwen25vl" | "florence2" | "heuristic";
+            model: string;
             /**
              * Quantization
              * @default 4bit
@@ -6240,17 +6574,10 @@ export interface components {
             overwrite_existing: boolean;
             /** Trigger Word */
             trigger_word?: string | null;
-            /**
-             * Clean Vlm Filler
-             * @default true
-             */
-            clean_vlm_filler: boolean;
             /** Custom Prompt */
             custom_prompt?: string | null;
             /** Ignore Traits */
             ignore_traits?: string | null;
-            /** Strip Phrases */
-            strip_phrases?: string[];
             /** Item Ids */
             item_ids?: string[] | null;
         };
@@ -7127,6 +7454,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelStorageResponse"];
+                };
+            };
+        };
+    };
+    listUserPresets: {
+        parameters: {
+            query?: {
+                scope?: ("autotag" | "video_caption" | "autocrop" | "upscale" | "training") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPresetListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createUserPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsertUserPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPresetUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteUserPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateUserPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: "autotag" | "video_caption" | "autocrop" | "upscale" | "training";
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPresetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreset"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -9695,6 +10190,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listItemVariants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemVariantsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activateItemOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activateItemVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                item_id: string;
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteItemVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                item_id: string;
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pruneInactiveDatasetVariants: {
+        parameters: {
+            query?: {
+                item_id?: string | null;
+            };
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantPruneResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

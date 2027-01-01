@@ -9,11 +9,11 @@ from backend.dataset.schemas.core import (
     DatasetSummary,
     validate_trigger_word,
 )
-from backend.dataset.schemas.jobs import AutotagQuantization, WorkerJobStatus
+from backend.dataset.schemas.jobs import AutotagQuantization, DatasetModelId, WorkerJobStatus
 
 KeyframeStrategy = Literal["uniform", "scene"]
 VideoSplitSourceAction = Literal["exclude", "keep", "delete"]
-VideoCaptionModel = Literal["qwen25vl3b", "qwen25vl", "florence2", "heuristic"]
+VideoCaptionModel = DatasetModelId
 VideoCaptionPromptStyle = Literal["detailed", "concise", "motion_focus"]
 
 
@@ -118,10 +118,8 @@ class VideoCaptionStartRequest(BaseModel):
     use_trim_range: bool = True
     overwrite_existing: bool = False
     trigger_word: str | None = None
-    clean_vlm_filler: bool = True
-    custom_prompt: str | None = Field(default=None, max_length=1000)
+    custom_prompt: str | None = Field(default=None, max_length=2000)
     ignore_traits: str | None = Field(default=None, max_length=500)
-    strip_phrases: list[str] = Field(default_factory=list)
     item_ids: list[str] | None = None
 
 

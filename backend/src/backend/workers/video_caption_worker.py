@@ -50,14 +50,32 @@ def main() -> int:
         emit({"type": "done", "processed": 0, "total": 0, "message": "No clips to caption."})
         return 0
 
-    try:
+    driver = str(manifest.get("driver") or "").strip().lower()
+    if not driver:
         if model_name == "heuristic":
+            driver = "heuristic"
+        elif model_name == "florence2":
+            driver = "florence2"
+        elif model_name in ("qwen25vl3b", "qwen25vl"):
+            driver = "qwen25vl"
+
+    engines = manifest.get("engines")
+    has_mlx_engine = isinstance(engines, list) and "mlx-vlm" in engines
+    use_mlx = (
+        driver == "qwen25vl"
+        and str(manifest.get("quantization") or "4bit") == "4bit"
+        and sys.platform == "darwin"
+        and (
+            has_mlx_engine
+            or bool(manifest.get("mlx_hf_repo"))
+            or model_name in ("qwen25vl3b", "qwen25vl")
+        )
+    )
+
+    try:
+        if driver == "heuristic":
             _run_video_heuristic(items, manifest)
-        elif (
-            model_name in ("qwen25vl3b", "qwen25vl")
-            and str(manifest.get("quantization") or "4bit") == "4bit"
-            and sys.platform == "darwin"
-        ):
+        elif use_mlx:
             if importlib.util.find_spec("mlx_vlm") is None:
                 emit(
                     {
@@ -96,12 +114,15 @@ def main() -> int:
                 )
                 return 2
 
-            if model_name == "florence2":
+            if driver == "florence2":
                 _run_video_florence2(items, manifest)
-            elif model_name == "qwen25vl3b":
-                _run_video_qwen25vl(items, manifest, default_model_id="Qwen/Qwen2.5-VL-3B-Instruct")
-            elif model_name == "qwen25vl":
-                _run_video_qwen25vl(items, manifest, default_model_id="Qwen/Qwen2.5-VL-7B-Instruct")
+            elif driver == "qwen25vl":
+                default_repo = (
+                    "Qwen/Qwen2.5-VL-3B-Instruct"
+                    if model_name == "qwen25vl3b"
+                    else "Qwen/Qwen2.5-VL-7B-Instruct"
+                )
+                _run_video_qwen25vl(items, manifest, default_model_id=default_repo)
             else:
                 emit({"type": "error", "message": f"Unknown video caption model: {model_name}"})
                 return 2

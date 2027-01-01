@@ -71,8 +71,8 @@ export function PhotoViewCanvas({
           draggable={false}
           className={
             fittedDimensions
-              ? "block size-full object-contain"
-              : "block max-h-[65dvh] max-w-full object-contain"
+              ? "sdr-image block size-full object-contain"
+              : "sdr-image block max-h-[65dvh] max-w-full object-contain"
           }
         />
         {item.crop && showCropOverlay && (

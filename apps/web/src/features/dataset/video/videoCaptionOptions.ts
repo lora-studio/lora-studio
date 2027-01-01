@@ -1,4 +1,8 @@
 import { Activity, Camera, Palette, User } from "lucide-react";
+import {
+  type DatasetToolModelOption,
+  getDatasetTaskModelOptions,
+} from "@/features/dataset/shared/datasetModelOptions";
 import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
 import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
@@ -6,17 +10,19 @@ import {
   indexCapabilities,
   pickRecommendedOption,
 } from "@/hooks/useHardwareCapabilities";
-import type {
-  HardwareCapabilitiesResponse,
-  QualitySpeedTier,
-  VideoCaptionStartRequest,
-} from "@/lib/api";
+import type { HardwareCapabilitiesResponse, UserPreset, VideoCaptionStartRequest } from "@/lib/api";
+import {
+  asRecord,
+  mergeTaskPresets,
+  pickNumber,
+  pickString,
+} from "@/features/dataset/shared/presetMergeHelpers";
 
 export type VideoCaptionModel = NonNullable<VideoCaptionStartRequest["model"]>;
 export type VideoCaptionQuant = NonNullable<VideoCaptionStartRequest["quantization"]>;
 export type VideoCaptionStyle = NonNullable<VideoCaptionStartRequest["prompt_style"]>;
 
-export interface VideoCaptionModelOption {
+export interface VideoCaptionModelOption extends DatasetToolModelOption {
   value: VideoCaptionModel;
   name: string;
   label: string;
@@ -32,6 +38,13 @@ export const VIDEO_CAPTION_MODEL_OPTIONS: VideoCaptionModelOption[] = [
       { label: "4-bit", tone: "sky" },
       { label: "Fast 8GB", tone: "emerald" },
     ],
+    group: "vlm",
+    description:
+      "Compact 3B vision-language model for detailed image and multi-frame video captioning.",
+    engines: ["transformers", "mlx-vlm"],
+    driver: "qwen25vl",
+    offline: false,
+    minVramGb: 6,
   },
   {
     value: "qwen25vl",
@@ -41,6 +54,13 @@ export const VIDEO_CAPTION_MODEL_OPTIONS: VideoCaptionModelOption[] = [
       { label: "4-bit", tone: "sky" },
       { label: "Best", tone: "primary" },
     ],
+    group: "vlm",
+    description:
+      "High-quality 7B vision-language model for rich image and multi-frame video descriptions.",
+    engines: ["transformers", "mlx-vlm"],
+    driver: "qwen25vl",
+    offline: false,
+    minVramGb: 8,
   },
   {
     value: "florence2",
@@ -50,12 +70,25 @@ export const VIDEO_CAPTION_MODEL_OPTIONS: VideoCaptionModelOption[] = [
       { label: "Ultra-Fast", tone: "emerald" },
       { label: "Low VRAM", tone: "neutral" },
     ],
+    group: "vlm",
+    description:
+      "Fast, lightweight vision-language model for image/video captioning and phrase-grounding auto-crop.",
+    engines: ["transformers"],
+    driver: "florence2",
+    offline: false,
+    minVramGb: 2,
   },
   {
     value: "heuristic",
     name: "Local Heuristic",
     label: "Local Heuristic (Offline · No AI)",
     chips: [{ label: "Offline", tone: "neutral" }],
+    group: "offline",
+    description: "Instant offline Pillow heuristic fallback with zero ML dependencies.",
+    engines: [],
+    driver: "heuristic",
+    offline: true,
+    minVramGb: 0,
   },
 ];
 
@@ -72,15 +105,16 @@ export const VIDEO_CAPTION_STYLE_OPTIONS: Array<{ value: VideoCaptionStyle; labe
   { value: "concise", label: "Concise One-Sentence" },
 ];
 
-export type VideoCaptionPresetId =
-  | "action_motion"
-  | "character_video"
-  | "camera_movement"
-  | "style_video";
+export type VideoCaptionPresetId = string;
 
 export interface VideoCaptionPreset extends WorkerTaskPresetItem<VideoCaptionPresetId> {
   promptStyle: VideoCaptionStyle;
   customPrompt: string;
+  model?: VideoCaptionModel;
+  quantization?: VideoCaptionQuant;
+  ignoreTraits?: string;
+  frameCount?: number;
+  samplingStrategy?: "uniform" | "scene";
 }
 
 export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
@@ -90,7 +124,7 @@ export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
     icon: Activity,
     promptStyle: "motion_focus",
     customPrompt:
-      "Describe the subject's motion progression across these ordered frames: what moves, direction, speed, transitions, and camera behavior. Keep descriptions objective for Video LoRA training.",
+      "Start directly with the subject performing the action in the present tense. Describe the chronological progression across the frames: starting position, exact movement, speed (slow, sudden, steady), direction, interactions with objects, and how the camera moves relative to the subject. Keep the wording literal and objective without introductory phrases.",
     hint: "Emphasizes temporal progression, action verbs, and motion speed.",
   },
   {
@@ -99,7 +133,7 @@ export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
     icon: User,
     promptStyle: "detailed",
     customPrompt:
-      "Describe the subject's clothing, pose changes, expression, movement, background, lighting, and camera framing across the clip. Avoid naming the person so identity stays in the trigger word.",
+      "Start directly with the subject in the present tense. Describe clothing, pose changes, actions, shifting facial expressions, gaze, environment, lighting, and camera framing across the clip. Focus on what changes over time and omit permanent identity traits. Avoid introductory phrases and subjective adjectives.",
     hint: "Keeps appearance & action descriptive while preserving trigger-word identity.",
   },
   {
@@ -108,7 +142,7 @@ export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
     icon: Camera,
     promptStyle: "motion_focus",
     customPrompt:
-      "Focus on camera movement (pan, tilt, dolly, handheld, zoom, static), framing changes, depth of field, and main subject motion across these frames.",
+      "Start directly with the shot type and camera behavior in the present tense. Explicitly specify the camera motion (static, slow pan left/right, tilt up/down, dolly in/out, tracking shot, handheld shake, zoom), speed, focal plane shifts, and how the framing of the main subject evolves from start to finish. Keep descriptions factual and concise.",
     hint: "Ideal for training cinematic camera motion or lens LoRAs.",
   },
   {
@@ -117,41 +151,82 @@ export const VIDEO_CAPTION_PRESETS: readonly VideoCaptionPreset[] = [
     icon: Palette,
     promptStyle: "detailed",
     customPrompt:
-      "Describe only the subjects, actions, environment, lighting, and camera movement across the frames. Do NOT mention art style, medium, rendering technique, or film grain so the LoRA learns the style.",
+      "Start directly with the scene in the present tense. Describe strictly the concrete subjects, their actions, motion progression, environment, lighting direction, and camera movement from beginning to end. Use plain, literal phrasing focused solely on the scene content rather than visual styling or rendering.",
     hint: "Omits medium/style terms so the LoRA absorbs the visual aesthetic.",
   },
 ];
 
+function parseVideoStyle(raw: unknown, fallback: VideoCaptionStyle): VideoCaptionStyle {
+  return raw === "detailed" || raw === "motion_focus" || raw === "concise" ? raw : fallback;
+}
+
+function parseVideoQuant(raw: unknown): VideoCaptionQuant | undefined {
+  return raw === "4bit" || raw === "bf16" || raw === "fp16" || raw === "none" ? raw : undefined;
+}
+
+function parseSamplingStrategy(raw: unknown): "uniform" | "scene" | undefined {
+  return raw === "uniform" || raw === "scene" ? raw : undefined;
+}
+
+export function mergeVideoCaptionPresets(userPresets: readonly UserPreset[]): VideoCaptionPreset[] {
+  return mergeTaskPresets(VIDEO_CAPTION_PRESETS, userPresets, {
+    applyOverride: (builtin, row) => {
+      const cfg = asRecord(row.config);
+      return {
+        ...builtin,
+        model: pickString(cfg, "model") ?? builtin.model,
+        quantization: parseVideoQuant(cfg.quantization) ?? builtin.quantization,
+        promptStyle: parseVideoStyle(cfg.promptStyle, builtin.promptStyle),
+        customPrompt: pickString(cfg, "customPrompt") ?? builtin.customPrompt,
+        ignoreTraits: pickString(cfg, "ignoreTraits") ?? builtin.ignoreTraits,
+        frameCount: pickNumber(cfg, "frameCount") ?? builtin.frameCount,
+        samplingStrategy: parseSamplingStrategy(cfg.samplingStrategy) ?? builtin.samplingStrategy,
+      };
+    },
+    buildCustom: (row, defaultIcon) => {
+      const cfg = asRecord(row.config);
+      return {
+        id: row.id,
+        label: row.name,
+        hint: row.description,
+        icon: defaultIcon,
+        model: pickString(cfg, "model"),
+        quantization: parseVideoQuant(cfg.quantization),
+        promptStyle: parseVideoStyle(cfg.promptStyle, "detailed"),
+        customPrompt: pickString(cfg, "customPrompt") ?? "",
+        ignoreTraits: pickString(cfg, "ignoreTraits"),
+        frameCount: pickNumber(cfg, "frameCount"),
+        samplingStrategy: parseSamplingStrategy(cfg.samplingStrategy),
+      };
+    },
+  });
+}
+
 export function resolveVideoCaptionCapabilities({
   capabilities,
   hideUnsupported,
-  qualityTier,
   manualModel,
   manualQuant,
 }: {
   capabilities: HardwareCapabilitiesResponse | null;
   hideUnsupported: boolean;
-  qualityTier: QualitySpeedTier;
   manualModel: VideoCaptionModel | null;
   manualQuant: VideoCaptionQuant | null;
 }) {
-  const rawProfile =
-    capabilities?.dataset.autotag_profiles?.find((p) => p.tier === qualityTier) ?? null;
-  const videoModelIds = new Set<string>(VIDEO_CAPTION_MODEL_OPTIONS.map((o) => o.value));
-  const activeProfile = rawProfile && videoModelIds.has(rawProfile.model) ? rawProfile : null;
-
-  const modelCapMap = indexCapabilities(capabilities?.dataset.autotag_models);
-  const filteredModels = filterOptionsByCapability(
+  const allModels = getDatasetTaskModelOptions(
+    capabilities,
+    "video_caption",
     VIDEO_CAPTION_MODEL_OPTIONS,
-    modelCapMap,
-    hideUnsupported,
   );
+  const modelCapMap = indexCapabilities(capabilities?.dataset.autotag_models);
+  const filteredModels = filterOptionsByCapability(allModels, modelCapMap, hideUnsupported);
 
-  const desiredModel = (manualModel ?? activeProfile?.model ?? "qwen25vl3b") as VideoCaptionModel;
+  const recommendedModel = pickRecommendedOption(filteredModels.visible, modelCapMap);
+  const desiredModel = (manualModel ?? recommendedModel ?? "qwen25vl3b") as VideoCaptionModel;
   const effectiveModel = (
     filteredModels.visible.some((o) => o.value === desiredModel)
       ? desiredModel
-      : (pickRecommendedOption(filteredModels.visible, modelCapMap) ?? desiredModel)
+      : (recommendedModel ?? desiredModel)
   ) as VideoCaptionModel;
 
   const quantCapMap = indexCapabilities(
@@ -164,14 +239,12 @@ export function resolveVideoCaptionCapabilities({
     hideUnsupported,
   );
 
-  const desiredQuant = (manualQuant ??
-    (activeProfile && activeProfile.model === effectiveModel ? activeProfile.quantization : null) ??
-    pickRecommendedOption(filteredQuants.visible, quantCapMap) ??
-    "4bit") as VideoCaptionQuant;
+  const recommendedQuant = pickRecommendedOption(filteredQuants.visible, quantCapMap);
+  const desiredQuant = (manualQuant ?? recommendedQuant ?? "4bit") as VideoCaptionQuant;
   const effectiveQuant = (
     filteredQuants.visible.some((o) => o.value === desiredQuant)
       ? desiredQuant
-      : (pickRecommendedOption(filteredQuants.visible, quantCapMap) ?? desiredQuant)
+      : (recommendedQuant ?? desiredQuant)
   ) as VideoCaptionQuant;
 
   const selectedModelCap = modelCapMap.get(effectiveModel);
@@ -183,7 +256,6 @@ export function resolveVideoCaptionCapabilities({
     filteredModels.unsupportedCount + (showQuantField ? filteredQuants.unsupportedCount : 0);
 
   return {
-    activeProfile,
     modelCapMap,
     filteredModels,
     effectiveModel,

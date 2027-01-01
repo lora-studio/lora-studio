@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from backend.system.schemas.core import GpuVendor, VramTier
+from backend.system.schemas.dataset_models import DatasetModelOption
 
 
 class DiagnosticReportRequest(BaseModel):
@@ -45,7 +46,6 @@ CapabilityReasonCode = Literal[
     "cpu_slow",
     "irrational",
 ]
-QualitySpeedTier = Literal["fast", "balanced", "quality"]
 
 
 class OptionCapability(BaseModel):
@@ -54,50 +54,6 @@ class OptionCapability(BaseModel):
     reason_code: CapabilityReasonCode = "ok"
     reason: str | None = None
     recommended: bool = False
-
-
-class AutotagProfilePreset(BaseModel):
-    tier: QualitySpeedTier
-    label: str
-    description: str
-    model: str
-    quantization: str
-
-
-class AutocropProfilePreset(BaseModel):
-    tier: QualitySpeedTier
-    label: str
-    description: str
-    model: str
-
-
-class UpscaleProfilePreset(BaseModel):
-    tier: QualitySpeedTier
-    label: str
-    description: str
-    model: str
-    scale: int
-
-
-class TrainingProfilePreset(BaseModel):
-    tier: QualitySpeedTier
-    label: str
-    description: str
-    base_model: str
-    preset_id: str
-    lora_rank: int
-    lora_alpha: int
-    steps: int
-    batch_size: int
-    gradient_accumulation: int
-    resolution: list[int]
-    optimizer: str
-    dtype: str
-    quantize: bool
-    low_vram: bool
-    gradient_checkpointing: bool
-    cache_text_embeddings: bool
-    preview_mode: Literal["during", "post_training", "off"] = "during"
 
 
 class HardwareProfile(BaseModel):
@@ -119,14 +75,12 @@ class HardwareProfile(BaseModel):
 
 
 class DatasetCapabilities(BaseModel):
+    models: list[DatasetModelOption] = Field(default_factory=list)
     autotag_models: list[OptionCapability] = Field(default_factory=list)
     autotag_quantizations: list[OptionCapability] = Field(default_factory=list)
     autotag_model_quantizations: dict[str, list[OptionCapability]] = Field(default_factory=dict)
-    autotag_profiles: list[AutotagProfilePreset] = Field(default_factory=list)
     autocrop_models: list[OptionCapability] = Field(default_factory=list)
-    autocrop_profiles: list[AutocropProfilePreset] = Field(default_factory=list)
     upscale_models: list[OptionCapability] = Field(default_factory=list)
-    upscale_profiles: list[UpscaleProfilePreset] = Field(default_factory=list)
 
 
 class TrainingCapabilities(BaseModel):
@@ -135,7 +89,6 @@ class TrainingCapabilities(BaseModel):
     dtypes: list[OptionCapability] = Field(default_factory=list)
     optimizers: list[OptionCapability] = Field(default_factory=list)
     preview_modes: list[OptionCapability] = Field(default_factory=list)
-    profiles: list[TrainingProfilePreset] = Field(default_factory=list)
 
 
 class HardwareCapabilitiesResponse(BaseModel):

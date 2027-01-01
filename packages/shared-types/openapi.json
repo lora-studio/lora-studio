@@ -770,6 +770,304 @@
         }
       }
     },
+    "/api/system/presets": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "List User Presets",
+        "operationId": "listUserPresets",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "autotag",
+                    "video_caption",
+                    "autocrop",
+                    "upscale",
+                    "training"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPresetListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/presets/{scope}": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Create User Preset",
+        "operationId": "createUserPreset",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale",
+                "training"
+              ],
+              "type": "string",
+              "title": "Scope"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPresetCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreset"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/presets/{scope}/{preset_id}": {
+      "put": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Upsert User Preset",
+        "operationId": "upsertUserPreset",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale",
+                "training"
+              ],
+              "type": "string",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPresetUpsert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreset"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Update User Preset",
+        "operationId": "updateUserPreset",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale",
+                "training"
+              ],
+              "type": "string",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPresetUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreset"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Delete User Preset",
+        "operationId": "deleteUserPreset",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale",
+                "training"
+              ],
+              "type": "string",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "preset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Preset Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/system/runtime/status": {
       "get": {
         "tags": [
@@ -4522,6 +4820,286 @@
         }
       }
     },
+    "/api/datasets/{dataset_id}/items/{item_id}/variants": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "List Item Variants",
+        "operationId": "listItemVariants",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemVariantsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/original/activate": {
+      "post": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Activate Item Original",
+        "operationId": "activateItemOriginal",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/{variant_id}/activate": {
+      "post": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Activate Item Variant",
+        "operationId": "activateItemVariant",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "variant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Variant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{dataset_id}/items/{item_id}/variants/{variant_id}": {
+      "delete": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Delete Item Variant",
+        "operationId": "deleteItemVariant",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "variant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Variant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{dataset_id}/variants/prune-inactive": {
+      "post": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Prune Inactive Dataset Variants",
+        "operationId": "pruneInactiveDatasetVariants",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantPruneResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/training/presets": {
       "get": {
         "tags": [
@@ -5864,14 +6442,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "florence2",
-              "yolo_face",
-              "yolo_person",
-              "yolo_anime_face",
-              "yolo_anime_person",
-              "heuristic"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model",
             "default": "florence2"
           },
@@ -5945,39 +6516,6 @@
         },
         "type": "object",
         "title": "AutoCropStartRequest"
-      },
-      "AutocropProfilePreset": {
-        "properties": {
-          "tier": {
-            "type": "string",
-            "enum": [
-              "fast",
-              "balanced",
-              "quality"
-            ],
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "model": {
-            "type": "string",
-            "title": "Model"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tier",
-          "label",
-          "description",
-          "model"
-        ],
-        "title": "AutocropProfilePreset"
       },
       "AutotagJobStatus": {
         "properties": {
@@ -6074,58 +6612,11 @@
         ],
         "title": "AutotagJobStatus"
       },
-      "AutotagProfilePreset": {
-        "properties": {
-          "tier": {
-            "type": "string",
-            "enum": [
-              "fast",
-              "balanced",
-              "quality"
-            ],
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "model": {
-            "type": "string",
-            "title": "Model"
-          },
-          "quantization": {
-            "type": "string",
-            "title": "Quantization"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tier",
-          "label",
-          "description",
-          "model",
-          "quantization"
-        ],
-        "title": "AutotagProfilePreset"
-      },
       "AutotagStartRequest": {
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "florence2",
-              "qwen25vl3b",
-              "qwen25vl",
-              "joycaption",
-              "joycaption_beta1",
-              "wd14_swinv2",
-              "wd14_eva02",
-              "heuristic"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model",
             "default": "florence2"
           },
@@ -6166,16 +6657,11 @@
             ],
             "title": "Trigger Word"
           },
-          "clean_vlm_filler": {
-            "type": "boolean",
-            "title": "Clean Vlm Filler",
-            "default": true
-          },
           "custom_prompt": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 2000
               },
               {
                 "type": "null"
@@ -6194,13 +6680,6 @@
               }
             ],
             "title": "Ignore Traits"
-          },
-          "strip_phrases": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Strip Phrases"
           },
           "item_ids": {
             "anyOf": [
@@ -7072,6 +7551,28 @@
             "type": "integer",
             "title": "Total Presets",
             "default": 0
+          },
+          "imported_dataset_models": {
+            "type": "integer",
+            "title": "Imported Dataset Models",
+            "default": 0
+          },
+          "skipped_dataset_models": {
+            "type": "integer",
+            "title": "Skipped Dataset Models",
+            "default": 0
+          },
+          "dataset_model_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dataset Model Ids"
+          },
+          "total_dataset_models": {
+            "type": "integer",
+            "title": "Total Dataset Models",
+            "default": 0
           }
         },
         "type": "object",
@@ -7108,6 +7609,18 @@
           "preset_count": {
             "type": "integer",
             "title": "Preset Count",
+            "default": 0
+          },
+          "dataset_model_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dataset Model Ids"
+          },
+          "dataset_model_count": {
+            "type": "integer",
+            "title": "Dataset Model Count",
             "default": 0
           },
           "updated_at": {
@@ -7165,6 +7678,26 @@
           "total_presets_count": {
             "type": "integer",
             "title": "Total Presets Count",
+            "default": 0
+          },
+          "bundled_dataset_models_count": {
+            "type": "integer",
+            "title": "Bundled Dataset Models Count",
+            "default": 0
+          },
+          "remote_dataset_models_count": {
+            "type": "integer",
+            "title": "Remote Dataset Models Count",
+            "default": 0
+          },
+          "custom_dataset_models_count": {
+            "type": "integer",
+            "title": "Custom Dataset Models Count",
+            "default": 0
+          },
+          "total_dataset_models_count": {
+            "type": "integer",
+            "title": "Total Dataset Models Count",
             "default": 0
           },
           "custom_dir": {
@@ -7273,6 +7806,21 @@
           "total_presets": {
             "type": "integer",
             "title": "Total Presets",
+            "default": 0
+          },
+          "synced_dataset_models": {
+            "type": "integer",
+            "title": "Synced Dataset Models",
+            "default": 0
+          },
+          "skipped_dataset_models": {
+            "type": "integer",
+            "title": "Skipped Dataset Models",
+            "default": 0
+          },
+          "total_dataset_models": {
+            "type": "integer",
+            "title": "Total Dataset Models",
             "default": 0
           },
           "last_synced_at": {
@@ -8180,6 +8728,13 @@
       },
       "DatasetCapabilities": {
         "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetModelOption"
+            },
+            "type": "array",
+            "title": "Models"
+          },
           "autotag_models": {
             "items": {
               "$ref": "#/components/schemas/OptionCapability"
@@ -8204,13 +8759,6 @@
             "type": "object",
             "title": "Autotag Model Quantizations"
           },
-          "autotag_profiles": {
-            "items": {
-              "$ref": "#/components/schemas/AutotagProfilePreset"
-            },
-            "type": "array",
-            "title": "Autotag Profiles"
-          },
           "autocrop_models": {
             "items": {
               "$ref": "#/components/schemas/OptionCapability"
@@ -8218,26 +8766,12 @@
             "type": "array",
             "title": "Autocrop Models"
           },
-          "autocrop_profiles": {
-            "items": {
-              "$ref": "#/components/schemas/AutocropProfilePreset"
-            },
-            "type": "array",
-            "title": "Autocrop Profiles"
-          },
           "upscale_models": {
             "items": {
               "$ref": "#/components/schemas/OptionCapability"
             },
             "type": "array",
             "title": "Upscale Models"
-          },
-          "upscale_profiles": {
-            "items": {
-              "$ref": "#/components/schemas/UpscaleProfilePreset"
-            },
-            "type": "array",
-            "title": "Upscale Profiles"
           }
         },
         "type": "object",
@@ -9067,6 +9601,22 @@
             "title": "Has Original Backup",
             "default": false
           },
+          "active_variant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Variant Id"
+          },
+          "variant_count": {
+            "type": "integer",
+            "title": "Variant Count",
+            "default": 0
+          },
           "filename": {
             "type": "string",
             "title": "Filename"
@@ -9452,6 +10002,266 @@
         },
         "type": "object",
         "title": "DatasetItemUpdate"
+      },
+      "DatasetModelChip": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "emerald",
+              "sky",
+              "amber",
+              "neutral"
+            ],
+            "title": "Tone",
+            "default": "neutral"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "DatasetModelChip"
+      },
+      "DatasetModelOption": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "hf_repo": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Hf Repo",
+            "default": ""
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "tasks": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "autotag",
+                "video_caption",
+                "autocrop",
+                "upscale"
+              ]
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Tasks"
+          },
+          "engines": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "transformers",
+                "mlx-vlm",
+                "timm",
+                "onnxruntime",
+                "spandrel"
+              ]
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "modality": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video",
+              "both"
+            ],
+            "title": "Modality",
+            "default": "image"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group",
+            "default": "vlm"
+          },
+          "min_vram_gb": {
+            "type": "integer",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Min Vram Gb",
+            "default": 0
+          },
+          "approx_size_gb": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Approx Size Gb",
+            "default": 0
+          },
+          "gated": {
+            "type": "boolean",
+            "title": "Gated",
+            "default": false
+          },
+          "offline": {
+            "type": "boolean",
+            "title": "Offline",
+            "default": false
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "chips": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetModelChip"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Chips"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/DatasetModelRuntime"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "tasks",
+          "description"
+        ],
+        "title": "DatasetModelOption"
+      },
+      "DatasetModelRuntime": {
+        "properties": {
+          "driver": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "qwen25vl",
+                  "florence2",
+                  "joycaption",
+                  "wd14",
+                  "yolo",
+                  "spandrel",
+                  "heuristic",
+                  "lanczos"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver"
+          },
+          "mlx_hf_repo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mlx Hf Repo"
+          },
+          "supports_4bit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports 4Bit"
+          },
+          "min_vram_fp16_gb": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 512,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Vram Fp16 Gb"
+          },
+          "tile_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2048,
+                "minimum": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tile Size"
+          },
+          "overlap": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 256,
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlap"
+          },
+          "bbox_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "face",
+                  "person"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox Kind"
+          }
+        },
+        "type": "object",
+        "title": "DatasetModelRuntime"
       },
       "DatasetSummary": {
         "properties": {
@@ -12029,6 +12839,142 @@
         ],
         "title": "ItemBucketAssignment"
       },
+      "ItemVariant": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id"
+          },
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "kind": {
+            "type": "string",
+            "const": "upscale",
+            "title": "Kind",
+            "default": "upscale"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "scale": {
+            "type": "integer",
+            "title": "Scale"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "file_size": {
+            "type": "integer",
+            "title": "File Size"
+          },
+          "elapsed_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Ms"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": false
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset_id",
+          "item_id",
+          "model",
+          "scale",
+          "width",
+          "height",
+          "file_size",
+          "image_url",
+          "created_at"
+        ],
+        "title": "ItemVariant"
+      },
+      "ItemVariantsResponse": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "active_variant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Variant Id"
+          },
+          "original_width": {
+            "type": "integer",
+            "title": "Original Width"
+          },
+          "original_height": {
+            "type": "integer",
+            "title": "Original Height"
+          },
+          "original_file_size": {
+            "type": "integer",
+            "title": "Original File Size"
+          },
+          "original_url": {
+            "type": "string",
+            "title": "Original Url"
+          },
+          "total_size_bytes": {
+            "type": "integer",
+            "title": "Total Size Bytes",
+            "default": 0
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/ItemVariant"
+            },
+            "type": "array",
+            "title": "Variants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "original_width",
+          "original_height",
+          "original_file_size",
+          "original_url"
+        ],
+        "title": "ItemVariantsResponse"
+      },
       "KeyframeCommitToDatasetRequest": {
         "properties": {
           "session_id": {
@@ -13592,13 +14538,6 @@
             },
             "type": "array",
             "title": "Preview Modes"
-          },
-          "profiles": {
-            "items": {
-              "$ref": "#/components/schemas/TrainingProfilePreset"
-            },
-            "type": "array",
-            "title": "Profiles"
           }
         },
         "type": "object",
@@ -14059,6 +14998,17 @@
             "type": "boolean",
             "title": "Quantize",
             "default": true
+          },
+          "quantization_precision": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "qfloat8",
+              "uint4",
+              "uint3"
+            ],
+            "title": "Quantization Precision",
+            "default": "auto"
           },
           "low_vram": {
             "type": "boolean",
@@ -15058,117 +16008,6 @@
         ],
         "title": "TrainingPresetsResponse"
       },
-      "TrainingProfilePreset": {
-        "properties": {
-          "tier": {
-            "type": "string",
-            "enum": [
-              "fast",
-              "balanced",
-              "quality"
-            ],
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "base_model": {
-            "type": "string",
-            "title": "Base Model"
-          },
-          "preset_id": {
-            "type": "string",
-            "title": "Preset Id"
-          },
-          "lora_rank": {
-            "type": "integer",
-            "title": "Lora Rank"
-          },
-          "lora_alpha": {
-            "type": "integer",
-            "title": "Lora Alpha"
-          },
-          "steps": {
-            "type": "integer",
-            "title": "Steps"
-          },
-          "batch_size": {
-            "type": "integer",
-            "title": "Batch Size"
-          },
-          "gradient_accumulation": {
-            "type": "integer",
-            "title": "Gradient Accumulation"
-          },
-          "resolution": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Resolution"
-          },
-          "optimizer": {
-            "type": "string",
-            "title": "Optimizer"
-          },
-          "dtype": {
-            "type": "string",
-            "title": "Dtype"
-          },
-          "quantize": {
-            "type": "boolean",
-            "title": "Quantize"
-          },
-          "low_vram": {
-            "type": "boolean",
-            "title": "Low Vram"
-          },
-          "gradient_checkpointing": {
-            "type": "boolean",
-            "title": "Gradient Checkpointing"
-          },
-          "cache_text_embeddings": {
-            "type": "boolean",
-            "title": "Cache Text Embeddings"
-          },
-          "preview_mode": {
-            "type": "string",
-            "enum": [
-              "during",
-              "post_training",
-              "off"
-            ],
-            "title": "Preview Mode",
-            "default": "during"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tier",
-          "label",
-          "description",
-          "base_model",
-          "preset_id",
-          "lora_rank",
-          "lora_alpha",
-          "steps",
-          "batch_size",
-          "gradient_accumulation",
-          "resolution",
-          "optimizer",
-          "dtype",
-          "quantize",
-          "low_vram",
-          "gradient_checkpointing",
-          "cache_text_embeddings"
-        ],
-        "title": "TrainingProfilePreset"
-      },
       "TrashListResponse": {
         "properties": {
           "items": {
@@ -15447,18 +16286,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "realesrgan_x2",
-              "realesrgan_x4",
-              "ultrasharp_x4",
-              "nomos8k_sc_x4",
-              "lsdir_x4",
-              "animesharp_x4",
-              "realesrgan_anime_x4",
-              "nomos8k_dat_x4",
-              "nomos8k_hat_x4",
-              "lanczos"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model"
           }
         },
@@ -15472,18 +16300,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "realesrgan_x2",
-              "realesrgan_x4",
-              "ultrasharp_x4",
-              "nomos8k_sc_x4",
-              "lsdir_x4",
-              "animesharp_x4",
-              "realesrgan_anime_x4",
-              "nomos8k_dat_x4",
-              "nomos8k_hat_x4",
-              "lanczos"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model"
           },
           "status": {
@@ -15497,6 +16314,17 @@
             ],
             "title": "Status",
             "default": "queued"
+          },
+          "variant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant Id"
           },
           "width": {
             "anyOf": [
@@ -15659,18 +16487,7 @@
           "models": {
             "items": {
               "type": "string",
-              "enum": [
-                "realesrgan_x2",
-                "realesrgan_x4",
-                "ultrasharp_x4",
-                "nomos8k_sc_x4",
-                "lsdir_x4",
-                "animesharp_x4",
-                "realesrgan_anime_x4",
-                "nomos8k_dat_x4",
-                "nomos8k_hat_x4",
-                "lanczos"
-              ]
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
             },
             "type": "array",
             "maxItems": 4,
@@ -15691,60 +16508,11 @@
         ],
         "title": "UpscalePreviewStartRequest"
       },
-      "UpscaleProfilePreset": {
-        "properties": {
-          "tier": {
-            "type": "string",
-            "enum": [
-              "fast",
-              "balanced",
-              "quality"
-            ],
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "model": {
-            "type": "string",
-            "title": "Model"
-          },
-          "scale": {
-            "type": "integer",
-            "title": "Scale"
-          }
-        },
-        "type": "object",
-        "required": [
-          "tier",
-          "label",
-          "description",
-          "model",
-          "scale"
-        ],
-        "title": "UpscaleProfilePreset"
-      },
       "UpscaleStartRequest": {
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "realesrgan_x2",
-              "realesrgan_x4",
-              "ultrasharp_x4",
-              "nomos8k_sc_x4",
-              "lsdir_x4",
-              "animesharp_x4",
-              "realesrgan_anime_x4",
-              "nomos8k_dat_x4",
-              "nomos8k_hat_x4",
-              "lanczos"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model",
             "default": "realesrgan_x2"
           },
@@ -15791,6 +16559,174 @@
         "type": "object",
         "title": "UpscaleStartRequest"
       },
+      "UserPreset": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "autotag",
+              "video_caption",
+              "autocrop",
+              "upscale",
+              "training"
+            ],
+            "title": "Scope"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "is_builtin_override": {
+            "type": "boolean",
+            "title": "Is Builtin Override",
+            "default": false
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scope",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UserPreset"
+      },
+      "UserPresetCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "default": ""
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "UserPresetCreate"
+      },
+      "UserPresetListResponse": {
+        "properties": {
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/UserPreset"
+            },
+            "type": "array",
+            "title": "Presets"
+          }
+        },
+        "type": "object",
+        "title": "UserPresetListResponse"
+      },
+      "UserPresetUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "title": "UserPresetUpdate"
+      },
+      "UserPresetUpsert": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "default": ""
+          },
+          "is_builtin_override": {
+            "type": "boolean",
+            "title": "Is Builtin Override",
+            "default": false
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "UserPresetUpsert"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -15830,6 +16766,22 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VariantPruneResponse": {
+        "properties": {
+          "deleted_count": {
+            "type": "integer",
+            "title": "Deleted Count",
+            "default": 0
+          },
+          "freed_bytes": {
+            "type": "integer",
+            "title": "Freed Bytes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "VariantPruneResponse"
       },
       "VideoCaptionJobStatus": {
         "properties": {
@@ -15930,12 +16882,7 @@
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "qwen25vl3b",
-              "qwen25vl",
-              "florence2",
-              "heuristic"
-            ],
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$",
             "title": "Model",
             "default": "qwen25vl3b"
           },
@@ -15997,16 +16944,11 @@
             ],
             "title": "Trigger Word"
           },
-          "clean_vlm_filler": {
-            "type": "boolean",
-            "title": "Clean Vlm Filler",
-            "default": true
-          },
           "custom_prompt": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 2000
               },
               {
                 "type": "null"
@@ -16025,13 +16967,6 @@
               }
             ],
             "title": "Ignore Traits"
-          },
-          "strip_phrases": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Strip Phrases"
           },
           "item_ids": {
             "anyOf": [

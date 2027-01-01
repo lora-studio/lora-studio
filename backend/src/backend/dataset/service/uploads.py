@@ -100,7 +100,7 @@ def import_staged_dir(
             entry.unlink(missing_ok=True)
             skipped += 1
 
-    if not imported:
+    if not imported or not any(p.is_file() for p in batch_dir.rglob("*")):
         shutil.rmtree(batch_dir, ignore_errors=True)
 
     return ImportResult(

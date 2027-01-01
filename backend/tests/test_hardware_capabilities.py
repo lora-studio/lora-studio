@@ -176,24 +176,18 @@ def test_per_model_vlm_quantizations_prevent_broken_combos() -> None:
     assert train_preview_8gb["during"].support == "unsupported"
     assert train_preview_8gb["during"].reason_code == "insufficient_vram"
 
-    # Speed / Quality profiles squeeze max quality out of 8 GB rig
-    at_profiles = {p.tier: p for p in caps_8gb.dataset.autotag_profiles}
-    assert at_profiles["quality"].model == "qwen25vl"
-    assert at_profiles["quality"].quantization == "4bit"
-    assert at_profiles["fast"].model == "florence2"
-    assert at_profiles["fast"].quantization == "bf16"
+    # Recommended models and quantizations replace legacy Speed / Quality profiles
+    at_models_8gb = _by_id(caps_8gb.dataset.autotag_models)
+    assert at_models_8gb["qwen25vl"].recommended is True
+    assert at_models_8gb["qwen25vl"].support == "supported"
+    assert at_models_8gb["florence2"].support == "supported"
 
-    up_profiles = {p.tier: p for p in caps_8gb.dataset.upscale_profiles}
-    assert up_profiles["quality"].model == "ultrasharp_x4"
-    assert up_profiles["quality"].scale == 4
-    assert up_profiles["fast"].model == "realesrgan_x2"
+    up_models_8gb = _by_id(caps_8gb.dataset.upscale_models)
+    assert up_models_8gb["ultrasharp_x4"].recommended is True
+    assert up_models_8gb["realesrgan_x2"].support == "supported"
 
-    tr_profiles = {p.tier: p for p in caps_8gb.training.profiles}
-    assert tr_profiles["quality"].base_model == "sdxl"
-    assert tr_profiles["quality"].lora_rank == 16
-    assert tr_profiles["quality"].dtype == "bf16"
-    assert tr_profiles["fast"].lora_rank == 8
-    assert tr_profiles["fast"].resolution == [512]
+    tr_models_8gb = _by_id(caps_8gb.training.base_models)
+    assert tr_models_8gb["sdxl"].support == "supported"
 
 
 def test_hardware_capabilities_non_bf16_turing_and_24gb_studio() -> None:
@@ -234,16 +228,14 @@ def test_hardware_capabilities_non_bf16_turing_and_24gb_studio() -> None:
     assert studio_preview["post_training"].support == "supported"
     assert studio_preview["off"].support == "supported"
 
-    # Studio Max Quality picks unquantized FLUX.1-dev rank 32 and full bf16 Qwen2.5-VL-7B!
-    tr_profiles = {p.tier: p for p in studio_caps.training.profiles}
-    assert tr_profiles["quality"].base_model == "flux-dev"
-    assert tr_profiles["quality"].lora_rank == 32
-    assert tr_profiles["quality"].quantize is False
-    assert tr_profiles["fast"].base_model == "flux-schnell"
-
-    at_profiles = {p.tier: p for p in studio_caps.dataset.autotag_profiles}
-    assert at_profiles["quality"].model == "qwen25vl"
-    assert at_profiles["quality"].quantization == "bf16"
+    # Studio rig supports unquantized FLUX.1-dev and native bf16 Qwen2.5-VL-7B
+    assert _by_id(studio_caps.training.base_models)["flux-dev"].support == "supported"
+    assert _by_id(studio_caps.training.base_models)["flux-schnell"].support == "supported"
+    assert _by_id(studio_caps.dataset.autotag_models)["qwen25vl"].recommended is True
+    assert (
+        _by_id(studio_caps.dataset.autotag_model_quantizations["qwen25vl"])["bf16"].recommended
+        is True
+    )
 
 
 def test_capabilities_endpoint_and_advanced_mode_setting_persistence(client: TestClient) -> None:
@@ -255,10 +247,10 @@ def test_capabilities_endpoint_and_advanced_mode_setting_persistence(client: Tes
     assert caps_res.status_code == 200
     body = caps_res.json()
     assert body["hide_unsupported_options"] is True
-    assert len(body["dataset"]["autotag_profiles"]) == 3
-    assert len(body["dataset"]["upscale_profiles"]) == 3
-    assert len(body["dataset"]["autocrop_profiles"]) == 3
-    assert len(body["training"]["profiles"]) == 3
+    assert "autotag_profiles" not in body["dataset"]
+    assert "upscale_profiles" not in body["dataset"]
+    assert "autocrop_profiles" not in body["dataset"]
+    assert "profiles" not in body["training"]
     assert "qwen25vl" in body["dataset"]["autotag_model_quantizations"]
 
     patch_res = client.patch("/api/system/settings", json={"hide_unsupported_options": False})

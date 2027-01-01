@@ -13,8 +13,12 @@ const subscribers = new Map<string, Set<CacheListener>>();
 export const CACHE_KEYS = {
   appSettings: "system:app-settings",
   health: "system:health",
+  datasets: "dataset:list",
+  trainingPresets: "training:presets",
+  hardwareCapabilities: "system:hardware-capabilities",
   modelStorage: "system:model-storage",
   catalogStatus: "system:catalog-status",
+  userPresets: "system:user-presets",
   storageOverview: "system:storage-overview",
   remoteConfig: "system:remote-config",
   hostAccess: "system:host-access",

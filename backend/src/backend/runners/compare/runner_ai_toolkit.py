@@ -19,6 +19,7 @@ from backend.process_utils import (
     terminate_process_tree,
 )
 from backend.runners.ai_toolkit.config_builder import _resolve_ai_toolkit_run_py
+from backend.runners.ai_toolkit.win_pin_guard import apply_windows_pin_memory_guard_env
 from backend.runners.compare.schemas import ComparisonItem
 from backend.runners.compare.worker_ai_toolkit import EVENT_PREFIX
 from backend.runners.engine_installer import inspect_ai_toolkit_engine
@@ -118,6 +119,7 @@ def run_ai_toolkit_comparison(
     env = apply_rocm_runtime_env(
         env, is_amd_rocm=health.torch_rocm_available, gpu_architecture=amd_arch
     )
+    env = apply_windows_pin_memory_guard_env(env, is_amd_rocm=health.torch_rocm_available)
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
 

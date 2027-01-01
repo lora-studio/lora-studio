@@ -50,11 +50,30 @@ CREATE TABLE IF NOT EXISTS dataset_items (
     trim_start_sec REAL,
     trim_end_sec REAL,
     sprite_path TEXT,
+    active_variant_id TEXT,
     created_at TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_dataset_items_dataset_id
     ON dataset_items(dataset_id);
+
+CREATE TABLE IF NOT EXISTS dataset_item_variants (
+    id TEXT PRIMARY KEY,
+    dataset_id TEXT NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL REFERENCES dataset_items(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL DEFAULT 'upscale',
+    model TEXT NOT NULL,
+    scale INTEGER NOT NULL,
+    file_path TEXT NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    file_size INTEGER NOT NULL DEFAULT 0,
+    elapsed_ms INTEGER,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_dataset_item_variants_item_id
+    ON dataset_item_variants(dataset_id, item_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS training_jobs (
     id TEXT PRIMARY KEY,
@@ -165,6 +184,21 @@ CREATE TABLE IF NOT EXISTS model_usage (
     use_count INTEGER NOT NULL DEFAULT 1,
     last_context TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS user_presets (
+    scope TEXT NOT NULL,
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    is_builtin_override INTEGER NOT NULL DEFAULT 0,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (scope, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_presets_scope
+    ON user_presets(scope, updated_at DESC);
 """
 
 
@@ -189,6 +223,7 @@ _DATASET_ITEM_MIGRATIONS: tuple[tuple[str, str], ...] = (
     ("trim_end_sec", "REAL"),
     ("sprite_path", "TEXT"),
     ("include_trigger", "INTEGER NOT NULL DEFAULT 1"),
+    ("active_variant_id", "TEXT"),
 )
 
 

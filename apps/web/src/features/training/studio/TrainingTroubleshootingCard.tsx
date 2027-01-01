@@ -68,7 +68,7 @@ export function TrainingTroubleshootingCard({
       `LoRA Studio Training Diagnostic`,
       `Run: ${job.name} (${job.id})`,
       `Status: ${job.status} · Step ${job.current_step}/${job.total_steps}`,
-      `Base model: ${job.base_model} · dtype: ${job.config.dtype ?? "bf16"} · quantize: ${String(job.config.quantize)} · low_vram: ${String(job.config.low_vram)}`,
+      `Base model: ${job.base_model} · dtype: ${job.config.dtype ?? "bf16"} · quantize: ${String(job.config.quantize)} · qtype: ${job.config.quantization_precision ?? "auto"} · low_vram: ${String(job.config.low_vram)}`,
       `Diagnosis: [${diagnosis.code}] ${diagnosis.title}`,
       `Summary: ${diagnosis.summary}`,
       diagnosis.matched_line ? `Matched error: ${diagnosis.matched_line}` : null,

@@ -261,6 +261,7 @@ export function useTrainingCapabilities({
     setConfig((prev) => ({
       ...prev,
       ...buildMemoryProfilePatch(recommendedMemory, modality),
+      quantization_precision: "auto",
     }));
   }, [modality, recommendedMemory, setConfig]);
 

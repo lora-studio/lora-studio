@@ -4,6 +4,7 @@ import contextlib
 import json
 import logging
 import re
+import threading
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime
@@ -17,10 +18,12 @@ from backend.runners.catalog.registry import (
     SUPPORTED_CATALOG_SCHEMA_VERSION,
     _check_schema_version,
     _load_json_file,
+    _parse_dataset_models_payload,
     _parse_models_payload,
     _parse_presets_payload,
     get_base_models,
     get_community_presets,
+    get_dataset_models,
     invalidate_base_models_cache,
     load_layered_catalog_stats,
 )
@@ -36,6 +39,7 @@ from backend.utils import atomic_write_json, utc_now_iso
 logger = logging.getLogger(__name__)
 
 _MAX_REMOTE_INDEX_BYTES = 5 * 1024 * 1024
+_SYNC_LOCK = threading.Lock()
 _CUSTOM_PACK_STEM_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$")
 _RESERVED_WINDOWS_NAMES = frozenset(
     {
@@ -74,11 +78,14 @@ def _list_custom_packs() -> list[CatalogCustomPackInfo]:
         payload = _load_json_file(path)
         model_ids: list[str] = []
         preset_ids: list[str] = []
+        dataset_model_ids: list[str] = []
         if payload is not None:
             valid_models, _ = _parse_models_payload(payload, f"custom/{path.name}")
             valid_presets, _ = _parse_presets_payload(payload, f"custom/{path.name}")
+            valid_ds_models, _ = _parse_dataset_models_payload(payload, f"custom/{path.name}")
             model_ids = list(valid_models.keys())
             preset_ids = list(valid_presets.keys())
+            dataset_model_ids = list(valid_ds_models.keys())
         try:
             updated_at = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC).isoformat()
         except OSError:
@@ -90,6 +97,8 @@ def _list_custom_packs() -> list[CatalogCustomPackInfo]:
                 model_count=len(model_ids),
                 preset_ids=preset_ids,
                 preset_count=len(preset_ids),
+                dataset_model_ids=dataset_model_ids,
+                dataset_model_count=len(dataset_model_ids),
                 updated_at=updated_at,
             )
         )
@@ -130,9 +139,13 @@ def import_custom_catalog_pack(filename: str, content: str) -> CatalogCustomImpo
 
     valid_models, skipped_models = _parse_models_payload(payload, f"custom/{safe_name}")
     valid_presets, skipped_presets = _parse_presets_payload(payload, f"custom/{safe_name}")
-    if not valid_models and not valid_presets:
+    valid_ds_models, skipped_ds_models = _parse_dataset_models_payload(
+        payload, f"custom/{safe_name}"
+    )
+    if not valid_models and not valid_presets and not valid_ds_models:
         raise ValueError(
-            "JSON file contains no valid model or preset definitions for this app version."
+            "JSON file contains no valid model, preset, or dataset tool model definitions "
+            "for this app version."
         )
 
     target_path = safe_subpath(get_custom_catalog_dir(), safe_name)
@@ -140,6 +153,7 @@ def import_custom_catalog_pack(filename: str, content: str) -> CatalogCustomImpo
     invalidate_base_models_cache()
     merged_models = get_base_models(force_reload=True)
     merged_presets = get_community_presets(force_reload=True)
+    merged_ds_models = get_dataset_models(force_reload=True)
     return CatalogCustomImportResponse(
         filename=safe_name,
         imported_models=len(valid_models),
@@ -150,6 +164,10 @@ def import_custom_catalog_pack(filename: str, content: str) -> CatalogCustomImpo
         skipped_presets=skipped_presets,
         preset_ids=list(valid_presets.keys()),
         total_presets=len(merged_presets),
+        imported_dataset_models=len(valid_ds_models),
+        skipped_dataset_models=skipped_ds_models,
+        dataset_model_ids=list(valid_ds_models.keys()),
+        total_dataset_models=len(merged_ds_models),
     )
 
 
@@ -182,6 +200,10 @@ def get_catalog_status() -> CatalogStatusResponse:
         remote_presets_count=stats.remote_presets_count,
         custom_presets_count=stats.custom_presets_count,
         total_presets_count=stats.total_presets_count,
+        bundled_dataset_models_count=stats.bundled_dataset_models_count,
+        remote_dataset_models_count=stats.remote_dataset_models_count,
+        custom_dataset_models_count=stats.custom_dataset_models_count,
+        total_dataset_models_count=stats.total_dataset_models_count,
         custom_dir=str(get_custom_catalog_dir()),
         custom_packs=_list_custom_packs(),
         etag=etag if isinstance(etag, str) and etag else None,
@@ -197,6 +219,15 @@ def sync_remote_catalog(
     timeout: float = 10.0,
 ) -> CatalogSyncResponse:
     """Fetch and cache the remote model registry index with ETag and offline fallback."""
+    with _SYNC_LOCK:
+        return _sync_remote_catalog_locked(url_override=url_override, timeout=timeout)
+
+
+def _sync_remote_catalog_locked(
+    url_override: str | None = None,
+    *,
+    timeout: float = 10.0,
+) -> CatalogSyncResponse:
     settings = get_app_settings()
     if not settings.model_registry_sync_enabled and url_override is None:
         stats = load_layered_catalog_stats()
@@ -208,6 +239,7 @@ def sync_remote_catalog(
             etag=meta.get("etag") if isinstance(meta.get("etag"), str) else None,
             total_models=stats.total_count,
             total_presets=stats.total_presets_count,
+            total_dataset_models=stats.total_dataset_models_count,
             last_synced_at=(
                 meta.get("last_synced_at") if isinstance(meta.get("last_synced_at"), str) else None
             ),
@@ -256,6 +288,8 @@ def sync_remote_catalog(
                 total_models=stats.total_count,
                 synced_presets=stats.remote_presets_count,
                 total_presets=stats.total_presets_count,
+                synced_dataset_models=stats.remote_dataset_models_count,
+                total_dataset_models=stats.total_dataset_models_count,
                 last_synced_at=now,
             )
         logger.warning("Remote catalog sync failed (HTTP %d) for %s.", exc.code, target_url)
@@ -269,6 +303,7 @@ def sync_remote_catalog(
             etag=cached_etag if isinstance(cached_etag, str) else None,
             total_models=stats.total_count,
             total_presets=stats.total_presets_count,
+            total_dataset_models=stats.total_dataset_models_count,
             last_synced_at=(
                 meta.get("last_synced_at") if isinstance(meta.get("last_synced_at"), str) else None
             ),
@@ -283,6 +318,7 @@ def sync_remote_catalog(
             etag=cached_etag if isinstance(cached_etag, str) else None,
             total_models=stats.total_count,
             total_presets=stats.total_presets_count,
+            total_dataset_models=stats.total_dataset_models_count,
             last_synced_at=(
                 meta.get("last_synced_at") if isinstance(meta.get("last_synced_at"), str) else None
             ),
@@ -298,6 +334,7 @@ def sync_remote_catalog(
             etag=cached_etag if isinstance(cached_etag, str) else None,
             total_models=stats.total_count,
             total_presets=stats.total_presets_count,
+            total_dataset_models=stats.total_dataset_models_count,
             last_synced_at=(
                 meta.get("last_synced_at") if isinstance(meta.get("last_synced_at"), str) else None
             ),
@@ -315,6 +352,7 @@ def sync_remote_catalog(
             etag=cached_etag if isinstance(cached_etag, str) else None,
             total_models=stats.total_count,
             total_presets=stats.total_presets_count,
+            total_dataset_models=stats.total_dataset_models_count,
             last_synced_at=(
                 meta.get("last_synced_at") if isinstance(meta.get("last_synced_at"), str) else None
             ),
@@ -334,6 +372,7 @@ def sync_remote_catalog(
             etag=cached_etag if isinstance(cached_etag, str) else None,
             total_models=stats.total_count,
             total_presets=stats.total_presets_count,
+            total_dataset_models=stats.total_dataset_models_count,
             last_synced_at=(
                 meta.get("last_synced_at") if isinstance(meta.get("last_synced_at"), str) else None
             ),
@@ -341,6 +380,7 @@ def sync_remote_catalog(
 
     valid_models, skipped_models = _parse_models_payload(payload, target_url)
     valid_presets, skipped_presets = _parse_presets_payload(payload, target_url)
+    valid_ds_models, skipped_ds_models = _parse_dataset_models_payload(payload, target_url)
     atomic_write_json(remote_index_path, payload)
     _write_remote_meta(
         {
@@ -351,18 +391,21 @@ def sync_remote_catalog(
             "skipped_models": skipped_models,
             "synced_presets": len(valid_presets),
             "skipped_presets": skipped_presets,
+            "synced_dataset_models": len(valid_ds_models),
+            "skipped_dataset_models": skipped_ds_models,
         }
     )
     invalidate_base_models_cache()
     merged_models = get_base_models(force_reload=True)
     merged_presets = get_community_presets(force_reload=True)
-    skipped_total = skipped_models + skipped_presets
+    merged_ds_models = get_dataset_models(force_reload=True)
+    skipped_total = skipped_models + skipped_presets + skipped_ds_models
     suffix = f" ({skipped_total} skipped)." if skipped_total else "."
     return CatalogSyncResponse(
         status="updated",
         message=(
-            f"Synced {len(valid_models)} models and {len(valid_presets)} presets "
-            f"from remote catalog{suffix}"
+            f"Synced {len(valid_models)} models, {len(valid_presets)} presets, "
+            f"and {len(valid_ds_models)} dataset tool models from remote catalog{suffix}"
         ),
         registry_url=target_url,
         etag=new_etag.strip() if isinstance(new_etag, str) and new_etag.strip() else None,
@@ -372,5 +415,24 @@ def sync_remote_catalog(
         synced_presets=len(valid_presets),
         skipped_presets=skipped_presets,
         total_presets=len(merged_presets),
+        synced_dataset_models=len(valid_ds_models),
+        skipped_dataset_models=skipped_ds_models,
+        total_dataset_models=len(merged_ds_models),
         last_synced_at=now,
     )
+
+
+def run_startup_catalog_sync(
+    cancel_event: threading.Event | None = None,
+) -> CatalogSyncResponse | None:
+    """Warm local catalog layers in memory and sync remote index on app startup."""
+    try:
+        get_base_models()
+        get_community_presets()
+        get_dataset_models()
+        if cancel_event is not None and cancel_event.is_set():
+            return None
+        return sync_remote_catalog(timeout=8.0)
+    except Exception as exc:
+        logger.warning("Startup model catalog sync failed: %s", exc)
+        return None

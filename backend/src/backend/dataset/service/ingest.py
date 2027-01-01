@@ -14,6 +14,12 @@ from backend.dataset.media.archives import (
     is_unsupported_archive,
 )
 from backend.dataset.media.buckets import assign_bucket
+from backend.dataset.media.image_formats import (
+    convert_image_for_import,
+    external_converted_candidates,
+    external_converted_stem,
+    needs_import_conversion,
+)
 from backend.dataset.media.thumbnails import (
     get_thumb_path,
     is_supported_image,
@@ -48,63 +54,105 @@ def ingest_image_file(
     *,
     trigger_word: str = "",
 ) -> tuple[DatasetItem | None, str | None]:
-    resolved = str(image_path.resolve())
+    resolved_input = str(image_path.resolve())
+    if resolved_input in existing_paths:
+        return None, None
+
+    item_id = uuid.uuid4().hex[:12]
+    raw_caption = read_sidecar_caption(image_path)
+    effective_path = image_path
+    display_filename = image_path.name
+    converted_created_path: Path | None = None
+    remove_staged_original = False
+
+    if needs_import_conversion(image_path):
+        ds_uploads_root = get_project_uploads_dir(dataset_id).resolve()
+        resolved_source = image_path.resolve()
+        is_managed_upload = resolved_source.is_relative_to(ds_uploads_root)
+        converted_dir = safe_subpath(ds_uploads_root, "converted")
+        if not is_managed_upload:
+            cand_jpg, cand_png = external_converted_candidates(converted_dir, resolved_source)
+            if cand_jpg in existing_paths or cand_png in existing_paths:
+                return None, None
+            output_stem = external_converted_stem(resolved_source)
+        else:
+            output_stem = item_id
+
+        try:
+            effective_path, display_filename = convert_image_for_import(
+                resolved_source, converted_dir, output_stem
+            )
+        except Exception as exc:
+            return None, f"{image_path.name}: {exc}"
+
+        converted_created_path = effective_path
+        remove_staged_original = is_managed_upload and resolved_source != effective_path.resolve()
+
+    resolved = str(effective_path.resolve())
     if resolved in existing_paths:
         return None, None
 
     try:
-        width, height, sha256, dhash, blur_score = analyze_image_file(image_path)
+        width, height, sha256, dhash, blur_score = analyze_image_file(effective_path)
     except Exception as exc:
+        if converted_created_path is not None:
+            converted_created_path.unlink(missing_ok=True)
         return None, f"{image_path.name}: {exc}"
 
-    item_id = uuid.uuid4().hex[:12]
-    raw_caption = read_sidecar_caption(image_path)
     caption = (
         strip_leading_trigger_segment(raw_caption, trigger_word) if trigger_word else raw_caption
     )
     tags = parse_tags_from_caption(caption)
     bucket, _ = assign_bucket(width, height, target_resolution)
     thumb_path = get_thumb_path(dataset_id, item_id)
-    file_size = image_path.stat().st_size if image_path.exists() else 0
+    file_size = effective_path.stat().st_size if effective_path.exists() else 0
     aspect_ratio = width / max(height, 1)
     status = "tagged" if caption else "ready"
     now = utc_now_iso()
 
-    with get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO dataset_items (
-                id, dataset_id, source_path, original_path, filename, width, height, aspect_ratio,
-                bucket_label, caption, tags_json, crop_json, thumb_path, status,
-                file_size, sha256, dhash, blur_score, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                item_id,
-                dataset_id,
-                resolved,
-                None,
-                image_path.name,
-                width,
-                height,
-                aspect_ratio,
-                bucket.label,
-                caption,
-                json.dumps(tags),
-                None,
-                str(thumb_path),
-                status,
-                file_size,
-                sha256,
-                dhash,
-                blur_score,
-                now,
-            ),
-        )
-        conn.execute("UPDATE datasets SET updated_at = ? WHERE id = ?", (now, dataset_id))
+    try:
+        with get_conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO dataset_items (
+                    id, dataset_id, source_path, original_path, filename, width, height,
+                    aspect_ratio, bucket_label, caption, tags_json, crop_json, thumb_path, status,
+                    file_size, sha256, dhash, blur_score, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    item_id,
+                    dataset_id,
+                    resolved,
+                    None,
+                    display_filename,
+                    width,
+                    height,
+                    aspect_ratio,
+                    bucket.label,
+                    caption,
+                    json.dumps(tags),
+                    None,
+                    str(thumb_path),
+                    status,
+                    file_size,
+                    sha256,
+                    dhash,
+                    blur_score,
+                    now,
+                ),
+            )
+            conn.execute("UPDATE datasets SET updated_at = ? WHERE id = ?", (now, dataset_id))
+    except Exception:
+        if converted_created_path is not None:
+            converted_created_path.unlink(missing_ok=True)
+        raise
+
+    if remove_staged_original:
+        image_path.unlink(missing_ok=True)
 
     existing_paths.add(resolved)
-    schedule_thumbnail_generation(image_path, thumb_path)
+    schedule_thumbnail_generation(effective_path, thumb_path)
     item = get_item(dataset_id, item_id)
     return item, None
 
@@ -335,7 +383,7 @@ def _ingest_archive_file(
             entry.unlink(missing_ok=True)
             skipped += 1
 
-    if not imported:
+    if not imported or not any(p.is_file() for p in extract_dir.rglob("*")):
         shutil.rmtree(extract_dir, ignore_errors=True)
 
     return imported, skipped, errors

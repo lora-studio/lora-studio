@@ -39,6 +39,8 @@ async def start_autotag(dataset_id: str, payload: AutotagStartRequest) -> Autota
         return await autotag_manager.start(dataset_id, payload)
     except service.DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -79,6 +81,8 @@ async def start_autocrop(dataset_id: str, payload: AutoCropStartRequest) -> Auto
         return await autocrop_manager.start(dataset_id, payload)
     except service.DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -119,6 +123,8 @@ async def start_upscale(dataset_id: str, payload: UpscaleStartRequest) -> Upscal
         return await upscale_manager.start(dataset_id, payload)
     except service.DatasetNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 

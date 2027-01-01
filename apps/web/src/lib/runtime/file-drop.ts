@@ -3,7 +3,8 @@ export interface UploadFileEntry {
   relativePath: string;
 }
 
-const ACCEPTED_MEDIA_TYPES = "image/*,.zip,.tar,.gz,.tgz,.bz2,.tbz2,.xz,.txz,.zst,.tzst,.txt";
+const ACCEPTED_MEDIA_TYPES =
+  "image/*,.heic,.heif,.hif,.avif,.jfif,.jpe,.tif,.tiff,.bmp,.tga,.jp2,.qoi,.zip,.tar,.gz,.tgz,.bz2,.tbz2,.xz,.txz,.zst,.tzst,.txt";
 
 const ACCEPTED_VIDEO_MEDIA_TYPES =
   "video/*,.mp4,.mov,.mkv,.webm,.m4v,.avi,.zip,.tar,.gz,.tgz,.bz2,.tbz2,.xz,.txz,.zst,.tzst,.txt";

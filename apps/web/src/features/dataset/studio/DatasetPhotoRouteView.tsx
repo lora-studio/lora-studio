@@ -47,6 +47,7 @@ interface DatasetPhotoRouteViewProps {
   onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveCrop: (itemId: string, crop: CropBox | null) => Promise<void>;
   onTransformImage: (itemId: string, req: ImageTransformRequest) => Promise<void>;
+  onItemUpdated?: (item: DatasetItem) => void;
   onSaveVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
   onResetVideoTrim: (itemId: string) => Promise<void>;
   onApplyVideoTrim: (itemId: string, startSec: number, endSec: number) => Promise<void>;
@@ -80,6 +81,7 @@ export function DatasetPhotoRouteView({
   onToggleIncludeTrigger,
   onSaveCrop,
   onTransformImage,
+  onItemUpdated,
   onSaveVideoTrim,
   onResetVideoTrim,
   onApplyVideoTrim,
@@ -167,6 +169,7 @@ export function DatasetPhotoRouteView({
               onToggleIncludeTrigger={onToggleIncludeTrigger}
               onSaveCrop={onSaveCrop}
               onTransformImage={onTransformImage}
+              onItemUpdated={onItemUpdated}
               onToggleExclude={onToggleExclude}
               onDeletePhoto={onDeletePhoto}
               onOpenAutotagSingle={onOpenAutotagSingle}

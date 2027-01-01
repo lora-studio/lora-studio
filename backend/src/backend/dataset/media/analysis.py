@@ -15,6 +15,7 @@ from backend.dataset.media.analysis_constants import (
     DEFAULT_BLUR_THRESHOLD,
     DEFAULT_VLM_BLACKLIST,
 )
+from backend.dataset.media.image_formats import ensure_image_codecs_registered
 
 _WORD_RE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9'_-]*")
 
@@ -74,6 +75,7 @@ def compute_blur_score(img: Image.Image) -> float:
 
 def analyze_image_file(path: Path) -> tuple[int, int, str, str, float]:
     """Open image once and return (width, height, sha256, dhash, blur_score)."""
+    ensure_image_codecs_registered()
     sha = compute_sha256(path)
     with Image.open(path) as raw:
         img = ImageOps.exif_transpose(raw)

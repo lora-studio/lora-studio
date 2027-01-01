@@ -119,6 +119,9 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
           <Badge variant="outline" className="text-[10px] font-medium tabular-nums">
             Presets: {catalog.total_presets_count ?? 0}
           </Badge>
+          <Badge variant="outline" className="text-[10px] font-medium tabular-nums">
+            AI Tools: {catalog.total_dataset_models_count ?? 0}
+          </Badge>
           <Badge variant="default" className="text-[10px] font-medium tabular-nums">
             Total: {catalog.total_count}
           </Badge>
@@ -132,7 +135,7 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
         <div className="min-w-0">
           <div className="text-xs font-medium">Auto-sync remote registry</div>
           <div className="text-[11px] text-muted-foreground">
-            Checks for new base models and community presets in the background with ETag caching and
+            Checks for new base models and community presets on app startup with ETag caching and
             offline fallback.
           </div>
         </div>
@@ -210,7 +213,11 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
                       key: `p:${id}`,
                       label: `preset:${id}`,
                     }));
-                    const allChips = [...modelChips, ...presetChips];
+                    const toolChips = (pack.dataset_model_ids ?? []).map((id) => ({
+                      key: `t:${id}`,
+                      label: `tool:${id}`,
+                    }));
+                    const allChips = [...modelChips, ...presetChips, ...toolChips];
                     const overflow = Math.max(0, allChips.length - 3);
                     return (
                       <>

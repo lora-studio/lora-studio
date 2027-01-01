@@ -1,12 +1,28 @@
 import { Camera, Palette, Sparkles, Wand2, Zap } from "lucide-react";
+import {
+  type DatasetToolModelOption,
+  getDatasetTaskModelOptions,
+} from "@/features/dataset/shared/datasetModelOptions";
 import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
 import { filterWorkerScopeItems } from "@/features/dataset/shared/workerScopeHelpers";
 import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
-import type { DatasetItem, UpscaleStartRequest } from "@/lib/api";
+import {
+  asRecord,
+  mergeTaskPresets,
+  pickNullableNumber,
+  pickString,
+  pickStringArray,
+} from "@/features/dataset/shared/presetMergeHelpers";
+import type {
+  DatasetItem,
+  HardwareCapabilitiesResponse,
+  UpscaleStartRequest,
+  UserPreset,
+} from "@/lib/api";
 
-export type UpscaleModelGroup = "photo" | "anime" | "transformer" | "offline";
+export type UpscaleModelGroup = string;
 
-export interface UpscaleModelOption {
+export interface UpscaleModelOption extends DatasetToolModelOption {
   value: NonNullable<UpscaleStartRequest["model"]>;
   name: string;
   label: string;
@@ -15,14 +31,9 @@ export interface UpscaleModelOption {
   description: string;
 }
 
-export const UPSCALE_GROUP_ORDER: readonly UpscaleModelGroup[] = [
-  "photo",
-  "anime",
-  "transformer",
-  "offline",
-];
+export const UPSCALE_GROUP_ORDER: readonly string[] = ["photo", "anime", "transformer", "offline"];
 
-export const UPSCALE_GROUP_LABELS: Record<UpscaleModelGroup, string> = {
+export const UPSCALE_GROUP_LABELS: Record<string, string> = {
   photo: "Photorealism & Natural Texture",
   anime: "Anime & Illustration",
   transformer: "Heavy Restoration (HAT / DAT)",
@@ -41,6 +52,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     group: "photo",
     description:
       "Preserves natural skin texture, film grain, and fabric without over-sharpening — ideal for photo LoRAs.",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 6,
   },
   {
     value: "lsdir_x4",
@@ -52,6 +67,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     ],
     group: "photo",
     description: "Lightweight 4× natural photo upscaler that runs smoothly on 4–6 GB GPUs.",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 4,
   },
   {
     value: "realesrgan_x2",
@@ -63,6 +82,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     ],
     group: "photo",
     description: "Fast 2× restoration for mildly soft photos.",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 4,
   },
   {
     value: "realesrgan_x4",
@@ -71,6 +94,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     chips: [{ label: "4× General", tone: "sky" }],
     group: "photo",
     description: "Classic 4× general-purpose photo restoration.",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 6,
   },
   {
     value: "ultrasharp_x4",
@@ -82,6 +109,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     ],
     group: "photo",
     description: "High-sharpness detail enhancement for textures and edges.",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 6,
   },
   {
     value: "animesharp_x4",
@@ -93,6 +124,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     ],
     group: "anime",
     description: "Keeps anime and illustration line-art sharp without plastic artifacts.",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 6,
   },
   {
     value: "realesrgan_anime_x4",
@@ -104,6 +139,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     ],
     group: "anime",
     description: "Ultra-lightweight 6-block model tuned for anime/2D artwork on ≥4 GB GPUs.",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 4,
   },
   {
     value: "nomos8k_dat_x4",
@@ -116,6 +155,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     group: "transformer",
     description:
       "Dual Aggregation Transformer for heavily compressed or degraded photos (≥8 GB VRAM).",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 8,
   },
   {
     value: "nomos8k_hat_x4",
@@ -128,6 +171,10 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     group: "transformer",
     description:
       "Hybrid Attention Transformer Large for maximum recovery of low-quality sources (≥8 GB VRAM).",
+    engines: ["spandrel"],
+    driver: "spandrel",
+    offline: false,
+    minVramGb: 8,
   },
   {
     value: "lanczos",
@@ -139,18 +186,26 @@ export const UPSCALE_MODELS: UpscaleModelOption[] = [
     ],
     group: "offline",
     description: "Instant CPU resize with mild unsharp mask.",
+    engines: [],
+    driver: "lanczos",
+    offline: true,
+    minVramGb: 0,
   },
 ];
 
-export type UpscaleTaskPresetId =
-  | "natural_photo"
-  | "vintage_degraded"
-  | "crisp_detail"
-  | "anime_art"
-  | "preserve_grain";
+export function getUpscaleModelOptions(
+  capabilities: HardwareCapabilitiesResponse | null | undefined,
+): UpscaleModelOption[] {
+  return getDatasetTaskModelOptions(capabilities, "upscale", UPSCALE_MODELS);
+}
+
+export type UpscaleTaskPresetId = string;
 
 export interface UpscaleTaskPreset extends WorkerTaskPresetItem<UpscaleTaskPresetId> {
   preferredModels: readonly NonNullable<UpscaleStartRequest["model"]>[];
+  model?: NonNullable<UpscaleStartRequest["model"]>;
+  models?: readonly NonNullable<UpscaleStartRequest["model"]>[];
+  scale?: number | null;
 }
 
 export const UPSCALE_TASK_PRESETS: readonly UpscaleTaskPreset[] = [
@@ -192,6 +247,48 @@ export const UPSCALE_TASK_PRESETS: readonly UpscaleTaskPreset[] = [
 ];
 
 const BUCKET_DIM_RE = /\((\d+)[×x](\d+)\)/;
+
+function parseUpscaleScale(raw: unknown): number | null | undefined {
+  if (raw === null) return null;
+  if (typeof raw === "number" && [2, 3, 4].includes(raw)) return raw;
+  return undefined;
+}
+
+export function mergeUpscalePresets(userPresets: readonly UserPreset[]): UpscaleTaskPreset[] {
+  return mergeTaskPresets(UPSCALE_TASK_PRESETS, userPresets, {
+    applyOverride: (builtin, row) => {
+      const cfg = asRecord(row.config);
+      const models = pickStringArray(cfg, "models");
+      const preferred =
+        pickStringArray(cfg, "preferredModels") ?? models ?? builtin.preferredModels;
+      const scale = parseUpscaleScale(pickNullableNumber(cfg, "scale"));
+      return {
+        ...builtin,
+        model: pickString(cfg, "model") ?? builtin.model,
+        models: models ?? builtin.models,
+        preferredModels: preferred,
+        scale: scale !== undefined ? scale : builtin.scale,
+      };
+    },
+    buildCustom: (row, defaultIcon) => {
+      const cfg = asRecord(row.config);
+      const model = pickString(cfg, "model");
+      const models = pickStringArray(cfg, "models") ?? (model ? [model] : []);
+      const preferred = pickStringArray(cfg, "preferredModels") ?? models;
+      const scale = parseUpscaleScale(pickNullableNumber(cfg, "scale"));
+      return {
+        id: row.id,
+        label: row.name,
+        hint: row.description,
+        icon: defaultIcon,
+        model,
+        models,
+        preferredModels: preferred,
+        scale,
+      };
+    },
+  });
+}
 
 function resolveItemHealthThreshold(
   item: DatasetItem,

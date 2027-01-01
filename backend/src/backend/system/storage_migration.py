@@ -32,6 +32,7 @@ _DATASET_ITEM_PATH_COLUMNS: tuple[str, ...] = (
     "thumb_path",
     "sprite_path",
 )
+_DATASET_ITEM_VARIANT_PATH_COLUMNS: tuple[str, ...] = ("file_path",)
 _TRAINING_JOB_PATH_COLUMNS: tuple[str, ...] = (
     "work_dir",
     "output_path",
@@ -131,6 +132,14 @@ def reconcile_data_dir_paths(
         conn,
         "dataset_items",
         _DATASET_ITEM_PATH_COLUMNS,
+        old_root,
+        current,
+        case_insensitive=ci,
+    )
+    updated += _rewrite_table_paths(
+        conn,
+        "dataset_item_variants",
+        _DATASET_ITEM_VARIANT_PATH_COLUMNS,
         old_root,
         current,
         case_insensitive=ci,

@@ -75,6 +75,11 @@ def resolve_worker_hf_repo(kind: str, model_name: str) -> str | None:
     key = (model_name or "").strip()
     if not key:
         return None
+    from backend.runners.catalog.registry import get_dataset_models
+
+    ds_spec = get_dataset_models().get(key)
+    if ds_spec is not None:
+        return ds_spec.hf_repo if is_valid_hf_repo_id(ds_spec.hf_repo) else None
     if kind in ("autotag", "video_caption"):
         return _AUTOTAG_HF_REPOS.get(key)
     if kind == "autocrop":

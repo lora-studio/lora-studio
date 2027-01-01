@@ -1,25 +1,21 @@
 import type {
   AutoCropStartRequest,
   AutotagStartRequest,
-  QualitySpeedTier,
+  KeyframeStrategy,
   UpscaleStartRequest,
+  VideoCaptionStartRequest,
 } from "@/lib/api";
 import { readStoredString, writeStoredString } from "@/lib/app/ui-state";
-import type { AutoCropTaskPresetId } from "@/features/dataset/autocrop/autocropOptions";
-import type { AutotagTaskPresetId } from "@/features/dataset/autotag/autotagOptions";
-import type { UpscaleTaskPresetId } from "@/features/dataset/upscale/upscaleOptions";
 
 interface UpscaleDatasetPrefs {
-  qualityTier?: QualitySpeedTier;
-  activePresetId?: UpscaleTaskPresetId | null;
+  activePresetId?: string | null;
   manualModel?: NonNullable<UpscaleStartRequest["model"]> | null;
   manualScale?: number | null;
   customMinShortSide?: number | null;
 }
 
 interface AutoCropDatasetPrefs {
-  qualityTier?: QualitySpeedTier;
-  activePresetId?: AutoCropTaskPresetId | null;
+  activePresetId?: string | null;
   manualModel?: NonNullable<AutoCropStartRequest["model"]> | null;
   aspect?: NonNullable<AutoCropStartRequest["aspect"]>;
   framingPreset?: NonNullable<AutoCropStartRequest["framing_preset"]>;
@@ -29,12 +25,10 @@ interface AutoCropDatasetPrefs {
 }
 
 interface AutotagDatasetPrefs {
-  qualityTier?: QualitySpeedTier;
-  activePresetId?: AutotagTaskPresetId | null;
+  activePresetId?: string | null;
   manualModel?: AutotagStartRequest["model"] | null;
   manualQuant?: AutotagStartRequest["quantization"] | null;
   promptStyle?: AutotagStartRequest["prompt_style"];
-  cleanVlmFiller?: boolean;
   ignoreTraits?: string;
   customPrompt?: string;
   overwriteExisting?: boolean;
@@ -45,49 +39,29 @@ interface AutotagDatasetPrefs {
   wd14IncludeRatingTags?: boolean;
 }
 
+interface VideoCaptionDatasetPrefs {
+  activePresetId?: string | null;
+  manualModel?: NonNullable<VideoCaptionStartRequest["model"]> | null;
+  manualQuant?: NonNullable<VideoCaptionStartRequest["quantization"]> | null;
+  promptStyle?: NonNullable<VideoCaptionStartRequest["prompt_style"]>;
+  frameCount?: number;
+  samplingStrategy?: KeyframeStrategy;
+  useTrimRange?: boolean;
+  ignoreTraits?: string;
+  customPrompt?: string;
+  overwriteExisting?: boolean;
+}
+
 export interface DatasetWorkerPrefs {
   upscale?: UpscaleDatasetPrefs;
   autocrop?: AutoCropDatasetPrefs;
   autotag?: AutotagDatasetPrefs;
+  videoCaption?: VideoCaptionDatasetPrefs;
 }
 
 const STORAGE_PREFIX = "lora-studio:dataset-worker-prefs:";
 
-const QUALITY_TIERS: readonly QualitySpeedTier[] = ["fast", "balanced", "quality"];
-const UPSCALE_PRESET_IDS: readonly UpscaleTaskPresetId[] = [
-  "natural_photo",
-  "vintage_degraded",
-  "crisp_detail",
-  "anime_art",
-  "preserve_grain",
-];
-const UPSCALE_MODELS: readonly NonNullable<UpscaleStartRequest["model"]>[] = [
-  "realesrgan_x2",
-  "realesrgan_x4",
-  "ultrasharp_x4",
-  "nomos8k_sc_x4",
-  "lsdir_x4",
-  "animesharp_x4",
-  "realesrgan_anime_x4",
-  "nomos8k_dat_x4",
-  "nomos8k_hat_x4",
-  "lanczos",
-];
-const AUTOCROP_PRESET_IDS: readonly AutoCropTaskPresetId[] = [
-  "portrait_photo",
-  "full_body",
-  "anime_character",
-  "product_object",
-  "wide_scene",
-];
-const AUTOCROP_MODELS: readonly NonNullable<AutoCropStartRequest["model"]>[] = [
-  "florence2",
-  "yolo_face",
-  "yolo_person",
-  "yolo_anime_face",
-  "yolo_anime_person",
-  "heuristic",
-];
+const SAFE_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const AUTOCROP_ASPECTS: readonly NonNullable<AutoCropStartRequest["aspect"]>[] = [
   "auto_bucket",
   "1:1",
@@ -106,23 +80,6 @@ const AUTOCROP_FRAMINGS: readonly NonNullable<AutoCropStartRequest["framing_pres
   "upper_body",
   "full_body",
 ];
-const AUTOTAG_PRESET_IDS: readonly AutotagTaskPresetId[] = [
-  "portrait",
-  "object",
-  "style",
-  "camera_filter",
-  "anime_booru",
-];
-const AUTOTAG_MODELS: readonly NonNullable<AutotagStartRequest["model"]>[] = [
-  "florence2",
-  "qwen25vl3b",
-  "qwen25vl",
-  "joycaption",
-  "joycaption_beta1",
-  "wd14_swinv2",
-  "wd14_eva02",
-  "heuristic",
-];
 const AUTOTAG_QUANTS: readonly NonNullable<AutotagStartRequest["quantization"]>[] = [
   "4bit",
   "bf16",
@@ -134,6 +91,12 @@ const AUTOTAG_STYLES: readonly NonNullable<AutotagStartRequest["prompt_style"]>[
   "booru_tags",
   "concise",
 ];
+const VIDEO_CAPTION_STYLES: readonly NonNullable<VideoCaptionStartRequest["prompt_style"]>[] = [
+  "detailed",
+  "motion_focus",
+  "concise",
+];
+const KEYFRAME_STRATEGIES: readonly KeyframeStrategy[] = ["uniform", "scene"];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -151,6 +114,14 @@ function asNullableOneOf<T extends string>(
 ): T | null | undefined {
   if (value === null) return null;
   return asOneOf(value, allowed);
+}
+
+function asNullableSafeId(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value === "string" && SAFE_ID_RE.test(value)) {
+    return value;
+  }
+  return undefined;
 }
 
 function asFiniteNumber(value: unknown): number | undefined {
@@ -183,9 +154,8 @@ function sanitizeUpscalePrefs(raw: unknown): UpscaleDatasetPrefs | undefined {
         ? raw.customMinShortSide
         : undefined;
   return {
-    qualityTier: asOneOf(raw.qualityTier, QUALITY_TIERS),
-    activePresetId: asNullableOneOf(raw.activePresetId, UPSCALE_PRESET_IDS),
-    manualModel: asNullableOneOf(raw.manualModel, UPSCALE_MODELS),
+    activePresetId: asNullableSafeId(raw.activePresetId),
+    manualModel: asNullableSafeId(raw.manualModel),
     manualScale,
     customMinShortSide,
   };
@@ -194,9 +164,8 @@ function sanitizeUpscalePrefs(raw: unknown): UpscaleDatasetPrefs | undefined {
 function sanitizeAutoCropPrefs(raw: unknown): AutoCropDatasetPrefs | undefined {
   if (!isPlainRecord(raw)) return undefined;
   return {
-    qualityTier: asOneOf(raw.qualityTier, QUALITY_TIERS),
-    activePresetId: asNullableOneOf(raw.activePresetId, AUTOCROP_PRESET_IDS),
-    manualModel: asNullableOneOf(raw.manualModel, AUTOCROP_MODELS),
+    activePresetId: asNullableSafeId(raw.activePresetId),
+    manualModel: asNullableSafeId(raw.manualModel),
     aspect: asOneOf(raw.aspect, AUTOCROP_ASPECTS),
     framingPreset: asOneOf(raw.framingPreset, AUTOCROP_FRAMINGS),
     subjectPrompt: asString(raw.subjectPrompt),
@@ -208,12 +177,10 @@ function sanitizeAutoCropPrefs(raw: unknown): AutoCropDatasetPrefs | undefined {
 function sanitizeAutotagPrefs(raw: unknown): AutotagDatasetPrefs | undefined {
   if (!isPlainRecord(raw)) return undefined;
   return {
-    qualityTier: asOneOf(raw.qualityTier, QUALITY_TIERS),
-    activePresetId: asNullableOneOf(raw.activePresetId, AUTOTAG_PRESET_IDS),
-    manualModel: asNullableOneOf(raw.manualModel, AUTOTAG_MODELS),
+    activePresetId: asNullableSafeId(raw.activePresetId),
+    manualModel: asNullableSafeId(raw.manualModel),
     manualQuant: asNullableOneOf(raw.manualQuant, AUTOTAG_QUANTS),
     promptStyle: asOneOf(raw.promptStyle, AUTOTAG_STYLES),
-    cleanVlmFiller: asBoolean(raw.cleanVlmFiller),
     ignoreTraits: asString(raw.ignoreTraits),
     customPrompt: asString(raw.customPrompt),
     overwriteExisting: asBoolean(raw.overwriteExisting),
@@ -222,6 +189,26 @@ function sanitizeAutotagPrefs(raw: unknown): AutotagDatasetPrefs | undefined {
     wd14ReplaceUnderscores: asBoolean(raw.wd14ReplaceUnderscores),
     wd14IncludeCharacterTags: asBoolean(raw.wd14IncludeCharacterTags),
     wd14IncludeRatingTags: asBoolean(raw.wd14IncludeRatingTags),
+  };
+}
+
+function sanitizeVideoCaptionPrefs(raw: unknown): VideoCaptionDatasetPrefs | undefined {
+  if (!isPlainRecord(raw)) return undefined;
+  const frameCount =
+    typeof raw.frameCount === "number" && [4, 6, 8].includes(raw.frameCount)
+      ? raw.frameCount
+      : undefined;
+  return {
+    activePresetId: asNullableSafeId(raw.activePresetId),
+    manualModel: asNullableSafeId(raw.manualModel),
+    manualQuant: asNullableOneOf(raw.manualQuant, AUTOTAG_QUANTS),
+    promptStyle: asOneOf(raw.promptStyle, VIDEO_CAPTION_STYLES),
+    frameCount,
+    samplingStrategy: asOneOf(raw.samplingStrategy, KEYFRAME_STRATEGIES),
+    useTrimRange: asBoolean(raw.useTrimRange),
+    ignoreTraits: asString(raw.ignoreTraits),
+    customPrompt: asString(raw.customPrompt),
+    overwriteExisting: asBoolean(raw.overwriteExisting),
   };
 }
 
@@ -235,6 +222,7 @@ export function readDatasetWorkerPrefs(datasetId: string): DatasetWorkerPrefs {
       upscale: sanitizeUpscalePrefs(parsed.upscale),
       autocrop: sanitizeAutoCropPrefs(parsed.autocrop),
       autotag: sanitizeAutotagPrefs(parsed.autotag),
+      videoCaption: sanitizeVideoCaptionPrefs(parsed.videoCaption),
     };
   } catch {
     return {};
@@ -250,6 +238,7 @@ export function writeDatasetWorkerPrefs(
     upscale: patch.upscale !== undefined ? patch.upscale : current.upscale,
     autocrop: patch.autocrop !== undefined ? patch.autocrop : current.autocrop,
     autotag: patch.autotag !== undefined ? patch.autotag : current.autotag,
+    videoCaption: patch.videoCaption !== undefined ? patch.videoCaption : current.videoCaption,
   };
   writeStoredString(`${STORAGE_PREFIX}${datasetId}`, JSON.stringify(next));
 }

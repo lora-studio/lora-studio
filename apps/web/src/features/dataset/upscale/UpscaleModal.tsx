@@ -23,7 +23,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { UpscaleBatchPane } from "@/features/dataset/upscale/UpscaleBatchPane";
 import { UpscaleComparePane } from "@/features/dataset/upscale/UpscaleComparePane";
-import { computeUpscaleTargets, UPSCALE_MODELS } from "@/features/dataset/upscale/upscaleOptions";
+import { computeUpscaleTargets } from "@/features/dataset/upscale/upscaleOptions";
 import { useUpscalePreviewSession } from "@/features/dataset/upscale/useUpscalePreviewSession";
 import {
   type UpscaleModelId,
@@ -36,8 +36,6 @@ import { api, type DatasetItem } from "@/lib/api";
 import { formatFileSize } from "@/lib/format";
 
 export type UpscaleStudioMode = "batch" | "compare";
-
-const MODEL_NAME_MAP = new Map<string, string>(UPSCALE_MODELS.map((opt) => [opt.value, opt.name]));
 
 interface UpscaleModalProps {
   open: boolean;
@@ -302,7 +300,7 @@ export function UpscaleModal({
                   <ButtonGroup>
                     <Button
                       type="button"
-                      size="icon-xs"
+                      size="icon-sm"
                       variant="outline"
                       aria-label="Previous photo"
                       disabled={activeCompareIndex <= 0}
@@ -316,7 +314,10 @@ export function UpscaleModal({
                       value={activeCompareItem.id}
                       onValueChange={(val) => val && setCompareItemId(val)}
                     >
-                      <SelectTrigger size="sm" className="h-6 max-w-52 rounded-none text-[11px]">
+                      <SelectTrigger
+                        size="sm"
+                        className="max-w-52 text-[11px] data-[size=sm]:h-7 data-[size=sm]:rounded-none"
+                      >
                         <SelectValue>
                           <span className="truncate">{activeCompareItem.filename}</span>
                         </SelectValue>
@@ -329,6 +330,9 @@ export function UpscaleModal({
                               <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
                                 {cand.width}×{cand.height}
                                 {cand.is_low_res ? " · low" : ""}
+                                {(cand.variant_count ?? 0) > 0
+                                  ? ` · ${cand.variant_count} saved`
+                                  : ""}
                               </span>
                             </div>
                           </SelectItem>
@@ -337,7 +341,7 @@ export function UpscaleModal({
                     </Select>
                     <Button
                       type="button"
-                      size="icon-xs"
+                      size="icon-sm"
                       variant="outline"
                       aria-label="Next photo"
                       disabled={activeCompareIndex >= compareCandidates.length - 1}
@@ -456,6 +460,7 @@ function UpscaleCompareBridge({
     minShortSide: shared.minShortSide,
     modelCapMap: shared.modelCapMap,
     visibleModels: shared.filteredModels.visible,
+    presets: shared.presets,
     activePresetId: shared.activePresetId,
     onActivePresetChange: shared.setActivePresetId,
     effectiveModel: shared.effectiveModel,
@@ -466,11 +471,18 @@ function UpscaleCompareBridge({
     onClose,
   });
 
+  const buildComparePresetConfig = () => ({
+    model: preview.selectedModels[0] ?? null,
+    models: [...preview.selectedModels],
+    preferredModels: [...preview.selectedModels],
+    scale: shared.manualScale,
+  });
+
   const handleApplyAndBatch = async (model: UpscaleModelId, scale: number) => {
-    const saved = await preview.applyCandidate({ closeAfter: false });
+    const saved = await preview.applySelectedSource({ closeAfter: false });
     if (!saved) return;
     shared.adoptFromCompare(model, scale, batchRecommendedScale);
-    const modelName = MODEL_NAME_MAP.get(model) ?? model;
+    const modelName = shared.allModels.find((opt) => opt.value === model)?.name ?? model;
     onSwitchToBatch(
       `Saved ${saved.filename} (${saved.width}×${saved.height}) and loaded ${modelName} · ${scale}× for the remaining ${remainingBatchCount} image(s).`,
     );
@@ -478,9 +490,9 @@ function UpscaleCompareBridge({
 
   const handleUseInBatch = (model: UpscaleModelId, scale: number) => {
     shared.adoptFromCompare(model, scale, batchRecommendedScale);
-    const modelName = MODEL_NAME_MAP.get(model) ?? model;
+    const modelName = shared.allModels.find((opt) => opt.value === model)?.name ?? model;
     onSwitchToBatch(
-      `Loaded ${modelName} · ${scale}× from Compare & Preview. Original photo was not modified.`,
+      `Loaded ${modelName} · ${scale}× from Compare & Preview. Active image was not changed.`,
     );
   };
 
@@ -491,13 +503,17 @@ function UpscaleCompareBridge({
       remainingBatchCount={remainingBatchCount}
       capabilities={shared.capabilities}
       hideUnsupported={shared.hideUnsupported}
-      qualityTier={shared.qualityTier}
-      activeProfileDescription={shared.activeProfile?.description}
-      onTierChange={shared.handleTierChange}
+      presets={shared.presets}
       activePresetId={shared.activePresetId}
+      savingPreset={shared.savingPreset}
+      onSaveActivePreset={() => shared.saveActivePreset(buildComparePresetConfig())}
+      onSaveAsNewPreset={(meta) => shared.saveAsNewPreset(meta, buildComparePresetConfig())}
+      onRenameActivePreset={(meta) => shared.renameActivePreset(meta, buildComparePresetConfig())}
+      onResetActivePreset={shared.resetActivePreset}
+      onDeleteActivePreset={shared.deleteActivePreset}
       preview={preview}
       onOpenSettings={onOpenSettings}
-      onApplyAndSave={(closeAfter) => void preview.applyCandidate({ closeAfter })}
+      onApplyAndSave={(closeAfter) => void preview.applySelectedSource({ closeAfter })}
       onApplyAndBatch={(model, scale) => void handleApplyAndBatch(model, scale)}
       onUseInBatch={handleUseInBatch}
     />

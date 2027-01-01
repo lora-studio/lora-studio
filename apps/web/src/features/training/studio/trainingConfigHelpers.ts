@@ -102,6 +102,29 @@ export const DTYPE_OPTIONS: ReadonlyArray<{
   { value: "fp16", label: "float16" },
 ];
 
+export const QUANTIZATION_PRECISION_OPTIONS: ReadonlyArray<{
+  value: NonNullable<TrainingConfig["quantization_precision"]>;
+  label: string;
+}> = [
+  { value: "auto", label: "Auto (Model default)" },
+  { value: "qfloat8", label: "FP8 (qfloat8)" },
+  { value: "uint4", label: "4-bit (uint4 · Low VRAM)" },
+  { value: "uint3", label: "3-bit (uint3 · Ultra-Low VRAM)" },
+];
+
+export function formatQuantizationBadgeLabel(
+  quantize: boolean | undefined,
+  precision: TrainingConfig["quantization_precision"],
+  modelDefaultQtype?: string | null,
+): string {
+  if (!quantize) return "Full precision";
+  const effective = !precision || precision === "auto" ? modelDefaultQtype : precision;
+  if (effective === "uint4") return "Quantized · 4-bit";
+  if (effective === "uint3") return "Quantized · 3-bit";
+  if (effective === "qfloat8" || effective === "float8") return "Quantized · FP8";
+  return "Quantized";
+}
+
 export function formatBaseModelDisplayName(model: BaseModelOption): string {
   if (model.id === "flux-dev-fp8") return "FLUX.1-dev";
   if (model.id === "custom") return "Custom Model";
@@ -236,6 +259,7 @@ export function createInitialTrainingConfig(initialDatasetId?: string | null): T
     optimizer: "adamw8bit",
     dtype: "bf16",
     quantize: true,
+    quantization_precision: "auto",
     low_vram: true,
     gradient_checkpointing: true,
     cache_text_embeddings: true,
@@ -273,6 +297,7 @@ export function applyBaseModelSelection(
   return {
     ...prev,
     base_model: effectiveId,
+    quantization_precision: "auto",
     steps: nextModel?.default_steps ?? prev.steps,
     learning_rate: nextModel?.default_lr ?? prev.learning_rate,
     resolution: nextModel?.default_resolution ?? prev.resolution,

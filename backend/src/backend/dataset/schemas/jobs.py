@@ -1,30 +1,18 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-AutotagModel = Literal[
-    "florence2",
-    "qwen25vl3b",
-    "qwen25vl",
-    "joycaption",
-    "joycaption_beta1",
-    "wd14_swinv2",
-    "wd14_eva02",
-    "heuristic",
+DatasetModelId = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"),
 ]
+AutotagModel = DatasetModelId
 AutotagQuantization = Literal["4bit", "bf16", "fp16", "none"]
 AutotagPromptStyle = Literal["detailed", "booru_tags", "concise"]
 AutotagStatusType = Literal["idle", "running", "completed", "cancelled", "failed"]
-AutoCropModel = Literal[
-    "florence2",
-    "yolo_face",
-    "yolo_person",
-    "yolo_anime_face",
-    "yolo_anime_person",
-    "heuristic",
-]
+AutoCropModel = DatasetModelId
 AutoCropFramingPreset = Literal["auto", "headshot", "upper_body", "full_body"]
 AutoCropAspect = Literal[
     "auto_bucket",
@@ -38,18 +26,7 @@ AutoCropAspect = Literal[
     "9:16",
     "16:9",
 ]
-UpscaleModel = Literal[
-    "realesrgan_x2",
-    "realesrgan_x4",
-    "ultrasharp_x4",
-    "nomos8k_sc_x4",
-    "lsdir_x4",
-    "animesharp_x4",
-    "realesrgan_anime_x4",
-    "nomos8k_dat_x4",
-    "nomos8k_hat_x4",
-    "lanczos",
-]
+UpscaleModel = DatasetModelId
 ExportFormat = Literal["flat", "kohya", "huggingface"]
 ExportImageFormat = Literal["original", "png", "jpg", "webp"]
 
@@ -60,10 +37,8 @@ class AutotagStartRequest(BaseModel):
     prompt_style: AutotagPromptStyle = "detailed"
     overwrite_existing: bool = False
     trigger_word: str | None = None
-    clean_vlm_filler: bool = True
-    custom_prompt: str | None = Field(default=None, max_length=1000)
+    custom_prompt: str | None = Field(default=None, max_length=2000)
     ignore_traits: str | None = Field(default=None, max_length=500)
-    strip_phrases: list[str] = Field(default_factory=list)
     item_ids: list[str] | None = None
     wd14_general_threshold: float = Field(default=0.35, ge=0.05, le=0.95)
     wd14_character_threshold: float = Field(default=0.85, ge=0.05, le=0.99)
@@ -122,6 +97,7 @@ UpscalePreviewCandidateStatus = Literal["queued", "running", "completed", "faile
 class UpscalePreviewCandidate(BaseModel):
     model: UpscaleModel
     status: UpscalePreviewCandidateStatus = "queued"
+    variant_id: str | None = None
     width: int | None = None
     height: int | None = None
     file_size: int | None = None

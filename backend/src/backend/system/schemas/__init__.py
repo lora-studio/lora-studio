@@ -18,8 +18,6 @@ from backend.system.schemas.core import (
     VramTier,
 )
 from backend.system.schemas.diagnostics import (
-    AutocropProfilePreset,
-    AutotagProfilePreset,
     CapabilityReasonCode,
     CapabilitySupport,
     DatasetCapabilities,
@@ -28,10 +26,7 @@ from backend.system.schemas.diagnostics import (
     HardwareCapabilitiesResponse,
     HardwareProfile,
     OptionCapability,
-    QualitySpeedTier,
     TrainingCapabilities,
-    TrainingProfilePreset,
-    UpscaleProfilePreset,
 )
 from backend.system.schemas.models import (
     DataDirMigrationPrepResponse,
@@ -76,8 +71,6 @@ __all__ = [
     "AppSettingsUpdate",
     "AuthSessionLoginRequest",
     "AuthSessionResponse",
-    "AutocropProfilePreset",
-    "AutotagProfilePreset",
     "CapabilityReasonCode",
     "CapabilitySupport",
     "CpuInfo",
@@ -114,14 +107,11 @@ __all__ = [
     "ModelStorageResponse",
     "ModelStorageUpdateRequest",
     "OptionCapability",
-    "QualitySpeedTier",
     "ReleaseInfoResponse",
     "RuntimeInstallStatus",
     "StorageBreakdownItem",
     "StorageCategoryId",
     "SystemInfoResponse",
     "TrainingCapabilities",
-    "TrainingProfilePreset",
-    "UpscaleProfilePreset",
     "VramTier",
 ]

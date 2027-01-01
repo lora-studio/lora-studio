@@ -452,3 +452,87 @@ def test_hardware_capabilities_cover_6gb_8gb_12gb_and_24gb_rigs() -> None:
     )
     assert len(caps_24gb) == 16
     assert all(m.support == "supported" for m in caps_24gb.values())
+
+
+def test_quantization_precision_overrides_ai_toolkit_yaml(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pydantic import ValidationError
+
+    from backend.runners.ai_toolkit import config_builder
+
+    monkeypatch.setattr(
+        config_builder,
+        "collect_system_info",
+        lambda: _fake_sys_info(vram_mb=8192, ram_mb=16384),
+    )
+
+    def _build_model_section(**kwargs: object) -> dict[str, object]:
+        cfg = TrainingConfig(dataset_id="d1", name="qtype-test", **kwargs)
+        payload = yaml.safe_load(build_ai_toolkit_yaml(cfg, "/tmp/ds", "/tmp/out").yaml_content)
+        return payload["config"]["process"][0]["model"]
+
+    # auto preserves model template defaults
+    fp8_auto = _build_model_section(
+        base_model="flux-dev-fp8", quantize=True, quantization_precision="auto"
+    )
+    assert fp8_auto["qtype"] == "qfloat8"
+    assert fp8_auto["quantize_te"] is True
+    assert fp8_auto["qtype_te"] == "qfloat8"
+
+    sdxl_auto = _build_model_section(
+        base_model="sdxl", quantize=True, quantization_precision="auto"
+    )
+    assert "qtype" not in sdxl_auto
+    assert "qtype_te" not in sdxl_auto
+
+    # uint4 overrides both template-fp8 and custom moss_image
+    fp8_uint4 = _build_model_section(
+        base_model="flux-dev-fp8", quantize=True, quantization_precision="uint4"
+    )
+    assert fp8_uint4["qtype"] == "uint4"
+    assert fp8_uint4["quantize_te"] is True
+    assert fp8_uint4["qtype_te"] == "uint4"
+
+    moss_uint4 = _build_model_section(
+        base_model="custom",
+        custom_model_path="openbmb/moss-image",
+        custom_model_arch="moss_image",
+        quantize=True,
+        quantization_precision="uint4",
+    )
+    assert moss_uint4["qtype"] == "uint4"
+    assert moss_uint4["qtype_te"] == "uint4"
+
+    # uint3 overrides both qtype and qtype_te
+    fp8_uint3 = _build_model_section(
+        base_model="flux-dev-fp8", quantize=True, quantization_precision="uint3"
+    )
+    assert fp8_uint3["qtype"] == "uint3"
+    assert fp8_uint3["qtype_te"] == "uint3"
+
+    # explicit qfloat8 sets qtype and qtype_te even when model template has none
+    sdxl_fp8 = _build_model_section(
+        base_model="sdxl", quantize=True, quantization_precision="qfloat8"
+    )
+    assert sdxl_fp8["qtype"] == "qfloat8"
+    assert sdxl_fp8["qtype_te"] == "qfloat8"
+
+    # quantize=False emits no quantization keys even with quantization_precision set
+    unquant = _build_model_section(
+        base_model="flux-dev-fp8", quantize=False, quantization_precision="uint4"
+    )
+    assert "qtype" not in unquant
+    assert "quantize_te" not in unquant
+    assert "qtype_te" not in unquant
+
+    # invalid quantization_precision is rejected by Pydantic
+    with pytest.raises(ValidationError):
+        TrainingConfig.model_validate(
+            {
+                "dataset_id": "d1",
+                "name": "qtype-invalid",
+                "base_model": "flux-dev-fp8",
+                "quantization_precision": "uint99",
+            }
+        )

@@ -8,7 +8,6 @@ from typing import Any
 
 from backend.config import get_backend_src_dir
 from backend.dataset import service
-from backend.dataset.media.analysis import DEFAULT_VLM_BLACKLIST
 from backend.dataset.media.video_media import resolve_ffmpeg_binaries
 from backend.dataset.schemas import (
     DatasetItem,
@@ -17,6 +16,7 @@ from backend.dataset.schemas import (
     VideoCaptionStartRequest,
 )
 from backend.dataset.workers.worker_base import BaseDatasetWorkerManager
+from backend.runners.catalog.registry import get_dataset_models
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
@@ -40,6 +40,13 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             raise service.DatasetNotFoundError("Dataset not found")
         if ds.modality != "video":
             raise ValueError("Video Captioning is only supported for Video LoRA projects.")
+
+        spec = await asyncio.to_thread(
+            lambda: get_dataset_models(task="video_caption").get(req.model)
+        )
+        if spec is None:
+            raise ValueError(f"Unknown video caption model: {req.model}")
+        driver = spec.resolved_driver()
 
         ffmpeg_exe, _, _ = await asyncio.to_thread(resolve_ffmpeg_binaries)
         if not ffmpeg_exe:
@@ -66,11 +73,6 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
 
         job_id = uuid.uuid4().hex[:10]
         settings = await asyncio.to_thread(get_app_settings)
-
-        effective_strip_phrases: list[str] = []
-        if req.clean_vlm_filler:
-            effective_strip_phrases.extend(DEFAULT_VLM_BLACKLIST)
-        effective_strip_phrases.extend(p.strip() for p in req.strip_phrases if p.strip())
 
         manifest_items: list[dict[str, Any]] = []
         for it in target_items:
@@ -99,6 +101,10 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             "job_id": job_id,
             "dataset_id": dataset_id,
             "model": req.model,
+            "driver": driver,
+            "hf_model_id": spec.hf_repo,
+            "mlx_hf_repo": spec.runtime.mlx_hf_repo,
+            "engines": list(spec.engines),
             "quantization": req.quantization,
             "prompt_style": req.prompt_style,
             "frame_count": req.frame_count,
@@ -106,7 +112,6 @@ class VideoCaptionManager(BaseDatasetWorkerManager[VideoCaptionJobStatus]):
             "trigger_word": "",
             "custom_prompt": (req.custom_prompt or "").strip(),
             "ignore_traits": (req.ignore_traits or "").strip(),
-            "strip_phrases": effective_strip_phrases,
             "offline_first": settings.hf_offline_first,
             "ffmpeg_exe": ffmpeg_exe,
             "items": manifest_items,

@@ -1,11 +1,22 @@
 import { Box, Film, PersonStanding, Sparkles, User } from "lucide-react";
+import {
+  type DatasetToolModelOption,
+  getDatasetTaskModelOptions,
+} from "@/features/dataset/shared/datasetModelOptions";
 import type { ModelChip } from "@/features/dataset/shared/modelOptionHelpers";
 import type { WorkerTaskPresetItem } from "@/features/dataset/shared/WorkerTaskPresets";
-import type { AutoCropStartRequest } from "@/lib/api";
+import {
+  asRecord,
+  mergeTaskPresets,
+  pickNumber,
+  pickString,
+  pickStringArray,
+} from "@/features/dataset/shared/presetMergeHelpers";
+import type { AutoCropStartRequest, HardwareCapabilitiesResponse, UserPreset } from "@/lib/api";
 
-export type AutoCropModelGroup = "yolo" | "vlm" | "offline";
+export type AutoCropModelGroup = string;
 
-export interface AutoCropModelOption {
+export interface AutoCropModelOption extends DatasetToolModelOption {
   value: NonNullable<AutoCropStartRequest["model"]>;
   name: string;
   label: string;
@@ -14,9 +25,9 @@ export interface AutoCropModelOption {
   description: string;
 }
 
-export const AUTOCROP_GROUP_ORDER: readonly AutoCropModelGroup[] = ["yolo", "vlm", "offline"];
+export const AUTOCROP_GROUP_ORDER: readonly string[] = ["yolo", "vlm", "offline"];
 
-export const AUTOCROP_GROUP_LABELS: Record<AutoCropModelGroup, string> = {
+export const AUTOCROP_GROUP_LABELS: Record<string, string> = {
   yolo: "YOLO Face & Person (Fast ONNX · CPU/GPU)",
   vlm: "Vision-Language Grounding (GPU)",
   offline: "Offline Fallback",
@@ -35,6 +46,10 @@ export const AUTOCROP_MODEL_OPTIONS: AutoCropModelOption[] = [
     group: "yolo",
     description:
       "Fast face detector for precise headshot, upper-body, and portrait centering without GPU VRAM.",
+    engines: ["onnxruntime"],
+    driver: "yolo",
+    offline: false,
+    minVramGb: 0,
   },
   {
     value: "yolo_person",
@@ -47,6 +62,10 @@ export const AUTOCROP_MODEL_OPTIONS: AutoCropModelOption[] = [
     ],
     group: "yolo",
     description: "Detects full human silhouettes for upper-body or full-body photo LoRA framing.",
+    engines: ["onnxruntime"],
+    driver: "yolo",
+    offline: false,
+    minVramGb: 0,
   },
   {
     value: "yolo_anime_face",
@@ -59,6 +78,10 @@ export const AUTOCROP_MODEL_OPTIONS: AutoCropModelOption[] = [
     ],
     group: "yolo",
     description: "Tuned for anime and 2D illustration faces with accurate headshot/bust framing.",
+    engines: ["onnxruntime"],
+    driver: "yolo",
+    offline: false,
+    minVramGb: 0,
   },
   {
     value: "yolo_anime_person",
@@ -71,6 +94,10 @@ export const AUTOCROP_MODEL_OPTIONS: AutoCropModelOption[] = [
     ],
     group: "yolo",
     description: "Detects full anime/illustration characters for body-aware cropping.",
+    engines: ["onnxruntime"],
+    driver: "yolo",
+    offline: false,
+    minVramGb: 0,
   },
   {
     value: "florence2",
@@ -82,6 +109,10 @@ export const AUTOCROP_MODEL_OPTIONS: AutoCropModelOption[] = [
     ],
     group: "vlm",
     description: "Open-vocabulary subject grounding for arbitrary objects, scenes, or prompts.",
+    engines: ["transformers"],
+    driver: "florence2",
+    offline: false,
+    minVramGb: 2,
   },
   {
     value: "heuristic",
@@ -93,8 +124,18 @@ export const AUTOCROP_MODEL_OPTIONS: AutoCropModelOption[] = [
     ],
     group: "offline",
     description: "Instant Pillow edge-saliency framing with zero ML dependencies.",
+    engines: [],
+    driver: "heuristic",
+    offline: true,
+    minVramGb: 0,
   },
 ];
+
+export function getAutoCropModelOptions(
+  capabilities: HardwareCapabilitiesResponse | null | undefined,
+): AutoCropModelOption[] {
+  return getDatasetTaskModelOptions(capabilities, "autocrop", AUTOCROP_MODEL_OPTIONS);
+}
 
 export function isYoloAutoCropModel(model: string): boolean {
   return model.startsWith("yolo_");
@@ -126,15 +167,11 @@ export const ASPECT_OPTIONS: Array<{
   { value: "16:9", label: "16:9 Widescreen" },
 ];
 
-export type AutoCropTaskPresetId =
-  | "portrait_photo"
-  | "full_body"
-  | "anime_character"
-  | "product_object"
-  | "wide_scene";
+export type AutoCropTaskPresetId = string;
 
 export interface AutoCropTaskPreset extends WorkerTaskPresetItem<AutoCropTaskPresetId> {
   preferredModels: readonly NonNullable<AutoCropStartRequest["model"]>[];
+  model?: NonNullable<AutoCropStartRequest["model"]>;
   framing: NonNullable<AutoCropStartRequest["framing_preset"]>;
   aspect: NonNullable<AutoCropStartRequest["aspect"]>;
   padding: number;
@@ -194,3 +231,55 @@ export const AUTOCROP_TASK_PRESETS: readonly AutoCropTaskPreset[] = [
     hint: "Fast Saliency · 16:9 widescreen · Minimal crop",
   },
 ];
+
+function parseFraming(
+  raw: unknown,
+  fallback: NonNullable<AutoCropStartRequest["framing_preset"]>,
+): NonNullable<AutoCropStartRequest["framing_preset"]> {
+  return raw === "auto" || raw === "headshot" || raw === "upper_body" || raw === "full_body"
+    ? raw
+    : fallback;
+}
+
+function parseAspect(
+  raw: unknown,
+  fallback: NonNullable<AutoCropStartRequest["aspect"]>,
+): NonNullable<AutoCropStartRequest["aspect"]> {
+  const valid = new Set(ASPECT_OPTIONS.map((o) => o.value));
+  return typeof raw === "string" && valid.has(raw as NonNullable<AutoCropStartRequest["aspect"]>)
+    ? (raw as NonNullable<AutoCropStartRequest["aspect"]>)
+    : fallback;
+}
+
+export function mergeAutoCropPresets(userPresets: readonly UserPreset[]): AutoCropTaskPreset[] {
+  return mergeTaskPresets(AUTOCROP_TASK_PRESETS, userPresets, {
+    applyOverride: (builtin, row) => {
+      const cfg = asRecord(row.config);
+      return {
+        ...builtin,
+        model: pickString(cfg, "model") ?? builtin.model,
+        preferredModels: pickStringArray(cfg, "preferredModels") ?? builtin.preferredModels,
+        framing: parseFraming(cfg.framing, builtin.framing),
+        aspect: parseAspect(cfg.aspect, builtin.aspect),
+        padding: pickNumber(cfg, "padding") ?? builtin.padding,
+        subjectPrompt: pickString(cfg, "subjectPrompt") ?? builtin.subjectPrompt,
+      };
+    },
+    buildCustom: (row, defaultIcon) => {
+      const cfg = asRecord(row.config);
+      const model = pickString(cfg, "model");
+      return {
+        id: row.id,
+        label: row.name,
+        hint: row.description,
+        icon: defaultIcon,
+        model,
+        preferredModels: pickStringArray(cfg, "preferredModels") ?? (model ? [model] : []),
+        framing: parseFraming(cfg.framing, "auto"),
+        aspect: parseAspect(cfg.aspect, "auto_bucket"),
+        padding: pickNumber(cfg, "padding") ?? 0.18,
+        subjectPrompt: pickString(cfg, "subjectPrompt"),
+      };
+    },
+  });
+}

@@ -80,7 +80,11 @@ def build_mflux_config(
 
     target_res = max(config.resolution) if config.resolution else 512
     target_res = max(256, min(1024, target_res))
-    quantize_bits = 4 if config.quantize else 8
+    quantize_bits = 8 if (not config.quantize or config.quantization_precision == "qfloat8") else 4
+    if config.quantize and config.quantization_precision == "uint3":
+        warnings.append(
+            "mflux on Apple Silicon uses 4-bit quantization; 'uint3' will be mapped to 4-bit."
+        )
     validation_prompt = (
         compose_prompt(config.sample_prompts[0], config.trigger_word)
         if config.sample_prompts

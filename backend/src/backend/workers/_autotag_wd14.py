@@ -312,7 +312,7 @@ def _run_wd14(
             replace_underscores=replace_underscores,
             ignore_traits=ignore_traits,
         )
-        caption = _format_caption(raw_tags, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_tags, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",

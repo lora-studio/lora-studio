@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -11,12 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { ModelSelectItemContent, ModelSelectValue } from "@/features/dataset/shared/ModelOptionRow";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { HardwareCapabilitiesResponse, KeyframeStrategy } from "@/lib/api";
 import {
-  VIDEO_CAPTION_MODEL_OPTIONS,
   VIDEO_CAPTION_QUANT_OPTIONS,
   VIDEO_CAPTION_STYLE_OPTIONS,
   type VideoCaptionModel,
@@ -42,17 +40,13 @@ interface VideoCaptionFineTuneFieldsProps {
   promptStyle: VideoCaptionStyle;
   samplingStrategy: KeyframeStrategy;
   ignoreTraits: string;
-  customPrompt: string;
   useTrimRange: boolean;
-  cleanVlmFiller: boolean;
   onModelChange: (model: VideoCaptionModel) => void;
   onQuantChange: (quant: VideoCaptionQuant) => void;
   onPromptStyleChange: (style: VideoCaptionStyle) => void;
   onSamplingStrategyChange: (strategy: KeyframeStrategy) => void;
   onIgnoreTraitsChange: (value: string) => void;
-  onCustomPromptChange: (value: string) => void;
   onUseTrimRangeChange: (checked: boolean) => void;
-  onCleanVlmFillerChange: (checked: boolean) => void;
 }
 
 export function VideoCaptionFineTuneFields({
@@ -72,19 +66,15 @@ export function VideoCaptionFineTuneFields({
   promptStyle,
   samplingStrategy,
   ignoreTraits,
-  customPrompt,
   useTrimRange,
-  cleanVlmFiller,
   onModelChange,
   onQuantChange,
   onPromptStyleChange,
   onSamplingStrategyChange,
   onIgnoreTraitsChange,
-  onCustomPromptChange,
   onUseTrimRangeChange,
-  onCleanVlmFillerChange,
 }: VideoCaptionFineTuneFieldsProps) {
-  const activeModelOption = VIDEO_CAPTION_MODEL_OPTIONS.find((o) => o.value === effectiveModel);
+  const activeModelOption = visibleModels.find((o) => o.value === effectiveModel);
 
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
@@ -95,7 +85,7 @@ export function VideoCaptionFineTuneFields({
           ) : (
             <ChevronRight className="size-3.5 text-muted-foreground" />
           )}
-          <span>Fine-tune Model &amp; Prompt</span>
+          <span>Fine-tune Model &amp; Details</span>
         </CollapsibleTrigger>
         <HardwareFilterNotice
           variant="inline"
@@ -115,7 +105,7 @@ export function VideoCaptionFineTuneFields({
               value={effectiveModel}
               disabled={isRunning}
               onValueChange={(next) => {
-                const match = VIDEO_CAPTION_MODEL_OPTIONS.find((o) => o.value === next);
+                const match = visibleModels.find((o) => o.value === next);
                 if (match) onModelChange(match.value);
               }}
             >
@@ -223,21 +213,6 @@ export function VideoCaptionFineTuneFields({
           />
         </Field>
 
-        <Field>
-          <FieldLabel htmlFor="vcap-prompt">Custom Prompt Override</FieldLabel>
-          <Textarea
-            id="vcap-prompt"
-            rows={3}
-            value={customPrompt}
-            disabled={isRunning}
-            placeholder="Optional custom instruction sent with sampled video frames..."
-            onChange={(e) => onCustomPromptChange(e.target.value)}
-          />
-          <FieldDescription className="text-[11px]">
-            Leave empty to use the selected caption style prompt.
-          </FieldDescription>
-        </Field>
-
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <label className="flex cursor-pointer items-center gap-2 text-xs">
             <Checkbox
@@ -246,14 +221,6 @@ export function VideoCaptionFineTuneFields({
               onCheckedChange={(checked) => onUseTrimRangeChange(checked === true)}
             />
             <span>Respect saved In/Out trim range</span>
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 text-xs">
-            <Checkbox
-              checked={cleanVlmFiller}
-              disabled={isRunning}
-              onCheckedChange={(checked) => onCleanVlmFillerChange(checked === true)}
-            />
-            <span>Strip VLM filler phrases</span>
           </label>
         </div>
       </CollapsibleContent>

@@ -43,20 +43,26 @@ _CAMERA_TOKENS = {"vid", "mov", "clip", "scene", "video", "img", "dsc", "pxl"}
 def _default_video_prompt(style: str) -> str:
     if style == "concise":
         return (
-            "Write a single concise sentence describing the subject, main action, and camera "
-            "movement shown across these ordered video frames for Video LoRA training."
+            "Start directly with the subject in the present tense. Write a single concise, "
+            "factual sentence describing the subject, main action progression, and camera "
+            "movement across these ordered frames. Use plain objective language and omit "
+            "subjective adjectives and introductory filler phrases."
         )
     if style == "motion_focus":
         return (
-            "These ordered frames come from a single video clip. Focus on describing the "
-            "temporal motion, subject action progression, speed, and camera movement "
-            "(pan, tilt, zoom, tracking, or static), along with essential scene context "
-            "for Video LoRA training."
+            "Start directly with the subject performing the action in the present tense. "
+            "Describe the chronological progression across these ordered frames: starting "
+            "position, exact movement, speed, direction, and camera motion (static, pan, "
+            "tilt, dolly, tracking, handheld, or zoom) along with essential scene context. "
+            "Use plain, literal wording without subjective adjectives or introductory filler "
+            "phrases."
         )
     return (
-        "These ordered frames come from a single video clip. Write a detailed, objective "
-        "caption covering the subject, appearance, setting, lighting, actions over time, "
-        "and camera movement for Video LoRA training."
+        "Start directly with the subject in the present tense. Describe the chronological "
+        "progression across these ordered frames covering the subject, clothing, setting, "
+        "lighting, actions over time, and camera movement. Use plain, factual language and "
+        "omit subjective adjectives (e.g., beautiful, stunning, cinematic) and introductory "
+        "filler phrases."
     )
 
 
@@ -172,7 +178,7 @@ def _run_video_heuristic(items: list[dict[str, Any]], cfg: dict[str, Any]) -> No
             raw_caption = _heuristic_video_caption(item, frames, style)
         finally:
             tmp_dir.cleanup()
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",
@@ -268,7 +274,7 @@ def _run_video_qwen25vl(
         finally:
             tmp_dir.cleanup()
 
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",
@@ -289,7 +295,8 @@ def _run_video_qwen25vl_mlx(
     from mlx_vlm.prompt_utils import apply_chat_template  # type: ignore[import-not-found]
     from mlx_vlm.utils import load_config  # type: ignore[import-not-found]
 
-    mlx_repo = resolve_mlx_vlm_repo(str(cfg.get("hf_model_id") or default_model_id))
+    explicit_mlx = str(cfg.get("mlx_hf_repo") or "").strip()
+    mlx_repo = explicit_mlx or resolve_mlx_vlm_repo(str(cfg.get("hf_model_id") or default_model_id))
     emit({"type": "status", "message": f"Loading {mlx_repo} (4-bit MLX)..."})
     model, processor = load(mlx_repo)
     model_config = load_config(mlx_repo)
@@ -322,7 +329,7 @@ def _run_video_qwen25vl_mlx(
         finally:
             tmp_dir.cleanup()
 
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",
@@ -404,7 +411,7 @@ def _run_video_florence2(items: list[dict[str, Any]], cfg: dict[str, Any]) -> No
         finally:
             tmp_dir.cleanup()
 
-        caption = _format_caption(raw_caption, cfg.get("trigger_word"), cfg.get("strip_phrases"))
+        caption = _format_caption(raw_caption, cfg.get("trigger_word"))
         emit(
             {
                 "type": "item",

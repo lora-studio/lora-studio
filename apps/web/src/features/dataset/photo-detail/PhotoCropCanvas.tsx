@@ -69,8 +69,8 @@ export function PhotoCropCanvas({
             draggable={false}
             className={
               fittedDimensions
-                ? "block size-full rounded-xs object-contain"
-                : "block max-h-[58dvh] max-w-full rounded-xs object-contain"
+                ? "sdr-image block size-full rounded-xs object-contain"
+                : "sdr-image block max-h-[58dvh] max-w-full rounded-xs object-contain"
             }
           />
 

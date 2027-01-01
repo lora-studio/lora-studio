@@ -58,6 +58,7 @@ def commit_modified_item_image(
     original_backup_path: Path | None,
     *,
     clear_crop: bool = True,
+    active_variant_id: str | None = None,
 ) -> DatasetItem | None:
     """Re-analyze and persist updated image file metadata + regenerate thumbnail."""
     ds = get_dataset(dataset_id)
@@ -82,7 +83,8 @@ def commit_modified_item_image(
             conn.execute(
                 """
                 UPDATE dataset_items
-                SET source_path = ?, original_path = ?, width = ?, height = ?, aspect_ratio = ?,
+                SET source_path = ?, original_path = ?, active_variant_id = ?,
+                    width = ?, height = ?, aspect_ratio = ?,
                     bucket_label = ?, crop_json = NULL, file_size = ?,
                     sha256 = ?, dhash = ?, blur_score = ?
                 WHERE dataset_id = ? AND id = ?
@@ -90,6 +92,7 @@ def commit_modified_item_image(
                 (
                     str(new_source_path.resolve()),
                     str(original_backup_path.resolve()) if original_backup_path else None,
+                    active_variant_id,
                     new_w,
                     new_h,
                     aspect_ratio,
@@ -106,13 +109,15 @@ def commit_modified_item_image(
             conn.execute(
                 """
                 UPDATE dataset_items
-                SET source_path = ?, original_path = ?, width = ?, height = ?, aspect_ratio = ?,
+                SET source_path = ?, original_path = ?, active_variant_id = ?,
+                    width = ?, height = ?, aspect_ratio = ?,
                     bucket_label = ?, file_size = ?, sha256 = ?, dhash = ?, blur_score = ?
                 WHERE dataset_id = ? AND id = ?
                 """,
                 (
                     str(new_source_path.resolve()),
                     str(original_backup_path.resolve()) if original_backup_path else None,
+                    active_variant_id,
                     new_w,
                     new_h,
                     aspect_ratio,
@@ -177,6 +182,10 @@ def transform_item_image(
         raise ValueError("Image transforms are not supported on video clips.")
 
     if payload.operation == "revert_original":
+        from backend.dataset.service.variants import activate_item_original, delete_item_variants
+
+        if existing.active_variant_id is not None:
+            return activate_item_original(existing.dataset_id, existing.id)
         if not existing.original_path or not Path(existing.original_path).is_file():
             raise ValueError("No original image backup available to revert")
         orig = Path(existing.original_path).resolve()
@@ -203,17 +212,37 @@ def transform_item_image(
             if cur.is_relative_to(ds_uploads_root) and cur != orig:
                 cleanup_after_commit = cur
         result = commit_modified_item_image(
-            existing.dataset_id, existing.id, restored_path, None, clear_crop=True
+            existing.dataset_id,
+            existing.id,
+            restored_path,
+            None,
+            clear_crop=True,
+            active_variant_id=None,
         )
         if cleanup_after_commit is not None:
             cleanup_after_commit.unlink(missing_ok=True)
+        deleted_count, _ = delete_item_variants(existing.dataset_id, existing.id)
+        if deleted_count > 0:
+            return get_item(existing.dataset_id, existing.id)
         return result
 
     source = Path(existing.source_path)
     if not source.is_file():
         raise FileNotFoundError(f"Source image missing: {source}")
 
-    target_path, backup_path = prepare_managed_edit_target(existing.dataset_id, existing)
+    if existing.active_variant_id is not None:
+        ds_uploads_root = get_project_uploads_dir(existing.dataset_id).resolve()
+        edited_dir = safe_subpath(ds_uploads_root, "edited")
+        edited_dir.mkdir(parents=True, exist_ok=True)
+        suffix = source.suffix or ".png"
+        target_path = safe_subpath(edited_dir, f"{existing.id}{suffix}")
+        backup_path = (
+            Path(existing.original_path).resolve()
+            if existing.original_path and Path(existing.original_path).is_file()
+            else source.resolve()
+        )
+    else:
+        target_path, backup_path = prepare_managed_edit_target(existing.dataset_id, existing)
 
     with Image.open(source) as raw:
         img = ImageOps.exif_transpose(raw)
@@ -238,6 +267,17 @@ def transform_item_image(
 
         _save_transformed_image(img, target_path)
 
-    return commit_modified_item_image(
-        existing.dataset_id, existing.id, target_path, backup_path, clear_crop=True
+    result = commit_modified_item_image(
+        existing.dataset_id,
+        existing.id,
+        target_path,
+        backup_path,
+        clear_crop=True,
+        active_variant_id=None,
     )
+    from backend.dataset.service.variants import delete_item_variants
+
+    deleted_count, _ = delete_item_variants(existing.dataset_id, existing.id)
+    if deleted_count > 0:
+        return get_item(existing.dataset_id, existing.id)
+    return result

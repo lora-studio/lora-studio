@@ -1,7 +1,6 @@
 import { AlertTriangle, CheckCircle2, Play, Square } from "lucide-react";
 import { useMemo } from "react";
 import { HardwareFilterNotice } from "@/components/system/HardwareFilterNotice";
-import { QualitySpeedControl } from "@/components/QualitySpeedControl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,16 +15,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { formatGroupLabel, resolveGroupOrder } from "@/features/dataset/shared/datasetModelOptions";
 import { withCapabilityChip } from "@/features/dataset/shared/modelOptionHelpers";
 import { ModelChips } from "@/features/dataset/shared/ModelOptionRow";
+import type { PresetMetaDraft } from "@/features/dataset/shared/PresetEditorDialog";
 import { WorkerRuntimeInstallAlert } from "@/features/dataset/shared/WorkerModalShared";
 import { WorkerTaskPresets } from "@/features/dataset/shared/WorkerTaskPresets";
 import {
+  getUpscaleModelOptions,
   type ItemUpscaleHealthEvaluation,
   UPSCALE_GROUP_LABELS,
   UPSCALE_GROUP_ORDER,
-  UPSCALE_MODELS,
-  UPSCALE_TASK_PRESETS,
+  type UpscaleTaskPreset,
   type UpscaleTaskPresetId,
 } from "@/features/dataset/upscale/upscaleOptions";
 import type { UpscaleModelId } from "@/features/dataset/upscale/useUpscaleSharedSettings";
@@ -34,7 +35,6 @@ import { filterOptionsByCapability } from "@/hooks/useHardwareCapabilities";
 import type {
   HardwareCapabilitiesResponse,
   OptionCapability,
-  QualitySpeedTier,
   RuntimeInstallStatus,
   UpscalePreviewCandidate,
   UpscalePreviewSessionStatus,
@@ -43,11 +43,17 @@ import type {
 interface UpscaleModelPickerPanelProps {
   capabilities: HardwareCapabilitiesResponse | null;
   hideUnsupported: boolean;
-  qualityTier: QualitySpeedTier;
-  activeProfileDescription?: string;
-  onTierChange: (tier: QualitySpeedTier) => void;
+  presets: readonly UpscaleTaskPreset[];
   activePresetId: UpscaleTaskPresetId | null;
   onSelectPreset: (id: UpscaleTaskPresetId) => void;
+  isPresetModified?: boolean;
+  savingPreset?: boolean;
+  onSaveActivePreset?: () => Promise<void> | void;
+  onRevertActivePreset?: () => void;
+  onSaveAsNewPreset?: (meta: PresetMetaDraft) => Promise<void> | void;
+  onRenameActivePreset?: (meta: PresetMetaDraft) => Promise<void> | void;
+  onResetActivePreset?: () => Promise<void> | void;
+  onDeleteActivePreset?: () => Promise<void> | void;
   modelCapMap: Map<string, OptionCapability>;
   selectedModels: UpscaleModelId[];
   onToggleModel: (model: UpscaleModelId) => void;
@@ -104,17 +110,23 @@ function CandidateStatusBadge({ candidate }: { candidate: UpscalePreviewCandidat
 }
 
 /**
- * Left configuration sidebar for Compare & Preview with quality profiles, task presets,
+ * Left configuration sidebar for Compare & Preview with editable presets,
  * auto-recommended health-check scale, and up to 4 upscaler model checkboxes.
  */
 export function UpscaleModelPickerPanel({
   capabilities,
   hideUnsupported,
-  qualityTier,
-  activeProfileDescription,
-  onTierChange,
+  presets,
   activePresetId,
   onSelectPreset,
+  isPresetModified,
+  savingPreset,
+  onSaveActivePreset,
+  onRevertActivePreset,
+  onSaveAsNewPreset,
+  onRenameActivePreset,
+  onResetActivePreset,
+  onDeleteActivePreset,
   modelCapMap,
   selectedModels,
   onToggleModel,
@@ -133,9 +145,10 @@ export function UpscaleModelPickerPanel({
   onStartPreview,
   onStopPreview,
 }: UpscaleModelPickerPanelProps) {
+  const allModels = useMemo(() => getUpscaleModelOptions(capabilities), [capabilities]);
   const filteredModels = useMemo(
-    () => filterOptionsByCapability(UPSCALE_MODELS, modelCapMap, hideUnsupported),
-    [hideUnsupported, modelCapMap],
+    () => filterOptionsByCapability(allModels, modelCapMap, hideUnsupported),
+    [allModels, hideUnsupported, modelCapMap],
   );
 
   const candidateByModel = useMemo(() => {
@@ -162,22 +175,19 @@ export function UpscaleModelPickerPanel({
   return (
     <aside className="flex w-80 shrink-0 flex-col border-r border-border bg-muted/20 lg:w-88">
       <div className="flex-1 space-y-3.5 overflow-y-auto p-3.5">
-        {hideUnsupported && (
-          <QualitySpeedControl
-            compact
-            value={qualityTier}
-            onChange={onTierChange}
-            description={activeProfileDescription}
-            hardware={capabilities?.hardware}
-            disabled={isRunning}
-          />
-        )}
-
         <WorkerTaskPresets
-          presets={UPSCALE_TASK_PRESETS}
+          presets={presets}
           activePresetId={activePresetId}
           onSelect={onSelectPreset}
           disabled={isRunning}
+          isModified={isPresetModified}
+          saving={savingPreset}
+          onSaveActive={onSaveActivePreset}
+          onRevertActive={onRevertActivePreset}
+          onSaveAsNew={onSaveAsNewPreset}
+          onRenameActive={onRenameActivePreset}
+          onResetActiveToDefault={onResetActivePreset}
+          onDeleteActive={onDeleteActivePreset}
         />
 
         <Field className="gap-1.5">
@@ -283,13 +293,13 @@ export function UpscaleModelPickerPanel({
             </div>
           </div>
 
-          {UPSCALE_GROUP_ORDER.map((group) => {
+          {resolveGroupOrder(filteredModels.visible, UPSCALE_GROUP_ORDER).map((group) => {
             const groupItems = filteredModels.visible.filter((opt) => opt.group === group);
             if (groupItems.length === 0) return null;
             return (
               <div key={group} className="space-y-1.5">
                 <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  {UPSCALE_GROUP_LABELS[group]}
+                  {formatGroupLabel(group, UPSCALE_GROUP_LABELS)}
                 </div>
                 <div className="space-y-1">
                   {groupItems.map((opt) => {

@@ -163,7 +163,9 @@ def format_subprocess_exit_error(rc: int, recent_logs: list[str]) -> str:
             for token in (
                 "GatedRepoError:",
                 "OutOfMemoryError:",
+                "AcceleratorError:",
                 "CUDA out of memory",
+                "CUDA error: out of memory",
                 "RuntimeError:",
                 "ValueError:",
                 "OSError:",
