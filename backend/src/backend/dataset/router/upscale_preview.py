@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Response
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 
 from backend.dataset import service
+from backend.dataset.router.items import _build_image_response
 from backend.dataset.schemas import (
     DatasetItem,
     UpscalePreviewApplyRequest,
@@ -95,7 +96,7 @@ def get_upscale_preview_image(
     item_id: str,
     session_id: str,
     model: str,
-) -> FileResponse:
+) -> Response:
     try:
         path = upscale_preview_manager.resolve_candidate_image(
             dataset_id, item_id, session_id, model
@@ -104,7 +105,7 @@ def get_upscale_preview_image(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except (LookupError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return FileResponse(path, headers={"Cache-Control": "no-cache"})
+    return _build_image_response(path)
 
 
 @router.post(

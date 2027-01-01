@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from backend.config import get_upscale_previews_dir
 from backend.dataset import service
@@ -48,6 +48,7 @@ class _PreviewSession:
     session_dir: Path
     source_path: Path
     candidate_paths: dict[str, Path]
+    candidate_variant_ids: dict[str, str] = field(default_factory=dict)
     offline_first: bool = True
     process: subprocess.Popen[str] | None = None
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
@@ -135,9 +136,16 @@ class UpscalePreviewManager:
         item = await asyncio.to_thread(service.get_item, dataset_id, item_id)
         if item is None:
             raise LookupError("Dataset item not found")
-        source_path = Path(item.source_path)
+        source_path = await asyncio.to_thread(service.resolve_upscale_base_path, dataset_id, item)
         if not await asyncio.to_thread(source_path.is_file):
             raise FileNotFoundError(f"Source image missing: {source_path}")
+
+        def _measure_base() -> tuple[int, int, int]:
+            with Image.open(source_path) as raw:
+                img = ImageOps.exif_transpose(raw)
+                return int(img.width), int(img.height), int(source_path.stat().st_size)
+
+        orig_w, orig_h, orig_size = await asyncio.to_thread(_measure_base)
 
         upscale_models = await asyncio.to_thread(lambda: get_dataset_models(task="upscale"))
         for model in req.models:
@@ -175,9 +183,9 @@ class UpscalePreviewManager:
             item_id=item_id,
             scale=req.scale,
             status="running",
-            original_width=item.width,
-            original_height=item.height,
-            original_file_size=item.file_size,
+            original_width=orig_w,
+            original_height=orig_h,
+            original_file_size=orig_size,
             message=f"Generating {len(candidates)} upscale preview(s)...",
             candidates=candidates,
         )
@@ -229,14 +237,23 @@ class UpscalePreviewManager:
                 ok, err_msg = self._run_single_model(loop, session, idx, model_name, target_path)
                 elapsed_ms = max(1, int(round((time.monotonic() - t0) * 1000)))
 
-                out_meta: tuple[int, int, int] | None = None
+                saved_variant = None
                 if ok:
                     with session.lock:
                         cancelled_now = session.cancelled
                     if not cancelled_now and target_path.is_file():
-                        with Image.open(target_path) as out_img:
-                            out_w, out_h = out_img.size
-                        out_meta = (out_w, out_h, target_path.stat().st_size)
+                        try:
+                            saved_variant = service.save_item_upscale_variant(
+                                session.status.dataset_id,
+                                session.status.item_id,
+                                model=model_name,
+                                scale=session.status.scale,
+                                rendered_path=target_path,
+                                elapsed_ms=elapsed_ms,
+                            )
+                        except Exception as save_exc:
+                            ok = False
+                            err_msg = format_exception(save_exc)
 
                 should_unlink = False
                 with session.lock:
@@ -245,19 +262,16 @@ class UpscalePreviewManager:
                         cand.status = "cancelled"
                         cand.message = "Cancelled"
                         should_unlink = True
-                    elif ok and out_meta is not None:
-                        out_w, out_h, out_size = out_meta
+                    elif ok and saved_variant is not None:
+                        session.candidate_variant_ids[model_name] = saved_variant.id
                         cand.status = "completed"
-                        cand.width = out_w
-                        cand.height = out_h
-                        cand.file_size = out_size
+                        cand.variant_id = saved_variant.id
+                        cand.width = saved_variant.width
+                        cand.height = saved_variant.height
+                        cand.file_size = saved_variant.file_size
                         cand.elapsed_ms = elapsed_ms
-                        cand.preview_url = (
-                            f"/api/datasets/{session.status.dataset_id}"
-                            f"/items/{session.status.item_id}"
-                            f"/upscale-preview/{session.status.session_id}/image/{model_name}"
-                        )
-                        cand.message = f"{out_w}×{out_h}"
+                        cand.preview_url = saved_variant.image_url
+                        cand.message = f"{saved_variant.width}×{saved_variant.height}"
                         cand.error = None
                     else:
                         should_unlink = True
@@ -378,7 +392,10 @@ class UpscalePreviewManager:
                 raise LookupError(f"Unknown preview model: {model}")
             if cand.status != "completed":
                 raise FileNotFoundError(f"Preview image for {model} is not ready")
+            variant_id = session.candidate_variant_ids.get(model) or cand.variant_id
             candidate_path = session.candidate_paths.get(model)
+        if variant_id:
+            return service.resolve_variant_image(dataset_id, item_id, variant_id)
         if candidate_path is None or not candidate_path.is_file():
             raise FileNotFoundError(f"Preview image missing on disk for {model}")
         resolved = candidate_path.resolve()
@@ -393,37 +410,27 @@ class UpscalePreviewManager:
         session = self._get_session(dataset_id, item_id, session_id)
         with session.lock:
             is_running = session.status.status == "running"
+            variant_id = session.candidate_variant_ids.get(model)
         if is_running:
             await self.stop(dataset_id, item_id, session_id)
 
-        preview_path = self.resolve_candidate_image(dataset_id, item_id, session_id, model)
-        item = await asyncio.to_thread(service.get_item, dataset_id, item_id)
-        if item is None:
-            raise LookupError("Dataset item not found")
+        if not variant_id:
+            with session.lock:
+                cand = next((c for c in session.status.candidates if c.model == model), None)
+                if cand is None:
+                    raise LookupError(f"Unknown preview model: {model}")
+                if cand.status != "completed":
+                    raise FileNotFoundError(f"Preview image for {model} is not ready")
+                variant_id = cand.variant_id
+        if not variant_id:
+            raise FileNotFoundError(f"Preview variant for {model} is not ready")
 
-        def _commit_selected() -> DatasetItem | None:
-            target_path, backup_path = service.prepare_managed_edit_target(dataset_id, item)
-            target_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_path = target_path.with_name(
-                f".{target_path.stem}.{uuid.uuid4().hex[:8]}.tmp{target_path.suffix}"
-            )
-            try:
-                shutil.copy2(preview_path, tmp_path)
-                tmp_path.replace(target_path)
-            except Exception:
-                tmp_path.unlink(missing_ok=True)
-                raise
-            return service.commit_modified_item_image(
-                dataset_id,
-                item_id,
-                target_path,
-                backup_path,
-                clear_crop=False,
-            )
-
-        updated = await asyncio.to_thread(_commit_selected)
-        if updated is None:
-            raise LookupError("Dataset item not found")
+        updated = await asyncio.to_thread(
+            service.activate_item_variant,
+            dataset_id,
+            item_id,
+            variant_id,
+        )
         await self.discard(dataset_id, item_id, session_id)
         return updated
 

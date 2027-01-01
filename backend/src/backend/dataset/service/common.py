@@ -73,7 +73,7 @@ def bucket_fps_value(fps: float) -> tuple[float, str]:
     return val, f"{val:.1f} fps"
 
 
-def _row_to_item(row: dict, target_resolution: int) -> DatasetItem:
+def _row_to_item(row: dict, target_resolution: int, *, variant_count: int = 0) -> DatasetItem:
     crop_data = json.loads(row["crop_json"]) if row["crop_json"] else None
     crop = CropBox.model_validate(crop_data) if crop_data else None
     bucket, loss_pct = assign_bucket(row["width"], row["height"], target_resolution, crop)
@@ -129,6 +129,8 @@ def _row_to_item(row: dict, target_resolution: int) -> DatasetItem:
         source_path=row["source_path"],
         original_path=original_path,
         has_original_backup=has_original_backup,
+        active_variant_id=row.get("active_variant_id"),
+        variant_count=variant_count,
         filename=row["filename"],
         width=row["width"],
         height=row["height"],
