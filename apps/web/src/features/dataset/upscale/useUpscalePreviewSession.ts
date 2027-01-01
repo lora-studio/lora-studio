@@ -3,6 +3,7 @@ import { useRuntimeInstallStream } from "@/hooks/useRuntimeInstallStream";
 import {
   api,
   type DatasetItem,
+  type ItemVariant,
   type OptionCapability,
   type RuntimeInstallStatus,
   type UpscalePreviewSessionStatus,
@@ -16,6 +17,7 @@ import {
   type UpscaleTaskPreset,
   type UpscaleTaskPresetId,
 } from "./upscaleOptions";
+import { useItemVariants } from "./useItemVariants";
 import { useUpscaleCompareSelection } from "./useUpscaleCompareSelection";
 import type { UpscaleModelId } from "./useUpscaleSharedSettings";
 
@@ -41,8 +43,8 @@ interface UseUpscalePreviewSessionParams {
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
 /**
- * Manage multi-upscaler preview generation, presets, auto-scale, SSE progress,
- * fallback polling, item switching, and commit/discard.
+ * Manage multi-upscaler preview generation, persistent saved variants,
+ * presets, auto-scale against original dimensions, SSE progress, and switching.
  */
 export function useUpscalePreviewSession({
   open,
@@ -66,9 +68,18 @@ export function useUpscalePreviewSession({
   const [applying, setApplying] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leftId, setLeftId] = useState<string>("original");
+  const [rightId, setRightId] = useState<string>("original");
+  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
 
   const [runtimeReady, setRuntimeReady] = useState<boolean | null>(null);
   const [installStatus, setInstallStatus] = useState<RuntimeInstallStatus | null>(null);
+
+  const variants = useItemVariants({
+    enabled: open,
+    datasetId,
+    itemId: item.id,
+  });
 
   const selection = useUpscaleCompareSelection({
     session,
@@ -93,10 +104,12 @@ export function useUpscalePreviewSession({
     null,
   );
   const lastStatusRef = useRef<string | null>(null);
+  const lastCompletedCountRef = useRef(0);
   const onItemUpdatedRef = useRef(onItemUpdated);
   const onCompletedRef = useRef(onCompleted);
   const onCloseRef = useRef(onClose);
   const onManualScaleChangeRef = useRef(onManualScaleChange);
+  const refreshVariantsRef = useRef(variants.refresh);
 
   useEffect(() => {
     openRef.current = open;
@@ -105,17 +118,47 @@ export function useUpscalePreviewSession({
     onCompletedRef.current = onCompleted;
     onCloseRef.current = onClose;
     onManualScaleChangeRef.current = onManualScaleChange;
+    refreshVariantsRef.current = variants.refresh;
   });
 
+  const originalMeta = useMemo(() => {
+    const vd = variants.variantsData;
+    return {
+      width: vd?.original_width ?? item.width,
+      height: vd?.original_height ?? item.height,
+      fileSize: vd?.original_file_size ?? item.file_size,
+      url: vd?.original_url ?? item.original_url ?? item.image_url,
+    };
+  }, [
+    item.file_size,
+    item.height,
+    item.image_url,
+    item.original_url,
+    item.width,
+    variants.variantsData,
+  ]);
+
+  const healthBaseItem = useMemo(
+    () => ({
+      ...item,
+      width: originalMeta.width,
+      height: originalMeta.height,
+      effective_width: originalMeta.width,
+      effective_height: originalMeta.height,
+    }),
+    [item, originalMeta.height, originalMeta.width],
+  );
+
   const baseHealthEval = useMemo(
-    () => evaluateItemUpscaleHealth(item, manualScale ?? 2, minShortSide, defaultThreshold),
-    [defaultThreshold, item, manualScale, minShortSide],
+    () =>
+      evaluateItemUpscaleHealth(healthBaseItem, manualScale ?? 2, minShortSide, defaultThreshold),
+    [defaultThreshold, healthBaseItem, manualScale, minShortSide],
   );
   const recommendedScale = baseHealthEval.recommendedScale;
   const effectiveScale = manualScale ?? recommendedScale;
   const healthEval = useMemo(
-    () => evaluateItemUpscaleHealth(item, effectiveScale, minShortSide, defaultThreshold),
-    [defaultThreshold, effectiveScale, item, minShortSide],
+    () => evaluateItemUpscaleHealth(healthBaseItem, effectiveScale, minShortSide, defaultThreshold),
+    [defaultThreshold, effectiveScale, healthBaseItem, minShortSide],
   );
 
   const setScale = useCallback(
@@ -152,6 +195,14 @@ export function useUpscalePreviewSession({
     const prevStatus = lastStatusRef.current;
     lastStatusRef.current = next.status;
     setSession(next);
+    const completedCount = (next.candidates ?? []).filter((c) => c.status === "completed").length;
+    if (
+      completedCount > lastCompletedCountRef.current ||
+      (prevStatus === "running" && TERMINAL_STATUSES.has(next.status))
+    ) {
+      lastCompletedCountRef.current = completedCount;
+      void refreshVariantsRef.current();
+    }
     if (prevStatus === "running" && TERMINAL_STATUSES.has(next.status)) {
       notifyActiveJobsChanged();
     }
@@ -222,11 +273,14 @@ export function useUpscalePreviewSession({
     if (open) {
       setSession(null);
       selection.resetForItemSwitch();
+      setLeftId("original");
+      setRightId("original");
+      setSelectedTargetId(null);
       setError(null);
     }
   }
 
-  const { setSelectedModels, setHasEditedSelection, resetCompareSources } = selection;
+  const { setSelectedModels, setHasEditedSelection } = selection;
 
   // Load active session and runtime readiness whenever modal opens or item switches.
   useEffect(() => {
@@ -239,6 +293,7 @@ export function useUpscalePreviewSession({
     sseRef.current = null;
     activeSessionRef.current = null;
     lastStatusRef.current = null;
+    lastCompletedCountRef.current = 0;
 
     void Promise.all([
       api.getSystemInfo(),
@@ -263,6 +318,9 @@ export function useUpscalePreviewSession({
             sessionId: existing.session_id,
           };
           lastStatusRef.current = existing.status;
+          lastCompletedCountRef.current = (existing.candidates ?? []).filter(
+            (c) => c.status === "completed",
+          ).length;
           setSession(existing);
           onManualScaleChangeRef.current(existing.scale);
           setSelectedModels((existing.candidates ?? []).map((c) => c.model as UpscaleModelId));
@@ -307,6 +365,53 @@ export function useUpscalePreviewSession({
     };
   }, [open, session?.status, syncSessionStatus]);
 
+  const savedVariants = useMemo<ItemVariant[]>(
+    () => variants.variantsData?.variants ?? [],
+    [variants.variantsData],
+  );
+  const savedVariantIds = useMemo(() => new Set(savedVariants.map((v) => v.id)), [savedVariants]);
+  const activeVariantId =
+    variants.variantsData?.active_variant_id ?? item.active_variant_id ?? null;
+
+  const effectiveRightSourceId = useMemo(() => {
+    if (rightId === "original" || savedVariantIds.has(rightId)) {
+      if (rightId === "original" && leftId === "original" && savedVariants.length > 0) {
+        return activeVariantId && savedVariantIds.has(activeVariantId)
+          ? activeVariantId
+          : savedVariants[0].id;
+      }
+      return rightId;
+    }
+    if (activeVariantId && savedVariantIds.has(activeVariantId)) return activeVariantId;
+    return savedVariants[0]?.id ?? "original";
+  }, [activeVariantId, leftId, rightId, savedVariantIds, savedVariants]);
+
+  const effectiveLeftSourceId =
+    leftId === "original" || savedVariantIds.has(leftId) ? leftId : "original";
+
+  const selectedSourceId: string | null = useMemo(() => {
+    if (selectedTargetId === "original") return "original";
+    if (selectedTargetId && savedVariantIds.has(selectedTargetId)) return selectedTargetId;
+    if (effectiveRightSourceId !== "original" && savedVariantIds.has(effectiveRightSourceId)) {
+      return effectiveRightSourceId;
+    }
+    if (effectiveLeftSourceId !== "original" && savedVariantIds.has(effectiveLeftSourceId)) {
+      return effectiveLeftSourceId;
+    }
+    return savedVariants[0]?.id ?? null;
+  }, [
+    effectiveLeftSourceId,
+    effectiveRightSourceId,
+    savedVariantIds,
+    savedVariants,
+    selectedTargetId,
+  ]);
+
+  const swapSides = useCallback(() => {
+    setLeftId(effectiveRightSourceId);
+    setRightId(effectiveLeftSourceId);
+  }, [effectiveLeftSourceId, effectiveRightSourceId]);
+
   const startPreview = useCallback(async () => {
     if (selection.selectedModels.length === 0 || startingRef.current) return;
     startingRef.current = true;
@@ -333,8 +438,8 @@ export function useUpscalePreviewSession({
         sessionId: started.session_id,
       };
       lastStatusRef.current = started.status;
+      lastCompletedCountRef.current = 0;
       setSession(started);
-      resetCompareSources();
       connectPreviewStream(started.session_id);
     } catch (err) {
       if (
@@ -350,14 +455,7 @@ export function useUpscalePreviewSession({
         setStarting(false);
       }
     }
-  }, [
-    connectPreviewStream,
-    datasetId,
-    effectiveScale,
-    item.id,
-    resetCompareSources,
-    selection.selectedModels,
-  ]);
+  }, [connectPreviewStream, datasetId, effectiveScale, item.id, selection.selectedModels]);
 
   const stopPreview = useCallback(async () => {
     const active = activeSessionRef.current;
@@ -382,75 +480,66 @@ export function useUpscalePreviewSession({
     onCloseRef.current();
   }, [closeStreams]);
 
-  const discardSession = useCallback(
-    async (closeAfter = false) => {
-      sseRef.current?.close();
-      sseRef.current = null;
-      const active = activeSessionRef.current;
-      activeSessionRef.current = null;
-      lastStatusRef.current = null;
-      setSession(null);
-      resetCompareSources();
-      if (active) {
-        await api
-          .discardUpscalePreview(active.datasetId, active.itemId, active.sessionId)
-          .catch(() => {});
-      }
-      if (closeAfter) {
-        onCloseRef.current();
-      }
-    },
-    [resetCompareSources],
-  );
-
-  const applyCandidate = useCallback(
+  const applySelectedSource = useCallback(
     async (opts?: { closeAfter?: boolean }): Promise<DatasetItem | null> => {
       const closeAfter = opts?.closeAfter ?? true;
-      const active = activeSessionRef.current;
-      if (!active || !selection.applyModel || applyingRef.current) return null;
-      const reqItemKey = `${active.datasetId}:${active.itemId}`;
+      const targetId = selectedSourceId;
+      if (!targetId || applyingRef.current) return null;
+      const reqItemKey = `${datasetId}:${item.id}`;
       applyingRef.current = true;
       setApplying(true);
       setError(null);
       try {
-        const updated = await api.applyUpscalePreview(
-          active.datasetId,
-          active.itemId,
-          active.sessionId,
-          { model: selection.applyModel },
-        );
-        notifyProjectSummaryChanged(active.datasetId);
-        if (!mountedRef.current) {
-          return updated;
-        }
-        if (activeItemKeyRef.current === reqItemKey) {
-          activeSessionRef.current = null;
-          lastStatusRef.current = null;
-          sseRef.current?.close();
-          sseRef.current = null;
-          setSession(null);
-          resetCompareSources();
-        }
+        const updated =
+          targetId === "original"
+            ? await variants.activateOriginal()
+            : await variants.activateVariant(targetId);
+        notifyProjectSummaryChanged(datasetId);
+        if (!mountedRef.current) return updated;
         onItemUpdatedRef.current(updated);
         onCompletedRef.current();
-        if (closeAfter) {
+        if (closeAfter && activeItemKeyRef.current === reqItemKey) {
           onCloseRef.current();
         }
         return updated;
       } catch (err) {
         if (mountedRef.current && activeItemKeyRef.current === reqItemKey) {
-          setError(getErrorMessage(err, "Failed to save upscaled image"));
+          setError(getErrorMessage(err, "Failed to apply selected variant"));
         }
         return null;
       } finally {
         applyingRef.current = false;
-        if (mountedRef.current) {
-          setApplying(false);
-        }
+        if (mountedRef.current) setApplying(false);
       }
     },
-    [resetCompareSources, selection.applyModel],
+    [datasetId, item.id, selectedSourceId, variants],
   );
+
+  const deleteSavedVariant = useCallback(
+    async (variantId: string) => {
+      setError(null);
+      try {
+        const updated = await variants.deleteVariant(variantId);
+        onItemUpdatedRef.current(updated);
+        onCompletedRef.current();
+      } catch (err) {
+        setError(getErrorMessage(err, "Failed to delete variant"));
+      }
+    },
+    [variants],
+  );
+
+  const pruneInactiveVariants = useCallback(async () => {
+    setError(null);
+    try {
+      const res = await variants.pruneInactive();
+      onCompletedRef.current();
+      return res;
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to clean unused variants"));
+      return null;
+    }
+  }, [variants]);
 
   const handleInstallRuntime = useCallback(async () => {
     if (installingRuntimeRef.current) return;
@@ -483,14 +572,17 @@ export function useUpscalePreviewSession({
     healthEval,
     setScale,
     session,
-    completedCandidates: selection.completedCandidates,
-    leftSourceId: selection.leftSourceId,
-    setLeftSourceId: selection.setLeftSourceId,
-    rightSourceId: selection.rightSourceId,
-    setRightSourceId: selection.setRightSourceId,
-    swapSides: selection.swapSides,
-    applyModel: selection.applyModel,
-    setSelectedApplyModel: selection.setSelectedApplyModel,
+    originalMeta,
+    savedVariants,
+    activeVariantId,
+    busyVariantId: variants.busyVariantId,
+    leftSourceId: effectiveLeftSourceId,
+    setLeftSourceId: setLeftId,
+    rightSourceId: effectiveRightSourceId,
+    setRightSourceId: setRightId,
+    swapSides,
+    selectedSourceId,
+    setSelectedSourceId: setSelectedTargetId,
     applying,
     starting,
     error,
@@ -499,8 +591,9 @@ export function useUpscalePreviewSession({
     handleInstallRuntime,
     startPreview,
     stopPreview,
-    applyCandidate,
-    discardSession,
+    applySelectedSource,
+    deleteSavedVariant,
+    pruneInactiveVariants,
     closeModal,
   };
 }

@@ -330,6 +330,9 @@ export function UpscaleModal({
                               <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
                                 {cand.width}×{cand.height}
                                 {cand.is_low_res ? " · low" : ""}
+                                {(cand.variant_count ?? 0) > 0
+                                  ? ` · ${cand.variant_count} saved`
+                                  : ""}
                               </span>
                             </div>
                           </SelectItem>
@@ -476,7 +479,7 @@ function UpscaleCompareBridge({
   });
 
   const handleApplyAndBatch = async (model: UpscaleModelId, scale: number) => {
-    const saved = await preview.applyCandidate({ closeAfter: false });
+    const saved = await preview.applySelectedSource({ closeAfter: false });
     if (!saved) return;
     shared.adoptFromCompare(model, scale, batchRecommendedScale);
     const modelName = shared.allModels.find((opt) => opt.value === model)?.name ?? model;
@@ -489,7 +492,7 @@ function UpscaleCompareBridge({
     shared.adoptFromCompare(model, scale, batchRecommendedScale);
     const modelName = shared.allModels.find((opt) => opt.value === model)?.name ?? model;
     onSwitchToBatch(
-      `Loaded ${modelName} · ${scale}× from Compare & Preview. Original photo was not modified.`,
+      `Loaded ${modelName} · ${scale}× from Compare & Preview. Active image was not changed.`,
     );
   };
 
@@ -510,7 +513,7 @@ function UpscaleCompareBridge({
       onDeleteActivePreset={shared.deleteActivePreset}
       preview={preview}
       onOpenSettings={onOpenSettings}
-      onApplyAndSave={(closeAfter) => void preview.applyCandidate({ closeAfter })}
+      onApplyAndSave={(closeAfter) => void preview.applySelectedSource({ closeAfter })}
       onApplyAndBatch={(model, scale) => void handleApplyAndBatch(model, scale)}
       onUseInBatch={handleUseInBatch}
     />

@@ -8,11 +8,13 @@ import type {
   DatasetHardwareReportPreviewResponse,
   DatasetItem,
   HardwareReportSubmitResponse,
+  ItemVariantsResponse,
   UpscaleJobStatus,
   UpscalePreviewApplyRequest,
   UpscalePreviewSessionStatus,
   UpscalePreviewStartRequest,
   UpscaleStartRequest,
+  VariantPruneResponse,
   VideoCaptionJobStatus,
   VideoCaptionStartRequest,
   VideoResampleFpsJobStatus,
@@ -134,6 +136,42 @@ export const datasetWorkersApi = {
       method: "DELETE",
     });
     notifyActiveJobsChanged();
+  },
+
+  // Persistent upscale variants
+  listItemVariants: (datasetId: string, itemId: string) =>
+    request<ItemVariantsResponse>(`/api/datasets/${datasetId}/items/${itemId}/variants`),
+  activateItemVariant: async (datasetId: string, itemId: string, variantId: string) => {
+    const res = await request<DatasetItem>(
+      `/api/datasets/${datasetId}/items/${itemId}/variants/${variantId}/activate`,
+      { method: "POST" },
+    );
+    notifyActiveJobsChanged();
+    return res;
+  },
+  activateItemOriginal: async (datasetId: string, itemId: string) => {
+    const res = await request<DatasetItem>(
+      `/api/datasets/${datasetId}/items/${itemId}/variants/original/activate`,
+      { method: "POST" },
+    );
+    notifyActiveJobsChanged();
+    return res;
+  },
+  deleteItemVariant: async (datasetId: string, itemId: string, variantId: string) => {
+    const res = await request<DatasetItem>(
+      `/api/datasets/${datasetId}/items/${itemId}/variants/${variantId}`,
+      { method: "DELETE" },
+    );
+    notifyActiveJobsChanged();
+    return res;
+  },
+  pruneInactiveVariants: async (datasetId: string, itemId?: string) => {
+    const qs = itemId ? `?item_id=${encodeURIComponent(itemId)}` : "";
+    const res = await request<VariantPruneResponse>(
+      `/api/datasets/${datasetId}/variants/prune-inactive${qs}`,
+      { method: "POST" },
+    );
+    return res;
   },
 
   // Video Scene Split

@@ -1,5 +1,6 @@
-import { ArrowLeftRight, Check, ChevronDown, Layers, Square, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, Layers, Square, Undo2 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -24,8 +25,9 @@ import {
   ImageCompareCanvas,
 } from "@/features/dataset/compare/ImageCompareCanvas";
 import type { LoupeMagnification } from "@/features/dataset/compare/ImageCompareLoupe";
-import { UpscaleModelPickerPanel } from "@/features/dataset/upscale/UpscaleModelPickerPanel";
 import type { PresetMetaDraft } from "@/features/dataset/shared/PresetEditorDialog";
+import { UpscaleModelPickerPanel } from "@/features/dataset/upscale/UpscaleModelPickerPanel";
+import { UpscaleVariantStrip } from "@/features/dataset/upscale/UpscaleVariantStrip";
 import {
   getUpscaleModelOptions,
   type UpscaleTaskPreset,
@@ -59,8 +61,8 @@ interface UpscaleComparePaneProps {
 }
 
 /**
- * Interactive single-photo upscaler comparison pane with theme-aware canvas,
- * candidate switcher strip, and seamless handoff to Batch mode.
+ * Interactive single-photo upscaler comparison pane displaying Original
+ * alongside all persisted upscale variants from both Batch and Compare runs.
  */
 export function UpscaleComparePane({
   item,
@@ -117,46 +119,64 @@ export function UpscaleComparePane({
   );
 
   const originalUrl = useMemo(() => {
-    const base = resolveApiUrl(item.image_url);
+    const base = resolveApiUrl(preview.originalMeta.url);
     return imageRevision > 0 ? `${base}?v=${imageRevision}` : base;
-  }, [item.image_url, imageRevision]);
+  }, [imageRevision, preview.originalMeta.url]);
 
   const sourcesById = useMemo(() => {
     const map = new Map<string, CompareSource>();
     map.set("original", {
       id: "original",
       label: "Original",
-      sublabel: `${item.width}×${item.height} · ${formatFileSize(item.file_size)}`,
+      sublabel: `${preview.originalMeta.width}×${preview.originalMeta.height} · ${formatFileSize(preview.originalMeta.fileSize)}`,
       url: originalUrl,
-      width: item.width,
-      height: item.height,
+      width: preview.originalMeta.width,
+      height: preview.originalMeta.height,
     });
-    for (const cand of preview.completedCandidates) {
-      if (!cand.preview_url || !cand.width || !cand.height) continue;
-      map.set(cand.model, {
-        id: cand.model,
-        label: modelLabelMap.get(cand.model) ?? cand.model,
-        sublabel: `${cand.width}×${cand.height}${cand.file_size ? ` · ${formatFileSize(cand.file_size)}` : ""}`,
-        url: resolveApiUrl(cand.preview_url),
-        width: cand.width,
-        height: cand.height,
+    for (const v of preview.savedVariants) {
+      map.set(v.id, {
+        id: v.id,
+        label: `${modelLabelMap.get(v.model) ?? v.model} · ${v.scale}×`,
+        sublabel: `${v.width}×${v.height} · ${formatFileSize(v.file_size)}`,
+        url: resolveApiUrl(v.image_url),
+        width: v.width,
+        height: v.height,
       });
     }
     return map;
   }, [
-    item.file_size,
-    item.height,
-    item.width,
     modelLabelMap,
     originalUrl,
-    preview.completedCandidates,
+    preview.originalMeta.fileSize,
+    preview.originalMeta.height,
+    preview.originalMeta.width,
+    preview.savedVariants,
   ]);
 
+  const pendingCandidates = useMemo(() => {
+    const sessionCands = preview.session?.candidates ?? [];
+    return sessionCands.filter((c) => c.status !== "completed");
+  }, [preview.session?.candidates]);
+
+  const hasSavedVariants = preview.savedVariants.length > 0;
   const leftSource = sourcesById.get(preview.leftSourceId) ?? sourcesById.get("original")!;
   const rightSource = sourcesById.get(preview.rightSourceId) ?? sourcesById.get("original")!;
-  const applyCandidate = preview.completedCandidates.find((c) => c.model === preview.applyModel);
+  const selectedVariant = preview.savedVariants.find((v) => v.id === preview.selectedSourceId);
+  const isOriginalSelected = preview.selectedSourceId === "original";
+  const isSelectedAlreadyActive = isOriginalSelected
+    ? preview.activeVariantId === null
+    : selectedVariant?.id === preview.activeVariantId;
   const isRunning = preview.session?.status === "running";
   const sourceOptions = Array.from(sourcesById.values());
+
+  const handlePruneInactive = useCallback(async () => {
+    const res = await preview.pruneInactiveVariants();
+    if (res && res.deleted_count > 0) {
+      toast.success(
+        `Removed ${res.deleted_count} unused variant(s) (${formatFileSize(res.freed_bytes)} freed)`,
+      );
+    }
+  }, [preview]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -207,13 +227,13 @@ export function UpscaleComparePane({
             onZoomInStep={() => adjustZoom(0.25)}
             onResetZoom={resetZoom}
             leftSlot={
-              preview.completedCandidates.length > 0 ? (
+              hasSavedVariants ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Select
                     value={leftSource.id}
                     onValueChange={(val) => val && preview.setLeftSourceId(val)}
                   >
-                    <SelectTrigger size="sm" className="min-w-36 text-[11px] data-[size=sm]:h-7">
+                    <SelectTrigger size="sm" className="min-w-40 text-[11px] data-[size=sm]:h-7">
                       <SelectValue>{leftSource.label}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -240,12 +260,10 @@ export function UpscaleComparePane({
                     onValueChange={(val) => {
                       if (!val) return;
                       preview.setRightSourceId(val);
-                      if (val !== "original") {
-                        preview.setSelectedApplyModel(val as UpscaleModelId);
-                      }
+                      preview.setSelectedSourceId(val);
                     }}
                   >
-                    <SelectTrigger size="sm" className="min-w-36 text-[11px] data-[size=sm]:h-7">
+                    <SelectTrigger size="sm" className="min-w-40 text-[11px] data-[size=sm]:h-7">
                       <SelectValue>{rightSource.label}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -261,7 +279,7 @@ export function UpscaleComparePane({
             }
           />
 
-          {preview.completedCandidates.length > 0 ? (
+          {hasSavedVariants ? (
             <ImageCompareCanvas
               left={leftSource}
               right={rightSource}
@@ -298,66 +316,58 @@ export function UpscaleComparePane({
             </div>
           )}
 
-          {preview.session?.candidates && preview.session.candidates.length > 0 && (
-            <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-border bg-background/85 px-3 py-2">
-              {preview.session.candidates.map((cand) => {
-                const isAppliedSelection = preview.applyModel === cand.model;
-                const isReady = cand.status === "completed";
-                return (
-                  <button
-                    key={cand.model}
-                    type="button"
-                    disabled={!isReady}
-                    onClick={() => {
-                      if (!isReady) return;
-                      preview.setRightSourceId(cand.model);
-                      preview.setSelectedApplyModel(cand.model as UpscaleModelId);
-                    }}
-                    className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors disabled:cursor-default ${
-                      isAppliedSelection
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : isReady
-                          ? "border-border bg-background hover:bg-muted/60"
-                          : "border-border/50 bg-muted/20 opacity-75"
-                    }`}
-                  >
-                    {cand.status === "running" && <Spinner className="size-3 text-primary" />}
-                    {isAppliedSelection && <Check className="size-3.5 text-primary" />}
-                    <div>
-                      <div className="font-medium">
-                        {modelLabelMap.get(cand.model) ?? cand.model}
-                      </div>
-                      <div className="text-[10px] text-muted-foreground tabular-nums">
-                        {isReady
-                          ? `${cand.width}×${cand.height} · ${formatFileSize(cand.file_size ?? 0)}${
-                              cand.elapsed_ms ? ` · ${(cand.elapsed_ms / 1000).toFixed(1)}s` : ""
-                            }`
-                          : cand.error || cand.message || cand.status}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+          {(hasSavedVariants || pendingCandidates.length > 0) && (
+            <UpscaleVariantStrip
+              originalWidth={preview.originalMeta.width}
+              originalHeight={preview.originalMeta.height}
+              originalFileSize={preview.originalMeta.fileSize}
+              activeVariantId={preview.activeVariantId}
+              selectedSourceId={preview.selectedSourceId}
+              savedVariants={preview.savedVariants}
+              pendingCandidates={pendingCandidates}
+              modelLabelMap={modelLabelMap}
+              busyVariantId={preview.busyVariantId}
+              isRunning={isRunning}
+              onSelectSource={(sourceId) => {
+                if (sourceId !== "original") {
+                  preview.setRightSourceId(sourceId);
+                } else {
+                  preview.setLeftSourceId("original");
+                }
+                preview.setSelectedSourceId(sourceId);
+              }}
+              onDeleteVariant={(id) => void preview.deleteSavedVariant(id)}
+              onPruneInactive={() => void handlePruneInactive()}
+            />
           )}
         </div>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/50 px-4 py-3">
         <div className="text-xs text-muted-foreground">
-          {applyCandidate ? (
+          {selectedVariant ? (
             <span>
               Selected:{" "}
               <strong className="font-medium text-foreground">
-                {modelLabelMap.get(applyCandidate.model) ?? applyCandidate.model}
+                {modelLabelMap.get(selectedVariant.model) ?? selectedVariant.model} ·{" "}
+                {selectedVariant.scale}×
               </strong>{" "}
-              ({applyCandidate.width}×{applyCandidate.height}
-              {applyCandidate.file_size ? ` · ${formatFileSize(applyCandidate.file_size)}` : ""})
+              ({selectedVariant.width}×{selectedVariant.height} ·{" "}
+              {formatFileSize(selectedVariant.file_size)})
+              {selectedVariant.id === preview.activeVariantId ? " · Active" : ""}
+            </span>
+          ) : isOriginalSelected ? (
+            <span>
+              Selected: <strong className="font-medium text-foreground">Original</strong> (
+              {preview.originalMeta.width}×{preview.originalMeta.height} ·{" "}
+              {formatFileSize(preview.originalMeta.fileSize)})
+              {preview.activeVariantId === null ? " · Active" : ""}
             </span>
           ) : (
             <span>Generate at least one preview to apply and save.</span>
           )}
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           {isRunning ? (
             <>
@@ -376,19 +386,6 @@ export function UpscaleComparePane({
             </>
           ) : (
             <>
-              {preview.session && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={preview.applying}
-                  onClick={() => void preview.discardSession(false)}
-                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <Trash2 className="size-3.5" />
-                  Discard
-                </Button>
-              )}
               <Button
                 type="button"
                 variant="outline"
@@ -398,7 +395,8 @@ export function UpscaleComparePane({
               >
                 Close
               </Button>
-              {applyCandidate && remainingBatchCount > 0 && (
+
+              {selectedVariant && remainingBatchCount > 0 && (
                 <Tooltip>
                   <TooltipTrigger
                     render={
@@ -408,7 +406,10 @@ export function UpscaleComparePane({
                         size="sm"
                         disabled={preview.applying}
                         onClick={() =>
-                          onApplyAndBatch(applyCandidate.model as UpscaleModelId, preview.scale)
+                          onApplyAndBatch(
+                            selectedVariant.model as UpscaleModelId,
+                            selectedVariant.scale,
+                          )
                         }
                       />
                     }
@@ -417,26 +418,41 @@ export function UpscaleComparePane({
                     Apply &amp; Batch ({remainingBatchCount} left)
                   </TooltipTrigger>
                   <TooltipContent>
-                    Save this rendered preview now and load this model for the remaining{" "}
-                    {remainingBatchCount} image(s) without re-running it.
+                    Activate this variant (keeping all others saved) and load this model for the
+                    remaining {remainingBatchCount} image(s).
                   </TooltipContent>
                 </Tooltip>
               )}
-              <ButtonGroup>
+
+              {isOriginalSelected && !isSelectedAlreadyActive ? (
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!applyCandidate || preview.applying}
+                  disabled={preview.applying}
                   onClick={() => onApplyAndSave(true)}
                 >
                   {preview.applying ? (
                     <Spinner className="size-3.5" />
                   ) : (
-                    <Check className="size-3.5" />
+                    <Undo2 className="size-3.5" />
                   )}
-                  Apply &amp; Save
+                  Use Original
                 </Button>
-                {applyCandidate && (
+              ) : selectedVariant ? (
+                <ButtonGroup>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={preview.applying || isSelectedAlreadyActive}
+                    onClick={() => onApplyAndSave(true)}
+                  >
+                    {preview.applying ? (
+                      <Spinner className="size-3.5" />
+                    ) : (
+                      <Check className="size-3.5" />
+                    )}
+                    {isSelectedAlreadyActive ? "Active" : "Apply & Save"}
+                  </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       render={
@@ -452,22 +468,27 @@ export function UpscaleComparePane({
                       <ChevronDown className="size-3.5" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" sideOffset={6} className="w-64">
-                      <DropdownMenuItem onClick={() => onApplyAndSave(false)}>
-                        <Check className="size-3.5" />
-                        Apply &amp; Keep Open
-                      </DropdownMenuItem>
+                      {!isSelectedAlreadyActive && (
+                        <DropdownMenuItem onClick={() => onApplyAndSave(false)}>
+                          <Check className="size-3.5" />
+                          Apply &amp; Keep Open
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem
                         onClick={() =>
-                          onUseInBatch(applyCandidate.model as UpscaleModelId, preview.scale)
+                          onUseInBatch(
+                            selectedVariant.model as UpscaleModelId,
+                            selectedVariant.scale,
+                          )
                         }
                       >
                         <Layers className="size-3.5" />
-                        Use Model in Batch (Don&apos;t Save)
+                        Use Model in Batch (Don&apos;t Change Active)
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                )}
-              </ButtonGroup>
+                </ButtonGroup>
+              ) : null}
             </>
           )}
         </div>

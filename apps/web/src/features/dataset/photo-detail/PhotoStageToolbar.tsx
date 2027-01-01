@@ -33,6 +33,7 @@ interface PhotoStageToolbarProps {
   toolMode: "view" | "crop" | "compare";
   hasCrop: boolean;
   hasOriginalBackup: boolean;
+  variantCount?: number;
   showCropOverlay: boolean;
   showFilmstrip: boolean;
   hasMultipleItems: boolean;
@@ -53,6 +54,7 @@ export function PhotoStageToolbar({
   toolMode,
   hasCrop,
   hasOriginalBackup,
+  variantCount = 0,
   showCropOverlay,
   showFilmstrip,
   hasMultipleItems,
@@ -269,7 +271,11 @@ export function PhotoStageToolbar({
                     ) : (
                       <>
                         <Maximize2 className="size-3" />
-                        <span>Upscale &amp; Compare</span>
+                        <span>
+                          {variantCount > 0
+                            ? `Upscale (${variantCount} saved)`
+                            : "Upscale & Compare"}
+                        </span>
                       </>
                     )}
                   </TooltipTrigger>

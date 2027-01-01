@@ -195,6 +195,7 @@ export function DatasetPhotoRouteHost({
       onToggleIncludeTrigger={mutations.handleToggleIncludeTrigger}
       onSaveCrop={mutations.handleSaveCrop}
       onTransformImage={mutations.handleTransformImage}
+      onItemUpdated={modalState.handleUpscaleModalItemUpdated}
       onSaveVideoTrim={mutations.handleSaveVideoTrim}
       onResetVideoTrim={mutations.handleResetVideoTrim}
       onApplyVideoTrim={mutations.handleApplyVideoTrim}
