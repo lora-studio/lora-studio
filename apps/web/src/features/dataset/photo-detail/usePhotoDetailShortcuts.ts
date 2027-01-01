@@ -18,6 +18,7 @@ interface UsePhotoDetailShortcutsParams {
   onToggleToolMode?: () => void;
   onExitCropMode?: () => void;
   onOpenDeleteConfirm: () => void;
+  onRequestRename?: () => void;
   onChangeOrientation?: (orientation: CropOrientation) => void;
   onToggleExclude: (item: DatasetItem) => Promise<void>;
   onRunTransform?: (req: ImageTransformRequest) => Promise<void>;
@@ -44,6 +45,7 @@ export function usePhotoDetailShortcuts({
   onToggleToolMode,
   onExitCropMode,
   onOpenDeleteConfirm,
+  onRequestRename,
   onChangeOrientation,
   onToggleExclude,
   onRunTransform,
@@ -94,6 +96,9 @@ export function usePhotoDetailShortcuts({
       } else if (e.key === "Delete") {
         e.preventDefault();
         onOpenDeleteConfirm();
+      } else if (e.key === "F2" && onRequestRename) {
+        e.preventDefault();
+        onRequestRename();
       } else if (key === "e") {
         e.preventDefault();
         void onToggleExclude(item);
@@ -144,6 +149,7 @@ export function usePhotoDetailShortcuts({
     onChangeOrientation,
     onExitCropMode,
     onOpenDeleteConfirm,
+    onRequestRename,
     onResetZoom,
     onRunTransform,
     onSaveAndNext,

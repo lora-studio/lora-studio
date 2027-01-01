@@ -30,6 +30,7 @@ import {
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { InlineItemFilename } from "@/features/dataset/shared/InlineItemFilename";
 import type { DatasetItem } from "@/lib/api";
 import { formatDurationSec, formatFps } from "@/lib/format";
 import { getModalityTheme } from "@/lib/theme/modality-theme";
@@ -45,6 +46,7 @@ interface PhotoDetailTopBarProps {
   returnView: DatasetViewMode;
   onBack: () => void;
   onSelectPhoto: (itemId: string) => void;
+  onRenameItem?: (filename: string) => Promise<boolean>;
   onOpenAutoCropSingle?: (itemId: string) => void;
   onOpenUpscaleSingle?: (itemId: string) => void;
   onOpenAutotagSingle?: (itemId: string) => void;
@@ -67,6 +69,7 @@ export function PhotoDetailTopBar({
   returnView,
   onBack,
   onSelectPhoto,
+  onRenameItem,
   onOpenAutoCropSingle,
   onOpenUpscaleSingle,
   onOpenAutotagSingle,
@@ -124,12 +127,22 @@ export function PhotoDetailTopBar({
 
         <ModalityIcon modality={isVideo ? "video" : "image"} className="size-3.5 shrink-0" />
 
-        <h1
-          className="min-w-0 max-w-44 truncate text-xs font-semibold text-foreground sm:max-w-72"
-          title={item.filename}
-        >
-          {item.filename}
-        </h1>
+        {onRenameItem ? (
+          <InlineItemFilename
+            key={item.id}
+            filename={item.filename}
+            onRename={onRenameItem}
+            className="min-w-0 max-w-52 sm:max-w-80"
+            textClassName="text-xs font-semibold text-foreground"
+          />
+        ) : (
+          <h1
+            className="min-w-0 max-w-44 truncate text-xs font-semibold text-foreground sm:max-w-72"
+            title={item.filename}
+          >
+            {item.filename}
+          </h1>
+        )}
 
         <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
           <Badge variant="outline" className="h-5 px-1.5 text-[10px] tabular-nums">

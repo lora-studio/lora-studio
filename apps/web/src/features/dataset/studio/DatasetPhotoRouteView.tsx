@@ -44,6 +44,8 @@ interface DatasetPhotoRouteViewProps {
   onBack: () => void;
   onSelectPhoto: (id: string) => void;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean>;
+  onRenameItem: (itemId: string, filename: string) => Promise<boolean>;
+  onRequestRename: (item: DatasetItem) => void;
   onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
   onSaveCrop: (itemId: string, crop: CropBox | null) => Promise<void>;
   onTransformImage: (itemId: string, req: ImageTransformRequest) => Promise<void>;
@@ -78,6 +80,8 @@ export function DatasetPhotoRouteView({
   onBack,
   onSelectPhoto,
   onSaveCaption,
+  onRenameItem,
+  onRequestRename,
   onToggleIncludeTrigger,
   onSaveCrop,
   onTransformImage,
@@ -139,6 +143,8 @@ export function DatasetPhotoRouteView({
               onBack={onBack}
               onSelectPhoto={onSelectPhoto}
               onSaveCaption={onSaveCaption}
+              onRenameItem={onRenameItem}
+              onRequestRename={onRequestRename}
               onToggleIncludeTrigger={onToggleIncludeTrigger}
               onSaveVideoTrim={onSaveVideoTrim}
               onResetVideoTrim={onResetVideoTrim}
@@ -166,6 +172,8 @@ export function DatasetPhotoRouteView({
               onBack={onBack}
               onSelectPhoto={onSelectPhoto}
               onSaveCaption={onSaveCaption}
+              onRenameItem={onRenameItem}
+              onRequestRename={onRequestRename}
               onToggleIncludeTrigger={onToggleIncludeTrigger}
               onSaveCrop={onSaveCrop}
               onTransformImage={onTransformImage}

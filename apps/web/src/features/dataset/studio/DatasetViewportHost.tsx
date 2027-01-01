@@ -74,6 +74,7 @@ export function DatasetViewportHost({
       onClearFilters={() => data.resetFilters(true)}
       onSelect={selection.handleSelect}
       onOpenPhoto={(item, mode) => onOpenPhoto(item.id, mode)}
+      onRenameItem={(item) => modalState.setRenameItemTarget(item)}
       onExtractKeyframes={onExtractKeyframes}
       onSplitScenes={(ids) => modalState.openVideoSplit(ids.length > 0 ? ids : null)}
       onResampleFps={(ids) => modalState.openVideoFps(ids.length > 0 ? ids : null)}

@@ -109,6 +109,29 @@ export function useDatasetMutations({
     [activeDatasetId, loadDatasetMeta, loadDatasets, replaceUpdatedItem, tagMode],
   );
 
+  const handleRenameItem = useCallback(
+    async (itemId: string, filename: string): Promise<boolean> => {
+      if (!activeDatasetId) return false;
+      try {
+        const updated = await api.updateItem(activeDatasetId, itemId, {
+          filename,
+          clear_crop: false,
+          reset_trim: false,
+        });
+        replaceUpdatedItem(updated);
+        void Promise.all([loadDatasetMeta(activeDatasetId, tagMode), loadDatasets()]).catch(
+          () => {},
+        );
+        toast.success(`Renamed to "${updated.filename}"`);
+        return true;
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Failed to rename item"));
+        return false;
+      }
+    },
+    [activeDatasetId, loadDatasetMeta, loadDatasets, replaceUpdatedItem, tagMode],
+  );
+
   const handleToggleIncludeTrigger = useCallback(
     async (itemId: string, includeTrigger: boolean): Promise<void> => {
       if (!activeDatasetId) return;
@@ -334,6 +357,7 @@ export function useDatasetMutations({
     ...projectMutations,
     ...batchMutations,
     handleSaveItemCaption,
+    handleRenameItem,
     handleToggleIncludeTrigger,
     handleToggleExclude,
     handleToggleExcludeItems,

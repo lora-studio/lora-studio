@@ -12,6 +12,7 @@ interface UseGalleryKeyboardNavParams {
   scrollToRow: (rowIndex: number) => void;
   onSelect: (itemId: string, opts: { multi: boolean; range: boolean }) => void;
   onOpenPhoto: (item: DatasetItem, mode?: "view" | "crop") => void;
+  onRenameItem?: (item: DatasetItem) => void;
   onToggleExclude?: (item: DatasetItem) => void;
   onToggleExcludeItems?: (itemIds: string[]) => void;
   onDeleteItems?: (itemIds: string[]) => void;
@@ -52,6 +53,7 @@ export function useGalleryKeyboardNav({
   scrollToRow,
   onSelect,
   onOpenPhoto,
+  onRenameItem,
   onToggleExclude,
   onToggleExcludeItems,
   onDeleteItems,
@@ -170,6 +172,13 @@ export function useGalleryKeyboardNav({
         return;
       }
 
+      if (key === "F2" && onRenameItem && activeItem && selectedIds.size <= 1) {
+        if (!isGalleryItemOrCanvasFocus(e.target, scrollRef.current)) return;
+        e.preventDefault();
+        onRenameItem(activeItem);
+        return;
+      }
+
       if ((key === "Delete" || key === "Backspace") && onDeleteItems) {
         const targetIds =
           selectedIds.size > 0 ? Array.from(selectedIds) : activeItem ? [activeItem.id] : [];
@@ -196,6 +205,7 @@ export function useGalleryKeyboardNav({
     modality,
     onDeleteItems,
     onOpenPhoto,
+    onRenameItem,
     onSelect,
     onToggleExclude,
     onToggleExcludeItems,

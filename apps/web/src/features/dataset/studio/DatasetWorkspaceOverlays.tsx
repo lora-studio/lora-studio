@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { RenameItemDialog } from "@/features/dataset/shared/RenameItemDialog";
 import { ExtractKeyframesDialog } from "@/features/dataset/video/ExtractKeyframesDialog";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
 import type { DatasetAnalyticsResponse, DatasetItem, DatasetSummary } from "@/lib/api";
@@ -25,6 +26,7 @@ interface DatasetWorkspaceOverlaysProps {
   onCloseKeyframes: () => void;
   onRefreshDatasets: ComponentProps<typeof ExtractKeyframesDialog>["onRefreshDatasets"];
   onOpenDataset: (datasetId: string) => void;
+  onRenameItem: (itemId: string, filename: string) => Promise<boolean>;
   onOpenSettings?: (scope?: SettingsScope) => void;
 }
 
@@ -42,6 +44,7 @@ export function DatasetWorkspaceOverlays({
   onCloseKeyframes,
   onRefreshDatasets,
   onOpenDataset,
+  onRenameItem,
   onOpenSettings,
 }: DatasetWorkspaceOverlaysProps) {
   return (
@@ -87,6 +90,13 @@ export function DatasetWorkspaceOverlays({
         onClose={onCloseKeyframes}
         onRefreshDatasets={onRefreshDatasets}
         onOpenDataset={onOpenDataset}
+      />
+      <RenameItemDialog
+        item={modalState.renameItemTarget}
+        onOpenChange={(open) => {
+          if (!open) modalState.setRenameItemTarget(null);
+        }}
+        onRename={onRenameItem}
       />
     </>
   );
@@ -192,6 +202,8 @@ export function DatasetPhotoRouteHost({
       }}
       onSelectPhoto={onSelectPhoto}
       onSaveCaption={mutations.handleSaveItemCaption}
+      onRenameItem={mutations.handleRenameItem}
+      onRequestRename={(item) => modalState.setRenameItemTarget(item)}
       onToggleIncludeTrigger={mutations.handleToggleIncludeTrigger}
       onSaveCrop={mutations.handleSaveCrop}
       onTransformImage={mutations.handleTransformImage}

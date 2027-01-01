@@ -6,6 +6,7 @@ import {
   FileText,
   Gauge,
   Images,
+  Pencil,
   Play,
   Scissors,
   Sparkles,
@@ -27,6 +28,7 @@ interface GalleryVideoContextMenuProps {
   bulkTargetIds: string[];
   onSelect: (itemId: string, opts: { multi: boolean; range: boolean }) => void;
   onPlayVideo: (item: DatasetItem) => void;
+  onRenameItem?: (item: DatasetItem) => void;
   onExtractKeyframes?: (item: DatasetItem) => void;
   onSplitScenes?: (itemIds: string[]) => void;
   onResampleFps?: (itemIds: string[]) => void;
@@ -43,6 +45,7 @@ export function GalleryVideoContextMenu({
   bulkTargetIds,
   onSelect,
   onPlayVideo,
+  onRenameItem,
   onExtractKeyframes,
   onSplitScenes,
   onResampleFps,
@@ -105,6 +108,13 @@ export function GalleryVideoContextMenu({
         <FileText />
         Copy Filename
       </ContextMenuItem>
+      {!isMultiSelected && onRenameItem && (
+        <ContextMenuItem onClick={() => onRenameItem(item)}>
+          <Pencil />
+          Rename...
+          <ContextMenuShortcut>F2</ContextMenuShortcut>
+        </ContextMenuItem>
+      )}
       <ContextMenuSeparator />
       {canToggleExclude && (
         <ContextMenuItem

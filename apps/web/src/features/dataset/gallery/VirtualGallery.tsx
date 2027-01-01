@@ -29,6 +29,7 @@ interface VirtualGalleryProps {
   imageRevisions?: Record<string, number>;
   onSelect: (itemId: string, opts: { multi: boolean; range: boolean }) => void;
   onOpenPhoto: (item: DatasetItem, mode?: PhotoOpenMode) => void;
+  onRenameItem?: (item: DatasetItem) => void;
   onExtractKeyframes?: (item: DatasetItem) => void;
   onSplitScenes?: (itemIds: string[]) => void;
   onResampleFps?: (itemIds: string[]) => void;
@@ -76,6 +77,7 @@ export function VirtualGallery({
   imageRevisions,
   onSelect,
   onOpenPhoto,
+  onRenameItem,
   onExtractKeyframes,
   onSplitScenes,
   onResampleFps,
@@ -176,6 +178,7 @@ export function VirtualGallery({
     scrollToRow: (rowIndex) => virtualizer.scrollToIndex(rowIndex, { align: "auto" }),
     onSelect,
     onOpenPhoto,
+    onRenameItem,
     onToggleExclude,
     onToggleExcludeItems,
     onDeleteItems,
@@ -278,6 +281,7 @@ export function VirtualGallery({
                       displayMode={displayMode}
                       onSelect={onSelect}
                       onPlayVideo={(clip) => onOpenPhoto(clip, "view")}
+                      onRenameItem={onRenameItem}
                       onExtractKeyframes={onExtractKeyframes}
                       onSplitScenes={onSplitScenes}
                       onResampleFps={onResampleFps}
@@ -303,6 +307,7 @@ export function VirtualGallery({
                       aspectMode={aspectMode}
                       onSelect={onSelect}
                       onOpenPhoto={onOpenPhoto}
+                      onRenameItem={onRenameItem}
                       onToggleExclude={onToggleExclude}
                       onToggleExcludeItems={onToggleExcludeItems}
                       onTransformImage={onTransformImage}
