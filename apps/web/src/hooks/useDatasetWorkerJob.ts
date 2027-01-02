@@ -35,7 +35,7 @@ export function useDatasetWorkerJob({
   onRuntimeDetected,
   onItemUpdated,
   onCompleted,
-  pollStatusOnStreamError = false,
+  pollStatusOnStreamError = true,
 }: UseDatasetWorkerJobOptions) {
   const [jobStatus, setJobStatus] = useState<WorkerJobStatus | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemInfoResponse | null>(null);
@@ -44,6 +44,7 @@ export function useDatasetWorkerJob({
   const [error, setError] = useState<string | null>(null);
 
   const sseRef = useRef<JsonEventSourceHandle | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const datasetIdRef = useRef(datasetId);
   const installingRef = useRef(false);
@@ -83,11 +84,41 @@ export function useDatasetWorkerJob({
   const connectInstallStream = installStream.connect;
   const closeInstallStream = installStream.close;
 
+  const clearFallbackTimer = useCallback(() => {
+    if (fallbackTimerRef.current !== null) {
+      window.clearInterval(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+  }, []);
+
   const closeStreams = useCallback(() => {
+    clearFallbackTimer();
     sseRef.current?.close();
     sseRef.current = null;
     closeInstallStream();
-  }, [closeInstallStream]);
+  }, [clearFallbackTimer, closeInstallStream]);
+
+  const syncWorkerStatus = useCallback(
+    (reqDatasetId: string) => {
+      if (!mountedRef.current || !openRef.current || datasetIdRef.current !== reqDatasetId) return;
+      void getStatusRef
+        .current(reqDatasetId)
+        .then((latest) => {
+          if (!mountedRef.current || !openRef.current || datasetIdRef.current !== reqDatasetId) {
+            return;
+          }
+          setJobStatus(latest.status !== "idle" ? latest : null);
+          if (latest.status !== "running") {
+            clearFallbackTimer();
+            sseRef.current?.close();
+            sseRef.current = null;
+            onCompletedRef.current();
+          }
+        })
+        .catch(() => {});
+    },
+    [clearFallbackTimer],
+  );
 
   useEffect(() => {
     mountedRef.current = true;
@@ -99,54 +130,61 @@ export function useDatasetWorkerJob({
 
   const connectStream = useCallback(() => {
     if (!mountedRef.current || !openRef.current) return;
+    clearFallbackTimer();
     sseRef.current?.close();
     const handle = openJsonEventSource<{
       type: string;
       status?: WorkerJobStatus;
       item?: DatasetItem | null;
     }>(streamPath, {
+      reconnect: {
+        maxRetries: 8,
+        baseDelayMs: 1000,
+        maxDelayMs: 5000,
+        onReconnectExhausted: (current) => {
+          if (sseRef.current === current) sseRef.current = null;
+          if (!pollStatusOnStreamError || !mountedRef.current || !openRef.current) return;
+          if (fallbackTimerRef.current === null) {
+            fallbackTimerRef.current = window.setInterval(() => syncWorkerStatus(datasetId), 3000);
+          }
+          syncWorkerStatus(datasetId);
+        },
+      },
       onMessage: (parsed, current) => {
         if (!mountedRef.current || !openRef.current) {
+          clearFallbackTimer();
           current.close();
           if (sseRef.current === current) sseRef.current = null;
           return;
         }
-        if (parsed.status) setJobStatus(parsed.status);
+        if (parsed.status) {
+          setJobStatus(parsed.status.status !== "idle" ? parsed.status : null);
+        }
         if (parsed.type === "item" && parsed.item) {
           onItemUpdatedRef.current(parsed.item);
         }
         if (
           parsed.type === "done" ||
           parsed.type === "error" ||
+          parsed.status?.status === "idle" ||
           parsed.status?.status === "completed" ||
           parsed.status?.status === "cancelled" ||
           parsed.status?.status === "failed"
         ) {
+          clearFallbackTimer();
           current.close();
           if (sseRef.current === current) sseRef.current = null;
           onCompletedRef.current();
         }
       },
-      onError: (current) => {
-        if (sseRef.current === current) sseRef.current = null;
+      onError: () => {
         if (pollStatusOnStreamError && mountedRef.current && openRef.current) {
-          void getStatusRef
-            .current(datasetId)
-            .then((latest) => {
-              if (!mountedRef.current || !openRef.current || datasetIdRef.current !== datasetId) {
-                return;
-              }
-              setJobStatus(latest);
-              if (latest.status !== "running") {
-                onCompletedRef.current();
-              }
-            })
-            .catch(() => {});
+          syncWorkerStatus(datasetId);
         }
       },
     });
     sseRef.current = handle;
-  }, [datasetId, streamPath, pollStatusOnStreamError]);
+  }, [clearFallbackTimer, datasetId, pollStatusOnStreamError, streamPath, syncWorkerStatus]);
 
   useEffect(() => {
     if (!open) {

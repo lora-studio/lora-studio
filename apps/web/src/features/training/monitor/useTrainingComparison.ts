@@ -109,12 +109,56 @@ export function useTrainingComparison(job: TrainingJob) {
     if (!isRunning && streamNonce === 0) return;
     if (state?.status !== "running") return;
     const targetJobId = job.id;
-    const handle = openJsonEventSource<ComparisonStreamEvent>(
+    let cancelled = false;
+    let fallbackTimer: number | null = null;
+    let handle: ReturnType<typeof openJsonEventSource<ComparisonStreamEvent>> | null = null;
+
+    const clearFallbackTimer = () => {
+      if (fallbackTimer !== null) {
+        window.clearInterval(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const syncComparison = () => {
+      void api
+        .getTrainingComparison(targetJobId)
+        .then((fresh) => {
+          if (cancelled || !mountedRef.current || jobIdRef.current !== targetJobId) return;
+          setState(fresh);
+          if (fresh.status !== "running") {
+            clearFallbackTimer();
+            handle?.close();
+            notifyActiveJobsChanged();
+          }
+        })
+        .catch(() => {});
+    };
+
+    handle = openJsonEventSource<ComparisonStreamEvent>(
       `/api/training/jobs/${targetJobId}/compare/stream`,
       {
+        reconnect: {
+          maxRetries: 8,
+          baseDelayMs: 1000,
+          maxDelayMs: 5000,
+          onReconnectExhausted: () => {
+            if (cancelled || fallbackTimer !== null) return;
+            fallbackTimer = window.setInterval(syncComparison, 3000);
+            syncComparison();
+          },
+        },
         onMessage: (msg, current) => {
           if (msg.type === "snapshot" && msg.state) {
             setState(msg.state);
+            if (msg.state.status !== "running") {
+              clearFallbackTimer();
+              current.close();
+              notifyActiveJobsChanged();
+            }
+          } else if (msg.type === "error") {
+            clearFallbackTimer();
+            current.close();
           } else if (msg.type === "item" && msg.item) {
             const updatedItem = msg.item;
             setState((prev) => {
@@ -136,6 +180,7 @@ export function useTrainingComparison(job: TrainingJob) {
             const isTerminal =
               nextStatus === "completed" || nextStatus === "stopped" || nextStatus === "failed";
             if (isTerminal) {
+              clearFallbackTimer();
               setState((prev) =>
                 prev
                   ? {
@@ -149,21 +194,19 @@ export function useTrainingComparison(job: TrainingJob) {
               notifyActiveJobsChanged();
               current.close();
             }
-            void api
-              .getTrainingComparison(targetJobId)
-              .then((fresh) => {
-                if (mountedRef.current && jobIdRef.current === targetJobId) {
-                  setState(fresh);
-                }
-              })
-              .catch(() => {});
+            syncComparison();
           }
+        },
+        onError: () => {
+          syncComparison();
         },
       },
     );
 
     return () => {
-      handle.close();
+      cancelled = true;
+      clearFallbackTimer();
+      handle?.close();
     };
   }, [isRunning, job.id, state?.status, streamNonce]);
 
@@ -212,6 +255,7 @@ export function useTrainingComparison(job: TrainingJob) {
         setState(next);
         setStreamNonce((n) => n + 1);
       }
+      notifyActiveJobsChanged();
       toast.info("Generating checkpoint comparison previews...");
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to start comparison"));
@@ -238,6 +282,7 @@ export function useTrainingComparison(job: TrainingJob) {
       if (mountedRef.current && jobIdRef.current === reqJobId) {
         setState(next);
       }
+      notifyActiveJobsChanged();
       toast.info("Stopped checkpoint comparison.");
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to stop comparison"));

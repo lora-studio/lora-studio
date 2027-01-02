@@ -52,7 +52,7 @@ export function resolveApiUrl(path: string): string {
   return `${apiBaseUrl}${path}`;
 }
 
-class ApiError extends Error {
+export class ApiError extends Error {
   status: number;
   detail: string;
 

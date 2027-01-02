@@ -479,12 +479,25 @@ class TrainingComparisonManager:
             yield format_sse_data({"type": "snapshot", "state": state.model_dump()})
             return
 
+        def _build_initial() -> tuple[dict[str, Any], bool]:
+            with active.lock:
+                snap = active.state.model_copy(deep=True)
+                is_done = snap.status in ("completed", "stopped", "failed")
+            return {"type": "snapshot", "state": snap.model_dump()}, is_done
+
+        def _is_done() -> bool:
+            with active.lock:
+                if active.state.status in ("completed", "stopped", "failed"):
+                    return True
+            return not self._is_live(active)
+
         async for chunk in active.broker.stream(
-            initial_event={"type": "snapshot", "state": state.model_dump()},
+            initial_event=_build_initial,
             stop_on_event=lambda event: (
                 event.get("type") == "status"
                 and event.get("status") in ("completed", "stopped", "failed")
             ),
+            stop_when_empty=_is_done,
             maxsize=256,
         ):
             yield chunk

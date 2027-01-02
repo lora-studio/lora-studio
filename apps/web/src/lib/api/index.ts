@@ -6,6 +6,7 @@ import { trainingApi } from "./training";
 export type * from "./types";
 export {
   API_UNAUTHORIZED_EVENT,
+  ApiError,
   getApiAuthToken,
   getApiBaseUrl,
   resolveApiUrl,

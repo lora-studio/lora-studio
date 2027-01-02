@@ -36,6 +36,7 @@ export function useTrainingEngineInstall({
   const [stopping, setStopping] = useState(false);
 
   const sseRef = useRef<JsonEventSourceHandle | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const statusSeqRef = useRef(0);
   const startingRef = useRef(false);
@@ -58,10 +59,18 @@ export function useTrainingEngineInstall({
     }
   }
 
+  const clearFallbackTimer = useCallback(() => {
+    if (fallbackTimerRef.current !== null) {
+      window.clearInterval(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+  }, []);
+
   const closeStream = useCallback(() => {
+    clearFallbackTimer();
     sseRef.current?.close();
     sseRef.current = null;
-  }, []);
+  }, [clearFallbackTimer]);
 
   const refreshStatus = useCallback(
     async (options?: { fromInstall?: boolean; silent?: boolean }) => {
@@ -99,8 +108,29 @@ export function useTrainingEngineInstall({
       logs?: string[];
       line?: string;
     }>("/api/training/engine/stream", {
+      reconnect: {
+        maxRetries: 8,
+        baseDelayMs: 1000,
+        maxDelayMs: 5000,
+        onReconnectExhausted: (current) => {
+          if (sseRef.current === current) sseRef.current = null;
+          if (!mountedRef.current || fallbackTimerRef.current !== null) return;
+          const poll = () => {
+            void refreshStatus({ silent: true }).then((res) => {
+              if (!res || res.install.status === "installing") return;
+              clearFallbackTimer();
+              if (res.install.status === "ready") {
+                void refreshStatus({ fromInstall: true, silent: true });
+              }
+            });
+          };
+          fallbackTimerRef.current = window.setInterval(poll, 3000);
+          poll();
+        },
+      },
       onMessage: (msg, current) => {
         if (!mountedRef.current) {
+          clearFallbackTimer();
           current.close();
           if (sseRef.current === current) sseRef.current = null;
           return;
@@ -108,13 +138,26 @@ export function useTrainingEngineInstall({
         if (msg.type === "snapshot") {
           if (msg.status) setInstall(msg.status);
           if (msg.logs) setLogs(msg.logs);
+          if (msg.status && msg.status.status !== "installing") {
+            clearFallbackTimer();
+            current.close();
+            if (sseRef.current === current) sseRef.current = null;
+            void refreshStatus({ fromInstall: msg.status.status === "ready", silent: true });
+          }
         } else if (msg.type === "log" && msg.line) {
           const line = msg.line;
           setLogs((prev) => [...prev.slice(-300), line]);
         } else if (msg.type === "status" && msg.status) {
           setInstall(msg.status);
+          if (msg.status.status !== "installing") {
+            clearFallbackTimer();
+            current.close();
+            if (sseRef.current === current) sseRef.current = null;
+            void refreshStatus({ fromInstall: msg.status.status === "ready", silent: true });
+          }
         } else if (msg.type === "done") {
           if (msg.status) setInstall(msg.status);
+          clearFallbackTimer();
           current.close();
           if (sseRef.current === current) sseRef.current = null;
           if (msg.health) {
@@ -130,17 +173,22 @@ export function useTrainingEngineInstall({
           );
         } else if (msg.type === "error") {
           if (msg.status) setInstall(msg.status);
+          clearFallbackTimer();
           current.close();
           if (sseRef.current === current) sseRef.current = null;
           void refreshStatus({ silent: true });
         }
       },
-      onError: (current) => {
-        if (sseRef.current === current) sseRef.current = null;
+      onError: () => {
+        void refreshStatus({ silent: true }).then((res) => {
+          if (res && res.install.status !== "installing") {
+            closeStream();
+          }
+        });
       },
     });
     sseRef.current = handle;
-  }, [closeStream, refreshStatus]);
+  }, [clearFallbackTimer, closeStream, refreshStatus]);
 
   useEffect(() => {
     let cancelled = false;
