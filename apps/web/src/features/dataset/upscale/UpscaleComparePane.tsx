@@ -378,7 +378,6 @@ export function UpscaleComparePane({
                 onSetZoom={setZoomExact}
                 onPanChange={setPan}
                 onResetZoom={resetZoom}
-                showSliderControl={false}
               />
             )
           ) : (

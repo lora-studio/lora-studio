@@ -370,12 +370,6 @@ export function useCompareCanvasInteraction({
     [getTransformTargets, onPanChange, pan.x, pan.y],
   );
 
-  const handleSliderKeyDown = useCallback((e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
-      e.stopPropagation();
-    }
-  }, []);
-
   const handleDividerKeyDown = useCallback((e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowLeft") {
       e.preventDefault();
@@ -420,7 +414,6 @@ export function useCompareCanvasInteraction({
     startPanDrag,
     movePanDrag,
     endPanDrag,
-    handleSliderKeyDown,
     handleDividerKeyDown,
   };
 }
