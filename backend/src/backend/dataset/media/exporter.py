@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import shutil
 import tempfile
 import zipfile
 from collections.abc import Callable
@@ -164,6 +165,7 @@ def _stream_export(
     items: list[DatasetItem],
     req: DatasetExportRequest,
     write_entry: Callable[[str, bytes], int],
+    write_file: Callable[[str, Path], int],
 ) -> tuple[int, int, int]:
     """Stream encoded dataset entries one-by-one into writer without buffering all images in RAM."""
     prefix = f"{_kohya_subdir_name(ds, req.kohya_repeats)}/" if req.format == "kohya" else ""
@@ -180,22 +182,31 @@ def _stream_export(
             skipped += 1
             continue
 
-        crop = item.crop if req.apply_crops else None
-        try:
-            img_bytes, ext = _encode_image(source, req.image_format, crop, req.max_resolution)
-        except Exception:
-            skipped += 1
-            continue
-
         stem = (
             f"{exported + 1:04d}"
             if req.rename_sequential
             else _unique_stem(Path(item.filename).stem or source.stem, used_stems)
         )
-        image_filename = f"{stem}{ext}"
-        rel_image_path = f"{prefix}{image_filename}"
-        total_bytes += write_entry(rel_image_path, img_bytes)
-        del img_bytes
+        if item.media_type == "video":
+            ext = source.suffix.lower() or ".mp4"
+            media_filename = f"{stem}{ext}"
+            rel_media_path = f"{prefix}{media_filename}"
+            try:
+                total_bytes += write_file(rel_media_path, source)
+            except OSError:
+                skipped += 1
+                continue
+        else:
+            crop = item.crop if req.apply_crops else None
+            try:
+                img_bytes, ext = _encode_image(source, req.image_format, crop, req.max_resolution)
+            except Exception:
+                skipped += 1
+                continue
+            media_filename = f"{stem}{ext}"
+            rel_media_path = f"{prefix}{media_filename}"
+            total_bytes += write_entry(rel_media_path, img_bytes)
+            del img_bytes
 
         raw_caption = item.caption.strip()
         caption_text = compose_caption(
@@ -206,7 +217,7 @@ def _stream_export(
         if req.format == "huggingface":
             metadata_rows.append(
                 json.dumps(
-                    {"file_name": image_filename, "text": caption_text},
+                    {"file_name": media_filename, "text": caption_text},
                     ensure_ascii=False,
                 )
             )
@@ -215,7 +226,7 @@ def _stream_export(
 
         manifest_items.append(
             {
-                "rel_path": rel_image_path,
+                "rel_path": rel_media_path,
                 "filename": item.filename,
                 "caption": raw_caption,
                 "include_trigger": item.include_trigger,
@@ -284,7 +295,13 @@ def export_dataset_to_zip(dataset_id: str, req: DatasetExportRequest) -> tuple[P
                 zf.writestr(rel_path, content)
                 return len(content)
 
-            exported, _skipped, _total_bytes = _stream_export(ds, items, req, _write_zip)
+            def _write_zip_file(rel_path: str, src: Path) -> int:
+                zf.write(src, arcname=rel_path)
+                return int(src.stat().st_size)
+
+            exported, _skipped, _total_bytes = _stream_export(
+                ds, items, req, _write_zip, _write_zip_file
+            )
         if exported == 0:
             tmp_path.unlink(missing_ok=True)
             raise LookupError("No readable source images found to export")
@@ -324,7 +341,16 @@ def export_dataset_to_folder(
         target.write_bytes(content)
         return len(content)
 
-    exported, skipped, total_bytes = _stream_export(ds, items, req, _write_disk)
+    def _write_disk_file(rel_path: str, src: Path) -> int:
+        try:
+            target = safe_relpath(dest_root, rel_path)
+        except ValueError:
+            return 0
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, target)
+        return int(target.stat().st_size)
+
+    exported, skipped, total_bytes = _stream_export(ds, items, req, _write_disk, _write_disk_file)
     if exported == 0:
         raise LookupError("No readable source images found to export")
 

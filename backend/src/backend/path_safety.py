@@ -41,6 +41,12 @@ def _allowed_local_roots() -> tuple[str, ...]:
     return (os.sep,)
 
 
+def is_windows_reserved_name(value: str) -> bool:
+    """Return True if ``value`` (or its stem before the first dot) is a Windows device name."""
+    base_name = value.split(".", 1)[0].rstrip(" ").upper()
+    return base_name in _WINDOWS_RESERVED_NAMES
+
+
 def validate_safe_segment(value: str, label: str = "identifier") -> str:
     """Ensure a single path segment (e.g. dataset_id, item_id) cannot traverse directories."""
     if not value or "\x00" in value or value in (".", ".."):
@@ -51,8 +57,7 @@ def validate_safe_segment(value: str, label: str = "identifier") -> str:
         raise ValueError(f"Invalid {label}: {value!r}")
     if value.endswith((".", " ")):
         raise ValueError(f"Invalid {label}: {value!r}")
-    base_name = value.split(".", 1)[0].rstrip(" ").upper()
-    if base_name in _WINDOWS_RESERVED_NAMES:
+    if is_windows_reserved_name(value):
         raise ValueError(f"Invalid {label}: {value!r}")
     return value
 

@@ -53,6 +53,7 @@ def _is_comparison_terminal_event(event: dict[str, Any]) -> bool:
 class _ActiveComparison:
     state: TrainingComparisonState
     work_dir: Path
+    dataset_id: str = ""
     process: subprocess.Popen[str] | None = None
     task: asyncio.Task[None] | None = None
     cancelled: bool = False
@@ -86,6 +87,23 @@ class TrainingComparisonManager:
             task_alive = active.task is not None and not active.task.done()
             proc_alive = active.process is not None and active.process.poll() is None
             return task_alive or proc_alive
+
+    def _maybe_evict_active(self, job_id: str, *, task_finishing: bool = False) -> None:
+        with self._guard:
+            active = self._active.get(job_id)
+        if active is None:
+            return
+        with active.lock:
+            done = (
+                active.finalized
+                and active.process is None
+                and (task_finishing or active.task is None or active.task.done())
+                and not active.broker.has_subscribers()
+            )
+        if done:
+            with self._guard:
+                if self._active.get(job_id) is active:
+                    self._active.pop(job_id, None)
 
     def _broadcast(self, active: _ActiveComparison, event: dict[str, Any]) -> None:
         active.broker.publish(event)
@@ -249,6 +267,7 @@ class TrainingComparisonManager:
             active = _ActiveComparison(
                 state=state,
                 work_dir=work_dir,
+                dataset_id=getattr(job, "dataset_id", ""),
                 loop=asyncio.get_running_loop(),
             )
             with self._guard:
@@ -421,6 +440,8 @@ class TrainingComparisonManager:
             await asyncio.to_thread(
                 self._finalize, active, "failed", message="Comparison failed.", error=err
             )
+        finally:
+            self._maybe_evict_active(job.id, task_finishing=True)
 
     async def stop_comparison(self, job_id: str) -> TrainingComparisonState | None:
         with self._guard:
@@ -459,6 +480,24 @@ class TrainingComparisonManager:
         for jid in active_ids:
             await self.stop_comparison(jid)
         return len(active_ids)
+
+    async def stop_for_dataset(self, dataset_id: str) -> int:
+        """Stop and await any active checkpoint comparisons belonging to ``dataset_id``."""
+        with self._guard:
+            targets = [(jid, st) for jid, st in self._active.items() if st.dataset_id == dataset_id]
+        stopped = 0
+        for jid, active in targets:
+            await self.stop_comparison(jid)
+            with active.lock:
+                task = active.task
+            if task is not None and not task.done():
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await asyncio.wait_for(asyncio.shield(task), timeout=5.0)
+            with self._guard:
+                if self._active.get(jid) is active:
+                    self._active.pop(jid, None)
+            stopped += 1
+        return stopped
 
     def get_media_path(self, job_id: str, run_id: str, filename: str) -> Path | None:
         job = training_manager.get_job(job_id)
@@ -499,6 +538,7 @@ class TrainingComparisonManager:
             ),
             stop_when_empty=_is_done,
             maxsize=256,
+            on_close=lambda: self._maybe_evict_active(job_id),
         ):
             yield chunk
 

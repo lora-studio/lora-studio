@@ -227,6 +227,7 @@ async def _stop_dataset_workers(dataset_id: str) -> None:
     from backend.dataset.workers.video_caption_manager import video_caption_manager
     from backend.dataset.workers.video_fps_manager import video_fps_manager
     from backend.dataset.workers.video_split_manager import video_split_manager
+    from backend.runners.compare.manager import training_comparison_manager
 
     await asyncio.gather(
         autotag_manager.stop_and_clear(dataset_id),
@@ -236,6 +237,7 @@ async def _stop_dataset_workers(dataset_id: str) -> None:
         video_split_manager.stop_and_clear(dataset_id),
         video_fps_manager.stop_and_clear(dataset_id),
         video_caption_manager.stop_and_clear(dataset_id),
+        training_comparison_manager.stop_for_dataset(dataset_id),
         return_exceptions=True,
     )
 

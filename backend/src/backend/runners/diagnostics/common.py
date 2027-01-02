@@ -74,7 +74,7 @@ def find_cached_base_model(hf_repo: str) -> str | None:
     return _find_hf_hub_snapshot(hf_repo)
 
 
-def _free_disk_gb_for_path(target: Path) -> float:
+def _free_disk_gb_for_path(target: Path) -> float | None:
     probe = target
     while not probe.exists() and probe.parent != probe:
         probe = probe.parent
@@ -82,7 +82,7 @@ def _free_disk_gb_for_path(target: Path) -> float:
         usage = shutil.disk_usage(probe)
         return round(usage.free / (1024**3), 1)
     except OSError:
-        return 0.0
+        return None
 
 
 def safe_read_log_tail(

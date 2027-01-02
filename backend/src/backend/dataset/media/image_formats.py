@@ -129,6 +129,18 @@ def _normalize_image_mode(img: Image.Image, *, want_alpha: bool) -> Image.Image:
     return img.convert("RGB") if img.mode != "RGB" else img
 
 
+def _is_rgb_compatible_icc(source_mode: str, raw_icc: object) -> bytes | None:
+    """Keep an ICC profile only when the source and profile colour space are RGB-compatible."""
+    if source_mode not in ("RGB", "RGBA", "RGBX", "RGBa", "P"):
+        return None
+    if not isinstance(raw_icc, bytes) or len(raw_icc) < 20:
+        return None
+    # ICC profile header bytes 16..20 hold the data colour space signature (e.g. b"RGB ").
+    if raw_icc[16:20] != b"RGB ":
+        return None
+    return raw_icc
+
+
 def convert_image_for_import(
     source_path: Path,
     converted_dir: Path,
@@ -148,8 +160,9 @@ def convert_image_for_import(
         has_alpha = _has_alpha(img)
         use_png = has_alpha or source_path.suffix.lower() in _LOSSLESS_CONVERT_EXTENSIONS
         normalized = _normalize_image_mode(img, want_alpha=has_alpha)
-        raw_icc = img.info.get("icc_profile")
-        icc_profile = raw_icc if isinstance(raw_icc, bytes) and len(raw_icc) > 0 else None
+        icc_profile = _is_rgb_compatible_icc(img.mode, img.info.get("icc_profile"))
+        if icc_profile is None:
+            normalized.info.pop("icc_profile", None)
 
         target_ext = ".png" if use_png else ".jpg"
         target_path = safe_subpath(converted_dir, f"{output_stem}{target_ext}")

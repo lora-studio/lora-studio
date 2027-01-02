@@ -153,14 +153,18 @@ class UpscaleManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
             return None
         model_name = str(context["model"])
         scale = int(context["scale"])
-        variant = service.save_item_upscale_variant(
-            dataset_id,
-            item_id,
-            model=model_name,
-            scale=scale,
-            rendered_path=staging_path,
-        )
-        return service.activate_item_variant(dataset_id, item_id, variant.id)
+        try:
+            variant = service.save_item_upscale_variant(
+                dataset_id,
+                item_id,
+                model=model_name,
+                scale=scale,
+                rendered_path=staging_path,
+            )
+            return service.activate_item_variant(dataset_id, item_id, variant.id)
+        except LookupError:
+            staging_path.unlink(missing_ok=True)
+            return None
 
     def _cleanup_context(self, context: Any) -> None:
         if not isinstance(context, dict):

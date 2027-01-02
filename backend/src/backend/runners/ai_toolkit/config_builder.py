@@ -9,9 +9,10 @@ import yaml
 from PIL import Image, ImageOps
 
 from backend.dataset import service as dataset_service
+from backend.dataset.media.analysis import transliterate_text
 from backend.dataset.media.video_ops import export_video_clip_for_training
 from backend.dataset.trigger_utils import compose_caption, compose_prompt
-from backend.path_safety import resolve_local_user_path
+from backend.path_safety import is_windows_reserved_name, resolve_local_user_path
 from backend.runners.catalog.registry import get_base_models, resolve_toolkit_template
 from backend.runners.diagnostics import find_cached_base_model, is_hf_repo_id
 from backend.runners.engine_installer import resolve_ai_toolkit_dir
@@ -21,8 +22,12 @@ from backend.system.profiler import collect_system_info
 
 
 def _slugify(name: str) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", name.strip()).strip("_")
-    return slug[:60] or "lora_run"
+    translit = transliterate_text(name.strip())
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", translit).strip("_")
+    slug = slug[:60].strip("_") or "lora_run"
+    if is_windows_reserved_name(slug):
+        slug = f"{slug[:56]}_run"
+    return slug
 
 
 def _resolve_model_name_or_path(config: TrainingConfig, default_hf_repo: str) -> str:
