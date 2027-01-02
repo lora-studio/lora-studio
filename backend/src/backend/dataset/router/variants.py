@@ -24,6 +24,20 @@ def list_item_variants(dataset_id: str, item_id: str) -> ItemVariantsResponse:
 
 
 @router.get(
+    "/{dataset_id}/items/{item_id}/variants/base/image",
+    include_in_schema=False,
+)
+def get_item_variant_base_image(dataset_id: str, item_id: str) -> Response:
+    try:
+        path = service.resolve_variant_base_image(dataset_id, item_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (LookupError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return _build_image_response(path)
+
+
+@router.get(
     "/{dataset_id}/items/{item_id}/variants/{variant_id}/image",
     include_in_schema=False,
 )

@@ -207,7 +207,13 @@ export function DatasetPhotoRouteHost({
       onToggleIncludeTrigger={mutations.handleToggleIncludeTrigger}
       onSaveCrop={mutations.handleSaveCrop}
       onTransformImage={mutations.handleTransformImage}
-      onItemUpdated={modalState.handleUpscaleModalItemUpdated}
+      onItemUpdated={(updated) => {
+        modalState.handleUpscaleModalItemUpdated(updated);
+        void Promise.all([
+          data.loadDatasets(),
+          data.loadDatasetMeta(dataset.id, data.tagMode),
+        ]).catch(() => {});
+      }}
       onSaveVideoTrim={mutations.handleSaveVideoTrim}
       onResetVideoTrim={mutations.handleResetVideoTrim}
       onApplyVideoTrim={mutations.handleApplyVideoTrim}

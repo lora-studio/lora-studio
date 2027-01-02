@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { CompareViewMode } from "@/features/dataset/compare/ImageCompareCanvas";
@@ -20,6 +21,7 @@ import { usePhotoDetailShortcuts } from "@/features/dataset/photo-detail/usePhot
 import { usePhotoViewport } from "@/features/dataset/photo-detail/usePhotoViewport";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
+  api,
   type CropBox,
   type DatasetItem,
   type DatasetSummary,
@@ -29,6 +31,7 @@ import {
 } from "@/lib/api";
 import type { DatasetViewMode } from "@/lib/app/router";
 import { useSyncedResizablePanel } from "@/lib/app/workspace-layout";
+import { getErrorMessage } from "@/lib/utils";
 
 interface PhotoDetailViewProps {
   dataset: DatasetSummary;
@@ -109,6 +112,44 @@ export function PhotoDetailView({
     isExternalModalOpen,
   });
 
+  const completedPreviewVariantKey = useMemo(() => {
+    const candidates = activePreview?.candidates ?? [];
+    return candidates
+      .filter((c) => c.status === "completed")
+      .map((c) => c.variant_id ?? c.model)
+      .join(",");
+  }, [activePreview?.candidates]);
+
+  const lastSyncedPreviewRef = useRef<{ itemId: string; key: string }>({
+    itemId: item.id,
+    key: "",
+  });
+  useEffect(() => {
+    if (lastSyncedPreviewRef.current.itemId !== item.id) {
+      lastSyncedPreviewRef.current = { itemId: item.id, key: completedPreviewVariantKey };
+      return;
+    }
+    if (
+      !completedPreviewVariantKey ||
+      completedPreviewVariantKey === lastSyncedPreviewRef.current.key
+    ) {
+      return;
+    }
+    lastSyncedPreviewRef.current = { itemId: item.id, key: completedPreviewVariantKey };
+    let active = true;
+    void api
+      .getItem(dataset.id, item.id)
+      .then((fresh) => {
+        if (active) onItemUpdated?.(fresh);
+      })
+      .catch(() => {
+        // ignore transient refresh errors
+      });
+    return () => {
+      active = false;
+    };
+  }, [completedPreviewVariantKey, dataset.id, item.id, onItemUpdated]);
+
   const canCompareOriginal = Boolean(
     (item.has_original_backup && item.original_url) || (item.variant_count ?? 0) > 0,
   );
@@ -120,7 +161,7 @@ export function PhotoDetailView({
       canCompareOriginal && (effectiveToolMode === "compare" || (item.variant_count ?? 0) > 0),
     datasetId: dataset.id,
     itemId: item.id,
-    refreshKey: imageRevision,
+    refreshKey: `${imageRevision}:${completedPreviewVariantKey}:${isExternalModalOpen ? 1 : 0}`,
   });
 
   const itemSyncKey = `${item.id}:${item.width}x${item.height}:${JSON.stringify(item.crop ?? null)}`;
@@ -286,10 +327,16 @@ export function PhotoDetailView({
       variantsData={variants.variantsData}
       busyVariantId={variants.busyVariantId}
       onActivateVariant={(variantId) => {
-        void variants.activateVariant(variantId).then((updated) => onItemUpdated?.(updated));
+        void variants
+          .activateVariant(variantId)
+          .then((updated) => onItemUpdated?.(updated))
+          .catch((err) => toast.error(getErrorMessage(err, "Failed to switch image variant")));
       }}
       onActivateOriginal={() => {
-        void variants.activateOriginal().then((updated) => onItemUpdated?.(updated));
+        void variants
+          .activateOriginal()
+          .then((updated) => onItemUpdated?.(updated))
+          .catch((err) => toast.error(getErrorMessage(err, "Failed to switch image variant")));
       }}
       compareMode={compareMode}
       loupeEnabled={loupeEnabled}

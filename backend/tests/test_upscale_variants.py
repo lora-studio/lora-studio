@@ -387,3 +387,262 @@ def test_variant_routes_reject_path_traversal(client: TestClient) -> None:
     assert bad.status_code in (400, 404)
     bad_del = client.delete(f"/api/datasets/{ds_id}/items/{item_id}/variants/..%5Cevil")
     assert bad_del.status_code in (400, 404)
+
+
+def test_crop_then_upscale_compare_original_and_full_revert(client: TestClient) -> None:
+    ds_id, item = _create_dataset_with_image(client, width=40, height=40)
+    item_id = item["id"]
+
+    # Crop 40x40 -> 20x20
+    crop_res = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={
+            "operation": "apply_crop",
+            "crop": {"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5},
+        },
+    )
+    assert crop_res.status_code == 200
+    cropped = crop_res.json()
+    assert cropped["width"] == 20
+    assert cropped["height"] == 20
+    edited_source = Path(cropped["source_path"]).resolve()
+    orig_backup = Path(cropped["original_path"]).resolve()
+    assert edited_source.is_file()
+    assert orig_backup.is_file()
+
+    # Upscale cropped image 2x -> 40x40 and activate
+    cropped_item = service.get_item(ds_id, item_id)
+    assert cropped_item is not None
+    base_path = service.resolve_upscale_base_path(ds_id, cropped_item)
+    vdir = get_item_variants_dir(ds_id, item_id, create=True)
+    staged = vdir / ".cropped_up.png"
+    _fake_upscale_save(base_path, staged, 2)
+    variant = service.save_item_upscale_variant(
+        ds_id, item_id, model="lanczos", scale=2, rendered_path=staged
+    )
+    activated = client.post(f"/api/datasets/{ds_id}/items/{item_id}/variants/{variant.id}/activate")
+    assert activated.status_code == 200
+    assert activated.json()["width"] == 40
+    assert activated.json()["height"] == 40
+    assert activated.json()["active_variant_id"] == variant.id
+
+    # Previously edited file outside variants/ and originals/ must not be orphaned
+    if edited_source != orig_backup and not edited_source.is_relative_to(vdir.resolve()):
+        assert not edited_source.exists()
+
+    # Compare endpoint exposes cropped 20x20 base image as Original
+    listed = client.get(f"/api/datasets/{ds_id}/items/{item_id}/variants")
+    assert listed.status_code == 200
+    body = listed.json()
+    assert body["original_width"] == 20
+    assert body["original_height"] == 20
+    assert body["original_url"] == f"/api/datasets/{ds_id}/items/{item_id}/variants/base/image"
+
+    base_img_res = client.get(body["original_url"])
+    assert base_img_res.status_code == 200
+    with Image.open(io.BytesIO(base_img_res.content)) as im:
+        assert im.size == (20, 20)
+
+    # Selecting Original in Upscale Compare preserves crop (20x20), backup, and variants
+    use_orig = client.post(f"/api/datasets/{ds_id}/items/{item_id}/variants/original/activate")
+    assert use_orig.status_code == 200
+    orig_body = use_orig.json()
+    assert orig_body["width"] == 20
+    assert orig_body["height"] == 20
+    assert orig_body["active_variant_id"] is None
+    assert orig_body["has_original_backup"] is True
+    assert orig_body["variant_count"] == 1
+
+    # Revert Original performs full revert back to pre-crop 40x40 and cleans variants + _base.*
+    rev = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={"operation": "revert_original"},
+    )
+    assert rev.status_code == 200
+    rev_body = rev.json()
+    assert rev_body["width"] == 40
+    assert rev_body["height"] == 40
+    assert rev_body["active_variant_id"] is None
+    assert rev_body["has_original_backup"] is False
+    assert rev_body["variant_count"] == 0
+    assert not vdir.exists()
+
+
+@pytest.mark.parametrize("external", [False, True])
+def test_revert_original_directly_from_cropped_and_upscaled_active_variant(
+    client: TestClient, tmp_path: Path, external: bool
+) -> None:
+    ext_img: Path | None = None
+    if external:
+        ext_dir = tmp_path / "ext_revert"
+        ext_dir.mkdir()
+        ext_img = ext_dir / "ext.png"
+        Image.new("RGB", (40, 40), (20, 140, 80)).save(ext_img, format="PNG")
+        ds_id = client.post("/api/datasets", json={"name": "Ext Revert Test"}).json()["id"]
+        imp = client.post(f"/api/datasets/{ds_id}/import-paths", json={"paths": [str(ext_img)]})
+        assert imp.status_code == 200
+        item_id = imp.json()["items"][0]["id"]
+    else:
+        ds_id, item = _create_dataset_with_image(client, width=40, height=40)
+        item_id = item["id"]
+
+    crop_res = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={
+            "operation": "apply_crop",
+            "crop": {"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5},
+        },
+    )
+    assert crop_res.status_code == 200
+    assert crop_res.json()["width"] == 20
+
+    cropped_item = service.get_item(ds_id, item_id)
+    assert cropped_item is not None
+    vdir = get_item_variants_dir(ds_id, item_id, create=True)
+    staged = vdir / ".direct_revert_up.png"
+    _fake_upscale_save(service.resolve_upscale_base_path(ds_id, cropped_item), staged, 2)
+    variant = service.save_item_upscale_variant(
+        ds_id, item_id, model="lanczos", scale=2, rendered_path=staged
+    )
+    service.activate_item_variant(ds_id, item_id, variant.id)
+
+    # Call revert_original directly while variant is still active
+    rev = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={"operation": "revert_original"},
+    )
+    assert rev.status_code == 200
+    body = rev.json()
+    assert body["width"] == 40
+    assert body["height"] == 40
+    assert body["active_variant_id"] is None
+    assert body["has_original_backup"] is False
+    assert body["variant_count"] == 0
+    assert Path(body["source_path"]).is_file()
+    assert not vdir.exists()
+
+    img_res = client.get(f"/api/datasets/{ds_id}/items/{item_id}/image")
+    assert img_res.status_code == 200
+    with Image.open(io.BytesIO(img_res.content)) as im:
+        assert im.size == (40, 40)
+
+    if ext_img is not None:
+        assert ext_img.is_file()
+
+
+def test_delete_last_variant_after_crop_preserves_crop_and_removes_base_snapshot(
+    client: TestClient,
+) -> None:
+    ds_id, item = _create_dataset_with_image(client, width=40, height=40)
+    item_id = item["id"]
+
+    crop_res = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={
+            "operation": "apply_crop",
+            "crop": {"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5},
+        },
+    )
+    assert crop_res.status_code == 200
+
+    cropped_item = service.get_item(ds_id, item_id)
+    assert cropped_item is not None
+    vdir = get_item_variants_dir(ds_id, item_id, create=True)
+    staged = vdir / ".last_var.png"
+    _fake_upscale_save(service.resolve_upscale_base_path(ds_id, cropped_item), staged, 2)
+    variant = service.save_item_upscale_variant(
+        ds_id, item_id, model="lanczos", scale=2, rendered_path=staged
+    )
+    service.activate_item_variant(ds_id, item_id, variant.id)
+
+    del_res = client.delete(f"/api/datasets/{ds_id}/items/{item_id}/variants/{variant.id}")
+    assert del_res.status_code == 200
+    body = del_res.json()
+    assert body["width"] == 20
+    assert body["height"] == 20
+    assert body["active_variant_id"] is None
+    assert body["has_original_backup"] is True
+    assert body["variant_count"] == 0
+    assert not vdir.exists()
+
+    # Also verify prune-inactive cleans _base.* when 0 variants remain
+    item_after = service.get_item(ds_id, item_id)
+    assert item_after is not None
+    staged2 = vdir / ".prune_var.png"
+    _fake_upscale_save(service.resolve_upscale_base_path(ds_id, item_after), staged2, 2)
+    v2 = service.save_item_upscale_variant(
+        ds_id, item_id, model="realesrgan_x2", scale=2, rendered_path=staged2
+    )
+    service.activate_item_variant(ds_id, item_id, v2.id)
+    client.post(f"/api/datasets/{ds_id}/items/{item_id}/variants/original/activate")
+    prune_res = client.post(f"/api/datasets/{ds_id}/variants/prune-inactive?item_id={item_id}")
+    assert prune_res.status_code == 200
+    assert prune_res.json()["deleted_count"] == 1
+    assert not vdir.exists()
+
+
+def test_transform_active_variant_with_missing_external_original_preserves_backup(
+    client: TestClient, tmp_path: Path
+) -> None:
+    ext_dir = tmp_path / "ext_missing"
+    ext_dir.mkdir()
+    ext_img = ext_dir / "ext.png"
+    Image.new("RGB", (32, 24), (80, 90, 200)).save(ext_img, format="PNG")
+
+    ds_id = client.post("/api/datasets", json={"name": "Missing External"}).json()["id"]
+    imp = client.post(f"/api/datasets/{ds_id}/import-paths", json={"paths": [str(ext_img)]})
+    assert imp.status_code == 200
+    item_id = imp.json()["items"][0]["id"]
+    it = service.get_item(ds_id, item_id)
+    assert it is not None
+
+    vdir = get_item_variants_dir(ds_id, item_id, create=True)
+    staged = vdir / ".ext_missing_up.png"
+    _fake_upscale_save(service.resolve_upscale_base_path(ds_id, it), staged, 2)
+    v = service.save_item_upscale_variant(
+        ds_id, item_id, model="lanczos", scale=2, rendered_path=staged
+    )
+    service.activate_item_variant(ds_id, item_id, v.id)
+
+    # Simulate user moving/deleting external original
+    ext_img.unlink()
+
+    rot = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={"operation": "rotate_cw"},
+    )
+    assert rot.status_code == 200
+    body = rot.json()
+    assert body["width"] == 48
+    assert body["height"] == 64
+    assert body["has_original_backup"] is True
+    assert Path(body["original_path"]).is_file()
+
+    orig_res = client.get(f"/api/datasets/{ds_id}/items/{item_id}/original")
+    assert orig_res.status_code == 200
+    with Image.open(io.BytesIO(orig_res.content)) as im:
+        assert im.size == (64, 48)
+
+
+def test_list_variants_on_cropped_item_without_variants_uses_cropped_dimensions(
+    client: TestClient,
+) -> None:
+    ds_id, item = _create_dataset_with_image(client, width=40, height=40)
+    item_id = item["id"]
+
+    crop_res = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={
+            "operation": "apply_crop",
+            "crop": {"x": 0.25, "y": 0.25, "width": 0.5, "height": 0.5},
+        },
+    )
+    assert crop_res.status_code == 200
+    cropped = crop_res.json()
+
+    listed = client.get(f"/api/datasets/{ds_id}/items/{item_id}/variants")
+    assert listed.status_code == 200
+    body = listed.json()
+    assert body["original_width"] == 20
+    assert body["original_height"] == 20
+    assert body["original_url"] == cropped["image_url"]

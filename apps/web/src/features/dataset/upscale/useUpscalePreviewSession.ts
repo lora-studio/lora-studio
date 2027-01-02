@@ -128,9 +128,12 @@ export function useUpscalePreviewSession({
       width: vd?.original_width ?? item.width,
       height: vd?.original_height ?? item.height,
       fileSize: vd?.original_file_size ?? item.file_size,
-      url: vd?.original_url ?? item.original_url ?? item.image_url,
+      url:
+        vd?.original_url ??
+        (item.active_variant_id ? (item.original_url ?? item.image_url) : item.image_url),
     };
   }, [
+    item.active_variant_id,
     item.file_size,
     item.height,
     item.image_url,
@@ -197,11 +200,13 @@ export function useUpscalePreviewSession({
     lastStatusRef.current = next.status;
     setSession(next);
     const completedCount = (next.candidates ?? []).filter((c) => c.status === "completed").length;
-    if (
-      completedCount > lastCompletedCountRef.current ||
-      (prevStatus === "running" && TERMINAL_STATUSES.has(next.status))
-    ) {
+    const finishedWithResults =
+      prevStatus === "running" && TERMINAL_STATUSES.has(next.status) && completedCount > 0;
+    if (completedCount > lastCompletedCountRef.current || finishedWithResults) {
       lastCompletedCountRef.current = completedCount;
+      void refreshVariantsRef.current();
+      onCompletedRef.current();
+    } else if (prevStatus === "running" && TERMINAL_STATUSES.has(next.status)) {
       void refreshVariantsRef.current();
     }
     if (prevStatus === "running" && TERMINAL_STATUSES.has(next.status)) {
