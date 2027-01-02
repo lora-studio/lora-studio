@@ -217,6 +217,7 @@ class SubprocessInstallerManager[StatusT: InstallStatusModel]:
             proc = subprocess.Popen(
                 args,
                 cwd=str(cwd) if cwd is not None else None,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,

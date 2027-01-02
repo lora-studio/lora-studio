@@ -68,18 +68,67 @@ def _extra_cors_origins() -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
+_stdin_eof_watcher_lock = threading.Lock()
+_stdin_eof_watcher_started = False
+
+
+def _detach_stdin_for_eof_watch() -> int | None:
+    stdin_stream = sys.stdin
+    if stdin_stream is None:
+        return None
+    try:
+        stdin_fd = stdin_stream.fileno()
+    except AttributeError, OSError, ValueError:
+        return None
+
+    try:
+        watch_fd = os.dup(stdin_fd)
+    except OSError:
+        return None
+
+    os.set_inheritable(watch_fd, False)
+    try:
+        devnull_fd = os.open(os.devnull, os.O_RDONLY)
+        try:
+            os.dup2(devnull_fd, stdin_fd)
+        finally:
+            os.close(devnull_fd)
+        if sys.platform == "win32" and stdin_fd == 0:
+            import ctypes
+            import msvcrt
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.SetStdHandle.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+            kernel32.SetStdHandle.restype = ctypes.c_int
+            std_input_handle = ctypes.c_uint32(-10 & 0xFFFFFFFF)
+            kernel32.SetStdHandle(std_input_handle, ctypes.c_void_p(msvcrt.get_osfhandle(0)))
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.close(watch_fd)
+        return None
+    return watch_fd
+
+
 def _start_stdin_eof_watcher(stop_event: threading.Event) -> None:
+    global _stdin_eof_watcher_started
     if os.environ.get("LORA_STUDIO_SHUTDOWN_ON_STDIN_EOF") != "1":
         return
-    stdin_stream = sys.stdin
-    if stdin_stream is None or not hasattr(stdin_stream, "buffer"):
-        return
+    with _stdin_eof_watcher_lock:
+        if _stdin_eof_watcher_started:
+            return
+        watch_fd = _detach_stdin_for_eof_watch()
+        if watch_fd is None:
+            return
+        _stdin_eof_watcher_started = True
 
     def _watch() -> None:
-        buf = stdin_stream.buffer
-        with contextlib.suppress(OSError, ValueError):
-            while buf.read(1):
-                pass
+        try:
+            with contextlib.suppress(OSError):
+                while os.read(watch_fd, 1):
+                    pass
+        finally:
+            with contextlib.suppress(OSError):
+                os.close(watch_fd)
         if not stop_event.is_set():
             with contextlib.suppress(OSError, ValueError):
                 signal.raise_signal(signal.SIGINT)

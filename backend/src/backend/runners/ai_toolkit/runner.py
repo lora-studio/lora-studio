@@ -94,6 +94,7 @@ def run_ai_toolkit_subprocess(
         proc = subprocess.Popen(
             [runner_py, str(run_py), str(config_file)],
             cwd=str(run_py.parent),
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             bufsize=1,

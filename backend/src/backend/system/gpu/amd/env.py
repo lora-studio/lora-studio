@@ -51,6 +51,7 @@ def run_text_cli(args: list[str], timeout: float = 3.0) -> str | None:
     try:
         proc = subprocess.run(
             args,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             encoding="utf-8",
