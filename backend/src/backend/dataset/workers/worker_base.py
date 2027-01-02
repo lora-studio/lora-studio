@@ -9,7 +9,6 @@ import os
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import threading
 import uuid
 from collections.abc import AsyncIterator
@@ -17,10 +16,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from backend.config import get_ml_python
+from backend.config import get_ml_python, get_staging_cache_dir
 from backend.dataset.schemas import DatasetItem, WorkerJobStatus
 from backend.dataset.workers.worker_progress import format_tqdm_status
 from backend.dataset.workers.worker_runner import run_worker_subprocess
+from backend.path_safety import safe_subpath
 from backend.process_utils import strip_inherited_python_env, terminate_process_tree
 from backend.sse import EventBroker, format_sse_data
 from backend.system.gpu.amd import apply_rocm_runtime_env, get_primary_amd_architecture
@@ -151,7 +151,9 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
         context: Any = None,
         profile: dict[str, Any] | None = None,
     ) -> StatusT:
-        manifest_file = Path(tempfile.gettempdir()) / f"{self.manifest_prefix}_{job_id}.json"
+        manifest_file = safe_subpath(
+            get_staging_cache_dir(), f"{self.manifest_prefix}_{job_id}.json"
+        )
         manifest_payload = json.dumps(manifest, ensure_ascii=False)
         await asyncio.to_thread(manifest_file.write_text, manifest_payload, "utf-8")
 

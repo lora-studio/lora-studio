@@ -128,6 +128,9 @@ class VideoFpsManager(BaseDatasetWorkerManager[VideoResampleFpsJobStatus]):
         staging_path, target_path, backup_path = paths
         if not staging_path.is_file():
             return None
+        if service.get_item(dataset_id, item_id) is None:
+            staging_path.unlink(missing_ok=True)
+            return None
         target_path.parent.mkdir(parents=True, exist_ok=True)
         staging_path.replace(target_path)
         return service.commit_modified_video_item(dataset_id, item_id, target_path, backup_path)

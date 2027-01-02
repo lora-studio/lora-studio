@@ -9,7 +9,7 @@ import subprocess
 import threading
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -33,6 +33,9 @@ from backend.system.ml_runtime import format_exception
 from backend.system.settings import get_app_settings
 from backend.system.storage import resolve_worker_hf_repo, touch_model_usage
 
+_PREVIEW_SESSION_TTL_SEC = 30 * 60
+_MAX_COMPLETED_PREVIEW_SESSIONS = 16
+
 
 def _is_preview_terminal_event(event: dict[str, Any]) -> bool:
     status_payload = event.get("status")
@@ -53,6 +56,7 @@ class _PreviewSession:
     process: subprocess.Popen[str] | None = None
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
     cancelled: bool = False
+    finished_at: float | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
     broker: EventBroker = field(init=False)
 
@@ -102,9 +106,36 @@ class UpscalePreviewManager:
         with session.lock:
             return session.status.model_copy(deep=True)
 
+    def _prune_stale_sessions(self) -> None:
+        now = time.monotonic()
+        stale_dirs: list[Path] = []
+        with self._sessions_lock:
+            terminal: list[tuple[str, float, _PreviewSession]] = []
+            for sid, sess in list(self._sessions.items()):
+                with sess.lock:
+                    is_done = sess.status.status in ("completed", "cancelled", "failed")
+                    fin = sess.finished_at
+                    has_subs = sess.broker.has_subscribers()
+                if not is_done or has_subs or fin is None:
+                    continue
+                if (now - fin) >= _PREVIEW_SESSION_TTL_SEC:
+                    self._sessions.pop(sid, None)
+                    stale_dirs.append(sess.session_dir)
+                else:
+                    terminal.append((sid, fin, sess))
+            if len(terminal) > _MAX_COMPLETED_PREVIEW_SESSIONS:
+                terminal.sort(key=lambda entry: entry[1])
+                excess = len(terminal) - _MAX_COMPLETED_PREVIEW_SESSIONS
+                for sid, _fin, sess in terminal[:excess]:
+                    self._sessions.pop(sid, None)
+                    stale_dirs.append(sess.session_dir)
+        for stale_dir in stale_dirs:
+            shutil.rmtree(stale_dir, ignore_errors=True)
+
     def get_active_for_item(
         self, dataset_id: str, item_id: str
     ) -> UpscalePreviewSessionStatus | None:
+        self._prune_stale_sessions()
         with self._sessions_lock:
             matching = [
                 sess
@@ -154,6 +185,7 @@ class UpscalePreviewManager:
                 raise ValueError(f"Unknown upscale model: {model}")
 
         await self._discard_existing_for_item(dataset_id, item_id)
+        await asyncio.to_thread(self._prune_stale_sessions)
 
         session_id = uuid.uuid4().hex[:12]
         validate_safe_segment(session_id, "session_id")
@@ -251,6 +283,11 @@ class UpscalePreviewManager:
                                 rendered_path=target_path,
                                 elapsed_ms=elapsed_ms,
                             )
+                        except LookupError:
+                            with session.lock:
+                                session.cancelled = True
+                            ok = False
+                            err_msg = "Photo was deleted while preview was running."
                         except Exception as save_exc:
                             ok = False
                             err_msg = format_exception(save_exc)
@@ -310,6 +347,7 @@ class UpscalePreviewManager:
                         session.status.error = first_err
                         session.status.message = first_err
                         event_type = "error"
+                session.finished_at = time.monotonic()
                 snap = session.status.model_dump()
             self._broadcast_threadsafe(loop, session, {"type": event_type, "status": snap})
         except Exception as exc:
@@ -318,6 +356,7 @@ class UpscalePreviewManager:
                 session.status.status = "failed"
                 session.status.error = err
                 session.status.message = err
+                session.finished_at = time.monotonic()
                 snap = session.status.model_dump()
             self._broadcast_threadsafe(loop, session, {"type": "error", "status": snap})
 
@@ -354,6 +393,7 @@ class UpscalePreviewManager:
             if session.status.status == "running":
                 session.status.status = "cancelled"
                 session.status.message = "Preview generation cancelled and VRAM released."
+                session.finished_at = time.monotonic()
             snap = session.status.model_dump()
             copy = session.status.model_copy(deep=True)
         self._broadcast(session, {"type": "status", "status": snap})
@@ -450,6 +490,7 @@ class UpscalePreviewManager:
             yield chunk
 
     def list_active_sessions(self) -> list[UpscalePreviewSessionStatus]:
+        self._prune_stale_sessions()
         with self._sessions_lock:
             sessions = list(self._sessions.values())
         active: list[UpscalePreviewSessionStatus] = []
@@ -479,6 +520,20 @@ class UpscalePreviewManager:
                 (sess.status.item_id, sid)
                 for sid, sess in self._sessions.items()
                 if sess.status.dataset_id == dataset_id
+            ]
+        for item_id, sid in targets:
+            await self.discard(dataset_id, item_id, sid)
+
+    async def discard_for_items(self, dataset_id: str, item_ids: Iterable[str]) -> None:
+        """Cancel and discard any preview sessions targeting ``item_ids``."""
+        target_ids = set(item_ids)
+        if not target_ids:
+            return
+        with self._sessions_lock:
+            targets = [
+                (sess.status.item_id, sid)
+                for sid, sess in self._sessions.items()
+                if sess.status.dataset_id == dataset_id and sess.status.item_id in target_ids
             ]
         for item_id, sid in targets:
             await self.discard(dataset_id, item_id, sid)

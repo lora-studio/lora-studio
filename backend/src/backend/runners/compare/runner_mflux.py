@@ -138,6 +138,9 @@ def run_mflux_comparison(
                 creationflags=creationflags,
             )
             set_process(proc)
+            if is_cancelled():
+                terminate_process_tree(proc)
+                return (True, None)
             assert proc.stdout is not None
             for raw_line in proc.stdout:
                 line = clean_subprocess_line(raw_line)

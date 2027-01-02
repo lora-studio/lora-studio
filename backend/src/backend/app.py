@@ -30,6 +30,10 @@ from backend.dataset.workers.upscale_preview_manager import upscale_preview_mana
 from backend.dataset.workers.video_caption_manager import video_caption_manager
 from backend.dataset.workers.video_fps_manager import video_fps_manager
 from backend.dataset.workers.video_split_manager import video_split_manager
+from backend.dataset.workers.worker_runs import (
+    cleanup_orphaned_worker_artifacts,
+    reconcile_orphaned_worker_runs,
+)
 from backend.db import init_db
 from backend.runners.catalog.registry_sync import run_startup_catalog_sync
 from backend.runners.compare.manager import training_comparison_manager
@@ -93,6 +97,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     _start_stdin_eof_watcher(lifespan_exiting)
     init_db()
     upscale_preview_manager.cleanup_orphaned_previews()
+    shutdown_keyframe_sessions()
+    cleanup_orphaned_worker_artifacts()
+    reconcile_orphaned_worker_runs()
     training_manager.reconcile_orphaned_jobs()
     try:
         await asyncio.to_thread(purge_expired_trashed_datasets)

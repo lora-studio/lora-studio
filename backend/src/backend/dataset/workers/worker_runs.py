@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sqlite3
+from contextlib import suppress
 from typing import Any
 
 from pydantic import BaseModel, Field
 
+from backend.config import get_projects_dir, get_staging_cache_dir
 from backend.dataset.workers.worker_diagnosis import DatasetWorkerDiagnosis
 from backend.db import get_conn
 from backend.utils import utc_now_iso
@@ -243,11 +246,69 @@ def list_dataset_worker_runs(
     return [_row_to_run(row) for row in rows]
 
 
+def reconcile_orphaned_worker_runs() -> int:
+    """Mark dataset worker runs left in 'running' after a backend restart as stopped."""
+    now = utc_now_iso()
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            UPDATE dataset_worker_runs
+            SET status = 'stopped',
+                error_message = COALESCE(
+                    error_message,
+                    'Interrupted because the backend restarted before this task finished.'
+                ),
+                finished_at = COALESCE(finished_at, ?)
+            WHERE status = 'running'
+            """,
+            (now,),
+        )
+    return int(cur.rowcount or 0)
+
+
+def cleanup_orphaned_worker_artifacts() -> None:
+    """Remove orphaned staging manifests and partial ``.staging_*`` files inside data_dir."""
+    staging_dir = get_staging_cache_dir(create=False)
+    if staging_dir.is_dir():
+        for child in staging_dir.iterdir():
+            if child.is_dir():
+                shutil.rmtree(child, ignore_errors=True)
+            else:
+                with suppress(OSError):
+                    child.unlink(missing_ok=True)
+
+    projects_dir = get_projects_dir(create=False)
+    if not projects_dir.is_dir():
+        return
+    for project_dir in projects_dir.iterdir():
+        if not project_dir.is_dir():
+            continue
+        uploads_dir = project_dir / "uploads"
+        if not uploads_dir.is_dir():
+            continue
+        for entry in uploads_dir.glob(".staging_*"):
+            if entry.is_file():
+                with suppress(OSError):
+                    entry.unlink(missing_ok=True)
+        variants_root = uploads_dir / "variants"
+        if not variants_root.is_dir():
+            continue
+        for item_dir in variants_root.iterdir():
+            if not item_dir.is_dir():
+                continue
+            for entry in item_dir.glob(".staging_*"):
+                if entry.is_file():
+                    with suppress(OSError):
+                        entry.unlink(missing_ok=True)
+
+
 __all__ = [
     "DatasetWorkerRun",
+    "cleanup_orphaned_worker_artifacts",
     "create_dataset_worker_run",
     "finish_dataset_worker_run",
     "get_dataset_worker_run",
     "list_dataset_worker_runs",
+    "reconcile_orphaned_worker_runs",
     "update_dataset_worker_run_fields",
 ]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
@@ -156,11 +157,14 @@ def transform_dataset_item(
     response_model=BatchResult,
     operation_id="deleteDatasetItems",
 )
-def delete_dataset_items(dataset_id: str, payload: DeleteItemsRequest) -> BatchResult:
-    ds = service.get_dataset(dataset_id)
+async def delete_dataset_items(dataset_id: str, payload: DeleteItemsRequest) -> BatchResult:
+    from backend.dataset.workers.upscale_preview_manager import upscale_preview_manager
+
+    ds = await asyncio.to_thread(service.get_dataset, dataset_id)
     if ds is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
-    deleted = service.delete_items(ds.id, payload.item_ids)
+    await upscale_preview_manager.discard_for_items(ds.id, payload.item_ids)
+    deleted = await asyncio.to_thread(service.delete_items, ds.id, payload.item_ids)
     return BatchResult(updated_count=deleted, matched_count=deleted)
 
 
