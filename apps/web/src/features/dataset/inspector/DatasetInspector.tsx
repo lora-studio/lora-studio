@@ -22,6 +22,10 @@ interface DatasetInspectorProps {
   onInspectorTabChange: (tab: InspectorTab) => void;
   activeItem: DatasetItem | null;
   imageRevision: number;
+  captionDraft?: string;
+  unsavedDraftCount?: number;
+  onCaptionDraftChange: (itemId: string, nextCaption: string, savedCaption: string) => void;
+  onRevertCaptionDraft: (itemId: string) => void;
   totalItemsCount: number;
   selectedCount: number;
   defaultTriggerWord: string;
@@ -69,6 +73,10 @@ export function DatasetInspector({
   onInspectorTabChange,
   activeItem,
   imageRevision,
+  captionDraft,
+  unsavedDraftCount = 0,
+  onCaptionDraftChange,
+  onRevertCaptionDraft,
   totalItemsCount,
   selectedCount,
   defaultTriggerWord,
@@ -135,6 +143,13 @@ export function DatasetInspector({
           >
             <TabsTrigger value="item" className="min-w-0 gap-1 rounded-none px-1.5 text-xs">
               <span className="truncate">Inspector</span>
+              {unsavedDraftCount > 0 && (
+                <span
+                  className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                  title={`${unsavedDraftCount} unsaved caption draft${unsavedDraftCount === 1 ? "" : "s"}`}
+                  aria-label={`${unsavedDraftCount} unsaved caption draft${unsavedDraftCount === 1 ? "" : "s"}`}
+                />
+              )}
             </TabsTrigger>
             <TabsTrigger value="batch" className="min-w-0 gap-1 rounded-none px-1.5 text-xs">
               <span className="truncate">Batch</span>
@@ -165,6 +180,9 @@ export function DatasetInspector({
                 activeItem={activeItem}
                 triggerWord={defaultTriggerWord}
                 imageRevision={imageRevision}
+                captionDraft={captionDraft}
+                onCaptionDraftChange={onCaptionDraftChange}
+                onRevertCaptionDraft={onRevertCaptionDraft}
                 onOpenPhoto={onOpenPhoto}
                 onUpscaleItem={onUpscaleItem}
                 onToggleExclude={onToggleExclude}

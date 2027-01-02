@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { hasOpenPopupOverlay } from "@/lib/app/dom-overlays";
 
 interface UseCardGridSelectionParams {
   orderedIds: readonly string[];
@@ -97,6 +98,7 @@ export function useCardGridSelection({
     if (!enabled || hasBlockingModal) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
       const isEditable =
         target &&
@@ -109,6 +111,7 @@ export function useCardGridSelection({
         setRawSelectedIds(new Set(orderedIds));
         lastClickedRef.current = orderedIds[orderedIds.length - 1];
       } else if (e.key === "Escape" && selectedIds.size > 0) {
+        if (hasOpenPopupOverlay()) return;
         e.preventDefault();
         setRawSelectedIds(new Set());
         lastClickedRef.current = null;

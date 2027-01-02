@@ -15,6 +15,7 @@ interface GalleryPhotoCardProps {
   triggerWord?: string;
   isSelected: boolean;
   isActive: boolean;
+  hasUnsavedCaption?: boolean;
   isFocusable: boolean;
   colIndex: number;
   hasAnySelection: boolean;
@@ -40,6 +41,7 @@ export function GalleryPhotoCard({
   triggerWord,
   isSelected,
   isActive,
+  hasUnsavedCaption = false,
   isFocusable,
   colIndex,
   hasAnySelection,
@@ -155,6 +157,15 @@ export function GalleryPhotoCard({
               </Tooltip>
             ) : null}
 
+            {/* Unsaved draft indicator when footer is hidden */}
+            {hasUnsavedCaption && displayMode === "media" && (
+              <span
+                title="Unsaved caption draft"
+                aria-label="Unsaved caption draft"
+                className="pointer-events-none absolute bottom-2 left-2 z-10 size-2.5 rounded-full bg-amber-500 ring-2 ring-background/85 transition-opacity duration-150 group-hover:opacity-0"
+              />
+            )}
+
             {/* Hover-only metadata overlay */}
             <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-center justify-between gap-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
               <span
@@ -199,6 +210,7 @@ export function GalleryPhotoCard({
           isSelected={isSelected}
           isActive={isActive}
           isExcluded={isExcluded}
+          hasUnsavedCaption={hasUnsavedCaption}
         />
       </ContextMenuTrigger>
 

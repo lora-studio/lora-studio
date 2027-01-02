@@ -36,6 +36,7 @@ interface DatasetViewportProps {
   onTrainDataset: (datasetId: string) => void;
   selectedIds: Set<string>;
   activeItemId: string | null;
+  unsavedCaptionIds?: Set<string>;
   imageRevisions: Record<string, number>;
   buckets: BucketDistributionResponse | null;
   analytics: DatasetAnalyticsResponse | null;
@@ -86,6 +87,7 @@ export function DatasetViewport({
   onTrainDataset,
   selectedIds,
   activeItemId,
+  unsavedCaptionIds,
   imageRevisions,
   buckets,
   analytics,
@@ -160,6 +162,7 @@ export function DatasetViewport({
           items={items}
           selectedIds={selectedIds}
           activeItemId={activeItemId}
+          unsavedCaptionIds={unsavedCaptionIds}
           imageRevisions={imageRevisions}
           onSelect={onSelect}
           onOpenPhoto={onOpenPhoto}

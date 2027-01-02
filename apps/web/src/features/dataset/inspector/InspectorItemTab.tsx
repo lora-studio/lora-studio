@@ -37,6 +37,9 @@ interface InspectorItemTabProps {
   activeItem: DatasetItem | null;
   triggerWord: string;
   imageRevision: number;
+  captionDraft?: string;
+  onCaptionDraftChange: (itemId: string, nextCaption: string, savedCaption: string) => void;
+  onRevertCaptionDraft: (itemId: string) => void;
   onOpenPhoto: (itemId: string, mode?: "view" | "crop") => void;
   onUpscaleItem?: (itemId: string) => void;
   onToggleExclude: (item: DatasetItem) => Promise<void>;
@@ -55,6 +58,9 @@ export function InspectorItemTab({
   activeItem,
   triggerWord,
   imageRevision,
+  captionDraft,
+  onCaptionDraftChange,
+  onRevertCaptionDraft,
   onOpenPhoto,
   onUpscaleItem,
   onToggleExclude,
@@ -102,9 +108,12 @@ export function InspectorItemTab({
         />
         <Separator />
         <InspectorCaptionEditor
-          key={`${activeItem.id}:${activeItem.caption}`}
+          key={activeItem.id}
           item={activeItem}
           triggerWord={triggerWord}
+          draftValue={captionDraft}
+          onDraftChange={(next) => onCaptionDraftChange(activeItem.id, next, activeItem.caption)}
+          onRevertDraft={() => onRevertCaptionDraft(activeItem.id)}
           onSaveCaption={onSaveCaption}
           onToggleIncludeTrigger={onToggleIncludeTrigger}
         />
@@ -381,9 +390,12 @@ export function InspectorItemTab({
       <Separator />
 
       <InspectorCaptionEditor
-        key={`${activeItem.id}:${activeItem.caption}`}
+        key={activeItem.id}
         item={activeItem}
         triggerWord={triggerWord}
+        draftValue={captionDraft}
+        onDraftChange={(next) => onCaptionDraftChange(activeItem.id, next, activeItem.caption)}
+        onRevertDraft={() => onRevertCaptionDraft(activeItem.id)}
         onSaveCaption={onSaveCaption}
         onToggleIncludeTrigger={onToggleIncludeTrigger}
       />

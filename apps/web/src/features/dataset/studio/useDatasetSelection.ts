@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DatasetItem } from "@/lib/api";
 import type { DatasetViewMode } from "@/lib/app/router";
+import { hasOpenPopupOverlay } from "@/lib/app/dom-overlays";
 import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
 
 interface UseDatasetSelectionParams {
@@ -49,6 +50,7 @@ export function useDatasetSelection({
     if (hasBlockingModal) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
       const isEditable =
         target &&
@@ -60,6 +62,7 @@ export function useDatasetSelection({
         e.preventDefault();
         setSelectedIds(new Set(items.map((it) => it.id)));
       } else if (e.key === "Escape" && selectedIds.size > 0) {
+        if (hasOpenPopupOverlay()) return;
         e.preventDefault();
         setSelectedIds(new Set());
       }

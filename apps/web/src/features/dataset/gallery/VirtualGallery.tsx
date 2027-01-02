@@ -26,6 +26,7 @@ interface VirtualGalleryProps {
   items: DatasetItem[];
   selectedIds: Set<string>;
   activeItemId: string | null;
+  unsavedCaptionIds?: Set<string>;
   imageRevisions?: Record<string, number>;
   onSelect: (itemId: string, opts: { multi: boolean; range: boolean }) => void;
   onOpenPhoto: (item: DatasetItem, mode?: PhotoOpenMode) => void;
@@ -74,6 +75,7 @@ export function VirtualGallery({
   items,
   selectedIds,
   activeItemId,
+  unsavedCaptionIds,
   imageRevisions,
   onSelect,
   onOpenPhoto,
@@ -272,6 +274,7 @@ export function VirtualGallery({
                       triggerWord={triggerWord}
                       isSelected={isSelected}
                       isActive={activeItemId === item.id}
+                      hasUnsavedCaption={unsavedCaptionIds?.has(item.id) ?? false}
                       isFocusable={isFocusable}
                       colIndex={idxInRow + 1}
                       hasAnySelection={selectedIds.size > 0}
@@ -297,6 +300,7 @@ export function VirtualGallery({
                       triggerWord={triggerWord}
                       isSelected={isSelected}
                       isActive={activeItemId === item.id}
+                      hasUnsavedCaption={unsavedCaptionIds?.has(item.id) ?? false}
                       isFocusable={isFocusable}
                       colIndex={idxInRow + 1}
                       hasAnySelection={selectedIds.size > 0}
