@@ -130,10 +130,11 @@ export function useModelCatalog(backendReady: boolean) {
       setTogglingSync(true);
       setError(null);
       try {
-        await api.updateAppSettings({
+        const updatedSettings = await api.updateAppSettings({
           clear_hf_token: false,
           model_registry_sync_enabled: enabled,
         });
+        setCachedValue(CACHE_KEYS.appSettings, updatedSettings);
         await loadCatalog({ syncUrlInput: false });
       } catch (err) {
         const msg = getErrorMessage(err, "Failed to update sync setting.");
@@ -150,10 +151,11 @@ export function useModelCatalog(backendReady: boolean) {
     setSavingUrl(true);
     setError(null);
     try {
-      await api.updateAppSettings({
+      const updatedSettings = await api.updateAppSettings({
         clear_hf_token: false,
         model_registry_url: registryUrlInput.trim(),
       });
+      setCachedValue(CACHE_KEYS.appSettings, updatedSettings);
       toast.success("Model registry URL updated.");
       await loadCatalog({ syncUrlInput: true });
     } catch (err) {
@@ -169,10 +171,11 @@ export function useModelCatalog(backendReady: boolean) {
     setSavingUrl(true);
     setError(null);
     try {
-      await api.updateAppSettings({
+      const updatedSettings = await api.updateAppSettings({
         clear_hf_token: false,
         model_registry_url: "",
       });
+      setCachedValue(CACHE_KEYS.appSettings, updatedSettings);
       toast.success("Reset model registry URL to default.");
       await loadCatalog({ syncUrlInput: true });
     } catch (err) {

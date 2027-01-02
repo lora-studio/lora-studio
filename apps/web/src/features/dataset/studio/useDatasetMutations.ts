@@ -9,6 +9,7 @@ import {
   type ImageTransformRequest,
   type TagFrequencyMode,
 } from "@/lib/api";
+import { CACHE_KEYS, invalidateCache } from "@/lib/app/query-cache";
 import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { getErrorMessage } from "@/lib/utils";
 import { useBatchCaptionMutations } from "./useBatchCaptionMutations";
@@ -96,6 +97,7 @@ export function useDatasetMutations({
           reset_trim: false,
         });
         replaceUpdatedItem(updated);
+        invalidateCache(CACHE_KEYS.datasets);
         void Promise.all([loadDatasetMeta(activeDatasetId, tagMode), loadDatasets()]).catch(
           () => {},
         );
@@ -119,6 +121,7 @@ export function useDatasetMutations({
           reset_trim: false,
         });
         replaceUpdatedItem(updated);
+        invalidateCache(CACHE_KEYS.datasets);
         void Promise.all([loadDatasetMeta(activeDatasetId, tagMode), loadDatasets()]).catch(
           () => {},
         );
@@ -161,6 +164,7 @@ export function useDatasetMutations({
         reset_trim: false,
       });
       replaceUpdatedItem(updated);
+      invalidateCache(CACHE_KEYS.datasets);
       void Promise.all([loadDatasets(), loadDatasetMeta(activeDatasetId, tagMode)]).catch(() => {});
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to update image status"));
@@ -203,6 +207,7 @@ export function useDatasetMutations({
         await Promise.all(calls);
         toast.success(`Included ${targets.length} item(s)`);
       }
+      invalidateCache(CACHE_KEYS.datasets);
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to update item status"));
@@ -268,6 +273,8 @@ export function useDatasetMutations({
       });
       replaceUpdatedItem(updated);
       bumpImageRevision(itemId);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Clip trimmed permanently (original backed up)");
     } catch (err) {
@@ -281,6 +288,8 @@ export function useDatasetMutations({
       const updated = await api.revertVideoOriginal(activeDatasetId, itemId);
       replaceUpdatedItem(updated);
       bumpImageRevision(itemId);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success("Reverted to original clip");
     } catch (err) {
@@ -294,6 +303,8 @@ export function useDatasetMutations({
       const updated = await api.transformItem(activeDatasetId, itemId, req);
       replaceUpdatedItem(updated);
       bumpImageRevision(itemId);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       void loadDatasetMeta(activeDatasetId, tagMode);
       toast.success(TRANSFORM_SUCCESS_LABELS[req.operation]);
     } catch (err) {
@@ -316,6 +327,9 @@ export function useDatasetMutations({
       if (activeItemId && idSet.has(activeItemId)) {
         setActiveItemId(null);
       }
+      invalidateCache(CACHE_KEYS.datasets);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
       toast.success(`Removed ${res.updated_count} image(s)`);
     } catch (err) {
@@ -336,6 +350,9 @@ export function useDatasetMutations({
         return next;
       });
       if (activeItemId === itemId) setActiveItemId(null);
+      invalidateCache(CACHE_KEYS.datasets);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
       toast.success(
         deletedItem?.media_type === "video"

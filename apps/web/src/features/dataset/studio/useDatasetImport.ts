@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { PendingImportSetup } from "@/features/dataset/shared/EditDatasetDialog";
 import { api, type CollectionImportResult, type ImportResult } from "@/lib/api";
+import { CACHE_KEYS, invalidateCache } from "@/lib/app/query-cache";
 import { extractDroppedFiles, isTauriRuntime, type UploadFileEntry } from "@/lib/runtime/file-drop";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -57,6 +58,9 @@ export function useDatasetImport({
       setImporting(true);
       try {
         const res = await api.importPaths(activeDatasetId, paths, true);
+        invalidateCache(CACHE_KEYS.datasets);
+        invalidateCache(CACHE_KEYS.storageOverview);
+        invalidateCache(CACHE_KEYS.diskUsagePrefix);
         await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
         reportImportResult(res);
       } catch (err) {
@@ -74,6 +78,9 @@ export function useDatasetImport({
       setImporting(true);
       try {
         const res = await api.uploadImages(activeDatasetId, entries);
+        invalidateCache(CACHE_KEYS.datasets);
+        invalidateCache(CACHE_KEYS.storageOverview);
+        invalidateCache(CACHE_KEYS.diskUsagePrefix);
         await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
         reportImportResult(res);
       } catch (err) {
@@ -101,6 +108,9 @@ export function useDatasetImport({
         });
         return;
       }
+      invalidateCache(CACHE_KEYS.datasets);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       await loadDatasets();
       navigateToDataset(res.dataset.id);
       toast.success(

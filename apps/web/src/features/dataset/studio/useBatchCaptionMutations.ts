@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { CACHE_KEYS, invalidateCache } from "@/lib/app/query-cache";
 import { getErrorMessage } from "@/lib/utils";
 
 interface UseBatchCaptionMutationsParams {
@@ -29,6 +30,7 @@ export function useBatchCaptionMutations({
         separator,
         item_ids: targetIds,
       });
+      invalidateCache(CACHE_KEYS.datasets);
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
       toast.success(`Updated ${res.updated_count} caption(s)`);
     } catch (err) {
@@ -53,6 +55,7 @@ export function useBatchCaptionMutations({
         item_ids: targetIds,
       });
       if (!opts.dryRun) {
+        invalidateCache(CACHE_KEYS.datasets);
         await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
         toast.success(`Replaced text in ${res.updated_count} caption(s)`);
       }
@@ -84,6 +87,7 @@ export function useBatchCaptionMutations({
         item_ids: targetIds,
       });
       if (!opts.dryRun) {
+        invalidateCache(CACHE_KEYS.datasets);
         await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
         toast.success(`Cleaned ${res.updated_count} caption(s)`);
       }
@@ -105,6 +109,7 @@ export function useBatchCaptionMutations({
         include_trigger: includeTrigger,
         item_ids: targetIds,
       });
+      invalidateCache(CACHE_KEYS.datasets);
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
       toast.success(
         `${includeTrigger ? "Enabled" : "Disabled"} trigger on ${res.updated_count} item(s)`,
@@ -118,6 +123,7 @@ export function useBatchCaptionMutations({
     if (!activeDatasetId) return;
     try {
       const res = await api.undoBatchCaptions(activeDatasetId);
+      invalidateCache(CACHE_KEYS.datasets);
       await Promise.all([loadDatasets(), loadDatasetContents(activeDatasetId)]);
       toast.success(`Reverted ${res.updated_count} caption(s)`);
     } catch (err) {
