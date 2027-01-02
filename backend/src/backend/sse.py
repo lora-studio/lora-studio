@@ -49,6 +49,7 @@ class EventBroker:
         )
         self._lock = threading.Lock()
         self._is_terminal = is_terminal
+        self._pending_threadsafe = 0
 
     @property
     def subscribers(self) -> set[asyncio.Queue[dict[str, Any]]]:
@@ -89,6 +90,13 @@ class EventBroker:
                     with contextlib.suppress(asyncio.QueueFull):
                         queue.put_nowait(event)
 
+    def _deliver_threadsafe(self, event: dict[str, Any], terminal: bool | None) -> None:
+        try:
+            self.publish(event, terminal)
+        finally:
+            with self._lock:
+                self._pending_threadsafe = max(0, self._pending_threadsafe - 1)
+
     def publish_threadsafe(
         self,
         loop: asyncio.AbstractEventLoop | None,
@@ -106,8 +114,13 @@ class EventBroker:
             if running is loop:
                 self.publish(event, terminal)
             else:
-                with contextlib.suppress(RuntimeError):
-                    loop.call_soon_threadsafe(self.publish, event, terminal)
+                with self._lock:
+                    self._pending_threadsafe += 1
+                try:
+                    loop.call_soon_threadsafe(self._deliver_threadsafe, event, terminal)
+                except RuntimeError:
+                    with self._lock:
+                        self._pending_threadsafe = max(0, self._pending_threadsafe - 1)
         elif fallback_direct:
             self.publish(event, terminal)
 
@@ -117,6 +130,8 @@ class EventBroker:
         initial_event: Callable[[], tuple[dict[str, Any], bool]] | dict[str, Any],
         stop_on_event: Callable[[dict[str, Any]], bool] | None = None,
         stop_when_empty: Callable[[], bool] | None = None,
+        final_event: Callable[[], dict[str, Any]] | None = None,
+        drain_timeout_sec: float = 0.5,
         maxsize: int = 256,
         keepalive_sec: float = DEFAULT_SSE_KEEPALIVE_SEC,
         on_close: Callable[[], None] | None = None,
@@ -125,24 +140,41 @@ class EventBroker:
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=maxsize)
         self.add_subscriber(queue)
         stop_check = stop_on_event or self._is_terminal
+        terminal_sent = False
         try:
             if callable(initial_event):
                 first_payload, should_stop = initial_event()
             else:
                 first_payload, should_stop = initial_event, False
             yield format_sse_data(first_payload)
-            if should_stop:
+            if should_stop or (stop_check is not None and stop_check(first_payload)):
                 return
             while True:
-                if stop_when_empty is not None and stop_when_empty() and queue.empty():
-                    break
+                is_done_now = stop_when_empty is not None and stop_when_empty()
+                if is_done_now and queue.empty():
+                    with self._lock:
+                        has_pending = self._pending_threadsafe > 0
+                    if has_pending:
+                        await asyncio.sleep(0)
+                        continue
+                    timeout = min(keepalive_sec, drain_timeout_sec)
+                else:
+                    timeout = keepalive_sec
                 try:
-                    event = await asyncio.wait_for(queue.get(), timeout=keepalive_sec)
+                    event = await asyncio.wait_for(queue.get(), timeout=timeout)
                     yield format_sse_data(event)
                     if stop_check is not None and stop_check(event):
+                        terminal_sent = True
                         break
                 except TimeoutError:
                     if stop_when_empty is not None and stop_when_empty() and queue.empty():
+                        with self._lock:
+                            has_pending = self._pending_threadsafe > 0
+                        if has_pending:
+                            await asyncio.sleep(0)
+                            continue
+                        if final_event is not None and not terminal_sent:
+                            yield format_sse_data(final_event())
                         break
                     yield SSE_KEEPALIVE_CHUNK
         finally:

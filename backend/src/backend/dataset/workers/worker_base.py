@@ -296,14 +296,21 @@ class BaseDatasetWorkerManager[StatusT: WorkerJobStatus]:
             yield format_sse_data({"type": "status", "status": idle.model_dump()})
             return
 
+        def _initial_event() -> tuple[dict[str, Any], bool]:
+            with session.lock:
+                snap = session.status.model_dump()
+                is_done = session.status.status in ("completed", "cancelled", "failed")
+            return {"type": "status", "status": snap}, is_done
+
         def _is_done() -> bool:
             with session.lock:
                 return session.status.status in ("completed", "cancelled", "failed")
 
         async for chunk in session.broker.stream(
-            initial_event=lambda: ({"type": "status", "status": self._status_dump(session)}, False),
-            stop_on_event=lambda event: event.get("type") in ("done", "error"),
+            initial_event=_initial_event,
+            stop_on_event=_is_worker_terminal_event,
             stop_when_empty=_is_done,
+            final_event=lambda: {"type": "status", "status": self._status_dump(session)},
             maxsize=256,
         ):
             yield chunk
