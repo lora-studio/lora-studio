@@ -3,7 +3,8 @@ mod storage;
 
 use backend::{BackendManager, BackendStatus};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 use storage::{
     StorageMigrationGuard, change_data_dir, cleanup_previous_data_dir, dismiss_previous_data_dir,
     get_data_dir_info,
@@ -15,10 +16,104 @@ use tauri::{
 };
 
 const APP_CLOSE_REQUESTED_EVENT: &str = "app-close-requested";
+const CLOSE_GUARD_ACK_TIMEOUT: Duration = Duration::from_millis(2500);
 
 #[derive(Clone, Default)]
 struct CloseGuardState {
     ready: Arc<AtomicBool>,
+    pending_request_id: Arc<AtomicU64>,
+    next_request_id: Arc<AtomicU64>,
+    exiting: Arc<AtomicBool>,
+}
+
+impl CloseGuardState {
+    fn register(&self) {
+        self.ready.store(true, Ordering::SeqCst);
+    }
+
+    fn unregister(&self) {
+        self.ready.store(false, Ordering::SeqCst);
+        self.pending_request_id.store(0, Ordering::SeqCst);
+    }
+
+    fn begin_close_request(&self) -> Option<u64> {
+        if !self.ready.load(Ordering::SeqCst) || self.exiting.load(Ordering::SeqCst) {
+            return None;
+        }
+        let id = self.next_request_id.fetch_add(1, Ordering::SeqCst) + 1;
+        if self
+            .pending_request_id
+            .compare_exchange(0, id, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            Some(id)
+        } else {
+            // A previous close request was never acknowledged; treat webview as stuck.
+            self.ready.store(false, Ordering::SeqCst);
+            None
+        }
+    }
+
+    fn acknowledge(&self) {
+        self.pending_request_id.store(0, Ordering::SeqCst);
+    }
+
+    fn take_timed_out_request(&self, request_id: u64) -> bool {
+        if self
+            .pending_request_id
+            .compare_exchange(request_id, 0, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            self.ready.store(false, Ordering::SeqCst);
+            true
+        } else {
+            false
+        }
+    }
+
+    fn try_begin_exit(&self) -> bool {
+        self.exiting
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    }
+}
+
+fn force_shutdown_and_exit(app: AppHandle) {
+    if !app.state::<CloseGuardState>().try_begin_exit() {
+        return;
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+    }
+    std::thread::spawn(move || {
+        app.state::<BackendManager>().shutdown();
+        app.exit(0);
+    });
+}
+
+fn handle_close_request(app: &AppHandle, source: &'static str) -> bool {
+    let guard = app.state::<CloseGuardState>().inner().clone();
+    let Some(request_id) = guard.begin_close_request() else {
+        force_shutdown_and_exit(app.clone());
+        return false;
+    };
+    if app.emit(APP_CLOSE_REQUESTED_EVENT, source).is_err() {
+        guard.unregister();
+        force_shutdown_and_exit(app.clone());
+        return false;
+    }
+    let watchdog_app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(CLOSE_GUARD_ACK_TIMEOUT);
+        if guard.take_timed_out_request(request_id) {
+            log::warn!(
+                "Close guard did not acknowledge close request within {:?}; forcing exit",
+                CLOSE_GUARD_ACK_TIMEOUT
+            );
+            force_shutdown_and_exit(watchdog_app);
+        }
+    });
+    true
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -55,7 +150,17 @@ fn restore_main_window(app: &AppHandle) {
 
 #[tauri::command]
 fn register_close_guard(state: State<'_, CloseGuardState>) {
-    state.ready.store(true, Ordering::SeqCst);
+    state.register();
+}
+
+#[tauri::command]
+fn unregister_close_guard(state: State<'_, CloseGuardState>) {
+    state.unregister();
+}
+
+#[tauri::command]
+fn ack_close_request(state: State<'_, CloseGuardState>) {
+    state.acknowledge();
 }
 
 #[tauri::command]
@@ -82,7 +187,14 @@ fn show_main_window(app: AppHandle) {
 }
 
 #[tauri::command]
-async fn confirm_exit(app: AppHandle, manager: State<'_, BackendManager>) -> Result<(), String> {
+async fn confirm_exit(
+    app: AppHandle,
+    manager: State<'_, BackendManager>,
+    close_guard: State<'_, CloseGuardState>,
+) -> Result<(), String> {
+    if !close_guard.try_begin_exit() {
+        return Ok(());
+    }
     let mgr = manager.inner().clone();
     let _ = tauri::async_runtime::spawn_blocking(move || mgr.shutdown()).await;
     app.exit(0);
@@ -134,6 +246,8 @@ pub fn run() {
         .manage(migration_guard)
         .invoke_handler(tauri::generate_handler![
             register_close_guard,
+            unregister_close_guard,
+            ack_close_request,
             get_window_chrome_info,
             get_backend_status,
             restart_backend,
@@ -184,12 +298,7 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => restore_main_window(app),
                     "quit" => {
-                        let guard_ready =
-                            app.state::<CloseGuardState>().ready.load(Ordering::SeqCst);
-                        if !guard_ready || app.emit(APP_CLOSE_REQUESTED_EVENT, "tray").is_err() {
-                            app.state::<BackendManager>().shutdown();
-                            app.exit(0);
-                        }
+                        let _ = handle_close_request(app, "tray");
                     }
                     _ => {}
                 })
@@ -216,16 +325,8 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let guard_ready = window
-                    .app_handle()
-                    .state::<CloseGuardState>()
-                    .ready
-                    .load(Ordering::SeqCst);
-                if guard_ready && window.emit(APP_CLOSE_REQUESTED_EVENT, "window").is_ok() {
-                    api.prevent_close();
-                } else {
-                    window.app_handle().state::<BackendManager>().shutdown();
-                }
+                api.prevent_close();
+                let _ = handle_close_request(window.app_handle(), "window");
             }
         })
         .build(tauri::generate_context!())
@@ -240,7 +341,51 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::is_allowed_webview_navigation;
+    use super::{CloseGuardState, is_allowed_webview_navigation};
+
+    #[test]
+    fn close_guard_state_handles_ack_timeout_double_click_and_unregister() {
+        let guard = CloseGuardState::default();
+        assert_eq!(guard.begin_close_request(), None);
+
+        guard.register();
+        let req1 = guard.begin_close_request().expect("first request allowed");
+        // Double click while first request is unacknowledged forces exit.
+        assert_eq!(guard.begin_close_request(), None);
+        assert!(!guard.ready.load(std::sync::atomic::Ordering::SeqCst));
+
+        // Re-register and verify acknowledge prevents timeout firing.
+        guard.register();
+        guard.acknowledge();
+        let req2 = guard.begin_close_request().expect("second request allowed");
+        assert_ne!(req1, req2);
+        guard.acknowledge();
+        assert!(!guard.take_timed_out_request(req2));
+
+        // Unacknowledged request times out once and clears ready.
+        let req3 = guard.begin_close_request().expect("third request allowed");
+        assert!(guard.take_timed_out_request(req3));
+        assert!(!guard.take_timed_out_request(req3));
+        assert!(!guard.ready.load(std::sync::atomic::Ordering::SeqCst));
+
+        // Unregister clears both ready and pending request.
+        guard.register();
+        let _req4 = guard.begin_close_request().expect("fourth request allowed");
+        guard.unregister();
+        assert!(!guard.ready.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(
+            guard
+                .pending_request_id
+                .load(std::sync::atomic::Ordering::SeqCst),
+            0
+        );
+
+        // Exiting flag prevents further close requests and fires only once.
+        guard.register();
+        assert!(guard.try_begin_exit());
+        assert!(!guard.try_begin_exit());
+        assert_eq!(guard.begin_close_request(), None);
+    }
 
     #[test]
     fn allows_app_and_local_navigation_urls() {
