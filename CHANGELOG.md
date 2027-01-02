@@ -1,5 +1,59 @@
 # Changelog
 
+## [1.14.0](https://github.com/lora-studio/lora-studio/compare/v1.13.0...v1.14.0) (2027-01-02)
+
+
+### 🚀 Features
+
+* **autotag:** replace post-process phrase stripping with prompt-driven captions ([#201](https://github.com/lora-studio/lora-studio/issues/201)) ([83704e1](https://github.com/lora-studio/lora-studio/commit/83704e1502ac11a5b2baea06034978af70aeae72))
+* **catalog:** move AI tools onto unified 3-layer model registry ([#199](https://github.com/lora-studio/lora-studio/issues/199)) ([d33c1ef](https://github.com/lora-studio/lora-studio/commit/d33c1ef5fc1b73aef459fc6408c51d195b04bc36))
+* **compare:** add synchronized all-models grid comparison for upscale variants ([#203](https://github.com/lora-studio/lora-studio/issues/203)) ([b412846](https://github.com/lora-studio/lora-studio/commit/b41284619b54bdfd0b1cdc404abb5a010eb66f1d))
+* **dataset:** add delete actions and prevent skeleton flicker in duplicate cleaner ([#222](https://github.com/lora-studio/lora-studio/issues/222)) ([6966cf7](https://github.com/lora-studio/lora-studio/commit/6966cf771c30926cd078c4bce792ca553857edb3))
+* **dataset:** support renaming photos and video clips in dataset prep ([#204](https://github.com/lora-studio/lora-studio/issues/204)) ([8d206d8](https://github.com/lora-studio/lora-studio/commit/8d206d8aa6e1691b564433b4501d5e0eb986ca99))
+* **import:** support HEIC/HEIF and auto-convert non-native image formats ([#197](https://github.com/lora-studio/lora-studio/issues/197)) ([2e085b7](https://github.com/lora-studio/lora-studio/commit/2e085b7d1ba413caba4bc8a568d37921d47878ab))
+* **presets:** replace speed/quality tiers with editable presets ([#200](https://github.com/lora-studio/lora-studio/issues/200)) ([41973b7](https://github.com/lora-studio/lora-studio/commit/41973b7f0f320467ce2eee508c45967b45c01be8))
+* **projects:** add gallery-style multiselect and bulk actions in projects and trash ([#205](https://github.com/lora-studio/lora-studio/issues/205)) ([334d7c7](https://github.com/lora-studio/lora-studio/commit/334d7c7e7f9094eb778be16d27846998057cbbc1))
+* **training:** add quantization precision selector (FP8 / uint4 / uint3) ([#193](https://github.com/lora-studio/lora-studio/issues/193)) ([c18269e](https://github.com/lora-studio/lora-studio/commit/c18269eb77f4b69a82c6e44f1d473c44b7b578b2))
+* **training:** derive default run name from project name ([#206](https://github.com/lora-studio/lora-studio/issues/206)) ([39e0dc0](https://github.com/lora-studio/lora-studio/commit/39e0dc0d163b49fe87a37e5c20655cf189e93ad9))
+* **upscale:** persist upscale variants from original across batch and compare ([#202](https://github.com/lora-studio/lora-studio/issues/202)) ([f82a9f0](https://github.com/lora-studio/lora-studio/commit/f82a9f0e01ffbdf5e5a89b076525e522a63d9cb3))
+
+
+### 🐛 Bug Fixes
+
+* **backend:** harden worker crash recovery, deletion safety, and media edge cases ([#215](https://github.com/lora-studio/lora-studio/issues/215)) ([de345f0](https://github.com/lora-studio/lora-studio/commit/de345f0fda26a8d9c4aba224d5fa5366d5277a43))
+* **compare:** align upscale photo selector and fix zoomed divider drag ([#195](https://github.com/lora-studio/lora-studio/issues/195)) ([e63e6fe](https://github.com/lora-studio/lora-studio/commit/e63e6fe093c1288c227e8b2047fb241b9a7b457b))
+* **dataset:** keep upscale variants and compare synced on rotate and flip ([#221](https://github.com/lora-studio/lora-studio/issues/221)) ([2bd3fc6](https://github.com/lora-studio/lora-studio/commit/2bd3fc62125f0471020ecdf048ab120826355c0e))
+* **dataset:** preserve multi-selection on context menu batch actions ([#223](https://github.com/lora-studio/lora-studio/issues/223)) ([b7119e9](https://github.com/lora-studio/lora-studio/commit/b7119e970f08b2190436d1115db651653b9367af))
+* **dataset:** preserve pre-upscale edits and sync upscale variants across compare and health ([#213](https://github.com/lora-studio/lora-studio/issues/213)) ([4c1cb39](https://github.com/lora-studio/lora-studio/commit/4c1cb392d01e812a9f38b489233dc323c6f79204))
+* **dataset:** refresh pipeline and analytics after worker jobs finish ([#224](https://github.com/lora-studio/lora-studio/issues/224)) ([d0414e9](https://github.com/lora-studio/lora-studio/commit/d0414e9cd7b5ecc803e297bf1ea59a8833082a84))
+* **dataset:** strip JPEG HDR gain maps on display to prevent zoom tile artifacts ([#196](https://github.com/lora-studio/lora-studio/issues/196)) ([b63415f](https://github.com/lora-studio/lora-studio/commit/b63415f52f6b5c67e5fd4328ba9e34fa98f3cd1c))
+* **desktop:** harden backend lifecycle, storage switch recovery, and close guard ([#212](https://github.com/lora-studio/lora-studio/issues/212)) ([7454a01](https://github.com/lora-studio/lora-studio/commit/7454a01ba4d4118d071ba783f97b169324b173d4))
+* **diagnostics:** classify CUDA AcceleratorError out of memory as cuda_oom ([#192](https://github.com/lora-studio/lora-studio/issues/192)) ([e9c2a6f](https://github.com/lora-studio/lora-studio/commit/e9c2a6fc9bff5db306b2af32b9bd817267f4a3a3))
+* **diagnostics:** classify Windows pagefile error 1455 as system_ram_oom ([#191](https://github.com/lora-studio/lora-studio/issues/191)) ([c7435a5](https://github.com/lora-studio/lora-studio/commit/c7435a56280ae0b4843ff3b3a5efc8b799a0617e))
+* **presets:** restore default form values on reset and track training preset edits ([#214](https://github.com/lora-studio/lora-studio/issues/214)) ([c75f22d](https://github.com/lora-studio/lora-studio/commit/c75f22d138eff403ff51d5fb7f96fd114755b5bc))
+* **streams:** eliminate SSE completion races and recover streams on disconnect ([#210](https://github.com/lora-studio/lora-studio/issues/210)) ([f5097a2](https://github.com/lora-studio/lora-studio/commit/f5097a253437c358951b0387b93ebaba00232e06))
+* **training:** cap Windows CUDA pinned memory to prevent ai-toolkit OOM ([#194](https://github.com/lora-studio/lora-studio/issues/194)) ([1d68f51](https://github.com/lora-studio/lora-studio/commit/1d68f517bd22be3f40a9172b2d4943038b17d6d8))
+* **ui:** cache and prefetch diagnostics report to eliminate open flicker ([#188](https://github.com/lora-studio/lora-studio/issues/188)) ([2fa61be](https://github.com/lora-studio/lora-studio/commit/2fa61be70fad3409ff6bfdeb7d293a2dc763b6c2))
+* **web:** eliminate query-cache races and sync cross-screen state ([#211](https://github.com/lora-studio/lora-studio/issues/211)) ([af48ed0](https://github.com/lora-studio/lora-studio/commit/af48ed00207e62b580f1ee5078c39c6595ecde21))
+* **web:** remove transition lag and re-renders during zoomed photo pan ([#186](https://github.com/lora-studio/lora-studio/issues/186)) ([4b3314c](https://github.com/lora-studio/lora-studio/commit/4b3314c57a1768b8872684c22f088c9e83f913d9))
+* **web:** render video export samples, surface load errors, and preserve inspector caption drafts ([#216](https://github.com/lora-studio/lora-studio/issues/216)) ([2e6be99](https://github.com/lora-studio/lora-studio/commit/2e6be992244c7f8c56527a8484cc4a2b37c8246a))
+
+
+### 🎨 UI
+
+* **compare:** remove bottom range slider from split comparison canvas ([#220](https://github.com/lora-studio/lora-studio/issues/220)) ([85af6c9](https://github.com/lora-studio/lora-studio/commit/85af6c980ac73c998712803e4101ff15fd4240d7))
+* **dataset:** align toolbar heights, fix subbar/compare overflow, and polish inspector details ([#217](https://github.com/lora-studio/lora-studio/issues/217)) ([cb0d988](https://github.com/lora-studio/lora-studio/commit/cb0d9883d90b6619e2e9578334f44ad2e4221a8f))
+* **dataset:** polish right inspector hierarchy, alignment, and caption editor ([#209](https://github.com/lora-studio/lora-studio/issues/209)) ([889740b](https://github.com/lora-studio/lora-studio/commit/889740b20d90fb1645b46884a7b4c82fc75aa2c2))
+* **dataset:** separate Health step from Data gallery and inspector ([#207](https://github.com/lora-studio/lora-studio/issues/207)) ([f5a15b9](https://github.com/lora-studio/lora-studio/commit/f5a15b98bc7033a1754359af6ef6a7dc0f2fc890))
+* **projects:** align layout, controls, and card hierarchy on projects home and trash ([#208](https://github.com/lora-studio/lora-studio/issues/208)) ([4014597](https://github.com/lora-studio/lora-studio/commit/401459796b1fd873197dc8cffb0880ae3841f887))
+* **storage:** deduplicate disk cards and streamline data directory move ([#189](https://github.com/lora-studio/lora-studio/issues/189)) ([7300bfb](https://github.com/lora-studio/lora-studio/commit/7300bfbd5d9f63369bc89199ca06d6e50e752883))
+* **web:** polish projects selection dock, settings control alignment, and contrast ([#218](https://github.com/lora-studio/lora-studio/issues/218)) ([148a139](https://github.com/lora-studio/lora-studio/commit/148a139e92376678c39d005f478dce6b6e1ef47e))
+
+
+### ⚡ Performance
+
+* **catalog:** sync model registry on startup and cache training presets ([#198](https://github.com/lora-studio/lora-studio/issues/198)) ([b57c931](https://github.com/lora-studio/lora-studio/commit/b57c9319bfd93c5a8149acf61ced4598291e7934))
+
 ## [1.13.0](https://github.com/lora-studio/lora-studio/compare/v1.12.0...v1.13.0) (2026-12-30)
 
 

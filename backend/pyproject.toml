@@ -1,6 +1,6 @@
 [project]
 name = "backend"
-version = "1.13.0"
+version = "1.14.0"
 description = "LoRA Studio FastAPI backend"
 readme = "README.md"
 license = "MIT"
