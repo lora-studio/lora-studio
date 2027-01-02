@@ -47,6 +47,7 @@ export function DatasetInspectorHost({
 }: DatasetInspectorHostProps) {
   return (
     <DatasetInspector
+      modality={dataset.modality}
       inspectorTab={inspectorTab}
       onInspectorTabChange={onInspectorTabChange}
       activeItem={activeItem}

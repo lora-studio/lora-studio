@@ -178,7 +178,7 @@ export function VideoTrimControls({
   const busy = saving || applying || reverting;
 
   return (
-    <div className="space-y-2.5 rounded-lg border border-border/70 bg-muted/20 p-3">
+    <div className="space-y-2.5 rounded-lg border border-border/60 bg-muted/25 p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-medium">
           <Scissors
@@ -231,27 +231,41 @@ export function VideoTrimControls({
         )}
 
       <div className="grid grid-cols-2 gap-1.5">
-        <Button type="button" size="xs" variant="outline" disabled={busy} onClick={handleSetIn}>
-          Set In at Playhead
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          title="Set trim start at playhead"
+          disabled={busy}
+          onClick={handleSetIn}
+        >
+          Set In
         </Button>
-        <Button type="button" size="xs" variant="outline" disabled={busy} onClick={handleSetOut}>
-          Set Out at Playhead
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          title="Set trim end at playhead"
+          disabled={busy}
+          onClick={handleSetOut}
+        >
+          Set Out
         </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-1.5">
         <Button
           type="button"
-          size="xs"
+          size="sm"
           disabled={busy || !isDirty}
           onClick={() => void handleSave()}
         >
-          {saving ? <Spinner className="size-3" /> : null}
+          {saving ? <Spinner className="size-3.5" /> : null}
           Save Trim
         </Button>
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="outline"
           disabled={busy || (!isDirty && !activeItem.is_trimmed)}
           onClick={() => void handleReset()}
@@ -263,13 +277,13 @@ export function VideoTrimControls({
       {isDraftTrimmed && !confirmApply && (
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="secondary"
           className="w-full"
           disabled={busy}
           onClick={() => setConfirmApply(true)}
         >
-          <Scissors className="size-3" />
+          <Scissors className="size-3.5" />
           Apply Trim Permanently
         </Button>
       )}
