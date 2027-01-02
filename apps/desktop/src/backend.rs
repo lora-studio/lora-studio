@@ -1,3 +1,4 @@
+use crate::backend_stamp::{UV_SYNC_ARGS, compute_backend_stamp};
 use serde::Serialize;
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -461,10 +462,12 @@ impl BackendManager {
         let venv_dir = system_dir.join(".venv");
         let python_bin = venv_python_path(&venv_dir);
         let expected_version = app.package_info().version.to_string();
+        let backend_dir_opt = resolve_backend_source_dir(app, &data_dir);
+        let expected_stamp = compute_backend_stamp(&expected_version, backend_dir_opt.as_deref());
         let stamp_path = venv_dir.join(".lora-studio-version");
         let synced_version = std::fs::read_to_string(&stamp_path).ok();
         let needs_bootstrap = !python_bin.is_file()
-            || synced_version.as_deref().map(str::trim) != Some(expected_version.as_str());
+            || synced_version.as_deref().map(str::trim) != Some(expected_stamp.as_str());
 
         let uv_bin_opt = resolve_uv_binary(app, &data_dir);
 
@@ -481,9 +484,14 @@ impl BackendManager {
                 ),
             );
 
-            if let Err(err) =
-                self.bootstrap_venv(epoch, app, &data_dir, &venv_dir, uv_bin_opt.clone())
-            {
+            if let Err(err) = self.bootstrap_venv(
+                epoch,
+                app,
+                &data_dir,
+                &venv_dir,
+                uv_bin_opt.clone(),
+                backend_dir_opt,
+            ) {
                 if self.is_current(epoch) {
                     self.set_status_for_epoch(
                         epoch,
@@ -494,7 +502,7 @@ impl BackendManager {
                 return;
             }
 
-            let _ = std::fs::write(&stamp_path, &expected_version);
+            let _ = std::fs::write(&stamp_path, &expected_stamp);
         }
 
         if !self.is_current(epoch) {
@@ -641,18 +649,21 @@ impl BackendManager {
         data_dir: &Path,
         venv_dir: &Path,
         uv_bin_opt: Option<PathBuf>,
+        backend_dir_opt: Option<PathBuf>,
     ) -> Result<(), String> {
         let uv_bin = uv_bin_opt.ok_or_else(|| {
             "Could not find `uv` binary to bootstrap Python environment. Install uv or reinstall LoRA Studio."
                 .to_string()
         })?;
 
-        let backend_dir = resolve_backend_source_dir(app, data_dir).ok_or_else(|| {
-            "Could not locate bundled backend package for bootstrapping.".to_string()
-        })?;
+        let backend_dir = backend_dir_opt
+            .or_else(|| resolve_backend_source_dir(app, data_dir))
+            .ok_or_else(|| {
+                "Could not locate bundled backend package for bootstrapping.".to_string()
+            })?;
 
         let mut cmd = Command::new(&uv_bin);
-        cmd.args(["sync", "--locked", "--no-dev", "--no-editable"])
+        cmd.args(UV_SYNC_ARGS)
             .current_dir(&backend_dir)
             .env("UV_PROJECT_ENVIRONMENT", venv_dir)
             .stdin(Stdio::null())

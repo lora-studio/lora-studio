@@ -1,4 +1,5 @@
 mod backend;
+mod backend_stamp;
 mod storage;
 
 use backend::{BackendManager, BackendStatus};
