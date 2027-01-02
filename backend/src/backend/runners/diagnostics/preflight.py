@@ -344,6 +344,7 @@ def run_training_preflight(config: TrainingConfig) -> TrainingPreflightResponse:
 
     disk_probe_path = projects_dir if (cached_locally or config.dry_run) else hf_home
     free_disk_gb = _free_disk_gb_for_path(disk_probe_path)
+    free_disk_gb_value = free_disk_gb if free_disk_gb is not None else 0.0
 
     # Short-circuit GPU / engine / weight blockers when Dry-Run Verification is enabled
     if config.dry_run:
@@ -364,7 +365,7 @@ def run_training_preflight(config: TrainingConfig) -> TrainingPreflightResponse:
             model_status=model_status,
             active_dataset_images=active_images,
             captioned_dataset_images=readiness.captioned_images,
-            free_disk_gb=free_disk_gb,
+            free_disk_gb=free_disk_gb_value,
             checks=checks,
         )
 
@@ -483,6 +484,6 @@ def run_training_preflight(config: TrainingConfig) -> TrainingPreflightResponse:
         model_status=model_status,
         active_dataset_images=active_images,
         captioned_dataset_images=readiness.captioned_images,
-        free_disk_gb=free_disk_gb,
+        free_disk_gb=free_disk_gb_value,
         checks=checks,
     )

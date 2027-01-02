@@ -313,7 +313,7 @@ def append_vram_ram_and_disk_checks(
     vram_gb: float,
     ram_gb: float,
     cached_locally: bool,
-    free_disk_gb: float,
+    free_disk_gb: float | None,
     disk_probe_path: Path,
 ) -> None:
     """Evaluate VRAM/RAM headroom and available disk space for weights + checkpoints."""
@@ -399,7 +399,7 @@ def append_vram_ram_and_disk_checks(
         if cached_locally
         else round(model_meta.approx_size_gb + _MIN_RUN_OVERHEAD_GB, 1)
     )
-    if free_disk_gb > 0:
+    if free_disk_gb is not None:
         if free_disk_gb < _HARD_MIN_DISK_GB or (
             not cached_locally and free_disk_gb < model_meta.approx_size_gb
         ):

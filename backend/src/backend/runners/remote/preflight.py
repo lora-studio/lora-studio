@@ -27,7 +27,7 @@ def build_remote_preflight_response(
 ) -> TrainingPreflightResponse:
     """Evaluate connectivity, auth, version skew, engine, and GPU readiness on the remote host."""
     enabled, base_url, _token, server_name = get_remote_server_credentials()
-    free_disk_gb = _free_disk_gb_for_path(jobs_dir)
+    free_disk_gb = _free_disk_gb_for_path(jobs_dir) or 0.0
 
     if not enabled or not base_url:
         checks.append(

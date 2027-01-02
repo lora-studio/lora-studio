@@ -322,15 +322,15 @@ def update_item(
     now = utc_now_iso()
     with get_conn(immediate=payload.filename is not None) as conn:
         if payload.filename is not None:
-            conflict = conn.execute(
+            target_folded = filename.casefold()
+            existing_rows = conn.execute(
                 """
-                SELECT id FROM dataset_items
-                WHERE dataset_id = ? AND id != ? AND LOWER(filename) = LOWER(?)
-                LIMIT 1
+                SELECT filename FROM dataset_items
+                WHERE dataset_id = ? AND id != ?
                 """,
-                (dataset_id, item_id, filename),
-            ).fetchone()
-            if conflict is not None:
+                (dataset_id, item_id),
+            ).fetchall()
+            if any(str(row["filename"]).casefold() == target_folded for row in existing_rows):
                 raise ValueError(f'An item named "{filename}" already exists in this dataset.')
         conn.execute(
             """
