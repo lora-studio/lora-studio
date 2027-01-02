@@ -79,9 +79,9 @@ export function TrashedProjectCard({
               }
             }}
             className={cn(
-              "group relative flex cursor-pointer flex-col justify-between gap-3 overflow-visible transition select-none",
+              "group relative h-full cursor-pointer gap-3 overflow-visible py-4 transition select-none",
               isSelected
-                ? "border-primary/60 ring-2 ring-primary ring-offset-2 ring-offset-background"
+                ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
                 : "hover:ring-foreground/25",
             )}
           />
@@ -106,7 +106,7 @@ export function TrashedProjectCard({
           />
         </div>
 
-        <CardHeader className="space-y-2 pb-1">
+        <CardHeader className="flex flex-col gap-2.5 px-4 pb-0">
           <div className="flex items-center justify-between gap-2">
             <ModalityBadge modality={item.modality} />
             <Badge
@@ -117,59 +117,71 @@ export function TrashedProjectCard({
               {formatExpiryLabel(item)}
             </Badge>
           </div>
-          <div className="space-y-0.5">
-            <CardTitle className="truncate text-sm">{item.name}</CardTitle>
-            <CardDescription className="line-clamp-1 text-xs">
+          <div className="min-w-0 space-y-1">
+            <CardTitle className="truncate text-sm leading-snug font-semibold">
+              {item.name}
+            </CardTitle>
+            <CardDescription
+              className={cn(
+                "line-clamp-1 h-4 text-xs leading-4",
+                !item.description && "text-muted-foreground/65",
+              )}
+            >
               {item.description || `${item.target_resolution}px target`}
             </CardDescription>
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-3 pt-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
-            <span>
+        <CardContent className="flex flex-1 flex-col gap-3 px-4 pt-0">
+          <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
+            <span className="min-w-0 truncate">
               {item.item_count} {itemUnit} · {runCount} runs
             </span>
-            <span className="font-medium text-foreground">{formatFileSize(item.size_bytes)}</span>
+            <span className="shrink-0 font-medium text-foreground">
+              {formatFileSize(item.size_bytes)}
+            </span>
           </div>
 
-          {deletedLabel && (
-            <div className="text-[10px] text-muted-foreground/80" title={item.deleted_at}>
-              Moved to Trash {deletedLabel}
-            </div>
-          )}
+          <div className="mt-auto space-y-2.5">
+            {deletedLabel && (
+              <div className="text-[11px] text-muted-foreground/85" title={item.deleted_at}>
+                Moved to Trash {deletedLabel}
+              </div>
+            )}
 
-          <div
-            data-marquee-ignore="true"
-            className="flex items-center gap-2 border-t border-border/50 pt-2.5"
-          >
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              className="flex-1"
-              disabled={isBusy || disabled}
-              onClick={(e) => {
-                e.stopPropagation();
-                onRestore(item);
-              }}
+            <div
+              data-marquee-ignore="true"
+              className="flex items-center gap-2 border-t border-border/50 pt-2.5"
             >
-              {isBusy ? <Spinner className="size-3" /> : <RotateCcw className="size-3" />}
-              Restore
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="destructive"
-              disabled={isBusy || disabled}
-              onClick={(e) => {
-                e.stopPropagation();
-                onDeleteForever(item);
-              }}
-            >
-              <Trash2 className="size-3" />
-              Delete Forever
-            </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="flex-1 text-xs"
+                disabled={isBusy || disabled}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRestore(item);
+                }}
+              >
+                {isBusy ? <Spinner className="size-3.5" /> : <RotateCcw className="size-3.5" />}
+                Restore
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                className="text-xs"
+                disabled={isBusy || disabled}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteForever(item);
+                }}
+              >
+                <Trash2 className="size-3.5" />
+                Delete Forever
+              </Button>
+            </div>
           </div>
         </CardContent>
       </ContextMenuTrigger>

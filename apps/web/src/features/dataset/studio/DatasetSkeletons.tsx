@@ -10,9 +10,9 @@ export function ProjectsGridSkeleton() {
     <ScrollArea className="min-h-0 flex-1">
       <SkeletonRegion
         label="Loading projects..."
-        className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6 sm:p-8"
+        className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-6 sm:px-8 sm:py-7"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col gap-3 border-b border-border/60 pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <Skeleton className="h-7 w-24" />
@@ -21,22 +21,30 @@ export function ProjectsGridSkeleton() {
             <Skeleton className="h-4 w-72 max-w-full" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Skeleton className="size-7 rounded-lg" />
-            <Skeleton className="h-7 w-36 rounded-lg" />
-            <Skeleton className="h-7 w-28 rounded-lg" />
+            <Skeleton className="size-8 rounded-lg" />
+            <Skeleton className="h-8 w-20 rounded-lg" />
+            <Skeleton className="h-8 w-36 rounded-lg" />
+            <Skeleton className="h-8 w-28 rounded-lg" />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Skeleton className="h-8 w-64 max-w-full rounded-lg" />
-          <Skeleton className="h-8 w-44 rounded-lg" />
-          <Skeleton className="h-8 w-36 rounded-lg" />
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Skeleton className="h-8 w-16 rounded-lg" />
+            <Skeleton className="h-8 w-22 rounded-lg" />
+            <Skeleton className="h-8 w-22 rounded-lg" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <Skeleton className="h-8 w-64 max-w-full rounded-lg" />
+            <Skeleton className="h-8 w-28 rounded-lg" />
+            <Skeleton className="h-8 w-36 rounded-lg" />
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((idx) => (
-            <Card key={idx} size="sm">
-              <CardHeader className="space-y-2 pb-2">
+            <Card key={idx} size="sm" className="h-full gap-3 py-4">
+              <CardHeader className="flex flex-col gap-2.5 px-4 pb-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <Skeleton className="h-5 w-16 rounded-full" />
@@ -49,16 +57,16 @@ export function ProjectsGridSkeleton() {
                 </div>
                 <div className="space-y-1">
                   <Skeleton className="h-4.5 w-3/5" />
-                  <Skeleton className="h-3.5 w-2/5" />
+                  <Skeleton className="h-4 w-2/5" />
                 </div>
               </CardHeader>
 
-              <CardContent className="space-y-3 pt-0">
-                <div className="grid grid-cols-4 gap-1">
+              <CardContent className="flex flex-1 flex-col gap-3 px-4 pt-0">
+                <div className="grid grid-cols-4 gap-1.5">
                   {[0, 1, 2, 3].map((stageIdx) => (
                     <div key={stageIdx} className="space-y-1">
                       <Skeleton className="h-1 w-full rounded-full" />
-                      <Skeleton className="h-2.5 w-9" />
+                      <Skeleton className="h-3 w-9" />
                     </div>
                   ))}
                 </div>
@@ -66,9 +74,9 @@ export function ProjectsGridSkeleton() {
                   <Skeleton className="h-3.5 w-36" />
                   <Skeleton className="h-4.5 w-18 rounded-full" />
                 </div>
-                <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2">
-                  <Skeleton className="h-3 w-12" />
-                  <Skeleton className="h-3 w-24" />
+                <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                  <Skeleton className="h-3.5 w-12" />
+                  <Skeleton className="h-3.5 w-24" />
                 </div>
               </CardContent>
             </Card>
