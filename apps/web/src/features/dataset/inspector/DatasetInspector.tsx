@@ -141,7 +141,10 @@ export function DatasetInspector({
             aria-label="Dataset inspector sections"
             className="grid h-full min-w-0 flex-1 grid-cols-3 rounded-none border-0 p-0"
           >
-            <TabsTrigger value="item" className="min-w-0 gap-1 rounded-none px-1.5 text-xs">
+            <TabsTrigger
+              value="item"
+              className="h-full min-w-0 gap-1 rounded-none px-1.5 text-xs group-data-horizontal/tabs:after:bottom-0"
+            >
               <span className="truncate">Inspector</span>
               {unsavedDraftCount > 0 && (
                 <span
@@ -151,7 +154,10 @@ export function DatasetInspector({
                 />
               )}
             </TabsTrigger>
-            <TabsTrigger value="batch" className="min-w-0 gap-1 rounded-none px-1.5 text-xs">
+            <TabsTrigger
+              value="batch"
+              className="h-full min-w-0 gap-1 rounded-none px-1.5 text-xs group-data-horizontal/tabs:after:bottom-0"
+            >
               <span className="truncate">Batch</span>
               {selectedCount > 0 && (
                 <Badge
@@ -162,7 +168,10 @@ export function DatasetInspector({
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="tags" className="min-w-0 gap-1 rounded-none px-1.5 text-xs">
+            <TabsTrigger
+              value="tags"
+              className="h-full min-w-0 gap-1 rounded-none px-1.5 text-xs group-data-horizontal/tabs:after:bottom-0"
+            >
               <span className="truncate">Tags</span>
               {tags.length > 0 && (
                 <Badge variant="secondary" className="h-4 shrink-0 px-1 text-[10px] tabular-nums">

@@ -167,7 +167,7 @@ export function DatasetToolbar({
             render={
               <Button
                 type="button"
-                size="icon-xs"
+                size="icon-sm"
                 variant={isInspectorActive ? "secondary" : "ghost"}
                 aria-label="Toggle inspector panel"
                 onClick={onToggleInspector}

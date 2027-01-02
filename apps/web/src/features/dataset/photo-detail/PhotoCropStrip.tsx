@@ -113,7 +113,7 @@ export function PhotoCropStrip({
               render={
                 <Button
                   type="button"
-                  size="icon-xs"
+                  size="icon-sm"
                   variant="outline"
                   aria-label="Center crop frame"
                   onClick={onCenterCrop}
@@ -129,7 +129,7 @@ export function PhotoCropStrip({
               render={
                 <Button
                   type="button"
-                  size="icon-xs"
+                  size="icon-sm"
                   variant="outline"
                   aria-label="Maximize crop frame"
                   onClick={onFullCrop}

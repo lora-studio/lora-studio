@@ -361,60 +361,65 @@ export function ImageCompareGrid({
                 />
               )}
 
-            <Badge className="pointer-events-none absolute top-2 left-2 max-w-[calc(100%-6.5rem)] border border-white/15 bg-black/75 text-[11px] font-medium text-white backdrop-blur-xs">
-              <span className="truncate">{source.label}</span>
-              {isActive && (
-                <span className="ml-1 shrink-0 rounded bg-emerald-500/25 px-1 text-[9px] text-emerald-300">
-                  Active
-                </span>
-              )}
-              {source.sublabel && (
-                <span className="ml-1.5 hidden truncate text-[10px] text-zinc-300 tabular-nums sm:inline">
-                  {source.sublabel}
-                </span>
-              )}
-            </Badge>
-
-            {(onInspectPair || (onActivateSource && !isActive)) && (
-              <div
-                onPointerDown={(e) => e.stopPropagation()}
-                onDoubleClick={(e) => e.stopPropagation()}
-                className="absolute top-2 right-2 z-10 flex items-center gap-1"
+            <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start justify-between gap-2">
+              <Badge
+                title={source.sublabel ? `${source.label} (${source.sublabel})` : source.label}
+                className="pointer-events-none min-w-0 max-w-full border border-white/15 bg-black/75 text-[11px] font-medium text-white backdrop-blur-xs"
               >
-                {onInspectPair && source.id !== "original" && (
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="secondary"
-                    aria-label={`Compare ${source.label} against Original in Slider`}
-                    title="Compare vs Original in Slider"
-                    onClick={() => onInspectPair(source.id)}
-                    className="border border-white/15 bg-black/75 text-white hover:bg-black/90"
-                  >
-                    <SlidersHorizontal className="size-3" />
-                  </Button>
+                <span className="truncate">{source.label}</span>
+                {isActive && (
+                  <span className="ml-1 shrink-0 rounded bg-emerald-500/25 px-1 text-[9px] text-emerald-300">
+                    Active
+                  </span>
                 )}
-                {onActivateSource && !isActive && (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="secondary"
-                    disabled={busySourceId !== null}
-                    onClick={() => onActivateSource(source.id)}
-                    className="h-6 border border-white/15 bg-black/75 px-2 text-[10px] font-medium text-white hover:bg-primary hover:text-primary-foreground"
-                  >
-                    {isBusy ? (
-                      <Spinner className="size-3" />
-                    ) : source.id === "original" ? (
-                      <Undo2 className="size-3" />
-                    ) : (
-                      <Check className="size-3" />
-                    )}
-                    {source.id === "original" ? "Use Original" : "Use"}
-                  </Button>
+                {source.sublabel && (
+                  <span className="ml-1.5 hidden truncate text-[10px] text-zinc-300 tabular-nums sm:inline">
+                    {source.sublabel}
+                  </span>
                 )}
-              </div>
-            )}
+              </Badge>
+
+              {(onInspectPair || (onActivateSource && !isActive)) && (
+                <div
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  className="pointer-events-auto flex shrink-0 items-center gap-1"
+                >
+                  {onInspectPair && source.id !== "original" && (
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      variant="secondary"
+                      aria-label={`Compare ${source.label} against Original in Slider`}
+                      title="Compare vs Original in Slider"
+                      onClick={() => onInspectPair(source.id)}
+                      className="border border-white/15 bg-black/75 text-white hover:bg-black/90"
+                    >
+                      <SlidersHorizontal className="size-3" />
+                    </Button>
+                  )}
+                  {onActivateSource && !isActive && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="secondary"
+                      disabled={busySourceId !== null}
+                      onClick={() => onActivateSource(source.id)}
+                      className="h-6 border border-white/15 bg-black/75 px-2 text-[10px] font-medium text-white hover:bg-primary hover:text-primary-foreground"
+                    >
+                      {isBusy ? (
+                        <Spinner className="size-3" />
+                      ) : source.id === "original" ? (
+                        <Undo2 className="size-3" />
+                      ) : (
+                        <Check className="size-3" />
+                      )}
+                      {source.id === "original" ? "Use Original" : "Use"}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         );
       })}

@@ -140,6 +140,7 @@ export function UpscaleVariantStrip({
 
       {pendingCandidates.map((cand) => {
         const label = modelLabelMap.get(cand.model) ?? cand.model;
+        const statusText = cand.error || cand.message || cand.status;
         return (
           <div
             key={`pending-${cand.model}`}
@@ -148,8 +149,11 @@ export function UpscaleVariantStrip({
             {cand.status === "running" && <Spinner className="size-3 text-primary" />}
             <div>
               <div className="font-medium">{label}</div>
-              <div className="max-w-44 truncate text-[10px] text-muted-foreground">
-                {cand.error || cand.message || cand.status}
+              <div
+                className="max-w-44 truncate text-[10px] text-muted-foreground"
+                title={statusText}
+              >
+                {statusText}
               </div>
             </div>
           </div>

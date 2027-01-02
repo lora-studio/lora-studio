@@ -96,8 +96,8 @@ export function DatasetSubbar({
   const filterMenuLabel = isVideo ? "Filter clips" : "Filter photos";
 
   return (
-    <div className="@container flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3 text-xs text-muted-foreground select-none sm:px-4">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="@container flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-border/60 bg-muted/20 px-3 py-1 text-xs text-muted-foreground select-none sm:px-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="shrink-0 tabular-nums">
           {hasActiveFilters
             ? `${itemCount} of ${totalDatasetCount} item(s)`
@@ -143,10 +143,10 @@ export function DatasetSubbar({
           <Badge
             variant="outline"
             render={<button type="button" onClick={onEditDataset} />}
-            className="h-5 max-w-44 cursor-pointer truncate px-1.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="h-5 max-w-36 cursor-pointer px-1.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground @[960px]:max-w-44"
             title={`Trigger word: ${trimmedTrigger}`}
           >
-            trigger: {trimmedTrigger}
+            <span className="truncate">trigger: {trimmedTrigger}</span>
           </Badge>
         ) : (
           <Badge
@@ -176,19 +176,20 @@ export function DatasetSubbar({
         </Tooltip>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1.5">
         {activeTagFilter && (
           <Badge
             variant="secondary"
             render={<button type="button" onClick={onClearTagFilter} />}
-            className="inline-flex h-6 cursor-pointer bg-sky-500/15 px-2 text-[11px] text-sky-600 hover:bg-sky-500/25 dark:text-sky-400"
+            className="inline-flex h-6 max-w-36 cursor-pointer bg-sky-500/15 px-2 text-[11px] text-sky-600 hover:bg-sky-500/25 dark:text-sky-400 @[840px]:max-w-48"
+            title={`Filter: ${activeTagFilter} (click to clear)`}
           >
-            Tag: {activeTagFilter}
-            <X className="size-3" />
+            <span className="truncate">Tag: {activeTagFilter}</span>
+            <X className="size-3 shrink-0" />
           </Badge>
         )}
 
-        <InputGroup className="h-7 w-28 @[760px]:w-40 @[980px]:w-48">
+        <InputGroup className="h-7 w-24 @[640px]:w-32 @[840px]:w-40 @[1040px]:w-48">
           <InputGroupAddon align="inline-start">
             <Search className="size-3.5 text-muted-foreground" />
           </InputGroupAddon>
