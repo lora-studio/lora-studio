@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { DatasetItem } from "@/lib/api";
+import { hasOpenPopupOverlay } from "@/lib/app/dom-overlays";
 
 interface UseGalleryKeyboardNavParams {
   enabled: boolean;
@@ -31,11 +32,18 @@ function isGalleryItemOrCanvasFocus(
   target: EventTarget | null,
   scrollEl: HTMLDivElement | null,
 ): boolean {
-  if (!(target instanceof HTMLElement)) return true;
+  if (!(target instanceof Element)) return true;
   if (target === document.body || target === document.documentElement) return true;
-  if (target.hasAttribute("data-gallery-item-id")) return true;
+  if (target.closest("[data-gallery-item-id]")) return true;
   if (scrollEl && target === scrollEl) return true;
   return false;
+}
+
+function isInteractiveGalleryChild(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  const itemEl = target.closest("[data-gallery-item-id]");
+  if (!itemEl || target === itemEl) return false;
+  return Boolean(target.closest('button, a, [role="checkbox"], [role="button"]'));
 }
 
 /**
@@ -90,6 +98,7 @@ export function useGalleryKeyboardNav({
       if (e.defaultPrevented) return;
       if (isEditableOrSliderTarget(e)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (hasOpenPopupOverlay()) return;
 
       const currentIdx = activeItemId ? items.findIndex((i) => i.id === activeItemId) : -1;
       const activeItem = currentIdx >= 0 ? items[currentIdx] : null;
@@ -133,6 +142,7 @@ export function useGalleryKeyboardNav({
       // Action shortcuts
       if (key === "Enter") {
         if (!activeItem || !isGalleryItemOrCanvasFocus(e.target, scrollRef.current)) return;
+        if (isInteractiveGalleryChild(e.target)) return;
         e.preventDefault();
         onOpenPhoto(activeItem, "view");
         return;
@@ -140,6 +150,7 @@ export function useGalleryKeyboardNav({
 
       if (key === " ") {
         if (!activeItem || !isGalleryItemOrCanvasFocus(e.target, scrollRef.current)) return;
+        if (isInteractiveGalleryChild(e.target)) return;
         e.preventDefault();
         onSelect(activeItem.id, { multi: true, range: false });
         return;
