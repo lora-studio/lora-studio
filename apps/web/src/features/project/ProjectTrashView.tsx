@@ -197,7 +197,7 @@ export function ProjectTrashView({
         <div
           ref={contentRef}
           onPointerDown={onCanvasPointerDown}
-          className="relative mx-auto flex min-h-full w-full max-w-5xl flex-col gap-5 p-6 sm:p-8"
+          className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col gap-6 px-6 py-6 sm:px-8 sm:py-7"
         >
           {marqueeRect && (
             <div
@@ -214,43 +214,46 @@ export function ProjectTrashView({
 
           <div
             data-marquee-ignore="true"
-            className="flex flex-wrap items-center justify-between gap-3"
+            className="flex flex-col gap-3 border-b border-border/60 pb-5 sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Back to projects"
-                  onClick={onBack}
-                >
-                  <ArrowLeft className="size-4" />
-                </Button>
-                <h1 className="text-lg font-semibold tracking-tight">Trash</h1>
-                <Badge variant="secondary" className="h-5 px-1.5 text-[11px] tabular-nums">
-                  {totalCount}
-                </Badge>
-                {totalSize > 0 && (
-                  <Badge variant="outline" className="h-5 px-1.5 text-[11px] tabular-nums">
-                    {formatFileSize(totalSize)} recoverable
+            <div className="flex min-w-0 items-start gap-2.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="mt-0.5 shrink-0"
+                aria-label="Back to projects"
+                onClick={onBack}
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg font-semibold tracking-tight">Trash</h1>
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[11px] tabular-nums">
+                    {totalCount}
                   </Badge>
-                )}
+                  {totalSize > 0 && (
+                    <Badge variant="outline" className="h-5 px-1.5 text-[11px] tabular-nums">
+                      {formatFileSize(totalSize)} recoverable
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {retentionDays > 0
+                    ? `Items in Trash are automatically removed after ${retentionDays} days.`
+                    : "Automatic cleanup is off. Items stay in Trash until deleted manually."}
+                </p>
               </div>
-              <p className="pl-10 text-xs text-muted-foreground">
-                {retentionDays > 0
-                  ? `Items in Trash are automatically removed after ${retentionDays} days.`
-                  : "Automatic cleanup is off. Items stay in Trash until deleted manually."}
-              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <Button
                       type="button"
-                      size="icon-sm"
+                      size="icon"
                       variant="outline"
                       aria-label="Refresh trash"
                       onClick={onRefresh}
@@ -263,8 +266,9 @@ export function ProjectTrashView({
               </Tooltip>
               <Button
                 type="button"
-                size="sm"
+                size="default"
                 variant="destructive"
+                className="text-xs"
                 disabled={totalCount === 0 || anyBulkDisabled}
                 onClick={() => setConfirmEmptyOpen(true)}
               >
@@ -291,22 +295,24 @@ export function ProjectTrashView({
               <>
                 <Button
                   type="button"
-                  size="xs"
+                  size="sm"
                   variant="outline"
+                  className="text-xs"
                   disabled={anyBulkDisabled}
                   onClick={() => void handleBatchRestoreClick()}
                 >
-                  {bulkBusy ? <Spinner className="size-3" /> : <RotateCcw className="size-3" />}
+                  {bulkBusy ? <Spinner className="size-3.5" /> : <RotateCcw className="size-3.5" />}
                   Restore ({selectedCount})
                 </Button>
                 <Button
                   type="button"
-                  size="xs"
+                  size="sm"
                   variant="destructive"
+                  className="text-xs"
                   disabled={anyBulkDisabled}
                   onClick={() => setConfirmBatchDeleteIds(Array.from(selection.selectedIds))}
                 >
-                  <Trash2 className="size-3" />
+                  <Trash2 className="size-3.5" />
                   Delete Forever ({selectedCount})
                 </Button>
               </>

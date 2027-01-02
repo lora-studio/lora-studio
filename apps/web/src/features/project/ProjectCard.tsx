@@ -196,11 +196,11 @@ export function ProjectCard({
             data-project-card-id={project.id}
             aria-selected={isSelected}
             className={cn(
-              "group relative overflow-visible transition select-none focus-within:ring-2",
+              "group relative h-full gap-3 overflow-visible py-4 transition select-none focus-within:ring-2",
               isSelected
-                ? "border-primary/60 ring-2 ring-primary ring-offset-2 ring-offset-background"
+                ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
                 : isPinned
-                  ? "border-primary/35"
+                  ? "ring-primary/40"
                   : "",
               !isSelected && modalityTheme.cardHoverClass,
             )}
@@ -251,14 +251,14 @@ export function ProjectCard({
           className="absolute inset-0 z-0 cursor-pointer rounded-xl outline-none"
         />
 
-        <CardHeader className="space-y-2 pb-2">
+        <CardHeader className="flex flex-col items-stretch gap-2.5 px-4 pb-0">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <ModalityBadge modality={project.modality} />
               {statusBadge}
             </div>
 
-            <div className="relative z-10 -mr-1 flex shrink-0 items-center gap-0.5">
+            <div className="relative z-10 -mr-1.5 flex shrink-0 items-center gap-0.5">
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -310,26 +310,29 @@ export function ProjectCard({
             </div>
           </div>
 
-          <div className="space-y-0.5">
+          <div className="min-w-0 space-y-1">
             <CardTitle
-              className={cn("min-w-0 truncate text-sm", modalityTheme.cardTitleHoverClass)}
+              className={cn(
+                "min-w-0 truncate text-sm leading-snug font-semibold",
+                modalityTheme.cardTitleHoverClass,
+              )}
             >
               {project.name}
             </CardTitle>
             {project.description ? (
-              <CardDescription className="line-clamp-1 text-xs">
+              <CardDescription className="line-clamp-1 h-4 text-xs leading-4">
                 {project.description}
               </CardDescription>
             ) : (
-              <CardDescription className="text-xs tabular-nums">
-                {project.target_resolution}px target
+              <CardDescription className="line-clamp-1 h-4 text-xs leading-4 text-muted-foreground/65">
+                No description
               </CardDescription>
             )}
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-3 pt-0">
-          <div className="grid grid-cols-4 gap-1" aria-label="Project pipeline progress">
+        <CardContent className="flex flex-1 flex-col gap-3 px-4 pt-0">
+          <div className="grid grid-cols-4 gap-1.5" aria-label="Project pipeline progress">
             {MINI_STAGE_LABELS.map((label, idx) => {
               const done = stageFlags[idx];
               return (
@@ -344,7 +347,7 @@ export function ProjectCard({
                           : "bg-muted",
                     )}
                   />
-                  <div className="flex items-center gap-0.5 text-[9px] font-medium text-muted-foreground">
+                  <div className="flex h-3.5 items-center gap-1 text-[10px] leading-none font-medium text-muted-foreground">
                     {done && (
                       <CheckCircle2
                         className="size-2.5 shrink-0 text-emerald-500"
@@ -359,33 +362,36 @@ export function ProjectCard({
           </div>
 
           <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
-            <span>
+            <span className="min-w-0 truncate">
               {project.item_count} {modalityTheme.itemUnitShort} · {project.tagged_count} captioned
               · {runCount} runs
             </span>
             {hasTrigger ? (
-              <Badge variant="secondary" className="h-4.5 max-w-28 truncate px-1.5 text-[10px]">
+              <Badge
+                variant="secondary"
+                className="h-4.5 max-w-28 shrink-0 truncate px-1.5 text-[10px]"
+              >
                 {project.trigger_word}
               </Badge>
             ) : (
               <Badge
                 variant="outline"
-                className="h-4.5 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] text-amber-700 dark:text-amber-300"
+                className="h-4.5 shrink-0 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] text-amber-700 dark:text-amber-300"
               >
                 No trigger
               </Badge>
             )}
           </div>
 
-          {updatedLabel && (
-            <div
-              className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-[10px] text-muted-foreground/80"
-              title={project.updated_at}
-            >
-              <span className="tabular-nums">{project.target_resolution}px</span>
-              <span>Updated {updatedLabel}</span>
-            </div>
-          )}
+          <div
+            className="mt-auto flex items-center justify-between gap-2 border-t border-border/50 pt-2.5 text-[11px] text-muted-foreground/85"
+            title={project.updated_at}
+          >
+            <span className="tabular-nums">{project.target_resolution}px</span>
+            <span className="truncate">
+              {updatedLabel ? `Updated ${updatedLabel}` : "Just created"}
+            </span>
+          </div>
         </CardContent>
       </ContextMenuTrigger>
 

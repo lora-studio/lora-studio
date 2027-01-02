@@ -31,36 +31,41 @@ export function ProjectSelectionBar({
   return (
     <div
       data-marquee-ignore="true"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/8 px-3 py-2 text-xs select-none"
+      className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/8 px-3 py-1.5 text-xs select-none"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant="default" className="h-5 px-2 text-[11px] tabular-nums">
           {selectedCount} selected
         </Badge>
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="ghost"
-          className="h-6 gap-1 px-2 text-xs"
+          className="h-7 gap-1 px-2 text-xs"
           onClick={allSelected ? onClear : onSelectAll}
         >
-          <CheckSquare className="size-3" />
+          <CheckSquare className="size-3.5" />
           {allSelected ? "Deselect all" : `Select all (${totalCount})`}
         </Button>
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="ghost"
-          className="h-6 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+          className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
           onClick={onClear}
         >
-          <X className="size-3" />
+          <X className="size-3.5" />
           Clear
         </Button>
-        {meta}
+        {meta && (
+          <>
+            <span className="mx-0.5 h-4 w-px bg-primary/20" aria-hidden="true" />
+            {meta}
+          </>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      <div className="flex flex-wrap items-center gap-1.5">{actions}</div>
     </div>
   );
 }

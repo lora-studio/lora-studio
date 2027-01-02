@@ -62,7 +62,7 @@ export function ProjectsFilterBar({
   const activeSortLabel = SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label ?? "Sort";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
       <ToggleGroup
         variant="outline"
         size="sm"
@@ -73,7 +73,7 @@ export function ProjectsFilterBar({
           const val = next[0] as ModalityFilter | undefined;
           if (val) onModalityFilterChange(val);
         }}
-        className="w-full flex-wrap"
+        className="w-fit shrink-0 flex-wrap"
       >
         <ToggleGroupItem
           value="all"
@@ -81,7 +81,7 @@ export function ProjectsFilterBar({
             "h-8 gap-1.5 rounded-lg border px-2.5 text-xs font-medium",
             modalityFilter === "all"
               ? "border-primary bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary aria-pressed:bg-primary/15 aria-pressed:text-primary"
-              : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground",
+              : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
           )}
         >
           <span>All</span>
@@ -100,7 +100,7 @@ export function ProjectsFilterBar({
                 "h-8 gap-1.5 rounded-lg border px-2.5 text-xs font-medium",
                 isSelected
                   ? meta.chipActiveClass
-                  : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground",
+                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
               )}
             >
               <Icon
@@ -116,8 +116,8 @@ export function ProjectsFilterBar({
         })}
       </ToggleGroup>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <InputGroup className="h-8 w-full sm:w-72">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 lg:justify-end">
+        <InputGroup className="h-8 w-full sm:w-64 xl:w-72">
           <InputGroupAddon align="inline-start">
             <Search className="size-3.5 text-muted-foreground" />
           </InputGroupAddon>
@@ -145,10 +145,10 @@ export function ProjectsFilterBar({
           {hasActiveFilters && (
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="ghost"
               onClick={onResetFilters}
-              className="h-8 text-xs text-muted-foreground hover:text-foreground"
+              className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
             >
               Reset
             </Button>
@@ -159,9 +159,9 @@ export function ProjectsFilterBar({
               render={
                 <Button
                   type="button"
-                  size="sm"
+                  size="default"
                   variant={statusFilter !== "all" ? "secondary" : "outline"}
-                  className="h-8 gap-1.5 px-2.5 text-xs"
+                  className="gap-1.5 px-2.5 text-xs"
                 />
               }
             >
@@ -198,9 +198,9 @@ export function ProjectsFilterBar({
               render={
                 <Button
                   type="button"
-                  size="sm"
+                  size="default"
                   variant={sortBy !== "updated" ? "secondary" : "outline"}
-                  className="h-8 gap-1.5 px-2.5 text-xs"
+                  className="gap-1.5 px-2.5 text-xs"
                 />
               }
             >

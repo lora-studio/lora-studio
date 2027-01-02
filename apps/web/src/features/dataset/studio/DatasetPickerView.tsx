@@ -358,8 +358,11 @@ export function DatasetPickerView({
                 </DropdownMenu>
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">
-                Or drag &amp; drop a LoRA Studio export <code>.zip</code> or photo folder directly
-                here.
+                Or drag &amp; drop a LoRA Studio export{" "}
+                <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground/85">
+                  .zip
+                </code>{" "}
+                or photo folder directly here.
               </p>
               {trashCount > 0 && (
                 <Button
@@ -387,7 +390,7 @@ export function DatasetPickerView({
         <div
           ref={contentRef}
           onPointerDown={onCanvasPointerDown}
-          className="relative mx-auto flex min-h-full w-full max-w-5xl flex-col gap-5 p-6 sm:p-8"
+          className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col gap-6 px-6 py-6 sm:px-8 sm:py-7"
         >
           {marqueeRect && (
             <div
@@ -404,9 +407,9 @@ export function DatasetPickerView({
 
           <div
             data-marquee-ignore="true"
-            className="flex flex-wrap items-center justify-between gap-3 select-none"
+            className="flex flex-col gap-3 border-b border-border/60 pb-5 select-none sm:flex-row sm:items-center sm:justify-between"
           >
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-semibold tracking-tight">Projects</h1>
                 <Badge variant="secondary" className="h-5 px-1.5 text-[11px] tabular-nums">
@@ -419,13 +422,13 @@ export function DatasetPickerView({
                 Select a LoRA project to curate data, prepare captions, train, and export.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <Button
                       type="button"
-                      size="icon-sm"
+                      size="icon"
                       variant="outline"
                       aria-label="Refresh projects"
                       onClick={onRefreshDatasets}
@@ -439,9 +442,9 @@ export function DatasetPickerView({
               {showTrashButton && (
                 <Button
                   type="button"
-                  size="sm"
+                  size="default"
                   variant="outline"
-                  className="gap-1.5"
+                  className="gap-1.5 text-xs"
                   onClick={() => setViewTrash(true)}
                 >
                   <Trash2 className="size-3.5" />
@@ -455,7 +458,14 @@ export function DatasetPickerView({
               )}
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<Button size="sm" variant="outline" disabled={importing} />}
+                  render={
+                    <Button
+                      size="default"
+                      variant="outline"
+                      className="text-xs"
+                      disabled={importing}
+                    />
+                  }
                 >
                   {importing ? <Spinner className="size-3.5" /> : <Upload className="size-3.5" />}
                   Import Collection
@@ -478,7 +488,7 @@ export function DatasetPickerView({
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button size="sm" onClick={onCreateDataset}>
+              <Button size="default" className="text-xs" onClick={onCreateDataset}>
                 <Plus className="size-3.5" />
                 New Project
               </Button>
@@ -513,22 +523,28 @@ export function DatasetPickerView({
               <>
                 <Button
                   type="button"
-                  size="xs"
+                  size="sm"
                   variant="outline"
+                  className="text-xs"
                   disabled={bulkBusy}
                   onClick={() => void handleBatchTogglePin(!allSelectedPinned)}
                 >
-                  {allSelectedPinned ? <PinOff className="size-3" /> : <Pin className="size-3" />}
+                  {allSelectedPinned ? (
+                    <PinOff className="size-3.5" />
+                  ) : (
+                    <Pin className="size-3.5" />
+                  )}
                   {allSelectedPinned ? `Unpin (${selectedCount})` : `Pin (${selectedCount})`}
                 </Button>
                 <Button
                   type="button"
-                  size="xs"
+                  size="sm"
                   variant="destructive"
+                  className="text-xs"
                   disabled={bulkBusy}
                   onClick={() => setConfirmBatchDeleteIds(Array.from(selection.selectedIds))}
                 >
-                  <Trash2 className="size-3" />
+                  <Trash2 className="size-3.5" />
                   {trashEnabled ? `Move to Trash (${selectedCount})` : `Delete (${selectedCount})`}
                 </Button>
               </>
@@ -558,8 +574,8 @@ export function DatasetPickerView({
                   </EmptyContent>
                 </Empty>
               ) : filtered.pinned.length > 0 ? (
-                <div className="flex flex-col gap-6">
-                  <section aria-labelledby="pinned-projects-heading" className="space-y-3">
+                <div className="flex flex-col gap-7">
+                  <section aria-labelledby="pinned-projects-heading" className="space-y-3.5">
                     <h2
                       id="pinned-projects-heading"
                       className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
@@ -576,7 +592,7 @@ export function DatasetPickerView({
                   </section>
 
                   {filtered.unpinned.length > 0 && (
-                    <section aria-labelledby="other-projects-heading" className="space-y-3">
+                    <section aria-labelledby="other-projects-heading" className="space-y-3.5">
                       <h2
                         id="other-projects-heading"
                         className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
