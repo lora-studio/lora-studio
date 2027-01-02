@@ -70,10 +70,12 @@ export const systemApi = {
       body ?? {},
       "lora-studio-diagnostics.zip",
     ),
-  getActiveTasks: () => request<ActiveTasksResponse>("/api/system/active-tasks"),
-  stopActiveTasks: async () => {
+  getActiveTasks: (signal?: AbortSignal) =>
+    request<ActiveTasksResponse>("/api/system/active-tasks", signal ? { signal } : undefined),
+  stopActiveTasks: async (signal?: AbortSignal) => {
     const res = await request<ActiveTasksResponse>("/api/system/stop-active-tasks", {
       method: "POST",
+      ...(signal ? { signal } : {}),
     });
     notifyActiveJobsChanged();
     return res;

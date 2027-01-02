@@ -55,9 +55,15 @@ export function CloseGuardDialog({ backendStatus }: CloseGuardDialogProps) {
     setStopping(true);
     try {
       if (statusRef.current.state === "ready") {
-        await api.stopActiveTasks().catch(() => {
-          // Proceed with exit even if backend stop call fails
-        });
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 5000);
+        try {
+          await api.stopActiveTasks(controller.signal).catch(() => {
+            // Proceed with exit even if backend stop call fails or times out
+          });
+        } finally {
+          window.clearTimeout(timer);
+        }
       }
       await exitApp();
     } finally {
@@ -80,6 +86,7 @@ export function CloseGuardDialog({ backendStatus }: CloseGuardDialogProps) {
       if (!active) return;
 
       const stop = await listen<string>("app-close-requested", async (event) => {
+        void invoke("ack_close_request").catch(() => {});
         if (!active || checkingRef.current) return;
         checkingRef.current = true;
 
@@ -100,13 +107,17 @@ export function CloseGuardDialog({ backendStatus }: CloseGuardDialogProps) {
               detail: currentStatus.message,
             });
           } else if (currentStatus.state === "ready") {
+            const controller = new AbortController();
+            const timer = window.setTimeout(() => controller.abort(), 2500);
             try {
-              const res = await api.getActiveTasks();
+              const res = await api.getActiveTasks(controller.signal);
               if (res.tasks) {
                 activeTasks.push(...res.tasks);
               }
             } catch {
-              // If backend is unreachable, allow immediate exit
+              // If backend is unreachable or timed out, allow immediate exit
+            } finally {
+              window.clearTimeout(timer);
             }
           }
 
@@ -143,6 +154,9 @@ export function CloseGuardDialog({ backendStatus }: CloseGuardDialogProps) {
     return () => {
       active = false;
       if (unlisten) unlisten();
+      void import("@tauri-apps/api/core")
+        .then(({ invoke: tauriInvoke }) => tauriInvoke("unregister_close_guard"))
+        .catch(() => {});
     };
   }, []);
 

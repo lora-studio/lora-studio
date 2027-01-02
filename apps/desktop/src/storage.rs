@@ -205,6 +205,58 @@ fn has_ntfs_ads_colon(path: &Path) -> bool {
     false
 }
 
+fn has_invalid_windows_segment(name: &str) -> bool {
+    if name.ends_with(' ') || name.ends_with('.') {
+        return true;
+    }
+    if name
+        .chars()
+        .any(|c| matches!(c, '<' | '>' | '"' | '|' | '?' | '*') || (c as u32) < 0x20)
+    {
+        return true;
+    }
+    let stem = name.split('.').next().unwrap_or(name).trim();
+    matches!(
+        stem.to_ascii_uppercase().as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
+fn validate_windows_path_segments(path: &Path) -> Result<(), String> {
+    for comp in path.components() {
+        if let Component::Normal(os) = comp {
+            let name = os.to_string_lossy();
+            if has_invalid_windows_segment(&name) {
+                return Err(format!(
+                    "Target directory path contains an invalid or reserved Windows name: '{name}'."
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn validate_target_data_dir(
     current: &Path,
     raw_target: &str,
@@ -230,6 +282,9 @@ pub fn validate_target_data_dir(
     }
     if has_ntfs_ads_colon(&target) {
         return Err("Target directory path contains an invalid ':' character.".to_string());
+    }
+    if cfg!(target_os = "windows") {
+        validate_windows_path_segments(&target)?;
     }
     if target.parent().is_none() {
         return Err(
@@ -694,9 +749,13 @@ pub async fn change_data_dir(
                 }
                 return Err(err);
             }
-        } else {
-            fs::create_dir_all(&validated_target)
-                .map_err(|err| format!("Failed to create target directory: {err}"))?;
+        } else if let Err(err) = fs::create_dir_all(&validated_target) {
+            let msg = format!("Failed to create target directory: {err}");
+            emit_progress(&app, "error", msg.clone(), 0, total_bytes, 0);
+            if !is_dev {
+                mgr.start_async(app);
+            }
+            return Err(msg);
         }
 
         emit_progress(
@@ -770,8 +829,13 @@ pub async fn change_data_dir(
 }
 
 #[tauri::command]
-pub async fn cleanup_previous_data_dir(app: AppHandle) -> Result<u64, String> {
+pub async fn cleanup_previous_data_dir(
+    app: AppHandle,
+    guard: State<'_, StorageMigrationGuard>,
+) -> Result<u64, String> {
+    let migration_guard = guard.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let _reset = migration_guard.try_acquire()?;
         let config_dir = config_dir_for_app(&app);
         let current_dir = resolve_effective_data_dir(&app);
         let mut cfg = load_storage_config_from_dir(&config_dir);
@@ -790,7 +854,11 @@ pub async fn cleanup_previous_data_dir(app: AppHandle) -> Result<u64, String> {
 }
 
 #[tauri::command]
-pub fn dismiss_previous_data_dir(app: AppHandle) -> Result<(), String> {
+pub fn dismiss_previous_data_dir(
+    app: AppHandle,
+    guard: State<'_, StorageMigrationGuard>,
+) -> Result<(), String> {
+    let _reset = guard.try_acquire()?;
     let config_dir = config_dir_for_app(&app);
     let mut cfg = load_storage_config_from_dir(&config_dir);
     cfg.previous_data_dir = None;
@@ -853,6 +921,14 @@ mod tests {
         {
             assert!(validate_target_data_dir(&current, "C:\\", "move").is_err());
             assert!(validate_target_data_dir(&current, "D:\\data:stream", "move").is_err());
+            assert!(validate_target_data_dir(&current, "D:\\CON", "switch").is_err());
+            assert!(validate_target_data_dir(&current, "D:\\sub\\nul.txt", "switch").is_err());
+            assert!(validate_target_data_dir(&current, "D:\\COM1", "switch").is_err());
+            assert!(validate_target_data_dir(&current, "D:\\a*b", "switch").is_err());
+            assert!(validate_target_data_dir(&current, "D:\\bad?dir", "switch").is_err());
+            assert!(validate_target_data_dir(&current, "D:\\folder.", "switch").is_err());
+            assert!(validate_target_data_dir(&current, "D:\\folder \\sub", "switch").is_err());
+            assert!(has_invalid_windows_segment("folder "));
         }
 
         let target = tmp.join("target_with_db");
@@ -862,6 +938,17 @@ mod tests {
         assert!(validate_target_data_dir(&current, &target.to_string_lossy(), "switch").is_ok());
 
         let _ = fs::remove_dir_all(tmp);
+    }
+
+    #[test]
+    fn migration_guard_prevents_concurrent_access() {
+        let guard = StorageMigrationGuard::default();
+        let hold = guard.try_acquire().expect("first acquire should succeed");
+        assert!(guard.try_acquire().is_err());
+        drop(hold);
+        let _reacquired = guard
+            .try_acquire()
+            .expect("reacquire after drop should succeed");
     }
 
     #[test]

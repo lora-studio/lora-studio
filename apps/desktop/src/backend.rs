@@ -148,6 +148,12 @@ mod win_job {
     }
 }
 
+enum ChildPoll {
+    Running,
+    Exited(ExitStatus),
+    Gone,
+}
+
 struct InnerState {
     status: BackendStatus,
     child: Option<Child>,
@@ -245,16 +251,60 @@ impl BackendManager {
         }
     }
 
-    fn check_child_exited(&self, pid: u32) -> Option<ExitStatus> {
+    fn poll_child(&self, pid: u32) -> ChildPoll {
         let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(child) = guard.child.as_mut()
             && child.id() == pid
-            && let Ok(Some(status)) = child.try_wait()
         {
-            guard.child = None;
-            return Some(status);
+            if let Ok(Some(status)) = child.try_wait() {
+                guard.child = None;
+                return ChildPoll::Exited(status);
+            }
+            return ChildPoll::Running;
         }
-        None
+        ChildPoll::Gone
+    }
+
+    fn check_child_exited(&self, pid: u32) -> Option<ExitStatus> {
+        match self.poll_child(pid) {
+            ChildPoll::Exited(status) => Some(status),
+            ChildPoll::Running | ChildPoll::Gone => None,
+        }
+    }
+
+    fn monitor_running_child(&self, epoch: u64, app: &AppHandle, child_pid: u32, log_path: &Path) {
+        loop {
+            for _ in 0..2 {
+                if !self.is_current(epoch) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            if !self.is_current(epoch) {
+                return;
+            }
+            match self.poll_child(child_pid) {
+                ChildPoll::Running => continue,
+                ChildPoll::Gone => return,
+                ChildPoll::Exited(exit_status) => {
+                    if !self.is_current(epoch) {
+                        return;
+                    }
+                    let tail = read_log_tail(log_path);
+                    let detail = if tail.is_empty() {
+                        format!("Backend server stopped unexpectedly ({exit_status}).")
+                    } else {
+                        format!("Backend server stopped unexpectedly ({exit_status}): {tail}")
+                    };
+                    self.set_status_for_epoch(
+                        epoch,
+                        app,
+                        BackendStatus::new("error", "prod", None, detail, None),
+                    );
+                    return;
+                }
+            }
+        }
     }
 
     pub fn shutdown(&self) {
@@ -500,6 +550,8 @@ impl BackendManager {
         ])
         .env("LORA_STUDIO_DATA_DIR", &data_dir)
         .env("LORA_STUDIO_RUN_MODE", "desktop")
+        .env("LORA_STUDIO_SHUTDOWN_ON_STDIN_EOF", "1")
+        .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(stderr_stdio);
 
@@ -548,6 +600,7 @@ impl BackendManager {
                         Some(100),
                     ),
                 );
+                self.monitor_running_child(epoch, app, child_pid, &log_path);
                 return;
             }
             if let Some(exit_status) = self.check_child_exited(child_pid) {
@@ -602,6 +655,7 @@ impl BackendManager {
         cmd.args(["sync", "--locked", "--no-dev", "--no-editable"])
             .current_dir(&backend_dir)
             .env("UV_PROJECT_ENVIRONMENT", venv_dir)
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
 
@@ -696,8 +750,19 @@ fn configure_spawn_isolation(cmd: &mut Command) {
 }
 
 fn kill_process_tree(child: &mut Child) {
+    let had_graceful_stdin = child.stdin.take().is_some();
+
     #[cfg(target_os = "windows")]
     {
+        if had_graceful_stdin {
+            for _ in 0..30 {
+                if let Ok(Some(_)) = child.try_wait() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let _ = Command::new("taskkill")
@@ -710,6 +775,7 @@ fn kill_process_tree(child: &mut Child) {
 
     #[cfg(unix)]
     {
+        let _ = had_graceful_stdin;
         let pgid = format!("-{}", child.id());
         let _ = Command::new("kill")
             .args(["-TERM", "--", &pgid])
@@ -896,4 +962,75 @@ fn resolve_backend_source_dir(app: &AppHandle, data_dir: &Path) -> Option<PathBu
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spawn_stdin_exit_child() -> Child {
+        let mut cmd = if cfg!(target_os = "windows") {
+            let mut c = Command::new("cmd");
+            c.args(["/C", "findstr . >NUL"]);
+            c
+        } else {
+            let mut c = Command::new("sh");
+            c.args(["-c", "cat >/dev/null"]);
+            c
+        };
+        configure_spawn_isolation(&mut cmd);
+        cmd.stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn helper child")
+    }
+
+    #[test]
+    fn poll_child_detects_exit_and_gone() {
+        let mgr = BackendManager::new();
+        let child = spawn_stdin_exit_child();
+        let pid = child.id();
+        assert!(mgr.set_child(0, child));
+        assert!(matches!(mgr.poll_child(pid), ChildPoll::Running));
+
+        // Drop stdin via shutdown so the child exits cleanly.
+        mgr.shutdown();
+        assert!(matches!(mgr.poll_child(pid), ChildPoll::Gone));
+
+        // Re-register a short-lived process and verify poll_child detects Exited.
+        let mut quick = if cfg!(target_os = "windows") {
+            let mut c = Command::new("cmd");
+            c.args(["/C", "exit 0"]);
+            c
+        } else {
+            Command::new("true")
+        };
+        configure_spawn_isolation(&mut quick);
+        let child2 = quick.spawn().expect("spawn quick child");
+        let pid2 = child2.id();
+        mgr.inner.lock().unwrap().child = Some(child2);
+
+        let mut exited = false;
+        for _ in 0..50 {
+            if matches!(mgr.poll_child(pid2), ChildPoll::Exited(_)) {
+                exited = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(exited, "expected poll_child to detect Exited state");
+        assert!(matches!(mgr.poll_child(pid2), ChildPoll::Gone));
+    }
+
+    #[test]
+    fn kill_process_tree_exits_cleanly_on_stdin_eof() {
+        let mut child = spawn_stdin_exit_child();
+        let start = std::time::Instant::now();
+        kill_process_tree(&mut child);
+        assert!(
+            start.elapsed() < Duration::from_secs(3),
+            "expected graceful stdin EOF exit before forced timeout"
+        );
+    }
 }
