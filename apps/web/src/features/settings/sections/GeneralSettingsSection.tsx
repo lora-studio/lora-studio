@@ -137,9 +137,9 @@ export function GeneralSettingsSection({
             </Badge>
           </div>
           <FieldDescription className="text-xs">
-            Auto-selects the highest-quality settings for your rig with a Speed / Quality slider and
-            hides broken or irrational options in Dataset and Training Studio. Turn off for full
-            manual control (Advanced Mode).
+            Auto-selects compatible presets and defaults for your hardware and hides unsupported or
+            broken options in Dataset and Training Studio. Turn off for full manual control
+            (Advanced Mode).
           </FieldDescription>
         </FieldContent>
         <Switch

@@ -287,7 +287,8 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="default"
+                    className="text-xs"
                     disabled={mutating}
                     onClick={() => setConfirmAction("rotate")}
                   >
@@ -297,7 +298,8 @@ export function RemoteHostPanel({ backendReady, systemInfo }: RemoteHostPanelPro
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="default"
+                    className="text-xs"
                     disabled={mutating}
                     onClick={() => setConfirmAction("revoke")}
                   >

@@ -212,6 +212,7 @@ export function StorageCleanupSection({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               onClick={() => {
                 setConfirmTrashOpen(false);
                 void emptyTrash();

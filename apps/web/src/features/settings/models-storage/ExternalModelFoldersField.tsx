@@ -97,7 +97,8 @@ export function ExternalModelFoldersField({
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="default"
+            className="text-xs"
             disabled={addingPath}
             onClick={onBrowsePath}
           >
@@ -108,7 +109,8 @@ export function ExternalModelFoldersField({
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="default"
+          className="text-xs"
           disabled={addingPath || !newPathInput.trim()}
           onClick={onAddPath}
         >

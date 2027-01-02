@@ -72,8 +72,9 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
             {showBrowse && (
               <Button
                 type="button"
-                size="sm"
+                size="default"
                 variant="outline"
+                className="text-xs"
                 disabled={controlsDisabled}
                 onClick={() => void handleBrowseManagedDir()}
               >
@@ -83,8 +84,9 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
             )}
             <Button
               type="button"
-              size="sm"
+              size="default"
               variant="outline"
+              className="text-xs"
               disabled={controlsDisabled || !managedDirty}
               onClick={() => void handleSaveManagedDir()}
             >
@@ -94,8 +96,9 @@ export function ManagedModelsDirField({ backendReady, onSaved }: ManagedModelsDi
             {managedModelsDir && (
               <Button
                 type="button"
-                size="sm"
+                size="default"
                 variant="ghost"
+                className="text-xs"
                 disabled={controlsDisabled}
                 onClick={() => void handleResetManagedDir()}
               >

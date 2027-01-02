@@ -111,7 +111,8 @@ export function TargetDataDirPicker({
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="default"
+              className="text-xs"
               disabled={disabled}
               onClick={() => {
                 setManualEdit(false);

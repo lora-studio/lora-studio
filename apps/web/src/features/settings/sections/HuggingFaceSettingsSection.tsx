@@ -114,7 +114,8 @@ export function HuggingFaceSettingsSection({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="default"
+                className="text-xs"
                 disabled={hf.saving || hf.validating}
                 onClick={() => hf.setConfirmClearOpen(true)}
                 title="Remove saved token"

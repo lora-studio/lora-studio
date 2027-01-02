@@ -169,7 +169,7 @@ export function CachedModelsCleanupCard({
             ))}
           </div>
           <Select value={sortMode} onValueChange={(v) => v && setSortMode(v as SortMode)}>
-            <SelectTrigger className="h-7 w-36 text-[11px]">
+            <SelectTrigger size="sm" className="w-36 text-[11px]">
               <SelectValue>{sortMode === "size" ? "Largest first" : "Oldest used"}</SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
@@ -231,7 +231,7 @@ export function CachedModelsCleanupCard({
                         {model.in_use && (
                           <Badge
                             variant="outline"
-                            className="h-4 border-amber-500/40 px-1.5 text-[10px] text-amber-600"
+                            className="h-4 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] text-amber-700 dark:text-amber-300"
                           >
                             In use
                           </Badge>
@@ -287,7 +287,7 @@ export function CachedModelsCleanupCard({
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void handleConfirmDelete()}>
+            <AlertDialogAction variant="destructive" onClick={() => void handleConfirmDelete()}>
               Delete {formatFileSize(selectedBytes)}
             </AlertDialogAction>
           </AlertDialogFooter>
