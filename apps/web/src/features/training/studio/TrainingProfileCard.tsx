@@ -16,8 +16,8 @@ import {
   type PresetMetaDraft,
 } from "@/features/dataset/shared/PresetEditorDialog";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
-import type { CommunityPreset, TrainingConfig } from "@/lib/api";
-import type { EvaluatedCommunityPreset } from "./communityPresets";
+import type { TrainingConfig } from "@/lib/api";
+import type { EditableCommunityPreset, EvaluatedCommunityPreset } from "./communityPresets";
 import { CommunityPresetsSection } from "./CommunityPresetsSection";
 import { formatQuantizationBadgeLabel } from "./trainingConfigHelpers";
 import type { TrainingTaskPresetId } from "./trainingTaskPresets";
@@ -42,7 +42,7 @@ interface TrainingProfileCardProps {
   isActiveOverridden: boolean;
   activePresetName?: string;
   activePresetDescription?: string;
-  onApplyCommunityPreset: (preset: CommunityPreset) => void;
+  onApplyCommunityPreset: (preset: EditableCommunityPreset) => void;
   onApplyCustomPreset: (preset: TrainingCustomPreset) => void;
   onSaveActivePreset: () => Promise<void>;
   onSaveAsNewPreset: (meta: PresetMetaDraft) => Promise<void>;

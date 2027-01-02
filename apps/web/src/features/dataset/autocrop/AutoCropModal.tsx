@@ -16,6 +16,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { AutoCropFormFields } from "@/features/dataset/autocrop/AutoCropFormFields";
 import {
+  AUTOCROP_TASK_PRESETS,
   type AutoCropTaskPreset,
   type AutoCropTaskPresetId,
   getAutoCropModelOptions,
@@ -249,8 +250,17 @@ export function AutoCropModal({
 
   const handleResetActivePreset = async () => {
     if (!activePreset?.isBuiltinOverride) return;
-    await userPresetsState.deletePreset("autocrop", activePreset.id);
-    toast.success(`Reset "${activePreset.label}" to default`);
+    const presetId = activePreset.id;
+    const presetLabel = activePreset.label;
+    await userPresetsState.deletePreset("autocrop", presetId);
+    const builtinDefault = AUTOCROP_TASK_PRESETS.find((p) => p.id === presetId);
+    if (builtinDefault) {
+      applyPresetValues(builtinDefault);
+      if (builtinDefault.subjectPrompt === undefined) {
+        setSubjectPrompt("person, face");
+      }
+    }
+    toast.success(`Reset "${presetLabel}" to default`);
   };
 
   const handleDeleteActivePreset = async () => {

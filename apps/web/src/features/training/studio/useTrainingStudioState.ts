@@ -2,7 +2,6 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import { toast } from "sonner";
 import {
   api,
-  type CommunityPreset,
   type DatasetSummary,
   type DatasetUpdate,
   type IndexedModelInfo,
@@ -18,7 +17,7 @@ import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 import { CACHE_KEYS, fetchWithCache, getCachedValue, setCachedValue } from "@/lib/app/query-cache";
 import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { UI_STORAGE_KEYS, writeStoredString } from "@/lib/app/ui-state";
-import { buildCommunityPresetConfigPatch } from "./communityPresets";
+import { buildCommunityPresetConfigPatch, type EditableCommunityPreset } from "./communityPresets";
 import {
   buildDefaultPromptsText,
   createInitialTrainingConfig,
@@ -220,7 +219,7 @@ export function useTrainingStudioState({
 
   const applyCommunityPreset = useCallback(
     (
-      preset: CommunityPreset,
+      preset: EditableCommunityPreset,
       options: {
         modality: "image" | "video";
         datasetItemCount?: number;

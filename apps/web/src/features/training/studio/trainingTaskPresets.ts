@@ -210,6 +210,7 @@ export function hasPresetTrackedFieldChanged(prev: TrainingConfig, next: Trainin
     Boolean(prev.gradient_checkpointing) !== Boolean(next.gradient_checkpointing) ||
     Boolean(prev.cache_text_embeddings) !== Boolean(next.cache_text_embeddings) ||
     prev.preview_mode !== next.preview_mode ||
+    prev.checkpoint_count !== next.checkpoint_count ||
     prev.video_num_frames !== next.video_num_frames ||
     prev.video_fps !== next.video_fps ||
     prev.sample_num_frames !== next.sample_num_frames ||

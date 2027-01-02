@@ -1,8 +1,7 @@
 import { EyeOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { SettingsScope } from "@/features/settings/SettingsModal";
-import type { CommunityPreset } from "@/lib/api";
-import type { EvaluatedCommunityPreset } from "./communityPresets";
+import type { EditableCommunityPreset, EvaluatedCommunityPreset } from "./communityPresets";
 import { recommendStepsForDataset } from "./trainingConfigHelpers";
 
 interface CommunityPresetsSectionProps {
@@ -15,7 +14,7 @@ interface CommunityPresetsSectionProps {
   hiddenCount: number;
   hiddenVramSummary: string | null;
   hideUnsupported: boolean;
-  onApplyCommunityPreset: (preset: CommunityPreset) => void;
+  onApplyCommunityPreset: (preset: EditableCommunityPreset) => void;
   onOpenSettings?: (scope: SettingsScope) => void;
 }
 

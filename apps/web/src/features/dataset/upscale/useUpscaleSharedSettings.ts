@@ -5,6 +5,8 @@ import { pickFirstVisibleModel } from "@/features/dataset/shared/modelOptionHelp
 import {
   getUpscaleModelOptions,
   mergeUpscalePresets,
+  UPSCALE_TASK_PRESETS,
+  type UpscaleTaskPreset,
   type UpscaleTaskPresetId,
 } from "@/features/dataset/upscale/upscaleOptions";
 import {
@@ -89,19 +91,26 @@ export function useUpscaleSharedSettings({
       : (recommendedModel ?? desiredModel)
   ) as UpscaleModelId;
 
-  const applyBatchPresetValues = useCallback(
-    (presetId: UpscaleTaskPresetId) => {
-      const preset = presets.find((p) => p.id === presetId);
-      if (!preset) return;
+  const applyBatchPresetObject = useCallback(
+    (preset: UpscaleTaskPreset) => {
       if (preset.model && filteredModels.visible.some((o) => o.value === preset.model)) {
         setManualModel(preset.model);
       } else {
         const nextModel = pickFirstVisibleModel(preset.preferredModels, filteredModels.visible);
-        if (nextModel) setManualModel(nextModel);
+        setManualModel(nextModel ?? null);
       }
       setManualScale(preset.scale ?? null);
     },
-    [filteredModels.visible, presets],
+    [filteredModels.visible],
+  );
+
+  const applyBatchPresetValues = useCallback(
+    (presetId: UpscaleTaskPresetId) => {
+      const preset = presets.find((p) => p.id === presetId);
+      if (!preset) return;
+      applyBatchPresetObject(preset);
+    },
+    [applyBatchPresetObject, presets],
   );
 
   const selectBatchPreset = useCallback(
@@ -204,9 +213,15 @@ export function useUpscaleSharedSettings({
 
   const resetActivePreset = useCallback(async () => {
     if (!activePreset?.isBuiltinOverride) return;
-    await userPresetsState.deletePreset("upscale", activePreset.id);
-    toast.success(`Reset "${activePreset.label}" to default`);
-  }, [activePreset, userPresetsState]);
+    const presetId = activePreset.id;
+    const presetLabel = activePreset.label;
+    await userPresetsState.deletePreset("upscale", presetId);
+    const builtinDefault = UPSCALE_TASK_PRESETS.find((p) => p.id === presetId);
+    if (builtinDefault) {
+      applyBatchPresetObject(builtinDefault);
+    }
+    toast.success(`Reset "${presetLabel}" to default`);
+  }, [activePreset, applyBatchPresetObject, userPresetsState]);
 
   const deleteActivePreset = useCallback(async () => {
     if (!activePreset?.isCustom) return;

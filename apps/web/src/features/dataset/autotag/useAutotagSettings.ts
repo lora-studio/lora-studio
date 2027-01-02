@@ -10,6 +10,7 @@ import { useHardwareCapabilities } from "@/hooks/useHardwareCapabilities";
 import { useUserPresets } from "@/hooks/useUserPresets";
 import type { AutotagStartRequest } from "@/lib/api";
 import {
+  AUTOTAG_TASK_PRESETS,
   type AutotagTaskPreset,
   type AutotagTaskPresetId,
   isWd14Model,
@@ -332,8 +333,28 @@ export function useAutotagSettings(datasetId: string, open: boolean) {
 
   const handleResetActivePreset = async () => {
     if (!activePreset?.isBuiltinOverride) return;
-    await userPresetsState.deletePreset("autotag", activePreset.id);
-    toast.success(`Reset "${activePreset.label}" to default`);
+    const presetId = activePreset.id;
+    const presetLabel = activePreset.label;
+    await userPresetsState.deletePreset("autotag", presetId);
+    const builtinDefault = AUTOTAG_TASK_PRESETS.find((p) => p.id === presetId);
+    if (builtinDefault) {
+      setPromptStyle(builtinDefault.promptStyle);
+      setCustomPrompt(builtinDefault.customPrompt);
+      setIgnoreTraits(builtinDefault.ignoreTraits ?? "");
+      setWd14GeneralThreshold(builtinDefault.wd14GeneralThreshold ?? 0.35);
+      setWd14CharacterThreshold(builtinDefault.wd14CharacterThreshold ?? 0.85);
+      setWd14ReplaceUnderscores(builtinDefault.wd14ReplaceUnderscores ?? true);
+      setWd14IncludeCharacterTags(builtinDefault.wd14IncludeCharacterTags ?? true);
+      setWd14IncludeRatingTags(builtinDefault.wd14IncludeRatingTags ?? false);
+      const defaultModel =
+        builtinDefault.model &&
+        resolved.filteredModels.visible.some((o) => o.value === builtinDefault.model)
+          ? builtinDefault.model
+          : pickFirstVisibleModel(builtinDefault.preferredModels, resolved.filteredModels.visible);
+      setManualModel(defaultModel ?? null);
+      setManualQuant(builtinDefault.quantization ?? null);
+    }
+    toast.success(`Reset "${presetLabel}" to default`);
   };
 
   const handleDeleteActivePreset = async () => {
