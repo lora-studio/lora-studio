@@ -97,7 +97,10 @@ export function QuickCleanCard({ items, busy, onClean }: QuickCleanCardProps) {
                       </Badge>
                     )}
                     {item.blocked_reason && (
-                      <Badge variant="outline" className="h-4 px-1.5 text-[10px] text-amber-600">
+                      <Badge
+                        variant="outline"
+                        className="h-4 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] text-amber-700 dark:text-amber-300"
+                      >
                         In use
                       </Badge>
                     )}

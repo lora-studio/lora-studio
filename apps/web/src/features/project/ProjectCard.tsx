@@ -312,6 +312,7 @@ export function ProjectCard({
 
           <div className="min-w-0 space-y-1">
             <CardTitle
+              title={project.name}
               className={cn(
                 "min-w-0 truncate text-sm leading-snug font-semibold",
                 modalityTheme.cardTitleHoverClass,
@@ -320,7 +321,10 @@ export function ProjectCard({
               {project.name}
             </CardTitle>
             {project.description ? (
-              <CardDescription className="line-clamp-1 h-4 text-xs leading-4">
+              <CardDescription
+                title={project.description}
+                className="line-clamp-1 h-4 text-xs leading-4"
+              >
                 {project.description}
               </CardDescription>
             ) : (
@@ -369,9 +373,10 @@ export function ProjectCard({
             {hasTrigger ? (
               <Badge
                 variant="secondary"
-                className="h-4.5 max-w-28 shrink-0 truncate px-1.5 text-[10px]"
+                title={project.trigger_word}
+                className="h-4.5 max-w-28 shrink-0 px-1.5 text-[10px]"
               >
-                {project.trigger_word}
+                <span className="truncate">{project.trigger_word}</span>
               </Badge>
             ) : (
               <Badge

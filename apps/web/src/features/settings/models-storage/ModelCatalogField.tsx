@@ -159,8 +159,9 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
         />
         <Button
           type="button"
-          size="sm"
+          size="default"
           variant="outline"
+          className="text-xs"
           disabled={savingUrl || !urlDirty}
           onClick={() => void handleSaveRegistryUrl()}
         >
@@ -169,8 +170,9 @@ export function ModelCatalogField({ backendReady }: ModelCatalogFieldProps) {
         </Button>
         <Button
           type="button"
-          size="sm"
+          size="default"
           variant="ghost"
+          className="text-xs"
           disabled={savingUrl}
           onClick={() => void handleResetRegistryUrl()}
         >

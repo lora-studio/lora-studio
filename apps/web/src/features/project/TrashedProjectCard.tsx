@@ -118,10 +118,11 @@ export function TrashedProjectCard({
             </Badge>
           </div>
           <div className="min-w-0 space-y-1">
-            <CardTitle className="truncate text-sm leading-snug font-semibold">
+            <CardTitle title={item.name} className="truncate text-sm leading-snug font-semibold">
               {item.name}
             </CardTitle>
             <CardDescription
+              title={item.description || undefined}
               className={cn(
                 "line-clamp-1 h-4 text-xs leading-4",
                 !item.description && "text-muted-foreground/65",

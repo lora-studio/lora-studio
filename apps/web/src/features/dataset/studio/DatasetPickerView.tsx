@@ -386,241 +386,242 @@ export function DatasetPickerView({
 
   return (
     <>
-      <ScrollArea className="min-h-0 flex-1">
-        <div
-          ref={contentRef}
-          onPointerDown={onCanvasPointerDown}
-          className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col gap-6 px-6 py-6 sm:px-8 sm:py-7"
-        >
-          {marqueeRect && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute z-30 rounded border border-primary bg-primary/15"
-              style={{
-                left: marqueeRect.left,
-                top: marqueeRect.top,
-                width: marqueeRect.width,
-                height: marqueeRect.height,
-              }}
-            />
-          )}
-
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ScrollArea className="min-h-0 flex-1">
           <div
-            data-marquee-ignore="true"
-            className="flex flex-col gap-3 border-b border-border/60 pb-5 select-none sm:flex-row sm:items-center sm:justify-between"
+            ref={contentRef}
+            onPointerDown={onCanvasPointerDown}
+            className="relative mx-auto flex min-h-full w-full max-w-6xl flex-col gap-6 px-6 pt-6 pb-20 sm:px-8 sm:pt-7"
           >
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-semibold tracking-tight">Projects</h1>
-                <Badge variant="secondary" className="h-5 px-1.5 text-[11px] tabular-nums">
-                  {hasActiveFilters
-                    ? `${filtered.all.length} of ${datasets.length}`
-                    : datasets.length}
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Select a LoRA project to curate data, prepare captions, train, and export.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="outline"
-                      aria-label="Refresh projects"
-                      onClick={onRefreshDatasets}
-                    />
-                  }
-                >
-                  <RefreshCw className="size-3.5" />
-                </TooltipTrigger>
-                <TooltipContent>Refresh projects</TooltipContent>
-              </Tooltip>
-              {showTrashButton && (
-                <Button
-                  type="button"
-                  size="default"
-                  variant="outline"
-                  className="gap-1.5 text-xs"
-                  onClick={() => setViewTrash(true)}
-                >
-                  <Trash2 className="size-3.5" />
-                  <span>Trash</span>
-                  {trashCount > 0 && (
-                    <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] tabular-nums">
-                      {trashCount}
-                    </Badge>
-                  )}
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      size="default"
-                      variant="outline"
-                      className="text-xs"
-                      disabled={importing}
-                    />
-                  }
-                >
-                  {importing ? <Spinner className="size-3.5" /> : <Upload className="size-3.5" />}
-                  Import Collection
-                  <ChevronDown className="size-3.5 opacity-60" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" sideOffset={6} className="w-56">
-                  <DropdownMenuItem onClick={onImportCollectionArchive}>
-                    <FileArchive
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    Archive (.zip / .tar.gz)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={onImportCollectionFolder}>
-                    <FolderOpen
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    Local Folder
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button size="default" className="text-xs" onClick={onCreateDataset}>
-                <Plus className="size-3.5" />
-                New Project
-              </Button>
-            </div>
-          </div>
+            {marqueeRect && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute z-30 rounded border border-primary bg-primary/15"
+                style={{
+                  left: marqueeRect.left,
+                  top: marqueeRect.top,
+                  width: marqueeRect.width,
+                  height: marqueeRect.height,
+                }}
+              />
+            )}
 
-          <div data-marquee-ignore="true">
-            <ProjectsFilterBar
-              search={search}
-              onSearchChange={setSearch}
-              availableModalities={availableModalities}
-              modalityFilter={effectiveModalityFilter}
-              modalityCounts={modalityCounts}
-              onModalityFilterChange={setModalityFilter}
-              statusFilter={statusFilter}
-              statusCounts={statusCounts}
-              onStatusFilterChange={setStatusFilter}
-              sortBy={sortBy}
-              onSortByChange={setSortBy}
-              hasActiveFilters={hasActiveFilters}
-              onResetFilters={resetFilters}
-            />
-          </div>
-
-          <ProjectSelectionBar
-            selectedCount={selectedCount}
-            totalCount={orderedVisibleIds.length}
-            allSelected={orderedVisibleIds.length > 0 && selectedCount === orderedVisibleIds.length}
-            onSelectAll={selection.selectAll}
-            onClear={selection.clearSelection}
-            actions={
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="text-xs"
-                  disabled={bulkBusy}
-                  onClick={() => void handleBatchTogglePin(!allSelectedPinned)}
-                >
-                  {allSelectedPinned ? (
-                    <PinOff className="size-3.5" />
-                  ) : (
-                    <Pin className="size-3.5" />
-                  )}
-                  {allSelectedPinned ? `Unpin (${selectedCount})` : `Pin (${selectedCount})`}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  className="text-xs"
-                  disabled={bulkBusy}
-                  onClick={() => setConfirmBatchDeleteIds(Array.from(selection.selectedIds))}
-                >
-                  <Trash2 className="size-3.5" />
-                  {trashEnabled ? `Move to Trash (${selectedCount})` : `Delete (${selectedCount})`}
-                </Button>
-              </>
-            }
-          />
-
-          <ContextMenu>
-            <ContextMenuTrigger
-              onContextMenuCapture={guardBackgroundContextMenu}
-              className="flex flex-1 flex-col"
+            <div
+              data-marquee-ignore="true"
+              className="flex flex-col gap-3 border-b border-border/60 pb-5 select-none sm:flex-row sm:items-center sm:justify-between"
             >
-              {filtered.all.length === 0 ? (
-                <Empty className="rounded-xl border border-dashed border-border/70 p-10">
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Search />
-                    </EmptyMedia>
-                    <EmptyTitle className="text-sm">No matching projects</EmptyTitle>
-                    <EmptyDescription className="text-xs">
-                      Try adjusting your search query, project type, or status filter.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
-                      Reset filters
-                    </Button>
-                  </EmptyContent>
-                </Empty>
-              ) : filtered.pinned.length > 0 ? (
-                <div className="flex flex-col gap-7">
-                  <section aria-labelledby="pinned-projects-heading" className="space-y-3.5">
-                    <h2
-                      id="pinned-projects-heading"
-                      className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-                    >
-                      <Pin className="size-3.5 text-primary" aria-hidden="true" />
-                      <span>Pinned</span>
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg font-semibold tracking-tight">Projects</h1>
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[11px] tabular-nums">
+                    {hasActiveFilters
+                      ? `${filtered.all.length} of ${datasets.length}`
+                      : datasets.length}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Select a LoRA project to curate data, prepare captions, train, and export.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        aria-label="Refresh projects"
+                        onClick={onRefreshDatasets}
+                      />
+                    }
+                  >
+                    <RefreshCw className="size-3.5" />
+                  </TooltipTrigger>
+                  <TooltipContent>Refresh projects</TooltipContent>
+                </Tooltip>
+                {showTrashButton && (
+                  <Button
+                    type="button"
+                    size="default"
+                    variant="outline"
+                    className="gap-1.5 text-xs"
+                    onClick={() => setViewTrash(true)}
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>Trash</span>
+                    {trashCount > 0 && (
                       <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px] tabular-nums">
-                        {filtered.pinned.length}
+                        {trashCount}
                       </Badge>
-                    </h2>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {filtered.pinned.map(renderCard)}
-                    </div>
-                  </section>
+                    )}
+                  </Button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        size="default"
+                        variant="outline"
+                        className="text-xs"
+                        disabled={importing}
+                      />
+                    }
+                  >
+                    {importing ? <Spinner className="size-3.5" /> : <Upload className="size-3.5" />}
+                    Import Collection
+                    <ChevronDown className="size-3.5 opacity-60" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" sideOffset={6} className="w-56">
+                    <DropdownMenuItem onClick={onImportCollectionArchive}>
+                      <FileArchive
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      Archive (.zip / .tar.gz)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={onImportCollectionFolder}>
+                      <FolderOpen
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      Local Folder
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button size="default" className="text-xs" onClick={onCreateDataset}>
+                  <Plus className="size-3.5" />
+                  New Project
+                </Button>
+              </div>
+            </div>
 
-                  {filtered.unpinned.length > 0 && (
-                    <section aria-labelledby="other-projects-heading" className="space-y-3.5">
+            <div data-marquee-ignore="true">
+              <ProjectsFilterBar
+                search={search}
+                onSearchChange={setSearch}
+                availableModalities={availableModalities}
+                modalityFilter={effectiveModalityFilter}
+                modalityCounts={modalityCounts}
+                onModalityFilterChange={setModalityFilter}
+                statusFilter={statusFilter}
+                statusCounts={statusCounts}
+                onStatusFilterChange={setStatusFilter}
+                sortBy={sortBy}
+                onSortByChange={setSortBy}
+                hasActiveFilters={hasActiveFilters}
+                onResetFilters={resetFilters}
+              />
+            </div>
+
+            <ContextMenu>
+              <ContextMenuTrigger
+                onContextMenuCapture={guardBackgroundContextMenu}
+                className="flex flex-1 flex-col"
+              >
+                {filtered.all.length === 0 ? (
+                  <Empty className="rounded-xl border border-dashed border-border/70 p-10">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <Search />
+                      </EmptyMedia>
+                      <EmptyTitle className="text-sm">No matching projects</EmptyTitle>
+                      <EmptyDescription className="text-xs">
+                        Try adjusting your search query, project type, or status filter.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent>
+                      <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
+                        Reset filters
+                      </Button>
+                    </EmptyContent>
+                  </Empty>
+                ) : filtered.pinned.length > 0 ? (
+                  <div className="flex flex-col gap-7">
+                    <section aria-labelledby="pinned-projects-heading" className="space-y-3.5">
                       <h2
-                        id="other-projects-heading"
+                        id="pinned-projects-heading"
                         className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                       >
-                        <span>All projects</span>
+                        <Pin className="size-3.5 text-primary" aria-hidden="true" />
+                        <span>Pinned</span>
                         <Badge
                           variant="secondary"
                           className="h-4.5 px-1.5 text-[10px] tabular-nums"
                         >
-                          {filtered.unpinned.length}
+                          {filtered.pinned.length}
                         </Badge>
                       </h2>
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {filtered.unpinned.map(renderCard)}
+                        {filtered.pinned.map(renderCard)}
                       </div>
                     </section>
-                  )}
-                </div>
-              ) : (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {filtered.unpinned.map(renderCard)}
-                </div>
-              )}
-            </ContextMenuTrigger>
-            {contextMenuItems}
-          </ContextMenu>
-        </div>
-      </ScrollArea>
+
+                    {filtered.unpinned.length > 0 && (
+                      <section aria-labelledby="other-projects-heading" className="space-y-3.5">
+                        <h2
+                          id="other-projects-heading"
+                          className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                        >
+                          <span>All projects</span>
+                          <Badge
+                            variant="secondary"
+                            className="h-4.5 px-1.5 text-[10px] tabular-nums"
+                          >
+                            {filtered.unpinned.length}
+                          </Badge>
+                        </h2>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                          {filtered.unpinned.map(renderCard)}
+                        </div>
+                      </section>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {filtered.unpinned.map(renderCard)}
+                  </div>
+                )}
+              </ContextMenuTrigger>
+              {contextMenuItems}
+            </ContextMenu>
+          </div>
+        </ScrollArea>
+
+        <ProjectSelectionBar
+          selectedCount={selectedCount}
+          totalCount={orderedVisibleIds.length}
+          allSelected={orderedVisibleIds.length > 0 && selectedCount === orderedVisibleIds.length}
+          onSelectAll={selection.selectAll}
+          onClear={selection.clearSelection}
+          actions={
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="text-xs"
+                disabled={bulkBusy}
+                onClick={() => void handleBatchTogglePin(!allSelectedPinned)}
+              >
+                {allSelectedPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+                {allSelectedPinned ? `Unpin (${selectedCount})` : `Pin (${selectedCount})`}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                className="text-xs"
+                disabled={bulkBusy}
+                onClick={() => setConfirmBatchDeleteIds(Array.from(selection.selectedIds))}
+              >
+                <Trash2 className="size-3.5" />
+                {trashEnabled ? `Move to Trash (${selectedCount})` : `Delete (${selectedCount})`}
+              </Button>
+            </>
+          }
+        />
+      </div>
 
       <AlertDialog
         open={Boolean(confirmBatchDeleteIds && confirmBatchDeleteIds.length > 0)}

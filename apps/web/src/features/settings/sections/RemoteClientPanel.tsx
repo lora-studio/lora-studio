@@ -139,7 +139,8 @@ export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPane
             <Button
               type="button"
               variant="secondary"
-              size="sm"
+              size="default"
+              className="text-xs"
               disabled={!backendReady || client.saving || !client.pairingInput.trim()}
               onClick={() => void client.applyPairingPayload(client.pairingInput)}
             >
@@ -251,7 +252,8 @@ export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPane
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="default"
+                  className="text-xs"
                   disabled={client.saving}
                   onClick={() => {
                     client.setTokenInput("");
@@ -264,7 +266,8 @@ export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPane
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
+                  size="default"
+                  className="text-xs"
                   disabled={client.saving}
                   onClick={() => client.setConfirmClearOpen(true)}
                   title="Remove saved token"
@@ -278,7 +281,8 @@ export function RemoteClientPanel({ backendReady, systemInfo }: RemoteClientPane
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="default"
+                  className="text-xs"
                   onClick={() => {
                     client.setTokenInput("");
                     client.setEditingToken(false);
