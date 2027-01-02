@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from backend.dataset.schemas import UpscaleJobStatus
+from backend.dataset.workers.worker_base import BaseDatasetWorkerManager, WorkerSession
 from backend.db import get_conn
 from backend.runners.compare.manager import _ActiveComparison, training_comparison_manager
 from backend.runners.compare.schemas import TrainingComparisonState
@@ -256,3 +258,189 @@ async def test_event_broker_exits_cleanly_on_timeout_when_stop_when_empty_turns_
     assert len(chunks) == 1
     assert _parse_sse_json(chunks[0]) == {"type": "status", "status": "running"}
     assert SSE_KEEPALIVE_CHUNK not in chunks
+
+
+class _DummyWorkerManager(BaseDatasetWorkerManager[UpscaleJobStatus]):
+    status_cls = UpscaleJobStatus
+    worker_script = Path("unused.py")
+    job_label = "dummy"
+    manifest_prefix = "dummy"
+    item_progress_verb = "Processed"
+
+
+@pytest.mark.anyio
+async def test_event_broker_delivers_pending_threadsafe_terminal_event() -> None:
+    loop = asyncio.get_running_loop()
+    broker = EventBroker(is_terminal=lambda e: e.get("type") == "done")
+    state = {"done": False}
+    chunks: list[str] = []
+
+    async def _consume() -> None:
+        async for chunk in broker.stream(
+            initial_event={"type": "status", "status": {"status": "running"}},
+            stop_on_event=lambda e: e.get("type") == "done",
+            stop_when_empty=lambda: state["done"],
+            keepalive_sec=1.0,
+        ):
+            chunks.append(chunk)
+            parsed = _parse_sse_json(chunk)
+            if parsed.get("type") == "item":
+                # Simulate a worker thread setting terminal status and scheduling
+                # the terminal event via call_soon_threadsafe before the stream loop
+                # resumes after yielding the final item.
+                state["done"] = True
+                import threading
+
+                t = threading.Thread(
+                    target=broker.publish_threadsafe,
+                    args=(loop, {"type": "done", "status": {"status": "completed"}}),
+                )
+                t.start()
+                t.join()
+
+    async def _publish_item() -> None:
+        await asyncio.sleep(0.01)
+        broker.publish({"type": "item", "item_id": "item-1"})
+
+    publisher = asyncio.create_task(_publish_item())
+    try:
+        await asyncio.wait_for(_consume(), timeout=1.5)
+    finally:
+        await publisher
+
+    parsed = [_parse_sse_json(c) for c in chunks if c.startswith("data: ")]
+    types = [p["type"] for p in parsed]
+    assert "item" in types
+    assert "done" in types
+    assert broker.has_subscribers() is False
+
+
+@pytest.mark.anyio
+async def test_worker_manager_subscribe_delivers_terminal_event_after_last_item_race() -> None:
+    import threading
+
+    loop = asyncio.get_running_loop()
+    manager = _DummyWorkerManager()
+    session = WorkerSession(
+        status=UpscaleJobStatus(
+            job_id="job-race-1",
+            dataset_id="ds-race-1",
+            status="running",
+            processed=0,
+            total=1,
+        )
+    )
+    with manager._sessions_lock:
+        manager._sessions["ds-race-1"] = session
+
+    chunks: list[str] = []
+
+    async def _consume() -> None:
+        async for chunk in manager.subscribe("ds-race-1"):
+            chunks.append(chunk)
+            parsed = _parse_sse_json(chunk)
+            if parsed.get("type") == "item":
+                with session.lock:
+                    session.status.status = "completed"
+                    session.status.processed = 1
+                    snap = session.status.model_dump()
+                t = threading.Thread(
+                    target=manager._broadcast_threadsafe,
+                    args=(loop, session, {"type": "done", "status": snap}),
+                )
+                t.start()
+                t.join()
+
+    async def _publish_item() -> None:
+        await asyncio.sleep(0.01)
+        with session.lock:
+            session.status.processed = 1
+            snap = session.status.model_dump()
+        manager._broadcast(session, {"type": "item", "item": {"id": "it-1"}, "status": snap})
+
+    publisher = asyncio.create_task(_publish_item())
+    try:
+        await asyncio.wait_for(_consume(), timeout=1.5)
+    finally:
+        await publisher
+
+    parsed = [_parse_sse_json(c) for c in chunks if c.startswith("data: ")]
+    types = [p["type"] for p in parsed]
+    assert types == ["status", "item", "done"]
+    assert parsed[-1]["status"]["status"] == "completed"
+    assert session.broker.has_subscribers() is False
+
+
+@pytest.mark.anyio
+async def test_worker_manager_subscribe_emits_final_status_if_completed_without_broadcast() -> None:
+    manager = _DummyWorkerManager()
+    session = WorkerSession(
+        status=UpscaleJobStatus(
+            job_id="job-no-bcast",
+            dataset_id="ds-no-bcast",
+            status="running",
+            processed=0,
+            total=1,
+        )
+    )
+    with manager._sessions_lock:
+        manager._sessions["ds-no-bcast"] = session
+
+    chunks: list[str] = []
+
+    async def _consume() -> None:
+        async for chunk in manager.subscribe("ds-no-bcast"):
+            chunks.append(chunk)
+            parsed = _parse_sse_json(chunk)
+            if parsed.get("type") == "item":
+                with session.lock:
+                    session.status.status = "completed"
+                    session.status.processed = 1
+
+    async def _publish_item() -> None:
+        await asyncio.sleep(0.01)
+        with session.lock:
+            snap = session.status.model_dump()
+        manager._broadcast(session, {"type": "item", "item": {"id": "it-1"}, "status": snap})
+
+    publisher = asyncio.create_task(_publish_item())
+    try:
+        await asyncio.wait_for(_consume(), timeout=2.0)
+    finally:
+        await publisher
+
+    parsed = [_parse_sse_json(c) for c in chunks if c.startswith("data: ")]
+    assert parsed[0]["type"] == "status"
+    assert parsed[1]["type"] == "item"
+    assert parsed[-1]["type"] == "status"
+    assert parsed[-1]["status"]["status"] == "completed"
+    assert session.broker.has_subscribers() is False
+
+
+@pytest.mark.anyio
+async def test_worker_manager_subscribe_after_completion_returns_status_immediately() -> None:
+    manager = _DummyWorkerManager()
+    session = WorkerSession(
+        status=UpscaleJobStatus(
+            job_id="job-done",
+            dataset_id="ds-done",
+            status="completed",
+            processed=2,
+            total=2,
+        )
+    )
+    with manager._sessions_lock:
+        manager._sessions["ds-done"] = session
+
+    chunks: list[str] = []
+
+    async def _consume() -> None:
+        async for chunk in manager.subscribe("ds-done"):
+            chunks.append(chunk)
+
+    await asyncio.wait_for(_consume(), timeout=1.0)
+    assert len(chunks) == 1
+    first = _parse_sse_json(chunks[0])
+    assert first["type"] == "status"
+    assert first["status"]["status"] == "completed"
+    assert session.broker.has_subscribers() is False

@@ -22,25 +22,35 @@ export function buildDatasetPipeline({
   analytics: DatasetAnalyticsResponse | null;
   allItems: DatasetItem[];
 }): DatasetPipelineSummary {
+  const hasLoadedItems = allItems.length > 0;
   const activeItems = allItems.filter((it) => it.status !== "excluded");
   const fallbackActiveCount =
     activeItems.length > 0
       ? activeItems.length
       : Math.max(0, (activeDataset?.item_count ?? 0) - (activeDataset?.excluded_count ?? 0));
-  const activeCount = analytics?.active_items ?? fallbackActiveCount;
+  const activeCount = hasLoadedItems
+    ? activeItems.length
+    : (analytics?.active_items ?? fallbackActiveCount);
 
   const duplicateGroupsCount = analytics?.duplicate_groups_count ?? 0;
-  const blurryCount = analytics?.blurry_count ?? activeItems.filter((it) => it.is_blurry).length;
+  const blurryCount = hasLoadedItems
+    ? activeItems.filter((it) => it.is_blurry).length
+    : (analytics?.blurry_count ?? 0);
   const cleanIssueCount = duplicateGroupsCount + blurryCount;
 
   const croppedCount = activeItems.filter((it) => Boolean(it.crop)).length;
-  const riskyCropCount =
-    analytics?.high_crop_loss_count ?? activeItems.filter((it) => it.crop_loss_pct >= 12).length;
-  const lowResCount =
-    analytics?.resolution.low_res_count ?? activeItems.filter((it) => it.is_low_res).length;
-  const captionedCount = analytics?.captions.captioned_count ?? activeDataset?.tagged_count ?? 0;
-  const uncaptionedCount =
-    analytics?.captions.uncaptioned_count ?? Math.max(0, activeCount - captionedCount);
+  const riskyCropCount = hasLoadedItems
+    ? activeItems.filter((it) => it.crop_loss_pct >= 15).length
+    : (analytics?.high_crop_loss_count ?? 0);
+  const lowResCount = hasLoadedItems
+    ? activeItems.filter((it) => it.is_low_res).length
+    : (analytics?.resolution.low_res_count ?? 0);
+  const captionedCount = hasLoadedItems
+    ? activeItems.filter((it) => it.caption.trim() !== "").length
+    : (analytics?.captions.captioned_count ?? activeDataset?.tagged_count ?? 0);
+  const uncaptionedCount = hasLoadedItems
+    ? Math.max(0, activeCount - captionedCount)
+    : (analytics?.captions.uncaptioned_count ?? Math.max(0, activeCount - captionedCount));
 
   const cleanShortMetric =
     duplicateGroupsCount > 0 && blurryCount > 0

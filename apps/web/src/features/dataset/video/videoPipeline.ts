@@ -22,23 +22,29 @@ export function buildVideoPipeline({
   analytics: DatasetAnalyticsResponse | null;
   allItems: DatasetItem[];
 }): VideoPipelineSummary {
+  const hasLoadedItems = allItems.length > 0;
   const activeItems = allItems.filter((it) => it.status !== "excluded");
   const fallbackActiveCount =
     activeItems.length > 0
       ? activeItems.length
       : Math.max(0, (activeDataset?.item_count ?? 0) - (activeDataset?.excluded_count ?? 0));
-  const activeCount = analytics?.active_items ?? fallbackActiveCount;
+  const activeCount = hasLoadedItems
+    ? activeItems.length
+    : (analytics?.active_items ?? fallbackActiveCount);
 
   const videoStats = analytics?.video ?? null;
-  const tooLongCount =
-    videoStats?.too_long_count ??
-    activeItems.filter((it) => (it.effective_duration_sec ?? it.duration_sec ?? 0) > 10).length;
+  const tooLongCount = hasLoadedItems
+    ? activeItems.filter((it) => (it.effective_duration_sec ?? it.duration_sec ?? 0) > 10).length
+    : (videoStats?.too_long_count ?? 0);
   const fpsMismatchCount = videoStats?.fps_mismatch_count ?? 0;
   const dominantFps = videoStats?.dominant_fps ?? null;
 
-  const captionedCount = analytics?.captions.captioned_count ?? activeDataset?.tagged_count ?? 0;
-  const uncaptionedCount =
-    analytics?.captions.uncaptioned_count ?? Math.max(0, activeCount - captionedCount);
+  const captionedCount = hasLoadedItems
+    ? activeItems.filter((it) => it.caption.trim() !== "").length
+    : (analytics?.captions.captioned_count ?? activeDataset?.tagged_count ?? 0);
+  const uncaptionedCount = hasLoadedItems
+    ? Math.max(0, activeCount - captionedCount)
+    : (analytics?.captions.uncaptioned_count ?? Math.max(0, activeCount - captionedCount));
 
   const rawSteps: RawPipelineStep<VideoPipelineStepId>[] = [
     {
