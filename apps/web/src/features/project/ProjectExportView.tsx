@@ -1,18 +1,11 @@
 import { cn } from "cn";
-import { Download, Flame, Package, PackageCheck, RefreshCw } from "lucide-react";
+import { AlertTriangle, Download, Flame, Package, PackageCheck, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ModalityBadge } from "@/components/ModalityBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Empty,
   EmptyContent,
@@ -27,14 +20,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { ExportDatasetModal } from "@/features/dataset/export/ExportDatasetModal";
 import { useDelayedPending } from "@/hooks/useDelayedPending";
-import { useRetainedValue } from "@/hooks/useRetainedValue";
 import {
   api,
   type DatasetAnalyticsResponse,
   type DatasetItem,
   type DatasetSummary,
   resolveApiUrl,
-  type SampleImage,
   type TrainingJob,
 } from "@/lib/api";
 import {
@@ -43,6 +34,12 @@ import {
 } from "@/lib/app/jobs-events";
 import { CACHE_KEYS, fetchWithCache, getCachedValue } from "@/lib/app/query-cache";
 import { getModalityTheme } from "@/lib/theme/modality-theme";
+import { getErrorMessage } from "@/lib/utils";
+import {
+  type ExportPreviewSample,
+  ExportRunSampleGrid,
+  ExportSamplePreviewDialog,
+} from "./ExportSamplePreview";
 
 function sortProjectJobs(allJobs: TrainingJob[], projectId: string): TrainingJob[] {
   return allJobs
@@ -113,16 +110,13 @@ export function ProjectExportView({
   const [loading, setLoading] = useState(
     () => !getCachedValue(CACHE_KEYS.projectExportJobs(projectId)),
   );
+  const [loadError, setLoadError] = useState<string | null>(null);
   const showRunsSkeleton = useDelayedPending(loading && jobs.length === 0);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
   const [exportItems, setExportItems] = useState<DatasetItem[]>([]);
   const [exportAnalytics, setExportAnalytics] = useState<DatasetAnalyticsResponse | null>(null);
-  const [previewSample, setPreviewSample] = useState<{
-    jobName: string;
-    sample: SampleImage;
-  } | null>(null);
-  const displayPreviewSample = useRetainedValue(previewSample);
+  const [previewSample, setPreviewSample] = useState<ExportPreviewSample | null>(null);
 
   const mountedRef = useRef(true);
   const loadSeqRef = useRef(0);
@@ -169,6 +163,7 @@ export function ProjectExportView({
     const seq = ++loadSeqRef.current;
     const reqProjectId = projectId;
     setLoading(true);
+    setLoadError(null);
     try {
       const [filtered, ds] = await Promise.all([
         fetchWithCache(
@@ -187,6 +182,17 @@ export function ProjectExportView({
       }
       setJobs(filtered);
       if (ds) setLoadedProject(ds);
+    } catch (err) {
+      if (
+        !mountedRef.current ||
+        seq !== loadSeqRef.current ||
+        activeProjectIdRef.current !== reqProjectId
+      ) {
+        return;
+      }
+      const message = getErrorMessage(err, "Failed to load trained runs");
+      setLoadError(message);
+      toast.error(message);
     } finally {
       if (mountedRef.current && seq === loadSeqRef.current) {
         setLoading(false);
@@ -198,6 +204,7 @@ export function ProjectExportView({
     const seq = ++loadSeqRef.current;
     const reqProjectId = projectId;
     void (async () => {
+      setLoadError(null);
       try {
         const [filtered, ds] = await Promise.all([
           fetchWithCache(
@@ -216,6 +223,17 @@ export function ProjectExportView({
         }
         setJobs(filtered);
         if (ds) setLoadedProject(ds);
+      } catch (err) {
+        if (
+          !mountedRef.current ||
+          seq !== loadSeqRef.current ||
+          activeProjectIdRef.current !== reqProjectId
+        ) {
+          return;
+        }
+        const message = getErrorMessage(err, "Failed to load trained runs");
+        setLoadError(message);
+        toast.error(message);
       } finally {
         if (mountedRef.current && seq === loadSeqRef.current) {
           setLoading(false);
@@ -299,6 +317,31 @@ export function ProjectExportView({
             ) : (
               <div className="h-36" />
             )
+          ) : loadError && jobs.length === 0 ? (
+            <Card className="border-destructive/40 bg-destructive/5">
+              <CardContent className="py-6">
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <AlertTriangle className="text-destructive" />
+                    </EmptyMedia>
+                    <EmptyTitle>Failed to load trained runs</EmptyTitle>
+                    <EmptyDescription>{loadError}</EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void loadData()}
+                    >
+                      <RefreshCw className="size-3.5" />
+                      Retry
+                    </Button>
+                  </EmptyContent>
+                </Empty>
+              </CardContent>
+            </Card>
           ) : artifactOrSampleJobs.length === 0 ? (
             <Card>
               <CardContent className="py-6">
@@ -324,6 +367,18 @@ export function ProjectExportView({
             </Card>
           ) : (
             <div className="space-y-4">
+              {loadError && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="wrap-anywhere">{loadError}</span>
+                  </div>
+                  <Button type="button" size="xs" variant="outline" onClick={() => void loadData()}>
+                    <RefreshCw className="size-3" />
+                    Retry
+                  </Button>
+                </div>
+              )}
               {artifactOrSampleJobs.map((job) => (
                 <Card key={job.id}>
                   <CardHeader className="pb-3">
@@ -381,28 +436,11 @@ export function ProjectExportView({
 
                   {job.samples && job.samples.length > 0 && (
                     <CardContent className="pt-0">
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        {job.samples.slice(0, 8).map((sample) => (
-                          <button
-                            key={sample.filename}
-                            type="button"
-                            onClick={() => setPreviewSample({ jobName: job.name, sample })}
-                            className="group relative cursor-pointer overflow-hidden rounded-lg border border-border/80 bg-muted/30 text-left transition hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                          >
-                            <img
-                              src={resolveApiUrl(sample.url)}
-                              alt={`${job.name} sample${sample.step !== null && sample.step !== undefined ? ` step ${sample.step}` : ""}`}
-                              className="aspect-square w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                              loading="lazy"
-                            />
-                            {sample.step !== null && sample.step !== undefined && (
-                              <span className="absolute right-1.5 bottom-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-white backdrop-blur-xs">
-                                Step {sample.step}
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
+                      <ExportRunSampleGrid
+                        jobName={job.name}
+                        samples={job.samples}
+                        onSelectSample={setPreviewSample}
+                      />
                     </CardContent>
                   )}
                 </Card>
@@ -459,38 +497,10 @@ export function ProjectExportView({
         />
       )}
 
-      <Dialog
-        open={Boolean(previewSample)}
-        onOpenChange={(open) => {
-          if (!open) setPreviewSample(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-3xl">
-          {displayPreviewSample && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="truncate text-sm">
-                  {displayPreviewSample.jobName}
-                </DialogTitle>
-                <DialogDescription className="truncate text-xs tabular-nums">
-                  {displayPreviewSample.sample.filename}
-                  {displayPreviewSample.sample.step !== null &&
-                  displayPreviewSample.sample.step !== undefined
-                    ? ` · Step ${displayPreviewSample.sample.step}`
-                    : ""}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="overflow-hidden rounded-lg border bg-black/50">
-                <img
-                  src={resolveApiUrl(displayPreviewSample.sample.url)}
-                  alt={displayPreviewSample.sample.filename}
-                  className="max-h-[70dvh] w-full object-contain"
-                />
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <ExportSamplePreviewDialog
+        previewSample={previewSample}
+        onClose={() => setPreviewSample(null)}
+      />
     </ScrollArea>
   );
 }

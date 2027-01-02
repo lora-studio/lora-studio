@@ -1,25 +1,17 @@
 import {
   AlertTriangle,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   CloudDownload,
-  ExternalLink,
-  FolderOpen,
   HardDrive,
-  KeyRound,
   Lock,
   RefreshCw,
-  Server,
   ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  Wrench,
   XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -31,6 +23,8 @@ import {
   type TrainingPreflightCheck,
   type TrainingPreflightResponse,
 } from "@/lib/api";
+import { getErrorMessage } from "@/lib/utils";
+import { TrainingPreflightCheckItem } from "./TrainingPreflightCheckItem";
 
 interface TrainingPreflightCardProps {
   config: TrainingConfig;
@@ -50,9 +44,11 @@ export function TrainingPreflightCard({
   onAction,
 }: TrainingPreflightCardProps) {
   const [preflight, setPreflight] = useState<TrainingPreflightResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null);
   const onPreflightChangeRef = useRef(onPreflightChange);
+  const hasScheduledInitialRef = useRef(false);
   const reqSeqRef = useRef(0);
 
   useEffect(() => {
@@ -99,6 +95,7 @@ export function TrainingPreflightCard({
   const runCheck = useCallback(async (cfg: TrainingConfig) => {
     const seq = ++reqSeqRef.current;
     setLoading(true);
+    setError(null);
     try {
       const payload: TrainingConfig = {
         ...cfg,
@@ -108,9 +105,10 @@ export function TrainingPreflightCard({
       if (seq !== reqSeqRef.current) return;
       setPreflight(res);
       onPreflightChangeRef.current?.(res);
-    } catch {
+    } catch (err) {
       if (seq !== reqSeqRef.current) return;
       setPreflight(null);
+      setError(getErrorMessage(err, "Failed to run pre-flight readiness check"));
       onPreflightChangeRef.current?.(null);
     } finally {
       if (seq === reqSeqRef.current) {
@@ -125,9 +123,11 @@ export function TrainingPreflightCard({
   });
 
   useEffect(() => {
+    const delayMs = hasScheduledInitialRef.current ? 250 : 0;
+    hasScheduledInitialRef.current = true;
     const timer = window.setTimeout(() => {
       void runCheck(latestConfigRef.current);
-    }, 250);
+    }, delayMs);
     return () => {
       window.clearTimeout(timer);
       reqSeqRef.current += 1;
@@ -140,7 +140,7 @@ export function TrainingPreflightCard({
     };
   }, []);
 
-  if (!preflight && !loading) {
+  if (!preflight && !loading && !error) {
     return null;
   }
 
@@ -153,7 +153,7 @@ export function TrainingPreflightCard({
   const isExpanded = expandedOverride ?? (isSidebar ? true : hasIssues);
 
   const borderTone =
-    blockerCount > 0
+    error || blockerCount > 0
       ? "border-destructive/40 bg-destructive/5"
       : warningCount > 0
         ? "border-amber-500/30 bg-amber-500/5"
@@ -176,50 +176,6 @@ export function TrainingPreflightCard({
     onAction?.(check.action);
   };
 
-  const renderActionButtons = (check: TrainingPreflightCheck) => {
-    if (!check.action && !check.action_url) return null;
-    return (
-      <div
-        className={
-          isSidebar
-            ? "flex flex-wrap items-center gap-1.5 pt-1"
-            : "flex shrink-0 items-center gap-1.5"
-        }
-      >
-        {check.action && check.action !== "open_hf_repo" && (
-          <Button
-            type="button"
-            size="xs"
-            variant={check.status === "blocker" ? "default" : "outline"}
-            onClick={() => handleCheckAction(check)}
-          >
-            {check.action === "open_dataset" && <FolderOpen className="size-3" />}
-            {check.action === "open_hf_settings" && <KeyRound className="size-3" />}
-            {check.action === "open_models_settings" && <HardDrive className="size-3" />}
-            {check.action === "open_remote_settings" && <Server className="size-3" />}
-            {check.action === "install_engine" && <Wrench className="size-3" />}
-            {check.action === "switch_sdxl" && <Sparkles className="size-3" />}
-            {check.action === "enable_low_vram" && <SlidersHorizontal className="size-3" />}
-            {check.action_label ?? "Fix"}
-          </Button>
-        )}
-        {check.action_url && (
-          <a
-            href={check.action_url}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ size: "xs", variant: "outline" })}
-          >
-            <ExternalLink className="size-3" />
-            {check.action === "open_hf_repo"
-              ? (check.action_label ?? "Model Page")
-              : "License Page"}
-          </a>
-        )}
-      </div>
-    );
-  };
-
   return (
     <Card size="sm" className={`min-w-0 ${borderTone}`}>
       <CardContent className="min-w-0 space-y-3 py-3">
@@ -229,6 +185,8 @@ export function TrainingPreflightCard({
               <div className="flex min-w-0 items-center gap-2 text-xs">
                 {loading && !preflight ? (
                   <ShieldCheck className="size-4 shrink-0 text-muted-foreground" />
+                ) : error && !preflight ? (
+                  <XCircle className="size-4 shrink-0 text-destructive" />
                 ) : blockerCount > 0 ? (
                   <XCircle className="size-4 shrink-0 text-destructive" />
                 ) : warningCount > 0 ? (
@@ -291,6 +249,11 @@ export function TrainingPreflightCard({
                   <Skeleton className="h-5 w-28 rounded-full" />
                 </>
               )}
+              {error && !preflight && !loading && (
+                <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">
+                  Check failed
+                </Badge>
+              )}
               {preflight && (
                 <Badge
                   variant={blockerCount > 0 ? "destructive" : "secondary"}
@@ -346,6 +309,8 @@ export function TrainingPreflightCard({
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
               {loading && !preflight ? (
                 <ShieldCheck className="size-4 shrink-0 text-muted-foreground" />
+              ) : error && !preflight ? (
+                <XCircle className="size-4 shrink-0 text-destructive" />
               ) : blockerCount > 0 ? (
                 <XCircle className="size-4 shrink-0 text-destructive" />
               ) : warningCount > 0 ? (
@@ -363,6 +328,11 @@ export function TrainingPreflightCard({
                 </>
               )}
 
+              {error && !preflight && !loading && (
+                <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">
+                  Check failed
+                </Badge>
+              )}
               {preflight && (
                 <Badge
                   variant={blockerCount > 0 ? "destructive" : "secondary"}
@@ -454,6 +424,18 @@ export function TrainingPreflightCard({
           </div>
         )}
 
+        {error && !preflight && !loading && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs">
+            <p className="min-w-0 flex-1 wrap-anywhere text-[11px] leading-snug text-destructive">
+              {error}
+            </p>
+            <Button type="button" size="xs" variant="outline" onClick={() => void runCheck(config)}>
+              <RefreshCw className="size-3" />
+              Retry
+            </Button>
+          </div>
+        )}
+
         {isExpanded && checks.length > 0 && (
           <div
             className={
@@ -463,33 +445,12 @@ export function TrainingPreflightCard({
             }
           >
             {checks.map((check) => (
-              <div
+              <TrainingPreflightCheckItem
                 key={check.id}
-                className={
-                  isSidebar
-                    ? "flex min-w-0 flex-col gap-1 rounded-md bg-background/60 px-2.5 py-2 text-xs"
-                    : "flex min-w-0 flex-wrap items-start justify-between gap-2 rounded-md bg-background/60 px-2.5 py-2 text-xs"
-                }
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-2">
-                  {check.status === "blocker" ? (
-                    <XCircle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-                  ) : check.status === "warning" ? (
-                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-                  ) : (
-                    <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-500" />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="wrap-anywhere font-medium text-foreground">{check.title}</div>
-                    <p className="wrap-anywhere text-[11px] leading-snug text-muted-foreground">
-                      {check.detail}
-                    </p>
-                    {isSidebar && renderActionButtons(check)}
-                  </div>
-                </div>
-
-                {!isSidebar && renderActionButtons(check)}
-              </div>
+                check={check}
+                isSidebar={isSidebar}
+                onActionClick={handleCheckAction}
+              />
             ))}
           </div>
         )}
