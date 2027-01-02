@@ -212,11 +212,12 @@ export function PhotoStageSection({
       },
     ];
     for (const v of saved) {
+      const variantUrl = resolveApiUrl(v.image_url);
       list.push({
         id: v.id,
         label: `${MODEL_LABEL_MAP.get(v.model) ?? v.model} · ${v.scale}×`,
         sublabel: `${v.width}×${v.height} · ${formatFileSize(v.file_size)}`,
-        url: resolveApiUrl(v.image_url),
+        url: rev > 0 ? `${variantUrl}?v=${rev}` : variantUrl,
         width: v.width,
         height: v.height,
       });
@@ -440,7 +441,9 @@ export function PhotoStageSection({
               onPanChange={onSetPan}
               onResetZoom={onResetZoom}
             />
-          ) : originalImageUrl ? (
+          ) : originalImageUrl &&
+            ((item.variant_count ?? 0) === 0 ||
+              (variantsData !== null && (variantsData.variants?.length ?? 0) === 0)) ? (
             <ImageCompareCanvas
               left={{
                 id: "original",

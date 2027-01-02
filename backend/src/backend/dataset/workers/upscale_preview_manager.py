@@ -54,6 +54,7 @@ class _PreviewSession:
     candidate_variant_ids: dict[str, str] = field(default_factory=dict)
     offline_first: bool = True
     process: subprocess.Popen[str] | None = None
+    thread: threading.Thread | None = None
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
     cancelled: bool = False
     finished_at: float | None = None
@@ -238,9 +239,11 @@ class UpscalePreviewManager:
             daemon=True,
             name=f"upscale-preview-{session_id}",
         )
+        session.thread = thread
         try:
             thread.start()
         except Exception:
+            session.thread = None
             with self._sessions_lock:
                 self._sessions.pop(session_id, None)
             await asyncio.to_thread(shutil.rmtree, session_dir, True)
@@ -410,8 +413,15 @@ class UpscalePreviewManager:
         with session.lock:
             session.cancelled = True
             proc = session.process
+            worker_thread = session.thread
         if proc is not None and proc.poll() is None:
             await asyncio.to_thread(terminate_process_tree, proc, 5.0)
+        if (
+            worker_thread is not None
+            and worker_thread is not threading.current_thread()
+            and worker_thread.is_alive()
+        ):
+            await asyncio.to_thread(worker_thread.join, 5.0)
         with self._sessions_lock:
             self._sessions.pop(session_id, None)
         with session.lock:
@@ -537,6 +547,79 @@ class UpscalePreviewManager:
             ]
         for item_id, sid in targets:
             await self.discard(dataset_id, item_id, sid)
+
+    async def discard_running_for_item(self, dataset_id: str, item_id: str) -> None:
+        """Cancel and discard only running (or still-alive) preview sessions for an item."""
+        with self._sessions_lock:
+            targets: list[str] = []
+            for sid, sess in self._sessions.items():
+                if sess.status.dataset_id != dataset_id or sess.status.item_id != item_id:
+                    continue
+                with sess.lock:
+                    is_live = sess.status.status == "running" or (
+                        sess.thread is not None and sess.thread.is_alive()
+                    )
+                if is_live:
+                    targets.append(sid)
+        for sid in targets:
+            await self.discard(dataset_id, item_id, sid)
+
+    def sync_for_item_variants(self, dataset_id: str, item_id: str) -> None:
+        """Refresh completed preview session metadata from persisted item variants."""
+        with self._sessions_lock:
+            targets = [
+                (sid, sess)
+                for sid, sess in self._sessions.items()
+                if sess.status.dataset_id == dataset_id and sess.status.item_id == item_id
+            ]
+        if not targets:
+            return
+
+        try:
+            variants_resp = service.list_item_variants(dataset_id, item_id)
+        except LookupError:
+            stale_dirs: list[Path] = []
+            with self._sessions_lock:
+                for sid, sess in targets:
+                    popped = self._sessions.pop(sid, None)
+                    if popped is not None:
+                        stale_dirs.append(sess.session_dir)
+            for stale_dir in stale_dirs:
+                shutil.rmtree(stale_dir, ignore_errors=True)
+            return
+
+        variants_by_id = {v.id: v for v in variants_resp.variants}
+        stale_dirs = []
+        for sid, sess in targets:
+            with sess.lock:
+                if sess.status.status == "running":
+                    continue
+                sess.status.original_width = variants_resp.original_width
+                sess.status.original_height = variants_resp.original_height
+                sess.status.original_file_size = variants_resp.original_file_size
+                valid_completed = 0
+                for cand in sess.status.candidates:
+                    if cand.status != "completed" or not cand.variant_id:
+                        continue
+                    variant = variants_by_id.get(cand.variant_id)
+                    if variant is not None:
+                        cand.width = variant.width
+                        cand.height = variant.height
+                        cand.file_size = variant.file_size
+                        cand.message = f"{variant.width}×{variant.height}"
+                        valid_completed += 1
+                    else:
+                        cand.status = "cancelled"
+                        cand.variant_id = None
+                        cand.preview_url = None
+                        cand.message = "Removed"
+            if valid_completed == 0:
+                with self._sessions_lock:
+                    popped = self._sessions.pop(sid, None)
+                    if popped is not None:
+                        stale_dirs.append(sess.session_dir)
+        for stale_dir in stale_dirs:
+            shutil.rmtree(stale_dir, ignore_errors=True)
 
     def cleanup_orphaned_previews(self) -> None:
         previews_dir = get_upscale_previews_dir()
