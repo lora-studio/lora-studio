@@ -4,7 +4,9 @@ import asyncio
 import contextlib
 import logging
 import os
+import signal
 import sqlite3
+import sys
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -62,8 +64,33 @@ def _extra_cors_origins() -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
+def _start_stdin_eof_watcher(stop_event: threading.Event) -> None:
+    if os.environ.get("LORA_STUDIO_SHUTDOWN_ON_STDIN_EOF") != "1":
+        return
+    stdin_stream = sys.stdin
+    if stdin_stream is None or not hasattr(stdin_stream, "buffer"):
+        return
+
+    def _watch() -> None:
+        buf = stdin_stream.buffer
+        with contextlib.suppress(OSError, ValueError):
+            while buf.read(1):
+                pass
+        if not stop_event.is_set():
+            with contextlib.suppress(OSError, ValueError):
+                signal.raise_signal(signal.SIGINT)
+
+    threading.Thread(
+        target=_watch,
+        name="desktop-stdin-eof-watcher",
+        daemon=True,
+    ).start()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    lifespan_exiting = threading.Event()
+    _start_stdin_eof_watcher(lifespan_exiting)
     init_db()
     upscale_preview_manager.cleanup_orphaned_previews()
     training_manager.reconcile_orphaned_jobs()
@@ -88,6 +115,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        lifespan_exiting.set()
         trash_sweep_stop.set()
         trash_sweep_task.cancel()
         with contextlib.suppress(asyncio.CancelledError, Exception):
