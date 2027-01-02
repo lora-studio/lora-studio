@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
@@ -16,6 +17,7 @@ import { useInspectorBatchState } from "./useInspectorBatchState";
 export type InspectorTab = "item" | "batch" | "tags";
 
 interface DatasetInspectorProps {
+  modality?: "image" | "video";
   inspectorTab: InspectorTab;
   onInspectorTabChange: (tab: InspectorTab) => void;
   activeItem: DatasetItem | null;
@@ -62,6 +64,7 @@ interface DatasetInspectorProps {
 }
 
 export function DatasetInspector({
+  modality = "image",
   inspectorTab,
   onInspectorTabChange,
   activeItem,
@@ -118,76 +121,93 @@ export function DatasetInspector({
   };
 
   return (
-    <Tabs
-      value={inspectorTab}
-      onValueChange={(v) => onInspectorTabChange(v as InspectorTab)}
-      className="flex h-full min-h-0 flex-1 flex-col gap-0"
-    >
-      <div className="flex h-11 shrink-0 items-center border-b border-border px-1">
-        <TabsList
-          variant="line"
-          className="grid h-full flex-1 grid-cols-3 rounded-none border-0 p-0"
-        >
-          <TabsTrigger value="item" className="rounded-none text-xs">
-            Inspector
-          </TabsTrigger>
-          <TabsTrigger value="batch" className="rounded-none text-xs">
-            Batch Edit
-          </TabsTrigger>
-          <TabsTrigger value="tags" className="rounded-none text-xs">
-            Tags ({tags.length})
-          </TabsTrigger>
-        </TabsList>
-      </div>
-
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="p-4">
-          <TabsContent value="item">
-            <InspectorItemTab
-              activeItem={activeItem}
-              triggerWord={defaultTriggerWord}
-              imageRevision={imageRevision}
-              onOpenPhoto={onOpenPhoto}
-              onUpscaleItem={onUpscaleItem}
-              onToggleExclude={onToggleExclude}
-              onRevertOriginal={onRevertOriginal}
-              onSaveCaption={onSaveCaption}
-              onRenameItem={onRenameItem}
-              onToggleIncludeTrigger={onToggleIncludeTrigger}
-              onSaveVideoTrim={onSaveVideoTrim}
-              onResetVideoTrim={onResetVideoTrim}
-              onApplyVideoTrim={onApplyVideoTrim}
-              onRevertVideoOriginal={onRevertVideoOriginal}
-              onExtractKeyframes={onExtractKeyframes}
-            />
-          </TabsContent>
-
-          <TabsContent value="batch">
-            <InspectorBatchTab
-              selectedCount={selectedCount}
-              totalItemsCount={totalItemsCount}
-              defaultTriggerWord={defaultTriggerWord}
-              undoStatus={undoStatus}
-              onUndoBatch={onUndoBatch}
-              onBatchIncludeTrigger={onBatchIncludeTrigger}
-              onBatchTrigger={onBatchTrigger}
-              batch={batch}
-            />
-          </TabsContent>
-
-          <TabsContent value="tags">
-            <InspectorTagsTab
-              tags={tags}
-              tagMode={tagMode}
-              onTagModeChange={onTagModeChange}
-              activeTagFilter={activeTagFilter}
-              onToggleTagFilter={onToggleTagFilter}
-              onSendTagToReplace={handleSendTagToReplace}
-              onRemoveTagEverywhere={handleRemoveTagEverywhere}
-            />
-          </TabsContent>
+    <aside aria-label="Dataset inspector" className="flex h-full min-h-0 flex-1 flex-col">
+      <Tabs
+        value={inspectorTab}
+        onValueChange={(v) => onInspectorTabChange(v as InspectorTab)}
+        className="flex h-full min-h-0 flex-1 flex-col gap-0"
+      >
+        <div className="flex h-11 shrink-0 items-center border-b border-border bg-background/60 px-1.5">
+          <TabsList
+            variant="line"
+            aria-label="Dataset inspector sections"
+            className="grid h-full min-w-0 flex-1 grid-cols-3 rounded-none border-0 p-0"
+          >
+            <TabsTrigger value="item" className="min-w-0 gap-1 rounded-none px-1.5 text-xs">
+              <span className="truncate">Inspector</span>
+            </TabsTrigger>
+            <TabsTrigger value="batch" className="min-w-0 gap-1 rounded-none px-1.5 text-xs">
+              <span className="truncate">Batch</span>
+              {selectedCount > 0 && (
+                <Badge
+                  variant="secondary"
+                  className="h-4 shrink-0 bg-primary/15 px-1 text-[10px] tabular-nums text-primary"
+                >
+                  {selectedCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="tags" className="min-w-0 gap-1 rounded-none px-1.5 text-xs">
+              <span className="truncate">Tags</span>
+              {tags.length > 0 && (
+                <Badge variant="secondary" className="h-4 shrink-0 px-1 text-[10px] tabular-nums">
+                  {tags.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
         </div>
-      </ScrollArea>
-    </Tabs>
+
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="min-w-0 p-3.5">
+            <TabsContent value="item">
+              <InspectorItemTab
+                activeItem={activeItem}
+                triggerWord={defaultTriggerWord}
+                imageRevision={imageRevision}
+                onOpenPhoto={onOpenPhoto}
+                onUpscaleItem={onUpscaleItem}
+                onToggleExclude={onToggleExclude}
+                onRevertOriginal={onRevertOriginal}
+                onSaveCaption={onSaveCaption}
+                onRenameItem={onRenameItem}
+                onToggleIncludeTrigger={onToggleIncludeTrigger}
+                onSaveVideoTrim={onSaveVideoTrim}
+                onResetVideoTrim={onResetVideoTrim}
+                onApplyVideoTrim={onApplyVideoTrim}
+                onRevertVideoOriginal={onRevertVideoOriginal}
+                onExtractKeyframes={onExtractKeyframes}
+              />
+            </TabsContent>
+
+            <TabsContent value="batch">
+              <InspectorBatchTab
+                modality={modality}
+                selectedCount={selectedCount}
+                totalItemsCount={totalItemsCount}
+                defaultTriggerWord={defaultTriggerWord}
+                undoStatus={undoStatus}
+                onUndoBatch={onUndoBatch}
+                onBatchIncludeTrigger={onBatchIncludeTrigger}
+                onBatchTrigger={onBatchTrigger}
+                batch={batch}
+              />
+            </TabsContent>
+
+            <TabsContent value="tags">
+              <InspectorTagsTab
+                tags={tags}
+                tagMode={tagMode}
+                onTagModeChange={onTagModeChange}
+                activeTagFilter={activeTagFilter}
+                onToggleTagFilter={onToggleTagFilter}
+                onSendTagToReplace={handleSendTagToReplace}
+                onRemoveTagEverywhere={handleRemoveTagEverywhere}
+              />
+            </TabsContent>
+          </div>
+        </ScrollArea>
+      </Tabs>
+    </aside>
   );
 }

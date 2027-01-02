@@ -70,9 +70,11 @@ export function VideoInspectorSection({
     : undefined;
 
   const displayFrames = activeItem.effective_frame_count ?? activeItem.frame_count;
+  const isExcluded = activeItem.status === "excluded";
+  const hasBadges = isExcluded || activeItem.is_low_res;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       {mediaSrc && (
         <VideoPlayer
           key={mediaSrc}
@@ -97,36 +99,59 @@ export function VideoInspectorSection({
         />
       )}
 
-      <div className="space-y-1 text-xs">
+      <div className="space-y-2">
         <InlineItemFilename
           key={activeItem.id}
           filename={activeItem.filename}
           onRename={(next) => onRenameItem(activeItem.id, next)}
+          className="text-xs"
         />
-        <div className="tabular-nums text-muted-foreground">
-          {activeItem.width}×{activeItem.height} ·{" "}
-          {formatDurationSec(activeItem.effective_duration_sec ?? activeItem.duration_sec)} ·{" "}
-          {formatFps(activeItem.fps)}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums text-muted-foreground">
-          {displayFrames !== null && displayFrames !== undefined && displayFrames > 0 && (
-            <span>{displayFrames} frames</span>
-          )}
-          <span>Bucket {activeItem.bucket_label}</span>
-          <span>{formatFileSize(activeItem.file_size)}</span>
-        </div>
-        {activeItem.is_low_res && (
-          <div className="flex flex-wrap gap-1 pt-1">
-            <Badge
-              variant="outline"
-              className="h-5 border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-600 dark:text-amber-400"
-            >
-              <AlertTriangle className="size-2.5" />
-              Low Resolution
-            </Badge>
+        {hasBadges && (
+          <div className="flex flex-wrap gap-1">
+            {isExcluded && (
+              <Badge
+                variant="outline"
+                className="h-5 border-border bg-muted/60 px-1.5 text-[10px] text-muted-foreground"
+              >
+                <EyeOff className="size-2.5" aria-hidden="true" />
+                Excluded
+              </Badge>
+            )}
+            {activeItem.is_low_res && (
+              <Badge
+                variant="outline"
+                className="h-5 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] text-amber-700 dark:text-amber-300"
+              >
+                <AlertTriangle className="size-2.5" aria-hidden="true" />
+                Low Resolution
+              </Badge>
+            )}
           </div>
         )}
       </div>
+
+      <dl className="grid grid-cols-2 gap-x-2 gap-y-1.5 rounded-lg border border-border/60 bg-muted/25 px-3 py-2.5 text-[11px]">
+        <dt className="text-muted-foreground">Resolution</dt>
+        <dd className="text-right font-medium tabular-nums">
+          {activeItem.width}×{activeItem.height}
+        </dd>
+        <dt className="text-muted-foreground">Duration</dt>
+        <dd className="text-right tabular-nums">
+          {formatDurationSec(activeItem.effective_duration_sec ?? activeItem.duration_sec)}
+        </dd>
+        <dt className="text-muted-foreground">FPS</dt>
+        <dd className="text-right tabular-nums">{formatFps(activeItem.fps)}</dd>
+        {displayFrames !== null && displayFrames !== undefined && displayFrames > 0 && (
+          <>
+            <dt className="text-muted-foreground">Frames</dt>
+            <dd className="text-right tabular-nums">{displayFrames}</dd>
+          </>
+        )}
+        <dt className="text-muted-foreground">Bucket</dt>
+        <dd className="text-right tabular-nums">{activeItem.bucket_label}</dd>
+        <dt className="text-muted-foreground">File Size</dt>
+        <dd className="text-right tabular-nums">{formatFileSize(activeItem.file_size)}</dd>
+      </dl>
 
       <VideoTrimControls
         key={`${activeItem.id}:${activeItem.trim_start_sec ?? 0}:${activeItem.trim_end_sec ?? activeItem.duration_sec ?? 0}:${activeItem.duration_sec ?? 0}`}
@@ -141,42 +166,49 @@ export function VideoInspectorSection({
         onRevertOriginal={onRevertVideoOriginal}
       />
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="space-y-1.5">
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="secondary"
-          className="col-span-2"
-          onClick={() => onExtractKeyframes(activeItem)}
-        >
-          <Images className="size-3" />
-          Extract Keyframes
-        </Button>
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
+          className="w-full"
           onClick={() => onExpandPlayer(activeItem)}
         >
-          <Maximize2 className="size-3" />
+          <Maximize2 className="size-3.5" />
           Open Video Editor
         </Button>
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          onClick={() => void onToggleExclude(activeItem)}
-        >
-          {activeItem.status === "excluded" ? (
-            <>
-              <Eye className="size-3" /> Include
-            </>
-          ) : (
-            <>
-              <EyeOff className="size-3" /> Exclude
-            </>
-          )}
-        </Button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onExtractKeyframes(activeItem)}
+          >
+            <Images className="size-3.5" />
+            Keyframes
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className={
+              isExcluded
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                : undefined
+            }
+            onClick={() => void onToggleExclude(activeItem)}
+          >
+            {isExcluded ? (
+              <>
+                <Eye className="size-3.5" /> Include
+              </>
+            ) : (
+              <>
+                <EyeOff className="size-3.5" /> Exclude
+              </>
+            )}
+          </Button>
+        </div>
       </div>
     </div>
   );

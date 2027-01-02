@@ -2,6 +2,7 @@ import { Copy, Eraser, Filter, Search, Tag, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -9,8 +10,19 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "@/components/ui/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { TagFrequency, TagFrequencyMode } from "@/lib/api";
 import { filterTags } from "./inspectorUtils";
@@ -36,6 +48,7 @@ export function InspectorTagsTab({
 }: InspectorTagsTabProps) {
   const [tagSearch, setTagSearch] = useState("");
   const filteredTags = useMemo(() => filterTags(tags, tagSearch), [tags, tagSearch]);
+  const hasSearch = tagSearch.trim().length > 0;
 
   return (
     <div className="space-y-3">
@@ -44,6 +57,7 @@ export function InspectorTagsTab({
           variant="outline"
           size="sm"
           spacing={0}
+          aria-label="Tag frequency mode"
           value={[tagMode]}
           onValueChange={(vals) => {
             const next = vals[0] as TagFrequencyMode | undefined;
@@ -51,40 +65,83 @@ export function InspectorTagsTab({
           }}
           className="grid w-full grid-cols-3"
         >
-          <ToggleGroupItem value="tags" className="text-[11px]">
-            Comma Tags
+          <ToggleGroupItem value="tags" className="h-7 px-1.5 text-[11px] whitespace-nowrap">
+            Tags
           </ToggleGroupItem>
-          <ToggleGroupItem value="bigrams" className="text-[11px]">
+          <ToggleGroupItem value="bigrams" className="h-7 px-1.5 text-[11px] whitespace-nowrap">
             Phrases
           </ToggleGroupItem>
-          <ToggleGroupItem value="words" className="text-[11px]">
+          <ToggleGroupItem value="words" className="h-7 px-1.5 text-[11px] whitespace-nowrap">
             Words
           </ToggleGroupItem>
         </ToggleGroup>
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" />
-          <Input
+        <InputGroup className="h-8 w-full">
+          <InputGroupAddon align="inline-start">
+            <Search className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          </InputGroupAddon>
+          <InputGroupInput
             type="search"
             value={tagSearch}
             onChange={(e) => setTagSearch(e.target.value)}
             placeholder="Search frequency list..."
-            className="h-7.5 pl-7 text-xs"
+            aria-label="Search tags"
+            className="h-8 text-xs"
           />
-        </div>
+          {hasSearch && (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="Clear tag search"
+                onClick={() => setTagSearch("")}
+              >
+                <X className="size-3" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          )}
+        </InputGroup>
 
-        <p className="text-[11px] text-muted-foreground">
-          Click to filter gallery · Right-click any term to remove or replace it everywhere.
+        {activeTagFilter && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 py-1.5 text-[11px]">
+            <div className="flex min-w-0 items-center gap-1.5 text-sky-700 dark:text-sky-300">
+              <Filter className="size-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Filtering: <strong className="font-semibold">{activeTagFilter}</strong>
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Clear active tag filter"
+              onClick={() => onToggleTagFilter(null)}
+              className="size-5 shrink-0 text-sky-700 hover:bg-sky-500/20 hover:text-sky-800 dark:text-sky-300 dark:hover:text-sky-200"
+            >
+              <X className="size-3" />
+            </Button>
+          </div>
+        )}
+
+        <p className="text-[11px] leading-snug text-muted-foreground">
+          Click to filter gallery · Right-click to remove or replace everywhere.
         </p>
       </div>
 
       {filteredTags.length === 0 ? (
-        <Empty className="border border-dashed border-border/70 p-4">
+        <Empty className="rounded-lg border border-dashed border-border/70 px-4 py-6">
           <EmptyHeader>
-            <EmptyDescription className="text-xs italic">
-              {tags.length === 0 ? "No tags indexed yet." : "No matching terms."}
+            <EmptyMedia variant="icon">{hasSearch ? <Search /> : <Tag />}</EmptyMedia>
+            <EmptyDescription className="text-xs">
+              {tags.length === 0 ? "No tags indexed yet." : "No matching terms found."}
             </EmptyDescription>
           </EmptyHeader>
+          {hasSearch && (
+            <EmptyContent>
+              <Button type="button" size="xs" variant="outline" onClick={() => setTagSearch("")}>
+                Clear search
+              </Button>
+            </EmptyContent>
+          )}
         </Empty>
       ) : (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -99,20 +156,21 @@ export function InspectorTagsTab({
                       render={
                         <button
                           type="button"
+                          aria-pressed={active}
                           onClick={() => onToggleTagFilter(active ? null : entry.tag)}
                         />
                       }
                       className={`h-6 cursor-pointer gap-1.5 px-2 text-xs ${
                         active
-                          ? "border-sky-500 bg-sky-500/20 text-sky-600 dark:text-sky-300"
+                          ? "border-sky-500 bg-sky-500/20 text-sky-700 dark:text-sky-300"
                           : "hover:bg-muted"
                       }`}
                     />
                   }
                 >
-                  <Tag className="size-2.5 opacity-60" />
-                  <span className="max-w-32 truncate">{entry.tag}</span>
-                  <span className="tabular-nums text-[10px] opacity-75">
+                  <Tag className="size-2.5 shrink-0 opacity-60" aria-hidden="true" />
+                  <span className="max-w-36 truncate">{entry.tag}</span>
+                  <span className="shrink-0 tabular-nums text-[10px] opacity-75">
                     {entry.count} ({Math.round(entry.percentage)}%)
                   </span>
                 </ContextMenuTrigger>
