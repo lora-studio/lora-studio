@@ -304,17 +304,20 @@ def test_transform_on_upscaled_item_clears_stale_variants_and_revert_keeps_them(
     assert rev.json()["active_variant_id"] is None
     assert rev.json()["variant_count"] == 1
 
-    # Re-activate variant then rotate -> stale variants are removed cleanly
+    # Re-activate variant then apply crop -> stale variants are removed cleanly
     service.activate_item_variant(ds_id, item_id, v.id)
-    rot = client.post(
+    cropped = client.post(
         f"/api/datasets/{ds_id}/items/{item_id}/transform",
-        json={"operation": "rotate_cw"},
+        json={
+            "operation": "apply_crop",
+            "crop": {"x": 0.0, "y": 0.0, "width": 0.5, "height": 0.5},
+        },
     )
-    assert rot.status_code == 200
-    assert rot.json()["width"] == 40
-    assert rot.json()["height"] == 80
-    assert rot.json()["active_variant_id"] is None
-    assert rot.json()["variant_count"] == 0
+    assert cropped.status_code == 200
+    assert cropped.json()["width"] == 40
+    assert cropped.json()["height"] == 20
+    assert cropped.json()["active_variant_id"] is None
+    assert cropped.json()["variant_count"] == 0
     assert not vdir.exists()
 
 
@@ -646,3 +649,248 @@ def test_list_variants_on_cropped_item_without_variants_uses_cropped_dimensions(
     assert body["original_width"] == 20
     assert body["original_height"] == 20
     assert body["original_url"] == cropped["image_url"]
+
+
+def _build_quadrant_image(width: int = 40, height: int = 20) -> Image.Image:
+    img = Image.new("RGB", (width, height))
+    px = img.load()
+    assert px is not None
+    hw, hh = width // 2, height // 2
+    for y in range(height):
+        for x in range(width):
+            if y < hh and x < hw:
+                px[x, y] = (255, 0, 0)  # TL: red
+            elif y < hh:
+                px[x, y] = (0, 255, 0)  # TR: green
+            elif x < hw:
+                px[x, y] = (0, 0, 255)  # BL: blue
+            else:
+                px[x, y] = (255, 255, 0)  # BR: yellow
+    return img
+
+
+def _expected_quadrant_transform(img: Image.Image, operation: str) -> Image.Image:
+    if operation == "rotate_cw":
+        return img.transpose(Image.Transpose.ROTATE_270)
+    if operation == "rotate_ccw":
+        return img.transpose(Image.Transpose.ROTATE_90)
+    if operation == "flip_horizontal":
+        return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    if operation == "flip_vertical":
+        return img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    raise ValueError(f"Unsupported operation: {operation}")
+
+
+def _corners(img: Image.Image) -> tuple[Any, Any, Any, Any]:
+    w, h = img.size
+    return (
+        img.getpixel((1, 1)),
+        img.getpixel((w - 2, 1)),
+        img.getpixel((1, h - 2)),
+        img.getpixel((w - 2, h - 2)),
+    )
+
+
+def _save_nearest_upscale(src_path: Path, dst_path: Path, scale: int) -> None:
+    with Image.open(src_path) as img:
+        img.resize((img.width * scale, img.height * scale), Image.Resampling.NEAREST).save(
+            dst_path, format="PNG"
+        )
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["rotate_cw", "rotate_ccw", "flip_horizontal", "flip_vertical"],
+)
+@pytest.mark.parametrize("activate_first", [False, True])
+def test_orientation_transforms_keep_base_and_all_variants_pixel_aligned(
+    client: TestClient,
+    operation: str,
+    activate_first: bool,
+) -> None:
+    ds_res = client.post("/api/datasets", json={"name": "Sync Transform Test"})
+    assert ds_res.status_code == 201
+    ds_id = ds_res.json()["id"]
+
+    orig_img = _build_quadrant_image(40, 20)
+    buf = io.BytesIO()
+    orig_img.save(buf, format="PNG")
+    buf.seek(0)
+    up_res = client.post(
+        f"/api/datasets/{ds_id}/upload",
+        files=[("files", ("quad.png", buf.read(), "image/png"))],
+    )
+    assert up_res.status_code == 200
+    item_id = up_res.json()["items"][0]["id"]
+
+    it = service.get_item(ds_id, item_id)
+    assert it is not None
+    base_path = service.resolve_upscale_base_path(ds_id, it)
+    vdir = get_item_variants_dir(ds_id, item_id, create=True)
+    s1 = vdir / ".v1.png"
+    s2 = vdir / ".v2.png"
+    _save_nearest_upscale(base_path, s1, 2)
+    _save_nearest_upscale(base_path, s2, 4)
+    v1 = service.save_item_upscale_variant(
+        ds_id, item_id, model="lanczos", scale=2, rendered_path=s1
+    )
+    v2 = service.save_item_upscale_variant(
+        ds_id, item_id, model="realesrgan_x4", scale=4, rendered_path=s2
+    )
+    if activate_first:
+        service.activate_item_variant(ds_id, item_id, v1.id)
+
+    expected_base = _expected_quadrant_transform(orig_img, operation)
+    expected_w, expected_h = expected_base.size
+    expected_corners = _corners(expected_base)
+    orig_corners = _corners(orig_img)
+
+    tr = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={"operation": operation},
+    )
+    assert tr.status_code == 200
+    tr_body = tr.json()
+    assert tr_body["variant_count"] == 2
+    assert tr_body["active_variant_id"] == (v1.id if activate_first else None)
+
+    listed = client.get(f"/api/datasets/{ds_id}/items/{item_id}/variants")
+    assert listed.status_code == 200
+    v_body = listed.json()
+    assert v_body["original_width"] == expected_w
+    assert v_body["original_height"] == expected_h
+    assert len(v_body["variants"]) == 2
+
+    base_res = client.get(v_body["original_url"])
+    assert base_res.status_code == 200
+    with Image.open(io.BytesIO(base_res.content)) as im:
+        assert im.size == (expected_w, expected_h)
+        assert _corners(im) == expected_corners
+
+    for v in v_body["variants"]:
+        exp_vw = expected_w * v["scale"]
+        exp_vh = expected_h * v["scale"]
+        assert v["width"] == exp_vw
+        assert v["height"] == exp_vh
+        img_res = client.get(v["image_url"])
+        assert img_res.status_code == 200
+        with Image.open(io.BytesIO(img_res.content)) as im:
+            assert im.size == (exp_vw, exp_vh)
+            assert _corners(im) == expected_corners
+
+    active_res = client.get(f"/api/datasets/{ds_id}/items/{item_id}/image")
+    assert active_res.status_code == 200
+    with Image.open(io.BytesIO(active_res.content)) as im:
+        assert _corners(im) == expected_corners
+
+    untouched_orig_res = client.get(f"/api/datasets/{ds_id}/items/{item_id}/original")
+    assert untouched_orig_res.status_code == 200
+    with Image.open(io.BytesIO(untouched_orig_res.content)) as im:
+        assert im.size == (40, 20)
+        assert _corners(im) == orig_corners
+
+    # Switching to v2, then back to original, and generating a 3rd variant stays aligned
+    act_v2 = client.post(f"/api/datasets/{ds_id}/items/{item_id}/variants/{v2.id}/activate")
+    assert act_v2.status_code == 200
+    assert act_v2.json()["width"] == expected_w * 4
+    assert act_v2.json()["height"] == expected_h * 4
+
+    act_orig = client.post(f"/api/datasets/{ds_id}/items/{item_id}/variants/original/activate")
+    assert act_orig.status_code == 200
+    assert act_orig.json()["width"] == expected_w
+    assert act_orig.json()["height"] == expected_h
+
+    it_after = service.get_item(ds_id, item_id)
+    assert it_after is not None
+    next_base = service.resolve_upscale_base_path(ds_id, it_after)
+    s3 = vdir / ".v3.png"
+    _save_nearest_upscale(next_base, s3, 2)
+    v3 = service.save_item_upscale_variant(
+        ds_id, item_id, model="ultrasharp_x4", scale=2, rendered_path=s3
+    )
+    assert (v3.width, v3.height) == (expected_w * 2, expected_h * 2)
+    with Image.open(service.resolve_variant_image(ds_id, item_id, v3.id)) as im:
+        assert _corners(im) == expected_corners
+
+    # revert_original restores untouched original 40x20 and clears all variants
+    rev = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={"operation": "revert_original"},
+    )
+    assert rev.status_code == 200
+    rev_body = rev.json()
+    assert rev_body["width"] == 40
+    assert rev_body["height"] == 20
+    assert rev_body["active_variant_id"] is None
+    assert rev_body["has_original_backup"] is False
+    assert rev_body["variant_count"] == 0
+    assert not vdir.exists()
+    rev_img = client.get(f"/api/datasets/{ds_id}/items/{item_id}/image")
+    assert rev_img.status_code == 200
+    with Image.open(io.BytesIO(rev_img.content)) as im:
+        assert im.size == (40, 20)
+        assert _corners(im) == orig_corners
+
+
+def test_preview_session_syncs_on_rotate_and_discards_on_crop(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _fake_single(
+        _loop: Any,
+        session: Any,
+        _candidate_idx: int,
+        _model_name: str,
+        target_path: Path,
+    ) -> tuple[bool, str | None]:
+        _fake_upscale_save(session.source_path, target_path, session.status.scale)
+        return True, None
+
+    monkeypatch.setattr(upscale_preview_manager, "_run_single_model", _fake_single)
+
+    ds_id, item = _create_dataset_with_image(client, width=40, height=20)
+    item_id = item["id"]
+
+    start = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/upscale-preview/start",
+        json={"models": ["lanczos", "realesrgan_x2"], "scale": 2},
+    )
+    assert start.status_code == 200
+    sid = start.json()["session_id"]
+    final = _wait_preview_terminal(client, ds_id, item_id, sid)
+    assert final["status"] == "completed"
+
+    active_before = client.get(f"/api/datasets/{ds_id}/items/{item_id}/upscale-preview/active")
+    assert active_before.status_code == 200
+    ab = active_before.json()
+    assert ab["original_width"] == 40
+    assert ab["original_height"] == 20
+    assert [(c["width"], c["height"]) for c in ab["candidates"]] == [(80, 40), (80, 40)]
+
+    rot = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={"operation": "rotate_cw"},
+    )
+    assert rot.status_code == 200
+    assert rot.json()["variant_count"] == 2
+
+    active_after = client.get(f"/api/datasets/{ds_id}/items/{item_id}/upscale-preview/active")
+    assert active_after.status_code == 200
+    aa = active_after.json()
+    assert aa is not None
+    assert aa["original_width"] == 20
+    assert aa["original_height"] == 40
+    assert [(c["width"], c["height"]) for c in aa["candidates"]] == [(40, 80), (40, 80)]
+
+    crop = client.post(
+        f"/api/datasets/{ds_id}/items/{item_id}/transform",
+        json={
+            "operation": "apply_crop",
+            "crop": {"x": 0.0, "y": 0.0, "width": 0.5, "height": 0.5},
+        },
+    )
+    assert crop.status_code == 200
+    assert crop.json()["variant_count"] == 0
+
+    active_after_crop = client.get(f"/api/datasets/{ds_id}/items/{item_id}/upscale-preview/active")
+    assert active_after_crop.status_code == 200
+    assert active_after_crop.json() is None

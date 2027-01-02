@@ -17,6 +17,20 @@ from backend.db import get_conn
 from backend.path_safety import safe_subpath
 from backend.utils import utc_now_iso
 
+_ORIENTATION_OPERATIONS = frozenset({"rotate_cw", "rotate_ccw", "flip_horizontal", "flip_vertical"})
+
+
+def _apply_orientation_op(img: Image.Image, operation: str) -> Image.Image:
+    if operation == "rotate_cw":
+        return img.transpose(Image.Transpose.ROTATE_270)
+    if operation == "rotate_ccw":
+        return img.transpose(Image.Transpose.ROTATE_90)
+    if operation == "flip_horizontal":
+        return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    if operation == "flip_vertical":
+        return img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    raise ValueError(f"Unsupported orientation operation: {operation}")
+
 
 def prepare_managed_edit_target(dataset_id: str, item: DatasetItem) -> tuple[Path, Path]:
     """Ensure modifying an item never destroys the user's original image.
@@ -135,7 +149,7 @@ def commit_modified_item_image(
     return get_item(dataset_id, item_id)
 
 
-def _save_transformed_image(img: Image.Image, target_path: Path) -> None:
+def _stage_transformed_image(img: Image.Image, target_path: Path) -> Path:
     suffix = target_path.suffix.lower()
     temp_path = target_path.with_name(
         f".{target_path.stem}.{uuid.uuid4().hex[:8]}.tmp{target_path.suffix}"
@@ -161,10 +175,151 @@ def _save_transformed_image(img: Image.Image, target_path: Path) -> None:
             img.save(temp_path, format="TIFF")
         else:
             img.save(temp_path)
+        return temp_path
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
+def _save_transformed_image(img: Image.Image, target_path: Path) -> None:
+    temp_path = _stage_transformed_image(img, target_path)
+    try:
         temp_path.replace(target_path)
     except Exception:
         temp_path.unlink(missing_ok=True)
         raise
+
+
+def _load_existing_item_variants(dataset_id: str, item_id: str) -> list[tuple[str, Path]]:
+    variants_root = get_item_variants_dir(dataset_id, item_id, create=False).resolve()
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, file_path FROM dataset_item_variants WHERE dataset_id = ? AND item_id = ?",
+            (dataset_id, item_id),
+        ).fetchall()
+    result: list[tuple[str, Path]] = []
+    for row in rows:
+        raw_path = row["file_path"]
+        if not raw_path:
+            continue
+        candidate = Path(str(raw_path))
+        if not candidate.is_file():
+            continue
+        resolved = candidate.resolve()
+        if resolved.is_relative_to(variants_root):
+            result.append((str(row["id"]), resolved))
+    return result
+
+
+def _copy_backup_atomic(src: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_backup = dest.with_name(f".{dest.stem}.{uuid.uuid4().hex[:8]}.tmp{dest.suffix}")
+    try:
+        shutil.copy2(src, tmp_backup)
+        tmp_backup.replace(dest)
+    except Exception:
+        tmp_backup.unlink(missing_ok=True)
+        raise
+
+
+def _transform_item_with_variants(
+    existing: DatasetItem,
+    operation: str,
+    variants: list[tuple[str, Path]],
+) -> DatasetItem | None:
+    from backend.dataset.service.variants import _find_base_snapshot
+
+    variants_dir = get_item_variants_dir(existing.dataset_id, existing.id, create=False).resolve()
+    base_snap = _find_base_snapshot(existing.dataset_id, existing.id)
+    source = Path(existing.source_path).resolve()
+
+    # Plan: (input_path, output_path, variant_id_or_none)
+    plan: list[tuple[Path, Path, str | None]] = []
+    backup_copy_needed: tuple[Path, Path] | None = None
+
+    if existing.active_variant_id is not None:
+        if not any(v_id == existing.active_variant_id for v_id, _ in variants):
+            return None
+        existing_orig = Path(existing.original_path).resolve() if existing.original_path else None
+        has_valid_orig = (
+            existing_orig is not None
+            and existing_orig.is_file()
+            and not existing_orig.is_relative_to(variants_dir)
+        )
+        if base_snap is None and not has_valid_orig:
+            return None
+
+        if base_snap is not None:
+            plan.append((base_snap, base_snap, None))
+            if has_valid_orig:
+                backup_path = existing_orig
+            else:
+                ds_uploads_root = get_project_uploads_dir(existing.dataset_id).resolve()
+                originals_dir = safe_subpath(ds_uploads_root, "originals")
+                suffix = base_snap.suffix or ".png"
+                backup_path = safe_subpath(originals_dir, f"{existing.id}{suffix}")
+                backup_copy_needed = (base_snap, backup_path)
+        else:
+            assert existing_orig is not None
+            suffix = existing_orig.suffix or ".png"
+            new_base_snap = safe_subpath(variants_dir, f"_base{suffix}")
+            plan.append((existing_orig, new_base_snap, None))
+            backup_path = existing_orig
+
+        target_source_path = source
+        next_active_variant_id: str | None = existing.active_variant_id
+    else:
+        target_source_path, backup_path = prepare_managed_edit_target(existing.dataset_id, existing)
+        plan.append((source, target_source_path, None))
+        if base_snap is not None and base_snap != source:
+            plan.append((base_snap, base_snap, None))
+        next_active_variant_id = None
+
+    for v_id, v_path in variants:
+        plan.append((v_path, v_path, v_id))
+
+    staged: list[tuple[Path, Path, str | None, int, int]] = []
+    try:
+        for in_path, out_path, v_id in plan:
+            with Image.open(in_path) as raw:
+                img = _apply_orientation_op(ImageOps.exif_transpose(raw), operation)
+                w, h = int(img.width), int(img.height)
+                tmp_path = _stage_transformed_image(img, out_path)
+            staged.append((tmp_path, out_path, v_id, w, h))
+
+        if backup_copy_needed is not None:
+            _copy_backup_atomic(backup_copy_needed[0], backup_copy_needed[1])
+
+        variant_updates: list[tuple[int, int, int, str]] = []
+        for tmp_path, out_path, v_id, w, h in staged:
+            tmp_path.replace(out_path)
+            if v_id is not None:
+                size = int(out_path.stat().st_size) if out_path.exists() else 0
+                variant_updates.append((w, h, size, v_id))
+    except Exception:
+        for tmp_path, _out_path, _v_id, _w, _h in staged:
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+    if variant_updates:
+        with get_conn(immediate=True) as conn:
+            conn.executemany(
+                "UPDATE dataset_item_variants SET width = ?, height = ?, file_size = ? "
+                "WHERE dataset_id = ? AND item_id = ? AND id = ?",
+                [
+                    (w, h, size, existing.dataset_id, existing.id, v_id)
+                    for w, h, size, v_id in variant_updates
+                ],
+            )
+
+    return commit_modified_item_image(
+        existing.dataset_id,
+        existing.id,
+        target_source_path,
+        backup_path,
+        clear_crop=True,
+        active_variant_id=next_active_variant_id,
+    )
 
 
 def transform_item_image(
@@ -246,6 +401,13 @@ def transform_item_image(
     if not source.is_file():
         raise FileNotFoundError(f"Source image missing: {source}")
 
+    if payload.operation in _ORIENTATION_OPERATIONS:
+        existing_variants = _load_existing_item_variants(existing.dataset_id, existing.id)
+        if existing_variants:
+            synced = _transform_item_with_variants(existing, payload.operation, existing_variants)
+            if synced is not None:
+                return synced
+
     if existing.active_variant_id is not None:
         ds_uploads_root = get_project_uploads_dir(existing.dataset_id).resolve()
         variants_dir = get_item_variants_dir(
@@ -280,14 +442,8 @@ def transform_item_image(
 
     with Image.open(source) as raw:
         img = ImageOps.exif_transpose(raw)
-        if payload.operation == "rotate_cw":
-            img = img.transpose(Image.Transpose.ROTATE_270)
-        elif payload.operation == "rotate_ccw":
-            img = img.transpose(Image.Transpose.ROTATE_90)
-        elif payload.operation == "flip_horizontal":
-            img = img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        elif payload.operation == "flip_vertical":
-            img = img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        if payload.operation in _ORIENTATION_OPERATIONS:
+            img = _apply_orientation_op(img, payload.operation)
         elif payload.operation == "apply_crop":
             crop = payload.crop or existing.crop
             if crop is None:

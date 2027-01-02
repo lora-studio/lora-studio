@@ -133,10 +133,12 @@ export function UpscaleComparePane({
     [capabilities],
   );
 
+  const effectiveRev = preview.savedVariants.length > 0 ? preview.variantsRevision : imageRevision;
+
   const originalUrl = useMemo(() => {
     const base = resolveApiUrl(preview.originalMeta.url);
-    return imageRevision > 0 ? `${base}?v=${imageRevision}` : base;
-  }, [imageRevision, preview.originalMeta.url]);
+    return effectiveRev > 0 ? `${base}?v=${effectiveRev}` : base;
+  }, [effectiveRev, preview.originalMeta.url]);
 
   const sourcesById = useMemo(() => {
     const map = new Map<string, CompareSource>();
@@ -149,17 +151,19 @@ export function UpscaleComparePane({
       height: preview.originalMeta.height,
     });
     for (const v of preview.savedVariants) {
+      const variantUrl = resolveApiUrl(v.image_url);
       map.set(v.id, {
         id: v.id,
         label: `${modelLabelMap.get(v.model) ?? v.model} · ${v.scale}×`,
         sublabel: `${v.width}×${v.height} · ${formatFileSize(v.file_size)}`,
-        url: resolveApiUrl(v.image_url),
+        url: effectiveRev > 0 ? `${variantUrl}?v=${effectiveRev}` : variantUrl,
         width: v.width,
         height: v.height,
       });
     }
     return map;
   }, [
+    effectiveRev,
     modelLabelMap,
     originalUrl,
     preview.originalMeta.fileSize,

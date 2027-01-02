@@ -93,6 +93,8 @@ export function useCompareCanvasInteraction({
   const splitPctRef = useRef(splitPct);
   const viewportSizeRef = useRef(viewportSize);
   const sliderDimensionsRef = useRef<{ width: number; height: number } | null>(null);
+  const prevSliderDimsRef = useRef<{ width: number; height: number } | null>(null);
+  const dividerSnapRafRef = useRef<number | null>(null);
 
   const [prevViewMode, setPrevViewMode] = useState(viewMode);
   if (viewMode !== prevViewMode) {
@@ -197,8 +199,36 @@ export function useCompareCanvasInteraction({
   useLayoutEffect(() => {
     viewportSizeRef.current = viewportSize;
     sliderDimensionsRef.current = sliderDimensions;
+    const prevDims = prevSliderDimsRef.current;
+    const dimsChanged =
+      prevDims !== null &&
+      sliderDimensions !== null &&
+      (prevDims.width !== sliderDimensions.width || prevDims.height !== sliderDimensions.height);
+    prevSliderDimsRef.current = sliderDimensions;
+
+    const overlayEl = dividerOverlayRef.current;
+    if (dimsChanged && overlayEl) {
+      overlayEl.style.transition = "none";
+      if (dividerSnapRafRef.current !== null) {
+        cancelAnimationFrame(dividerSnapRafRef.current);
+      }
+      dividerSnapRafRef.current = requestAnimationFrame(() => {
+        dividerSnapRafRef.current = null;
+        if (dividerOverlayRef.current && !panDragRef.current) {
+          dividerOverlayRef.current.style.transition = "";
+        }
+      });
+    }
+
     const activePan = panDragRef.current ? panRef.current : pan;
     applyDividerOverlay(activePan, zoomRef.current, splitPctRef.current);
+
+    return () => {
+      if (dividerSnapRafRef.current !== null) {
+        cancelAnimationFrame(dividerSnapRafRef.current);
+        dividerSnapRafRef.current = null;
+      }
+    };
   }, [applyDividerOverlay, pan, sliderDimensions, viewportSize]);
 
   const hasDividerGeometry = Boolean(

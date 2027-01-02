@@ -460,6 +460,7 @@ function UpscaleCompareBridge({
     open,
     datasetId,
     item,
+    imageRevision,
     defaultThreshold,
     minShortSide: shared.minShortSide,
     modelCapMap: shared.modelCapMap,

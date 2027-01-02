@@ -46,6 +46,7 @@ interface PhotoStageSectionProps {
   toolMode: "view" | "crop" | "compare";
   canCompareOriginal: boolean;
   variantsData?: ItemVariantsResponse | null;
+  variantsRevision?: number;
   busyVariantId?: string | null;
   onActivateVariant?: (variantId: string) => void;
   onActivateOriginal?: () => void;
@@ -120,6 +121,7 @@ export function PhotoStageSection({
   toolMode,
   canCompareOriginal,
   variantsData = null,
+  variantsRevision = 0,
   busyVariantId = null,
   onActivateVariant,
   onActivateOriginal,
@@ -199,7 +201,7 @@ export function PhotoStageSection({
   const variantSources = useMemo<CompareSource[]>(() => {
     const saved = variantsData?.variants ?? [];
     if (saved.length === 0 || !variantsData) return [];
-    const rev = imageRevisions?.[item.id] ?? 0;
+    const rev = variantsRevision;
     const origBaseUrl = resolveApiUrl(variantsData.original_url);
     const list: CompareSource[] = [
       {
@@ -212,17 +214,18 @@ export function PhotoStageSection({
       },
     ];
     for (const v of saved) {
+      const variantUrl = resolveApiUrl(v.image_url);
       list.push({
         id: v.id,
         label: `${MODEL_LABEL_MAP.get(v.model) ?? v.model} · ${v.scale}×`,
         sublabel: `${v.width}×${v.height} · ${formatFileSize(v.file_size)}`,
-        url: resolveApiUrl(v.image_url),
+        url: rev > 0 ? `${variantUrl}?v=${rev}` : variantUrl,
         width: v.width,
         height: v.height,
       });
     }
     return list;
-  }, [imageRevisions, item.id, variantsData]);
+  }, [variantsData, variantsRevision]);
 
   const hasVariantCompare = variantSources.length > 1;
   const effectiveCompareMode: CompareViewMode =
@@ -440,7 +443,9 @@ export function PhotoStageSection({
               onPanChange={onSetPan}
               onResetZoom={onResetZoom}
             />
-          ) : originalImageUrl ? (
+          ) : originalImageUrl &&
+            ((item.variant_count ?? 0) === 0 ||
+              (variantsData !== null && (variantsData.variants?.length ?? 0) === 0)) ? (
             <ImageCompareCanvas
               left={{
                 id: "original",

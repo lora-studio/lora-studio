@@ -9,6 +9,7 @@ import {
   type ImageTransformRequest,
   type TagFrequencyMode,
 } from "@/lib/api";
+import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
 import { CACHE_KEYS, invalidateCache } from "@/lib/app/query-cache";
 import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { getErrorMessage } from "@/lib/utils";
@@ -303,6 +304,8 @@ export function useDatasetMutations({
       const updated = await api.transformItem(activeDatasetId, itemId, req);
       replaceUpdatedItem(updated);
       bumpImageRevision(itemId);
+      notifyProjectSummaryChanged(activeDatasetId);
+      notifyActiveJobsChanged();
       invalidateCache(CACHE_KEYS.storageOverview);
       invalidateCache(CACHE_KEYS.diskUsagePrefix);
       void loadDatasetMeta(activeDatasetId, tagMode);

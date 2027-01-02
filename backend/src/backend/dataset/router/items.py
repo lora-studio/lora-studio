@@ -136,19 +136,31 @@ def update_dataset_item(
     response_model=DatasetItem,
     operation_id="transformDatasetItem",
 )
-def transform_dataset_item(
+async def transform_dataset_item(
     dataset_id: str,
     item_id: str,
     payload: ImageTransformRequest,
 ) -> DatasetItem:
+    from backend.dataset.workers.upscale_preview_manager import upscale_preview_manager
+
+    if payload.operation == "apply_crop":
+        await upscale_preview_manager.discard_for_items(dataset_id, [item_id])
+    else:
+        await upscale_preview_manager.discard_running_for_item(dataset_id, item_id)
+
     try:
-        item = service.transform_item_image(dataset_id, item_id, payload)
+        item = await asyncio.to_thread(service.transform_item_image, dataset_id, item_id, payload)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if item is None:
         raise HTTPException(status_code=404, detail="Dataset item not found")
+
+    if (item.variant_count or 0) == 0:
+        await upscale_preview_manager.discard_for_items(dataset_id, [item_id])
+    else:
+        await asyncio.to_thread(upscale_preview_manager.sync_for_item_variants, dataset_id, item_id)
     return item
 
 

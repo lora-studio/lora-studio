@@ -18,6 +18,7 @@ import {
   type LoupeMagnification,
   SinglePaneLoupe,
 } from "@/features/dataset/compare/ImageCompareLoupe";
+import { useSynchronizedCompareSources } from "@/features/dataset/compare/useSynchronizedCompareSources";
 
 interface ImageCompareGridProps {
   sources: readonly CompareSource[];
@@ -108,13 +109,21 @@ export function ImageCompareGrid({
     return () => observer.disconnect();
   }, []);
 
-  const refWidth = useMemo(() => Math.max(...sources.map((s) => s.width), 1), [sources]);
-  const refHeight = useMemo(() => Math.max(...sources.map((s) => s.height), 1), [sources]);
+  const synced = useSynchronizedCompareSources(sources);
+  const displaySources = synced.sources;
+  const refWidth = useMemo(
+    () => Math.max(...displaySources.map((s) => s.width), 1),
+    [displaySources],
+  );
+  const refHeight = useMemo(
+    () => Math.max(...displaySources.map((s) => s.height), 1),
+    [displaySources],
+  );
 
   const layout = useMemo(
     () =>
       computeCompareGridLayout(
-        sources.length,
+        displaySources.length,
         viewportSize.width,
         viewportSize.height,
         refWidth,
@@ -122,7 +131,7 @@ export function ImageCompareGrid({
         12,
         16,
       ),
-    [sources.length, viewportSize.width, viewportSize.height, refWidth, refHeight],
+    [displaySources.length, viewportSize.width, viewportSize.height, refWidth, refHeight],
   );
 
   const applyTransforms = useCallback((nextPan: { x: number; y: number }, nextZoom: number) => {
@@ -139,7 +148,7 @@ export function ImageCompareGrid({
       panRef.current = pan;
     }
     applyTransforms(activePan, zoom);
-  }, [applyTransforms, pan, sources, zoom]);
+  }, [applyTransforms, displaySources, pan, zoom]);
 
   const handleWheel = useCallback(
     (e: WheelEvent<HTMLDivElement>) => {
@@ -255,16 +264,16 @@ export function ImageCompareGrid({
     [hoverPoint, loupeEnabled],
   );
 
-  const loupeSize = sources.length >= 4 ? 128 : 156;
-  const cols = layout?.cols ?? Math.min(Math.max(sources.length, 1), 2);
-  const rows = layout?.rows ?? Math.ceil(sources.length / Math.max(cols, 1));
+  const loupeSize = displaySources.length >= 4 ? 128 : 156;
+  const cols = layout?.cols ?? Math.min(Math.max(displaySources.length, 1), 2);
+  const rows = layout?.rows ?? Math.ceil(displaySources.length / Math.max(cols, 1));
 
   return (
     <div
       ref={viewportRef}
-      className={`relative grid min-h-0 flex-1 gap-3 overflow-hidden bg-muted/55 p-4 select-none dark:bg-zinc-950/90 ${
-        zoom > 1 ? "touch-none" : ""
-      } ${isPanning ? "cursor-grabbing" : ""}`}
+      className={`relative grid min-h-0 flex-1 gap-3 overflow-hidden bg-muted/55 p-4 select-none motion-safe:transition-opacity motion-safe:duration-150 dark:bg-zinc-950/90 ${
+        synced.ready ? "opacity-100" : "opacity-0"
+      } ${zoom > 1 ? "touch-none" : ""} ${isPanning ? "cursor-grabbing" : ""}`}
       style={{
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
@@ -277,7 +286,7 @@ export function ImageCompareGrid({
       onPointerLeave={() => setHoverPoint(null)}
       onDoubleClick={handleDoubleClick}
     >
-      {sources.map((source) => {
+      {displaySources.map((source) => {
         const isActive = source.id === activeSourceId;
         const isSelected = source.id === selectedSourceId;
         const isBusy = busySourceId === source.id;
