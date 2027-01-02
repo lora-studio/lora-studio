@@ -243,8 +243,7 @@ export default function App() {
       const detail = (event as CustomEvent<ProjectSummaryChangedDetail>).detail;
       const changedProjectId = detail?.projectId;
       const seq = ++projectsSeqRef.current;
-      void api
-        .listDatasets()
+      void fetchWithCache(CACHE_KEYS.datasets, () => api.listDatasets())
         .then((list) => {
           if (mountedRef.current && seq === projectsSeqRef.current) {
             setProjects(list);

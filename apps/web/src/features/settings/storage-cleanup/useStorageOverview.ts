@@ -127,6 +127,7 @@ export function useStorageOverview(backendReady: boolean) {
         const skippedItems = res.skipped_items ?? [];
         if (deletedCount > 0) {
           toast.success(`Freed ${formatFileSize(res.freed_bytes ?? 0)} from completed runs`);
+          notifyProjectSummaryChanged();
         } else if (skippedItems.length > 0) {
           toast.warning(skippedItems[0]);
         } else {
@@ -152,6 +153,7 @@ export function useStorageOverview(backendReady: boolean) {
         const deletedCount = res.deleted_count ?? 0;
         const skippedItems = res.skipped_items ?? [];
         if (deletedCount > 0) {
+          invalidateCache(CACHE_KEYS.modelStorage);
           toast.success(
             `Removed ${deletedCount} model${deletedCount === 1 ? "" : "s"} (${formatFileSize(res.freed_bytes ?? 0)})`,
           );

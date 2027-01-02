@@ -391,6 +391,7 @@ export function useTrainingStudioState({
     void Promise.all([api.listDatasets(), api.listTrainingJobs()])
       .then(([dsList, jobList]) => {
         if (cancelled) return;
+        setCachedValue(CACHE_KEYS.datasets, dsList);
         setDatasets(dsList);
         setJobs(jobList);
         if (!routeJobIdRef.current && !explicitConfigureRef.current) {

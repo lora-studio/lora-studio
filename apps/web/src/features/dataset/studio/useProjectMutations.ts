@@ -2,7 +2,13 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type DatasetSummary, type DatasetUpdate } from "@/lib/api";
 import { notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { CACHE_KEYS, invalidateCache } from "@/lib/app/query-cache";
 import type { StudioRoute } from "@/lib/app/router";
+
+function invalidateStorageCaches(): void {
+  invalidateCache(CACHE_KEYS.storageOverview);
+  invalidateCache(CACHE_KEYS.diskUsagePrefix);
+}
 import { formatFileSize } from "@/lib/format";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -72,6 +78,8 @@ export function useProjectMutations({
         modality: payload.modality ?? "image",
       });
       await loadDatasets();
+      notifyProjectSummaryChanged(created.id);
+      invalidateStorageCaches();
       navigateToDataset(created.id);
       toast.success(`Created dataset "${created.name}"`);
     } catch (err) {
@@ -88,6 +96,8 @@ export function useProjectMutations({
     try {
       const updated = await api.updateDataset(datasetId, payload);
       await loadDatasets();
+      notifyProjectSummaryChanged(updated.id);
+      invalidateStorageCaches();
       navigateToDataset(updated.id);
       toast.success(`Imported "${updated.name}" · ${importedCount} image(s)`);
     } catch (err) {
@@ -100,6 +110,8 @@ export function useProjectMutations({
     try {
       await api.deleteDataset(datasetId, { permanent: true });
       await loadDatasets();
+      notifyProjectSummaryChanged(datasetId);
+      invalidateStorageCaches();
       toast.info("Discarded collection import");
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to discard collection import"));
@@ -111,6 +123,7 @@ export function useProjectMutations({
     try {
       const updated = await api.updateDataset(datasetId, payload);
       await loadDatasets();
+      notifyProjectSummaryChanged(datasetId);
       if (datasetId === activeDatasetId) {
         await loadDatasetContents(datasetId);
       }
@@ -127,6 +140,7 @@ export function useProjectMutations({
         await api.restoreDataset(datasetId);
         await Promise.all([loadDatasets(), loadTrash()]);
         notifyProjectSummaryChanged(datasetId);
+        invalidateStorageCaches();
         toast.success(`Restored "${name}"`);
       } catch (err) {
         toast.error(getErrorMessage(err, "Failed to restore project"));
@@ -141,6 +155,7 @@ export function useProjectMutations({
         await api.permanentlyDeleteDataset(datasetId);
         await Promise.all([loadDatasets(), loadTrash()]);
         notifyProjectSummaryChanged(datasetId);
+        invalidateStorageCaches();
         toast.success(`Permanently deleted "${name}"`);
       } catch (err) {
         toast.error(getErrorMessage(err, "Failed to permanently delete project"));
@@ -154,6 +169,7 @@ export function useProjectMutations({
       const result = await api.emptyDatasetTrash();
       await Promise.all([loadDatasets(), loadTrash()]);
       notifyProjectSummaryChanged();
+      invalidateStorageCaches();
       toast.success(
         result.purged_count === 1
           ? "Emptied Trash (1 project removed)"
@@ -204,6 +220,7 @@ export function useProjectMutations({
         const failed = res.failed ?? [];
         await Promise.all([loadDatasets(), loadTrash()]);
         notifyProjectSummaryChanged();
+        invalidateStorageCaches();
         if (succeeded.length > 0) {
           toast.success(`Restored ${succeeded.length} project(s)`);
         }
@@ -227,6 +244,7 @@ export function useProjectMutations({
         const freedBytes = res.freed_bytes ?? 0;
         await Promise.all([loadDatasets(), loadTrash()]);
         notifyProjectSummaryChanged();
+        invalidateStorageCaches();
         if (succeeded.length > 0) {
           const count = succeeded.length;
           if (trashEnabled) {
@@ -264,6 +282,7 @@ export function useProjectMutations({
         const freedBytes = res.freed_bytes ?? 0;
         await Promise.all([loadDatasets(), loadTrash()]);
         notifyProjectSummaryChanged();
+        invalidateStorageCaches();
         if (succeeded.length > 0) {
           toast.success(
             freedBytes > 0
@@ -292,6 +311,7 @@ export function useProjectMutations({
       setActiveItemId(null);
       await Promise.all([loadDatasets(), loadTrash()]);
       notifyProjectSummaryChanged(id);
+      invalidateStorageCaches();
       if (activeDatasetId === id) {
         clearDatasetContents();
         onNavigateRoute({ view: "projects" }, { replace: true });

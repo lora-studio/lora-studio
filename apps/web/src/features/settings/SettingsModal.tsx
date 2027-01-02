@@ -22,7 +22,13 @@ import {
 import { type BackendLifecycleStatus, isHeadlessWebRuntime } from "@/lib/runtime/backend-lifecycle";
 import type { ResolvedTheme, ThemeMode } from "@/lib/theme/theme";
 import type { AppUpdaterState } from "@/lib/runtime/updater";
-import { CACHE_KEYS, fetchWithCache, getCachedValue, setCachedValue } from "@/lib/app/query-cache";
+import {
+  CACHE_KEYS,
+  fetchWithCache,
+  getCachedValue,
+  setCachedValue,
+  subscribeCacheKey,
+} from "@/lib/app/query-cache";
 import { runDirectionalViewTransition } from "@/lib/app/view-transition";
 import { GeneralSettingsSection } from "./sections/GeneralSettingsSection";
 import { HuggingFaceSettingsSection } from "./sections/HuggingFaceSettingsSection";
@@ -126,6 +132,14 @@ function SettingsModalContent({
   useEffect(() => {
     if (!backendReady) return;
     let active = true;
+    const unsubscribe = subscribeCacheKey<AppSettingsResponse>(
+      CACHE_KEYS.appSettings,
+      (updated) => {
+        if (!active) return;
+        setSettings(updated);
+        syncFromSettings(updated);
+      },
+    );
     Promise.all([
       fetchWithCache(CACHE_KEYS.appSettings, () => api.getAppSettings(), { staleMs: 5_000 }),
       fetchWithCache(CACHE_KEYS.health, () => api.getHealth(), { staleMs: 5_000 }).catch(
@@ -148,6 +162,7 @@ function SettingsModalContent({
 
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [backendReady, syncFromSettings]);
 

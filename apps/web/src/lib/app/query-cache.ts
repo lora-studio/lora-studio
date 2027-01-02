@@ -7,7 +7,10 @@ type CacheListener = (data: unknown) => void;
 
 const cacheStore = new Map<string, CacheEntry<unknown>>();
 const inFlightStore = new Map<string, Promise<unknown>>();
+const keyVersions = new Map<string, number>();
 const subscribers = new Map<string, Set<CacheListener>>();
+let versionSeq = 0;
+let clearVersion = 0;
 
 /** Centralized keys for client-side stale-while-revalidate caching. */
 export const CACHE_KEYS = {
@@ -49,27 +52,44 @@ function notifySubscribers(key: string, data: unknown): void {
   }
 }
 
-export function setCachedValue<T>(key: string, data: T): T {
+function writeCacheValue<T>(key: string, data: T): T {
   cacheStore.set(key, { data, updatedAt: Date.now() });
   notifySubscribers(key, data);
   return data;
 }
 
+export function setCachedValue<T>(key: string, data: T): T {
+  keyVersions.set(key, ++versionSeq);
+  inFlightStore.delete(key);
+  return writeCacheValue(key, data);
+}
+
 export function invalidateCache(keyOrPrefix: string): void {
   if (keyOrPrefix.endsWith(":")) {
-    for (const key of Array.from(cacheStore.keys())) {
-      if (key.startsWith(keyOrPrefix)) {
-        cacheStore.delete(key);
-      }
+    const keys = new Set<string>();
+    for (const key of cacheStore.keys()) {
+      if (key.startsWith(keyOrPrefix)) keys.add(key);
+    }
+    for (const key of inFlightStore.keys()) {
+      if (key.startsWith(keyOrPrefix)) keys.add(key);
+    }
+    for (const key of keys) {
+      cacheStore.delete(key);
+      inFlightStore.delete(key);
+      keyVersions.set(key, ++versionSeq);
     }
     return;
   }
   cacheStore.delete(keyOrPrefix);
+  inFlightStore.delete(keyOrPrefix);
+  keyVersions.set(keyOrPrefix, ++versionSeq);
 }
 
 export function clearQueryCache(): void {
+  clearVersion = ++versionSeq;
   cacheStore.clear();
   inFlightStore.clear();
+  keyVersions.clear();
 }
 
 export function subscribeCacheKey<T>(key: string, listener: (data: T) => void): () => void {
@@ -121,8 +141,16 @@ export function fetchWithCache<T>(
     }
   }
 
+  const reqVersion = ++versionSeq;
+  keyVersions.set(key, reqVersion);
+
   const promise = fetcher()
-    .then((data) => setCachedValue(key, data))
+    .then((data) => {
+      if (reqVersion > clearVersion && keyVersions.get(key) === reqVersion) {
+        return writeCacheValue(key, data);
+      }
+      return data;
+    })
     .finally(() => {
       if (inFlightStore.get(key) === promise) {
         inFlightStore.delete(key);

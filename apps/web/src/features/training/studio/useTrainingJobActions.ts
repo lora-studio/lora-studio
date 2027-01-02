@@ -18,6 +18,7 @@ import {
   type YamlPreviewResponse,
 } from "@/lib/api";
 import { notifyActiveJobsChanged, notifyProjectSummaryChanged } from "@/lib/app/jobs-events";
+import { CACHE_KEYS, invalidateCache } from "@/lib/app/query-cache";
 import { projectRoute, type StudioRoute } from "@/lib/app/router";
 import { buildFinalTrainingConfig, buildQuickFixResult } from "./trainingConfigHelpers";
 import { incrementRunNameVersion } from "./trainingProjectSync";
@@ -280,6 +281,8 @@ export function useTrainingJobActions({
       }
       notifyActiveJobsChanged();
       notifyProjectSummaryChanged(projectId);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
       toast.success(`Deleted training run "${target.name}"`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Cannot delete job";

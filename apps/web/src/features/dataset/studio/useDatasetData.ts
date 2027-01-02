@@ -13,7 +13,9 @@ import {
   type TrashListResponse,
 } from "@/lib/api";
 import { PROJECT_SUMMARY_CHANGED_EVENT } from "@/lib/app/jobs-events";
+import { CACHE_KEYS, fetchWithCache } from "@/lib/app/query-cache";
 import type { DatasetViewMode, StudioRoute } from "@/lib/app/router";
+import { findChangedMediaItemIds } from "./datasetMediaSync";
 import { useDatasetFilters } from "./useDatasetFilters";
 import { useDatasetRouteSync } from "./useDatasetRouteSync";
 
@@ -87,9 +89,13 @@ export function useDatasetData({
   const itemsById = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
   const allItemsById = useMemo(() => new Map(allItems.map((it) => [it.id, it])), [allItems]);
   const itemsByIdRef = useRef<Map<string, DatasetItem>>(new Map());
+  const allItemsByIdRef = useRef<Map<string, DatasetItem>>(new Map());
   useEffect(() => {
     itemsByIdRef.current = itemsById;
   }, [itemsById]);
+  useEffect(() => {
+    allItemsByIdRef.current = allItemsById;
+  }, [allItemsById]);
 
   const lastLiveDatasetSyncRef = useRef(0);
   const wasActiveTabRef = useRef(isActiveTab);
@@ -106,6 +112,25 @@ export function useDatasetData({
   const bumpImageRevision = useCallback((itemId: string) => {
     setImageRevisions((prev) => ({ ...prev, [itemId]: (prev[itemId] ?? 0) + 1 }));
   }, []);
+
+  const bumpChangedMediaRevisions = useCallback((nextItems: DatasetItem[]) => {
+    const changed = findChangedMediaItemIds(allItemsByIdRef.current, nextItems);
+    if (changed.length === 0) return;
+    setImageRevisions((prev) => {
+      const next = { ...prev };
+      for (const id of changed) next[id] = (next[id] ?? 0) + 1;
+      return next;
+    });
+  }, []);
+
+  const pruneValidItems = useCallback(
+    (validList: DatasetItem[]) => {
+      const validIds = new Set(validList.map((it) => it.id));
+      onPruneSelectionRef.current?.(validIds);
+      setDirectItem((prev) => (prev && !validIds.has(prev.id) ? null : prev));
+    },
+    [onPruneSelectionRef],
+  );
 
   const replaceUpdatedItem = useCallback((updated: DatasetItem) => {
     setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
@@ -137,10 +162,12 @@ export function useDatasetData({
     };
   }, []);
 
-  const loadDatasets = useCallback(async () => {
+  const loadDatasets = useCallback(async (options?: { force?: boolean }) => {
     const reqId = ++datasetsReqIdRef.current;
     try {
-      const list = await api.listDatasets();
+      const list = await fetchWithCache(CACHE_KEYS.datasets, () => api.listDatasets(), {
+        force: options?.force ?? true,
+      });
       if (!mountedRef.current || reqId !== datasetsReqIdRef.current) return;
       setDatasets(list);
       setDatasetsLoaded(true);
@@ -207,11 +234,14 @@ export function useDatasetData({
         ) {
           return;
         }
+        if (cachedAllId === datasetId) {
+          bumpChangedMediaRevisions(itemList);
+        }
         setItems(itemList);
         if (!hasFilters) {
           setAllItems(itemList);
           setLoadedAllItemsDatasetId(datasetId);
-          onPruneSelectionRef.current?.(new Set(itemList.map((it) => it.id)));
+          pruneValidItems(itemList);
         } else if (cachedAllId !== datasetId) {
           const unfiltered = await api.listItems(datasetId);
           if (
@@ -223,6 +253,7 @@ export function useDatasetData({
           }
           setAllItems(unfiltered);
           setLoadedAllItemsDatasetId(datasetId);
+          pruneValidItems(unfiltered);
         }
         setLoadedDatasetId(datasetId);
       } catch {
@@ -233,7 +264,7 @@ export function useDatasetData({
         }
       }
     },
-    [onPruneSelectionRef],
+    [bumpChangedMediaRevisions, pruneValidItems],
   );
 
   const loadDatasetMeta = useCallback(async (datasetId: string, mode: TagFrequencyMode) => {
@@ -283,14 +314,16 @@ export function useDatasetData({
                   activeDatasetIdRef.current === datasetId &&
                   queryRef.current.loadedAllItemsDatasetId === datasetId
                 ) {
+                  bumpChangedMediaRevisions(unfiltered);
                   setAllItems(unfiltered);
+                  pruneValidItems(unfiltered);
                 }
               })
               .catch(() => {})
           : Promise.resolve(),
       ]);
     },
-    [loadDatasetItems, loadDatasetMeta],
+    [bumpChangedMediaRevisions, loadDatasetItems, loadDatasetMeta, pruneValidItems],
   );
 
   const hasItemInList = Boolean(
@@ -347,7 +380,7 @@ export function useDatasetData({
 
   useEffect(() => {
     const handleProjectSummaryChanged = () => {
-      void loadDatasets();
+      void loadDatasets({ force: false });
       void loadTrash();
     };
     window.addEventListener(PROJECT_SUMMARY_CHANGED_EVENT, handleProjectSummaryChanged);
@@ -360,9 +393,12 @@ export function useDatasetData({
     const wasActive = wasActiveTabRef.current;
     wasActiveTabRef.current = isActiveTab;
     if (!isActiveTab || wasActive) return;
-    void loadDatasets();
+    void loadDatasets({ force: true });
     void loadTrash();
-  }, [isActiveTab, loadDatasets, loadTrash]);
+    if (routeDatasetId && queryRef.current.loadedAllItemsDatasetId === routeDatasetId) {
+      void loadDatasetContents(routeDatasetId);
+    }
+  }, [isActiveTab, loadDatasets, loadTrash, loadDatasetContents, routeDatasetId]);
 
   useEffect(() => {
     if (!routeDatasetId) return;
@@ -402,6 +438,9 @@ export function useDatasetData({
       const nextMap = new Map(itemsByIdRef.current);
       nextMap.set(updated.id, updated);
       itemsByIdRef.current = nextMap;
+      const nextAllMap = new Map(allItemsByIdRef.current);
+      nextAllMap.set(updated.id, updated);
+      allItemsByIdRef.current = nextAllMap;
 
       setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
       setAllItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));

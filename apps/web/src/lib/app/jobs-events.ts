@@ -15,6 +15,11 @@ export function notifyActiveJobsChanged(): void {
 
 export function notifyProjectSummaryChanged(projectId?: string): void {
   invalidateCache(CACHE_KEYS.datasets);
+  if (projectId) {
+    invalidateCache(CACHE_KEYS.projectExportJobs(projectId));
+  } else {
+    invalidateCache(CACHE_KEYS.projectExportJobsPrefix);
+  }
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent<ProjectSummaryChangedDetail>(PROJECT_SUMMARY_CHANGED_EVENT, {
