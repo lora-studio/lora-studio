@@ -146,10 +146,16 @@ def find_duplicates(dataset_id: str, threshold: int = 8) -> DuplicatesResponse:
         raise DatasetNotFoundError("Dataset not found")
 
     # Backfill missing hashes only if needed (I/O happens outside SQLite write lock)
-    items = list_items(dataset_id)
+    items = [
+        it for it in list_items(dataset_id) if it.status != "excluded" and it.media_type != "video"
+    ]
     if any(not (it.dhash and it.sha256 and it.blur_score is not None) for it in items):
         analyze_dataset_items(dataset_id, force=False)
-        items = list_items(dataset_id)
+        items = [
+            it
+            for it in list_items(dataset_id)
+            if it.status != "excluded" and it.media_type != "video"
+        ]
 
     if len(items) < 2:
         return DuplicatesResponse(
@@ -165,11 +171,10 @@ def find_duplicates(dataset_id: str, threshold: int = 8) -> DuplicatesResponse:
     total_dup_items = 0
 
     for g_idx, member_indices in enumerate(cluster_list, start=1):
-        # Choose the best representative to keep: active > highest pixels > sharpest > largest file
-        def _keep_rank(idx: int) -> tuple[int, int, float, int]:
+        # Choose the best representative to keep: highest pixels > sharpest > largest file
+        def _keep_rank(idx: int) -> tuple[int, float, int]:
             it = items[idx]
             return (
-                1 if it.status != "excluded" else 0,
                 it.width * it.height,
                 it.blur_score or 0.0,
                 it.file_size,
