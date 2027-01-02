@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from backend.config import get_project_uploads_dir
+from backend.config import get_item_variants_dir, get_project_uploads_dir
 from backend.dataset.media.analysis import analyze_image_file
 from backend.dataset.media.buckets import assign_bucket
 from backend.dataset.media.thumbnails import generate_thumbnail, get_thumb_path
@@ -182,34 +182,50 @@ def transform_item_image(
         raise ValueError("Image transforms are not supported on video clips.")
 
     if payload.operation == "revert_original":
-        from backend.dataset.service.variants import activate_item_original, delete_item_variants
+        from backend.dataset.service.variants import (
+            _find_base_snapshot,
+            activate_item_original,
+            delete_item_variants,
+        )
 
-        if existing.active_variant_id is not None:
+        if (
+            existing.active_variant_id is not None
+            and _find_base_snapshot(existing.dataset_id, existing.id) is None
+        ):
             return activate_item_original(existing.dataset_id, existing.id)
         if not existing.original_path or not Path(existing.original_path).is_file():
             raise ValueError("No original image backup available to revert")
         orig = Path(existing.original_path).resolve()
         cur = Path(existing.source_path).resolve()
         ds_uploads_root = get_project_uploads_dir(existing.dataset_id, create=False).resolve()
+        variants_dir = get_item_variants_dir(
+            existing.dataset_id, existing.id, create=False
+        ).resolve()
+        cur_in_variants = cur.is_relative_to(variants_dir)
         cleanup_after_commit: Path | None = None
-        if (
-            orig.is_relative_to(ds_uploads_root)
-            and cur.is_relative_to(ds_uploads_root)
-            and cur != orig
-        ):
-            tmp_restore = cur.with_name(f".{cur.stem}.{uuid.uuid4().hex[:8]}.tmp{cur.suffix}")
-            try:
-                shutil.copy2(orig, tmp_restore)
-                tmp_restore.replace(cur)
-            except Exception:
-                tmp_restore.unlink(missing_ok=True)
-                raise
-            restored_path = cur
-            cleanup_after_commit = orig
+        if orig.is_relative_to(ds_uploads_root):
+            if cur.is_relative_to(ds_uploads_root) and not cur_in_variants and cur != orig:
+                restored_path = cur
+                cleanup_after_commit = orig
+            else:
+                restored_path = safe_subpath(
+                    ds_uploads_root, f"{existing.id}{orig.suffix or '.png'}"
+                )
+                cleanup_after_commit = orig if orig != restored_path else None
+            if restored_path != orig:
+                tmp_restore = restored_path.with_name(
+                    f".{restored_path.stem}.{uuid.uuid4().hex[:8]}.tmp{restored_path.suffix}"
+                )
+                try:
+                    shutil.copy2(orig, tmp_restore)
+                    tmp_restore.replace(restored_path)
+                except Exception:
+                    tmp_restore.unlink(missing_ok=True)
+                    raise
         else:
             # External original -> point source_path back; clean edited copy after DB commit
             restored_path = orig
-            if cur.is_relative_to(ds_uploads_root) and cur != orig:
+            if cur.is_relative_to(ds_uploads_root) and not cur_in_variants and cur != orig:
                 cleanup_after_commit = cur
         result = commit_modified_item_image(
             existing.dataset_id,
@@ -232,15 +248,33 @@ def transform_item_image(
 
     if existing.active_variant_id is not None:
         ds_uploads_root = get_project_uploads_dir(existing.dataset_id).resolve()
+        variants_dir = get_item_variants_dir(
+            existing.dataset_id, existing.id, create=False
+        ).resolve()
         edited_dir = safe_subpath(ds_uploads_root, "edited")
         edited_dir.mkdir(parents=True, exist_ok=True)
         suffix = source.suffix or ".png"
         target_path = safe_subpath(edited_dir, f"{existing.id}{suffix}")
-        backup_path = (
-            Path(existing.original_path).resolve()
-            if existing.original_path and Path(existing.original_path).is_file()
-            else source.resolve()
-        )
+        existing_orig = Path(existing.original_path).resolve() if existing.original_path else None
+        if (
+            existing_orig is not None
+            and existing_orig.is_file()
+            and not existing_orig.is_relative_to(variants_dir)
+        ):
+            backup_path = existing_orig
+        else:
+            originals_dir = safe_subpath(ds_uploads_root, "originals")
+            originals_dir.mkdir(parents=True, exist_ok=True)
+            backup_path = safe_subpath(originals_dir, f"{existing.id}{suffix}")
+            tmp_backup = backup_path.with_name(
+                f".{backup_path.stem}.{uuid.uuid4().hex[:8]}.tmp{suffix}"
+            )
+            try:
+                shutil.copy2(source, tmp_backup)
+                tmp_backup.replace(backup_path)
+            except Exception:
+                tmp_backup.unlink(missing_ok=True)
+                raise
     else:
         target_path, backup_path = prepare_managed_edit_target(existing.dataset_id, existing)
 

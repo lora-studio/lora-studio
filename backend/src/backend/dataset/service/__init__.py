@@ -78,6 +78,7 @@ from backend.dataset.service.variants import (
     list_item_variants,
     prune_inactive_variants,
     resolve_upscale_base_path,
+    resolve_variant_base_image,
     resolve_variant_image,
     save_item_upscale_variant,
 )
@@ -156,6 +157,7 @@ __all__ = [
     "resolve_item_thumbnail",
     "resolve_keyframe_preview_file",
     "resolve_upscale_base_path",
+    "resolve_variant_base_image",
     "resolve_variant_image",
     "restore_dataset",
     "revert_video_original",

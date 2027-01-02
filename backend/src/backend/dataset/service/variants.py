@@ -79,23 +79,10 @@ def _move_or_copy_atomic(src: Path, dest: Path) -> None:
         raise
 
 
-def resolve_upscale_base_path(dataset_id: str, item: DatasetItem) -> Path:
-    """Always resolve the pre-upscale base image for an item.
-
-    Ensures repeated upscale runs (batch or compare) upscale from the original/pre-upscale
-    image rather than compounding on top of a previously active upscale variant.
-    """
-    validate_safe_segment(dataset_id, "dataset_id")
-    validate_safe_segment(item.id, "item_id")
-
+def _ensure_base_snapshot(dataset_id: str, item: DatasetItem) -> Path | None:
     base_snap = _find_base_snapshot(dataset_id, item.id)
     if base_snap is not None:
         return base_snap
-
-    if item.active_variant_id is not None and item.original_path:
-        orig = Path(item.original_path)
-        if orig.is_file():
-            return orig.resolve()
 
     if item.original_path and item.active_variant_id is None:
         orig = Path(item.original_path)
@@ -112,6 +99,45 @@ def resolve_upscale_base_path(dataset_id: str, item: DatasetItem) -> Path:
                 tmp_snap.unlink(missing_ok=True)
                 raise
             return snap_dest.resolve()
+    return None
+
+
+def _cleanup_empty_variants_dir(dataset_id: str, item_id: str) -> None:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM dataset_item_variants "
+            "WHERE dataset_id = ? AND item_id = ?",
+            (dataset_id, item_id),
+        ).fetchone()
+    if row is not None and int(row["cnt"]) > 0:
+        return
+    ds_uploads_root = get_project_uploads_dir(dataset_id, create=False).resolve()
+    variants_dir = get_item_variants_dir(dataset_id, item_id, create=False)
+    try:
+        resolved_dir = variants_dir.resolve()
+        if resolved_dir.is_dir() and resolved_dir.is_relative_to(ds_uploads_root):
+            shutil.rmtree(resolved_dir, ignore_errors=True)
+    except OSError as exc:
+        logger.warning("Failed to remove empty variants dir %s: %s", variants_dir, exc)
+
+
+def resolve_upscale_base_path(dataset_id: str, item: DatasetItem) -> Path:
+    """Always resolve the pre-upscale base image for an item.
+
+    Ensures repeated upscale runs (batch or compare) upscale from the original/pre-upscale
+    image rather than compounding on top of a previously active upscale variant.
+    """
+    validate_safe_segment(dataset_id, "dataset_id")
+    validate_safe_segment(item.id, "item_id")
+
+    base_snap = _ensure_base_snapshot(dataset_id, item)
+    if base_snap is not None:
+        return base_snap
+
+    if item.active_variant_id is not None and item.original_path:
+        orig = Path(item.original_path)
+        if orig.is_file():
+            return orig.resolve()
 
     return Path(item.source_path).resolve()
 
@@ -279,7 +305,19 @@ def list_item_variants(dataset_id: str, item_id: str) -> ItemVariantsResponse:
 
     orig_w, orig_h, orig_size = item.width, item.height, item.file_size
     orig_url = item.image_url
-    if item.has_original_backup and item.original_path and item.original_url:
+    base_snap = _find_base_snapshot(dataset_id, item_id)
+    if base_snap is not None:
+        try:
+            orig_w, orig_h, orig_size = _measure_image(base_snap)
+            orig_url = f"/api/datasets/{dataset_id}/items/{item_id}/variants/base/image"
+        except OSError:
+            pass
+    elif (
+        item.active_variant_id is not None
+        and item.has_original_backup
+        and item.original_path
+        and item.original_url
+    ):
         orig_path = Path(item.original_path)
         if orig_path.is_file():
             try:
@@ -298,6 +336,32 @@ def list_item_variants(dataset_id: str, item_id: str) -> ItemVariantsResponse:
         total_size_bytes=sum(v.file_size for v in variants),
         variants=variants,
     )
+
+
+def resolve_variant_base_image(dataset_id: str, item_id: str) -> Path:
+    """Resolve the pre-upscale base image displayed as 'Original' in Upscale Compare."""
+    validate_safe_segment(dataset_id, "dataset_id")
+    validate_safe_segment(item_id, "item_id")
+    item = get_item(dataset_id, item_id)
+    if item is None:
+        raise LookupError("Dataset item not found")
+
+    variants_root = get_item_variants_dir(dataset_id, item_id, create=False).resolve()
+    base_snap = _find_base_snapshot(dataset_id, item_id)
+    if base_snap is not None:
+        if not base_snap.is_relative_to(variants_root):
+            raise ValueError("Base snapshot path escapes item variants directory")
+        return base_snap
+
+    if item.active_variant_id is not None and item.original_path:
+        orig = Path(item.original_path)
+        if orig.is_file():
+            return orig.resolve()
+
+    source = Path(item.source_path)
+    if source.is_file():
+        return source.resolve()
+    raise FileNotFoundError("Base image file missing on disk")
 
 
 def resolve_variant_image(dataset_id: str, item_id: str, variant_id: str) -> Path:
@@ -336,10 +400,17 @@ def activate_item_variant(dataset_id: str, item_id: str, variant_id: str) -> Dat
         raise LookupError("Dataset item not found")
 
     variant_path = resolve_variant_image(dataset_id, item_id, variant_id)
+    old_source = Path(item.source_path).resolve()
+    ds_uploads_root = get_project_uploads_dir(dataset_id, create=False).resolve()
+    variants_dir = get_item_variants_dir(dataset_id, item_id, create=False).resolve()
+
+    if item.active_variant_id is None and item.original_path:
+        _ensure_base_snapshot(dataset_id, item)
+
     if item.original_path and Path(item.original_path).is_file():
         backup_path = Path(item.original_path).resolve()
     else:
-        backup_path = Path(item.source_path).resolve()
+        backup_path = old_source
 
     updated = commit_modified_item_image(
         dataset_id,
@@ -351,11 +422,20 @@ def activate_item_variant(dataset_id: str, item_id: str, variant_id: str) -> Dat
     )
     if updated is None:
         raise LookupError("Dataset item not found")
+
+    if (
+        old_source != backup_path
+        and old_source != variant_path
+        and old_source.is_relative_to(ds_uploads_root)
+        and not old_source.is_relative_to(variants_dir)
+    ):
+        with contextlib.suppress(OSError):
+            old_source.unlink(missing_ok=True)
     return updated
 
 
 def activate_item_original(dataset_id: str, item_id: str) -> DatasetItem:
-    """Switch the active image back to the original while preserving all saved variants."""
+    """Switch the active image back to the pre-upscale base while preserving saved variants."""
     validate_safe_segment(dataset_id, "dataset_id")
     validate_safe_segment(item_id, "item_id")
 
@@ -364,6 +444,39 @@ def activate_item_original(dataset_id: str, item_id: str) -> DatasetItem:
         raise LookupError("Dataset item not found")
     if item.active_variant_id is None:
         return item
+
+    base_snap = _find_base_snapshot(dataset_id, item_id)
+    if base_snap is not None:
+        ds_uploads_root = get_project_uploads_dir(dataset_id).resolve()
+        edited_dir = safe_subpath(ds_uploads_root, "edited")
+        edited_dir.mkdir(parents=True, exist_ok=True)
+        suffix = base_snap.suffix or ".png"
+        restored_edited = safe_subpath(edited_dir, f"{item_id}{suffix}")
+        tmp_restore = restored_edited.with_name(
+            f".{restored_edited.stem}.{uuid.uuid4().hex[:8]}.tmp{suffix}"
+        )
+        try:
+            shutil.copy2(base_snap, tmp_restore)
+            tmp_restore.replace(restored_edited)
+        except Exception:
+            tmp_restore.unlink(missing_ok=True)
+            raise
+        original_backup = (
+            Path(item.original_path).resolve()
+            if item.original_path and Path(item.original_path).is_file()
+            else None
+        )
+        updated = commit_modified_item_image(
+            dataset_id,
+            item_id,
+            restored_edited,
+            original_backup,
+            clear_crop=False,
+            active_variant_id=None,
+        )
+        if updated is None:
+            raise LookupError("Dataset item not found")
+        return updated
 
     if not item.original_path or not Path(item.original_path).is_file():
         raise ValueError("Original image backup is not available")
@@ -421,6 +534,8 @@ def delete_item_variant(dataset_id: str, item_id: str, variant_id: str) -> Datas
     except OSError as exc:
         logger.warning("Failed to remove variant file %s: %s", raw_path, exc)
 
+    _cleanup_empty_variants_dir(dataset_id, item_id)
+
     updated = get_item(dataset_id, item_id)
     if updated is None:
         raise LookupError("Dataset item not found")
@@ -468,7 +583,7 @@ def prune_inactive_variants(dataset_id: str, item_id: str | None = None) -> Vari
     variants_root = safe_subpath(ds_uploads_root, "variants").resolve()
 
     query = """
-        SELECT v.id, v.file_path, v.file_size
+        SELECT v.id, v.item_id, v.file_path, v.file_size
         FROM dataset_item_variants v
         INNER JOIN dataset_items i ON i.id = v.item_id AND i.dataset_id = v.dataset_id
         WHERE v.dataset_id = ? AND v.id != COALESCE(i.active_variant_id, '')
@@ -489,7 +604,9 @@ def prune_inactive_variants(dataset_id: str, item_id: str | None = None) -> Vari
 
     deleted_count = 0
     freed_bytes = 0
+    affected_item_ids: set[str] = set()
     for row in rows:
+        affected_item_ids.add(str(row["item_id"]))
         raw_path = Path(str(row["file_path"]))
         file_size = int(row["file_size"] or 0)
         try:
@@ -502,5 +619,8 @@ def prune_inactive_variants(dataset_id: str, item_id: str | None = None) -> Vari
             logger.warning("Failed to unlink pruned variant %s: %s", raw_path, exc)
         deleted_count += 1
         freed_bytes += file_size
+
+    for aid in affected_item_ids:
+        _cleanup_empty_variants_dir(dataset_id, aid)
 
     return VariantPruneResponse(deleted_count=deleted_count, freed_bytes=freed_bytes)
