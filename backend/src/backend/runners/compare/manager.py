@@ -186,10 +186,13 @@ class TrainingComparisonManager:
                     "updated_at": utc_now_iso(),
                 }
             )
-            active.state = snap
-        persist_manifest(active.work_dir, snap)
-        if snap.run_id:
-            cleanup_old_runs(active.work_dir, snap.run_id)
+        try:
+            persist_manifest(active.work_dir, snap)
+            if snap.run_id:
+                cleanup_old_runs(active.work_dir, snap.run_id)
+        finally:
+            with active.lock:
+                active.state = snap
         self._broadcast_threadsafe(
             active,
             {"type": "status", "status": status, "message": message, "error": error},
@@ -479,12 +482,12 @@ class TrainingComparisonManager:
         def _build_initial() -> tuple[dict[str, Any], bool]:
             with active.lock:
                 snap = active.state.model_copy(deep=True)
-                is_done = active.finalized or snap.status in ("completed", "stopped", "failed")
+                is_done = snap.status in ("completed", "stopped", "failed")
             return {"type": "snapshot", "state": snap.model_dump()}, is_done
 
         def _is_done() -> bool:
             with active.lock:
-                if active.finalized or active.state.status in ("completed", "stopped", "failed"):
+                if active.state.status in ("completed", "stopped", "failed"):
                     return True
             return not self._is_live(active)
 

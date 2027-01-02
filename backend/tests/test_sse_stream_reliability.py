@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 
 from backend.db import get_conn
-from backend.runners.compare import manager as compare_manager_mod
 from backend.runners.compare.manager import _ActiveComparison, training_comparison_manager
 from backend.runners.compare.schemas import TrainingComparisonState
 from backend.runners.jobs.manager import _ActiveJob, training_manager
@@ -158,11 +157,13 @@ async def test_comparison_subscribe_does_not_hang_when_finalized_before_queue_re
     assert active.broker.has_subscribers() is False
 
 
-def test_comparison_finalize_updates_state_atomically_before_persist(
+@pytest.mark.anyio
+async def test_comparison_subscribe_during_persist_waits_for_terminal_status_event(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _, job_id, work_dir = _insert_dataset_and_job(tmp_path, status="completed")
+    dummy_task = asyncio.create_task(asyncio.sleep(10))
     state = TrainingComparisonState(
         job_id=job_id,
         status="running",
@@ -170,17 +171,64 @@ def test_comparison_finalize_updates_state_atomically_before_persist(
         checkpoint_filenames=[],
         items=[],
     )
-    active = _ActiveComparison(state=state, work_dir=work_dir)
-    observed: list[tuple[bool, str]] = []
+    active = _ActiveComparison(
+        state=state,
+        work_dir=work_dir,
+        task=dummy_task,
+        loop=asyncio.get_running_loop(),
+    )
+    with training_comparison_manager._guard:
+        training_comparison_manager._active[job_id] = active
 
-    def _spy_persist_manifest(_work_dir: Path, _snap: TrainingComparisonState) -> None:
+    real_add_subscriber = active.broker.add_subscriber
+    finish_task: asyncio.Task[None] | None = None
+
+    async def _finish_finalize() -> None:
+        await asyncio.sleep(0.02)
         with active.lock:
-            observed.append((active.finalized, active.state.status))
+            active.state = active.state.model_copy(
+                update={"status": "completed", "message": "Done."}
+            )
+        training_comparison_manager._broadcast_threadsafe(
+            active,
+            {"type": "status", "status": "completed", "message": "Done.", "error": None},
+        )
 
-    monkeypatch.setattr(compare_manager_mod, "persist_manifest", _spy_persist_manifest)
-    training_comparison_manager._finalize(active, "completed", message="Done.")
+    def _mid_finalize_add_subscriber(queue: asyncio.Queue[dict[str, Any]]) -> None:
+        nonlocal finish_task
+        # Simulate subscribing while persist_manifest/cleanup_old_runs are running:
+        # finalized is True, yet active.state.status is intentionally still "running".
+        with active.lock:
+            active.finalized = True
+        real_add_subscriber(queue)
+        finish_task = asyncio.create_task(_finish_finalize())
 
-    assert observed == [(True, "completed")]
+    monkeypatch.setattr(active.broker, "add_subscriber", _mid_finalize_add_subscriber)
+
+    frames: list[str] = []
+    try:
+
+        async def _consume() -> None:
+            async for chunk in training_comparison_manager.subscribe(job_id):
+                frames.append(chunk)
+
+        await asyncio.wait_for(_consume(), timeout=1.5)
+    finally:
+        if finish_task is not None:
+            await finish_task
+        dummy_task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await dummy_task
+        with training_comparison_manager._guard:
+            training_comparison_manager._active.pop(job_id, None)
+
+    parsed = [_parse_sse_json(frame) for frame in frames]
+    assert len(parsed) == 2
+    assert parsed[0]["type"] == "snapshot"
+    assert parsed[0]["state"]["status"] == "running"
+    assert parsed[1]["type"] == "status"
+    assert parsed[1]["status"] == "completed"
+    assert active.broker.has_subscribers() is False
 
 
 @pytest.mark.anyio
