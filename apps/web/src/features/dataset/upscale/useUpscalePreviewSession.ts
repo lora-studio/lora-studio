@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRuntimeInstallStream } from "@/hooks/useRuntimeInstallStream";
 import {
   api,
+  ApiError,
   type DatasetItem,
   type ItemVariant,
   type OptionCapability,
@@ -224,7 +225,29 @@ export function useUpscalePreviewSession({
         sseRef.current?.close();
         sseRef.current = null;
       }
-    } catch {
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status === 404 &&
+        openRef.current &&
+        activeSessionRef.current?.sessionId === active.sessionId
+      ) {
+        sseRef.current?.close();
+        sseRef.current = null;
+        activeSessionRef.current = null;
+        lastStatusRef.current = "failed";
+        setSession((prev) =>
+          prev && prev.session_id === active.sessionId
+            ? {
+                ...prev,
+                status: "failed",
+                message: "Preview session interrupted (backend restarted).",
+              }
+            : prev,
+        );
+        setError("Preview session was interrupted. Start a new preview to try again.");
+        notifyActiveJobsChanged();
+      }
       // ignore transient network errors during fallback sync
     }
   }, [applySessionUpdate]);
@@ -238,6 +261,11 @@ export function useUpscalePreviewSession({
         type: string;
         status?: UpscalePreviewSessionStatus;
       }>(path, {
+        reconnect: {
+          maxRetries: 8,
+          baseDelayMs: 1000,
+          maxDelayMs: 5000,
+        },
         onMessage: (parsed, current) => {
           if (!mountedRef.current || !openRef.current) {
             current.close();
@@ -255,8 +283,7 @@ export function useUpscalePreviewSession({
             if (sseRef.current === current) sseRef.current = null;
           }
         },
-        onError: (current) => {
-          if (sseRef.current === current) sseRef.current = null;
+        onError: () => {
           void syncSessionStatus();
         },
       });
@@ -441,6 +468,7 @@ export function useUpscalePreviewSession({
       lastCompletedCountRef.current = 0;
       setSession(started);
       connectPreviewStream(started.session_id);
+      notifyActiveJobsChanged();
     } catch (err) {
       if (
         mountedRef.current &&

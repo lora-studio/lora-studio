@@ -22,6 +22,14 @@ export function useActiveJobs(
 ) {
   const [tasks, setTasks] = useState<ActiveTaskInfo[]>([]);
   const [stoppingKeys, setStoppingKeys] = useState<Set<string>>(() => new Set());
+  const [prevConnected, setPrevConnected] = useState(connected);
+
+  if (connected !== prevConnected) {
+    setPrevConnected(connected);
+    if (!connected) {
+      setTasks([]);
+    }
+  }
 
   const prevTasksRef = useRef<Map<string, ActiveTaskInfo>>(new Map());
   const hasLoadedInitialRef = useRef(false);
@@ -137,7 +145,13 @@ export function useActiveJobs(
   const hasTasks = tasks.length > 0;
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connected) {
+      fetchSeqRef.current += 1;
+      prevTasksRef.current = new Map();
+      hasLoadedInitialRef.current = false;
+      manuallyStoppedRef.current.clear();
+      return;
+    }
 
     let cancelled = false;
     const triggerFetch = () => {

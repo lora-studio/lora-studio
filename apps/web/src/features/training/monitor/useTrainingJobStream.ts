@@ -6,6 +6,10 @@ import { openJsonEventSource } from "@/lib/runtime/sse";
 import { getErrorMessage } from "@/lib/utils";
 import { applyStreamMetric, type TrainingStreamMessage } from "./trainingMonitorHelpers";
 
+function isTerminalTrainingStatus(status?: TrainingJob["status"]): boolean {
+  return status === "completed" || status === "stopped" || status === "failed";
+}
+
 export function useTrainingJobStream(
   initialJob: TrainingJob,
   onJobUpdated: (job: TrainingJob) => void,
@@ -43,22 +47,83 @@ export function useTrainingJobStream(
 
   useEffect(() => {
     let cancelled = false;
-    const handle = openJsonEventSource<TrainingStreamMessage>(
+    let fallbackTimer: number | null = null;
+
+    const clearFallbackTimer = () => {
+      if (fallbackTimer !== null) {
+        window.clearInterval(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    let handle: ReturnType<typeof openJsonEventSource<TrainingStreamMessage>> | null = null;
+
+    const syncJobFromApi = () => {
+      void api
+        .getTrainingJob(initialJob.id)
+        .then((fresh) => {
+          if (cancelled) return;
+          const statusChanged =
+            fresh.status !== prevStatusRef.current ||
+            fresh.has_artifact !== prevHasArtifactRef.current;
+          prevStatusRef.current = fresh.status;
+          prevHasArtifactRef.current = fresh.has_artifact;
+          setLiveJob(fresh);
+          onJobUpdatedRef.current(fresh);
+          if (isTerminalTrainingStatus(fresh.status)) {
+            clearFallbackTimer();
+            handle?.close();
+          }
+          if (statusChanged || isTerminalTrainingStatus(fresh.status)) {
+            notifyActiveJobsChanged();
+            notifyProjectSummaryChanged(fresh.dataset_id);
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          notifyActiveJobsChanged();
+          notifyProjectSummaryChanged(datasetIdRef.current);
+        });
+    };
+
+    const startFallbackPoll = () => {
+      if (cancelled || fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => {
+        if (!cancelled) syncJobFromApi();
+      }, 4000);
+      syncJobFromApi();
+    };
+
+    handle = openJsonEventSource<TrainingStreamMessage>(
       `/api/training/jobs/${initialJob.id}/stream`,
       {
+        reconnect: {
+          maxRetries: 8,
+          baseDelayMs: 1000,
+          maxDelayMs: 5000,
+          onReconnectExhausted: startFallbackPoll,
+        },
         onMessage: (msg, current) => {
           if (msg.type === "snapshot" && msg.job) {
             setLiveJob(msg.job);
             if (msg.logs) setLogs(msg.logs);
             onJobUpdatedRef.current(msg.job);
-            if (
+            const statusChanged =
               msg.job.status !== prevStatusRef.current ||
-              msg.job.has_artifact !== prevHasArtifactRef.current
-            ) {
+              msg.job.has_artifact !== prevHasArtifactRef.current;
+            if (statusChanged) {
               prevStatusRef.current = msg.job.status;
               prevHasArtifactRef.current = msg.job.has_artifact;
               notifyProjectSummaryChanged(msg.job.dataset_id);
             }
+            if (isTerminalTrainingStatus(msg.job.status)) {
+              clearFallbackTimer();
+              current.close();
+              if (statusChanged) notifyActiveJobsChanged();
+            }
+          } else if (msg.type === "error") {
+            clearFallbackTimer();
+            current.close();
           } else if (msg.type === "log" && msg.line) {
             const line = msg.line;
             const replaceLast = Boolean(msg.replace_last);
@@ -85,32 +150,30 @@ export function useTrainingJobStream(
               return { ...prev, samples: [...existing, sample] };
             });
           } else if (msg.type === "status" && msg.status) {
-            void api
-              .getTrainingJob(initialJob.id)
-              .then((fresh) => {
-                if (cancelled) return;
-                prevStatusRef.current = fresh.status;
-                prevHasArtifactRef.current = fresh.has_artifact;
-                setLiveJob(fresh);
-                onJobUpdatedRef.current(fresh);
-                notifyActiveJobsChanged();
-                notifyProjectSummaryChanged(fresh.dataset_id);
-              })
-              .catch(() => {
-                notifyActiveJobsChanged();
-                notifyProjectSummaryChanged(datasetIdRef.current);
-              });
-            if (msg.status === "completed" || msg.status === "stopped" || msg.status === "failed") {
+            const nextStatus = msg.status;
+            if (isTerminalTrainingStatus(nextStatus)) {
+              clearFallbackTimer();
+              prevStatusRef.current = nextStatus;
+              setLiveJob((prev) => ({
+                ...prev,
+                status: nextStatus,
+                error_message: msg.error ?? prev.error_message,
+              }));
               current.close();
             }
+            syncJobFromApi();
           }
+        },
+        onError: () => {
+          syncJobFromApi();
         },
       },
     );
 
     return () => {
       cancelled = true;
-      handle.close();
+      clearFallbackTimer();
+      handle?.close();
     };
   }, [initialJob.id, streamNonce]);
 
