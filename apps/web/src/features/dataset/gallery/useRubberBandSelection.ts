@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DatasetItem } from "@/lib/api";
+import { hasOpenPopupOverlay } from "@/lib/app/dom-overlays";
 
 export interface MarqueeRect {
   left: number;
@@ -119,9 +120,17 @@ export function useRubberBandSelection({
       if (!scrollEl || !contentEl) return;
 
       const target = e.target;
+      // Ignore synthetic events bubbled from React portals (e.g., card context menus
+      // or tooltips mounted in document.body) and clicks while a popup overlay is open.
+      if (!(target instanceof Element) || !scrollEl.contains(target)) {
+        return;
+      }
+      if (hasOpenPopupOverlay()) {
+        return;
+      }
       if (
-        target instanceof HTMLElement &&
-        (target.closest("[data-gallery-item-id]") || target.closest("[data-gallery-interactive]"))
+        target.closest("[data-gallery-item-id]") ||
+        target.closest("[data-gallery-interactive]")
       ) {
         return;
       }

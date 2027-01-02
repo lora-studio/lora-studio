@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { hasOpenPopupOverlay } from "@/lib/app/dom-overlays";
 
 export interface CardMarqueeRect {
   left: number;
@@ -101,11 +102,18 @@ export function useCardMarqueeSelection({
       if (!contentEl) return;
 
       const target = e.target;
+      // Ignore synthetic events bubbled from React portals (e.g., card context/dropdown
+      // menus mounted in document.body) and clicks while a popup overlay is open.
+      if (!(target instanceof Element) || !contentEl.contains(target)) {
+        return;
+      }
+      if (hasOpenPopupOverlay()) {
+        return;
+      }
       if (
-        target instanceof HTMLElement &&
-        (target.closest(cardSelector) ||
-          target.closest("[data-marquee-ignore]") ||
-          target.closest("button, a, input, textarea, select, [role='menuitem']"))
+        target.closest(cardSelector) ||
+        target.closest("[data-marquee-ignore]") ||
+        target.closest("button, a, input, textarea, select, [role='menuitem']")
       ) {
         return;
       }
