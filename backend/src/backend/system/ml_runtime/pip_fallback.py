@@ -40,6 +40,7 @@ def detect_uv_version(uv_bin: str) -> tuple[int, int, int] | None:
     try:
         res = subprocess.run(
             [uv_bin, "--version"],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             encoding="utf-8",

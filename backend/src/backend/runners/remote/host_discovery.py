@@ -90,6 +90,7 @@ def _detect_tailscale_endpoints(port: int) -> list[DetectedHostUrl]:
         ):
             proc = subprocess.run(
                 [tailscale_bin, "status", "--json"],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=_TAILSCALE_TIMEOUT_SEC,

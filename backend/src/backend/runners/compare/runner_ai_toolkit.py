@@ -130,6 +130,7 @@ def run_ai_toolkit_comparison(
         proc = subprocess.Popen(
             [str(resolved_py), str(_WORKER_SCRIPT), str(req_file)],
             cwd=str(run_py.parent),
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             bufsize=1,

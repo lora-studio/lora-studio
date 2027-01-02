@@ -128,6 +128,7 @@ def run_mflux_comparison(
             proc = subprocess.Popen(
                 cmd,
                 cwd=str(run_dir),
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 bufsize=1,
