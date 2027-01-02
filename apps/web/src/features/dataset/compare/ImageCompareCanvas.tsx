@@ -1,7 +1,5 @@
 import { MoveHorizontal } from "lucide-react";
-import { useId } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Slider } from "@/components/ui/slider";
 import {
   DualSplitLoupe,
   type LoupeMagnification,
@@ -32,8 +30,6 @@ interface ImageCompareCanvasProps {
   onSetZoom?: (zoom: number) => void;
   onPanChange: (pan: { x: number; y: number }) => void;
   onResetZoom: () => void;
-  /** Show the range control under the split image. Defaults to true. */
-  showSliderControl?: boolean;
 }
 
 /**
@@ -51,9 +47,7 @@ export function ImageCompareCanvas({
   onSetZoom,
   onPanChange,
   onResetZoom,
-  showSliderControl = true,
 }: ImageCompareCanvasProps) {
-  const sliderInputId = useId();
   const interaction = useCompareCanvasInteraction({
     viewMode,
     leftWidth: left.width,
@@ -97,7 +91,6 @@ export function ImageCompareCanvas({
     startPanDrag,
     movePanDrag,
     endPanDrag,
-    handleSliderKeyDown,
     handleDividerKeyDown,
   } = interaction;
 
@@ -323,9 +316,7 @@ export function ImageCompareCanvas({
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
           onClick={centerSplitInViewport}
-          className={`absolute left-1/2 z-20 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-black/80 px-3 py-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-xs transition-colors hover:bg-black/95 ${
-            showSliderControl ? "bottom-12" : "bottom-3"
-          }`}
+          className="absolute bottom-3 left-1/2 z-20 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-black/80 px-3 py-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-xs transition-colors hover:bg-black/95"
         >
           <MoveHorizontal className="size-3.5" />
           <span>Bring divider here</span>
@@ -361,34 +352,6 @@ export function ImageCompareCanvas({
           <span className="ml-1.5 text-[10px] text-zinc-300 tabular-nums">{right.sublabel}</span>
         )}
       </Badge>
-
-      {showSliderControl && (
-        <div className="absolute bottom-3 left-1/2 z-20 flex w-64 max-w-[80%] -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-black/75 px-3 py-1 backdrop-blur-xs">
-          <label htmlFor={sliderInputId} className="sr-only">
-            Comparison split position
-          </label>
-          <Slider
-            id={sliderInputId}
-            min={0}
-            max={100}
-            step={0.5}
-            value={[splitPct]}
-            aria-label="Comparison split position"
-            aria-valuetext={`${Math.round(splitPct)}% ${left.label}, ${Math.round(100 - splitPct)}% ${right.label}`}
-            onValueChange={(next) => {
-              const val = Array.isArray(next) ? next[0] : next;
-              if (typeof val === "number") setSplitPct(val);
-            }}
-            onKeyDown={handleSliderKeyDown}
-            onClick={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => e.stopPropagation()}
-            className="w-full"
-          />
-          <span className="w-9 shrink-0 text-right text-[10px] font-medium tabular-nums text-zinc-200">
-            {Math.round(splitPct)}%
-          </span>
-        </div>
-      )}
     </div>
   );
 }
