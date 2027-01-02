@@ -106,7 +106,7 @@ export function TrashedProjectCard({
           />
         </div>
 
-        <CardHeader className="flex flex-col gap-2.5 px-4 pb-0">
+        <CardHeader className="flex flex-col items-stretch gap-2.5 px-4 pb-0">
           <div className="flex items-center justify-between gap-2">
             <ModalityBadge modality={item.modality} />
             <Badge

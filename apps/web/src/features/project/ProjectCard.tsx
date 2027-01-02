@@ -251,7 +251,7 @@ export function ProjectCard({
           className="absolute inset-0 z-0 cursor-pointer rounded-xl outline-none"
         />
 
-        <CardHeader className="flex flex-col gap-2.5 px-4 pb-0">
+        <CardHeader className="flex flex-col items-stretch gap-2.5 px-4 pb-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <ModalityBadge modality={project.modality} />
