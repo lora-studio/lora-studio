@@ -38,12 +38,8 @@ import type { SystemInfoResponse } from "@/lib/api";
 import { RemoteProbeResultCard } from "./RemoteProbeResultCard";
 import { SavedTokenSpoilerField, SecretTokenInput } from "./TokenFieldPrimitives";
 import { useRemoteClientSettings } from "./useRemoteClientSettings";
-import {
-  isWindowsSystem,
-  normalizeRemoteEndpoint,
-  WSL2_LOCAL_URL,
-  Wsl2LocalServerCard,
-} from "./Wsl2LocalServerCard";
+import { Wsl2LocalServerCard } from "./Wsl2LocalServerCard";
+import { isWindowsSystem, normalizeRemoteEndpoint, WSL2_LOCAL_URL } from "./wsl2LocalServerUtils";
 
 interface RemoteClientPanelProps {
   backendReady: boolean;

@@ -7,12 +7,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DiagnosticReportActions,
-  DiagnosticReportBody,
-  type DiagnosticReportFormOptions,
-  useDiagnosticReport,
-} from "./DiagnosticReportForm";
+import { DiagnosticReportActions, DiagnosticReportBody } from "./DiagnosticReportForm";
+import { type DiagnosticReportFormOptions, useDiagnosticReport } from "./useDiagnosticReport";
 
 interface DiagnosticReportDialogProps extends DiagnosticReportFormOptions {
   open: boolean;

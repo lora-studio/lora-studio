@@ -21,8 +21,8 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import type { RemoteServerProbeResponse, SystemInfoResponse } from "@/lib/api";
+import { isWindowsSystem, normalizeRemoteEndpoint, WSL2_LOCAL_URL } from "./wsl2LocalServerUtils";
 
-export const WSL2_LOCAL_URL = "http://127.0.0.1:8420";
 const WSL2_DEFAULT_NAME = "WSL2 Local GPU";
 const AMD_ROCM_WSL_GUIDE_URL =
   "https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/wsl/howto_wsl.html";
@@ -33,14 +33,6 @@ type WindowsGpuMode =
   | { kind: "amd_wsl2"; gpuName: string; arch: string | null }
   | { kind: "amd_rdna2_or_older"; gpuName: string; arch: string | null }
   | { kind: "windows_other" };
-
-export function isWindowsSystem(systemInfo: SystemInfoResponse | null): boolean {
-  return systemInfo?.environment.os_name.toLowerCase() === "windows";
-}
-
-export function normalizeRemoteEndpoint(raw: string): string {
-  return raw.trim().replace(/\/+$/, "").toLowerCase();
-}
 
 function resolveWindowsGpuMode(systemInfo: SystemInfoResponse | null): WindowsGpuMode | null {
   if (!isWindowsSystem(systemInfo)) {
