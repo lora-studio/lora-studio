@@ -142,6 +142,8 @@ class EventBroker:
                     if stop_check is not None and stop_check(event):
                         break
                 except TimeoutError:
+                    if stop_when_empty is not None and stop_when_empty() and queue.empty():
+                        break
                     yield SSE_KEEPALIVE_CHUNK
         finally:
             self.remove_subscriber(queue)

@@ -70,6 +70,8 @@ class _ActiveJob:
     remote_job_id: str | None = None
     peak_vram_mb: int | None = None
     peak_ram_mb: int | None = None
+    terminal_status: str | None = None
+    task_finished: bool = False
     logs: list[str] = field(default_factory=list)
     subscribers: set[asyncio.Queue[dict[str, Any]]] = field(default_factory=set)
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -103,6 +105,9 @@ class TrainingManager:
             active = self._active.get(job_id)
         if active is None:
             return
+        if _is_job_terminal_event(event):
+            with active.lock:
+                active.terminal_status = str(event.get("status") or "failed")
         active.broker.publish(event)
 
     def _row_to_job(self, row: dict[str, Any], include_details: bool = True) -> TrainingJob:
@@ -309,6 +314,11 @@ class TrainingManager:
                 engine_kind=engine_kind,
             )
         finally:
+            with self._guard:
+                active = self._active.get(job_id)
+            if active is not None:
+                with active.lock:
+                    active.task_finished = True
             await asyncio.to_thread(self._flush_logs)
             self._maybe_evict_active(job_id, task_finishing=True)
 
@@ -475,7 +485,22 @@ class TrainingManager:
         def _build_initial() -> tuple[dict[str, Any], bool]:
             with active.lock:
                 logs_tail = list(active.logs[-300:])
-            return {"type": "snapshot", "job": job.model_dump(), "logs": logs_tail}, False
+                terminal_status = active.terminal_status
+                task_finished = active.task_finished
+            is_done = (
+                terminal_status is not None or task_finished or not self._is_state_live(active)
+            )
+            snapshot_job = (self.get_job(job_id) or job) if is_done else job
+            return (
+                {"type": "snapshot", "job": snapshot_job.model_dump(), "logs": logs_tail},
+                is_done,
+            )
+
+        def _is_done() -> bool:
+            with active.lock:
+                if active.terminal_status is not None or active.task_finished:
+                    return True
+            return not self._is_state_live(active)
 
         async for chunk in active.broker.stream(
             initial_event=_build_initial,
@@ -483,6 +508,7 @@ class TrainingManager:
                 event.get("type") == "status"
                 and event.get("status") in ("completed", "stopped", "failed")
             ),
+            stop_when_empty=_is_done,
             maxsize=512,
             on_close=lambda: self._maybe_evict_active(job_id),
         ):

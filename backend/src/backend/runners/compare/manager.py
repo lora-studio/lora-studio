@@ -186,13 +186,10 @@ class TrainingComparisonManager:
                     "updated_at": utc_now_iso(),
                 }
             )
-        try:
-            persist_manifest(active.work_dir, snap)
-            if snap.run_id:
-                cleanup_old_runs(active.work_dir, snap.run_id)
-        finally:
-            with active.lock:
-                active.state = snap
+            active.state = snap
+        persist_manifest(active.work_dir, snap)
+        if snap.run_id:
+            cleanup_old_runs(active.work_dir, snap.run_id)
         self._broadcast_threadsafe(
             active,
             {"type": "status", "status": status, "message": message, "error": error},
@@ -479,12 +476,25 @@ class TrainingComparisonManager:
             yield format_sse_data({"type": "snapshot", "state": state.model_dump()})
             return
 
+        def _build_initial() -> tuple[dict[str, Any], bool]:
+            with active.lock:
+                snap = active.state.model_copy(deep=True)
+                is_done = active.finalized or snap.status in ("completed", "stopped", "failed")
+            return {"type": "snapshot", "state": snap.model_dump()}, is_done
+
+        def _is_done() -> bool:
+            with active.lock:
+                if active.finalized or active.state.status in ("completed", "stopped", "failed"):
+                    return True
+            return not self._is_live(active)
+
         async for chunk in active.broker.stream(
-            initial_event={"type": "snapshot", "state": state.model_dump()},
+            initial_event=_build_initial,
             stop_on_event=lambda event: (
                 event.get("type") == "status"
                 and event.get("status") in ("completed", "stopped", "failed")
             ),
+            stop_when_empty=_is_done,
             maxsize=256,
         ):
             yield chunk
