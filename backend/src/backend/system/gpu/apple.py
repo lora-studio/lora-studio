@@ -59,6 +59,7 @@ def _query_sysctl_brand() -> str | None:
     try:
         res = subprocess.run(
             ["sysctl", "-n", "machdep.cpu.brand_string"],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=2,
@@ -76,6 +77,7 @@ def _query_system_profiler_gpu() -> tuple[str | None, str | None]:
     try:
         res = subprocess.run(
             ["system_profiler", "SPDisplaysDataType", "-json"],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=4,

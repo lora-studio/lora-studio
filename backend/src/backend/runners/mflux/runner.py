@@ -244,6 +244,7 @@ def run_mflux_subprocess(
         proc = subprocess.Popen(
             cmd,
             cwd=str(work_dir),
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             bufsize=1,

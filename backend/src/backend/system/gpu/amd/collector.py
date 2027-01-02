@@ -58,6 +58,7 @@ def _run_json_cli(args: list[str], timeout: float = 3.0) -> Any | None:
     try:
         proc = subprocess.run(
             args,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             encoding="utf-8",

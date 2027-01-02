@@ -92,6 +92,7 @@ def run_preview_model_subprocess(
         creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
         proc = subprocess.Popen(
             [worker_py, str(_WORKER_SCRIPT), "--manifest", str(manifest_file)],
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,

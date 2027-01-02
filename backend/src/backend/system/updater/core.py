@@ -242,6 +242,7 @@ def run_uv_sync_for_release(
     cmd = [str(uv_bin), "sync", "--directory", str(backend_dir), "--locked", "--no-dev"]
     proc = subprocess.Popen(
         cmd,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
