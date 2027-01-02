@@ -46,6 +46,7 @@ interface PhotoStageSectionProps {
   toolMode: "view" | "crop" | "compare";
   canCompareOriginal: boolean;
   variantsData?: ItemVariantsResponse | null;
+  variantsRevision?: number;
   busyVariantId?: string | null;
   onActivateVariant?: (variantId: string) => void;
   onActivateOriginal?: () => void;
@@ -120,6 +121,7 @@ export function PhotoStageSection({
   toolMode,
   canCompareOriginal,
   variantsData = null,
+  variantsRevision = 0,
   busyVariantId = null,
   onActivateVariant,
   onActivateOriginal,
@@ -199,7 +201,7 @@ export function PhotoStageSection({
   const variantSources = useMemo<CompareSource[]>(() => {
     const saved = variantsData?.variants ?? [];
     if (saved.length === 0 || !variantsData) return [];
-    const rev = imageRevisions?.[item.id] ?? 0;
+    const rev = variantsRevision;
     const origBaseUrl = resolveApiUrl(variantsData.original_url);
     const list: CompareSource[] = [
       {
@@ -223,7 +225,7 @@ export function PhotoStageSection({
       });
     }
     return list;
-  }, [imageRevisions, item.id, variantsData]);
+  }, [variantsData, variantsRevision]);
 
   const hasVariantCompare = variantSources.length > 1;
   const effectiveCompareMode: CompareViewMode =

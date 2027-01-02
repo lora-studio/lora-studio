@@ -1,4 +1,5 @@
 import { MoveHorizontal } from "lucide-react";
+import { useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   DualSplitLoupe,
@@ -6,6 +7,7 @@ import {
   SinglePaneLoupe,
 } from "@/features/dataset/compare/ImageCompareLoupe";
 import { useCompareCanvasInteraction } from "@/features/dataset/compare/useCompareCanvasInteraction";
+import { useSynchronizedCompareSources } from "@/features/dataset/compare/useSynchronizedCompareSources";
 
 export type CompareViewMode = "slider" | "side-by-side" | "grid";
 
@@ -48,12 +50,18 @@ export function ImageCompareCanvas({
   onPanChange,
   onResetZoom,
 }: ImageCompareCanvasProps) {
+  const incomingSources = useMemo(() => [left, right] as const, [left, right]);
+  const synced = useSynchronizedCompareSources(incomingSources);
+  const displayLeft = synced.sources[0] ?? left;
+  const displayRight = synced.sources[1] ?? right;
+  const readyOpacityClass = synced.ready ? "opacity-100" : "opacity-0";
+
   const interaction = useCompareCanvasInteraction({
     viewMode,
-    leftWidth: left.width,
-    leftHeight: left.height,
-    rightWidth: right.width,
-    rightHeight: right.height,
+    leftWidth: displayLeft.width,
+    leftHeight: displayLeft.height,
+    rightWidth: displayRight.width,
+    rightHeight: displayRight.height,
     loupeEnabled,
     zoom,
     pan,
@@ -110,8 +118,8 @@ export function ImageCompareCanvas({
         onDoubleClick={handleDoubleClick}
       >
         {[
-          { key: "left", source: left, ref: leftPaneRef, outerRef: leftPaneOuterRef },
-          { key: "right", source: right, ref: rightPaneRef, outerRef: rightPaneOuterRef },
+          { key: "left", source: displayLeft, ref: leftPaneRef, outerRef: leftPaneOuterRef },
+          { key: "right", source: displayRight, ref: rightPaneRef, outerRef: rightPaneOuterRef },
         ].map(({ key, source, ref, outerRef }) => {
           const outerW = hoverMetrics?.containerWidth ?? sidePaneOuterSize.width;
           const outerH = hoverMetrics?.containerHeight ?? sidePaneOuterSize.height;
@@ -138,7 +146,7 @@ export function ImageCompareCanvas({
                 onPointerMove={(e) =>
                   updateHoverMetrics(ref.current, outerRef.current, e.clientX, e.clientY)
                 }
-                className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 dark:shadow-2xl dark:ring-white/10 ${
+                className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 motion-safe:transition-opacity motion-safe:duration-150 dark:shadow-2xl dark:ring-white/10 ${readyOpacityClass} ${
                   isPanning ? "" : "motion-safe:transition-transform motion-safe:duration-75"
                 } ${isPanning ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : "cursor-crosshair"}`}
                 style={{
@@ -234,7 +242,7 @@ export function ImageCompareCanvas({
           setDraggingSplit(false);
         }}
         onLostPointerCapture={() => setDraggingSplit(false)}
-        className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 dark:shadow-2xl dark:ring-white/10 ${
+        className={`relative overflow-hidden rounded shadow-lg ring-1 ring-border/50 motion-safe:transition-opacity motion-safe:duration-150 dark:shadow-2xl dark:ring-white/10 ${readyOpacityClass} ${
           isPanning ? "" : "motion-safe:transition-transform motion-safe:duration-75"
         } ${isPanning ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : "cursor-ew-resize"}`}
         style={{
@@ -243,14 +251,14 @@ export function ImageCompareCanvas({
         }}
       >
         <img
-          src={left.url}
-          alt={left.label}
+          src={displayLeft.url}
+          alt={displayLeft.label}
           draggable={false}
           className="sdr-image block size-full object-contain"
         />
         <img
-          src={right.url}
-          alt={right.label}
+          src={displayRight.url}
+          alt={displayRight.label}
           draggable={false}
           className="sdr-image pointer-events-none absolute inset-0 block size-full object-contain"
           style={{ clipPath: `inset(0 0 0 ${splitPct}%)` }}
@@ -285,7 +293,7 @@ export function ImageCompareCanvas({
             e.stopPropagation();
             setSplitPct(50);
           }}
-          className={`absolute top-0 left-0 z-20 -ml-3 w-6 touch-none select-none ${
+          className={`absolute top-0 left-0 z-20 -ml-3 w-6 touch-none select-none motion-safe:transition-opacity motion-safe:duration-150 ${readyOpacityClass} ${
             isPanning || draggingSplit
               ? ""
               : "motion-safe:transition-transform motion-safe:duration-75"
@@ -325,8 +333,8 @@ export function ImageCompareCanvas({
 
       {loupeEnabled && hoverMetrics && (
         <DualSplitLoupe
-          left={{ label: left.label, url: left.url }}
-          right={{ label: right.label, url: right.url }}
+          left={{ label: displayLeft.label, url: displayLeft.url }}
+          right={{ label: displayRight.label, url: displayRight.url }}
           containerWidth={hoverMetrics.containerWidth}
           containerHeight={hoverMetrics.containerHeight}
           anchorX={hoverMetrics.anchorX}
@@ -340,16 +348,20 @@ export function ImageCompareCanvas({
       )}
 
       <Badge className="pointer-events-none absolute top-3 left-3 border border-white/15 bg-black/75 text-[11px] font-medium text-white backdrop-blur-xs">
-        <span>{left.label}</span>
-        {left.sublabel && (
-          <span className="ml-1.5 text-[10px] text-zinc-300 tabular-nums">{left.sublabel}</span>
+        <span>{displayLeft.label}</span>
+        {displayLeft.sublabel && (
+          <span className="ml-1.5 text-[10px] text-zinc-300 tabular-nums">
+            {displayLeft.sublabel}
+          </span>
         )}
       </Badge>
 
       <Badge className="pointer-events-none absolute top-3 right-3 border border-white/15 bg-black/75 text-[11px] font-medium text-white backdrop-blur-xs">
-        <span>{right.label}</span>
-        {right.sublabel && (
-          <span className="ml-1.5 text-[10px] text-zinc-300 tabular-nums">{right.sublabel}</span>
+        <span>{displayRight.label}</span>
+        {displayRight.sublabel && (
+          <span className="ml-1.5 text-[10px] text-zinc-300 tabular-nums">
+            {displayRight.sublabel}
+          </span>
         )}
       </Badge>
     </div>

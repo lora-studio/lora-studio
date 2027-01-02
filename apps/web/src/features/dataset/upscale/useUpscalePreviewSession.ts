@@ -26,6 +26,7 @@ interface UseUpscalePreviewSessionParams {
   open: boolean;
   datasetId: string;
   item: DatasetItem;
+  imageRevision?: number;
   defaultThreshold: number;
   minShortSide: number;
   modelCapMap: Map<string, OptionCapability>;
@@ -51,6 +52,7 @@ export function useUpscalePreviewSession({
   open,
   datasetId,
   item,
+  imageRevision = 0,
   defaultThreshold,
   minShortSide,
   modelCapMap,
@@ -80,6 +82,7 @@ export function useUpscalePreviewSession({
     enabled: open,
     datasetId,
     itemId: item.id,
+    imageRevision,
   });
 
   const selection = useUpscaleCompareSelection({
@@ -614,6 +617,7 @@ export function useUpscalePreviewSession({
     session,
     originalMeta,
     savedVariants,
+    variantsRevision: variants.variantsRevision,
     activeVariantId,
     busyVariantId: variants.busyVariantId,
     leftSourceId: effectiveLeftSourceId,

@@ -161,7 +161,8 @@ export function PhotoDetailView({
       canCompareOriginal && (effectiveToolMode === "compare" || (item.variant_count ?? 0) > 0),
     datasetId: dataset.id,
     itemId: item.id,
-    refreshKey: `${imageRevision}:${completedPreviewVariantKey}:${isExternalModalOpen ? 1 : 0}`,
+    imageRevision,
+    refreshKey: `${completedPreviewVariantKey}:${isExternalModalOpen ? 1 : 0}`,
   });
 
   const itemSyncKey = `${item.id}:${item.width}x${item.height}:${JSON.stringify(item.crop ?? null)}`;
@@ -325,6 +326,7 @@ export function PhotoDetailView({
       toolMode={effectiveToolMode}
       canCompareOriginal={canCompareOriginal}
       variantsData={variants.variantsData}
+      variantsRevision={variants.variantsRevision}
       busyVariantId={variants.busyVariantId}
       onActivateVariant={(variantId) => {
         void variants

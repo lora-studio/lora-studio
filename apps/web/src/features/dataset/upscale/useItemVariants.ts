@@ -11,6 +11,7 @@ interface UseItemVariantsParams {
   enabled: boolean;
   datasetId: string;
   itemId: string;
+  imageRevision?: number;
   refreshKey?: number | string;
 }
 
@@ -21,18 +22,24 @@ export function useItemVariants({
   enabled,
   datasetId,
   itemId,
+  imageRevision = 0,
   refreshKey = 0,
 }: UseItemVariantsParams) {
-  const [variantsData, setVariantsData] = useState<ItemVariantsResponse | null>(null);
+  const [variantState, setVariantState] = useState<{
+    data: ItemVariantsResponse;
+    revision: number;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyVariantId, setBusyVariantId] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
   const seqRef = useRef(0);
   const activeKeyRef = useRef(`${datasetId}:${itemId}`);
+  const imageRevisionRef = useRef(imageRevision);
 
   useEffect(() => {
     activeKeyRef.current = `${datasetId}:${itemId}`;
+    imageRevisionRef.current = imageRevision;
   });
 
   useEffect(() => {
@@ -47,7 +54,7 @@ export function useItemVariants({
   const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
   if (syncKey !== prevSyncKey) {
     setPrevSyncKey(syncKey);
-    setVariantsData(null);
+    setVariantState(null);
     setBusyVariantId(null);
     setLoading(false);
   }
@@ -55,17 +62,18 @@ export function useItemVariants({
   const refresh = useCallback(async (): Promise<ItemVariantsResponse | null> => {
     if (!enabled) return null;
     const reqKey = `${datasetId}:${itemId}`;
+    const reqRevision = imageRevisionRef.current;
     const seq = ++seqRef.current;
     setLoading(true);
     try {
       const data = await api.listItemVariants(datasetId, itemId);
       if (mountedRef.current && seq === seqRef.current && activeKeyRef.current === reqKey) {
-        setVariantsData(data);
+        setVariantState({ data, revision: reqRevision });
       }
       return data;
     } catch {
       if (mountedRef.current && seq === seqRef.current && activeKeyRef.current === reqKey) {
-        setVariantsData(null);
+        setVariantState(null);
       }
       return null;
     } finally {
@@ -78,6 +86,7 @@ export function useItemVariants({
   useEffect(() => {
     if (!enabled) return;
     const reqKey = `${datasetId}:${itemId}`;
+    const reqRevision = imageRevision;
     const seq = ++seqRef.current;
     let active = true;
     void api
@@ -89,7 +98,7 @@ export function useItemVariants({
           seq === seqRef.current &&
           activeKeyRef.current === reqKey
         ) {
-          setVariantsData(data);
+          setVariantState({ data, revision: reqRevision });
         }
       })
       .catch(() => {
@@ -99,7 +108,7 @@ export function useItemVariants({
           seq === seqRef.current &&
           activeKeyRef.current === reqKey
         ) {
-          setVariantsData(null);
+          setVariantState(null);
         }
       })
       .finally(() => {
@@ -115,7 +124,7 @@ export function useItemVariants({
     return () => {
       active = false;
     };
-  }, [datasetId, enabled, itemId, refreshKey]);
+  }, [datasetId, enabled, imageRevision, itemId, refreshKey]);
 
   const activateVariant = useCallback(
     async (variantId: string): Promise<DatasetItem> => {
@@ -172,7 +181,8 @@ export function useItemVariants({
   }, [datasetId, itemId, refresh]);
 
   return {
-    variantsData,
+    variantsData: variantState?.data ?? null,
+    variantsRevision: variantState?.revision ?? 0,
     loading,
     busyVariantId,
     refresh,
