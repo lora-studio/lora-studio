@@ -154,6 +154,7 @@ export function useGalleryKeyboardNav({
       }
 
       if (lower === "e") {
+        if (!isGalleryItemOrCanvasFocus(e.target, scrollRef.current)) return;
         const targetIds =
           selectedIds.size > 0 ? Array.from(selectedIds) : activeItem ? [activeItem.id] : [];
         if (targetIds.length === 0) return;

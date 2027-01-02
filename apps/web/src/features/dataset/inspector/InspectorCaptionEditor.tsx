@@ -18,6 +18,9 @@ import type { DatasetItem } from "@/lib/api";
 interface InspectorCaptionEditorProps {
   item: DatasetItem;
   triggerWord: string;
+  draftValue?: string;
+  onDraftChange?: (nextCaption: string) => void;
+  onRevertDraft?: () => void;
   onSaveCaption: (itemId: string, caption: string) => Promise<boolean | void>;
   onToggleIncludeTrigger: (itemId: string, includeTrigger: boolean) => Promise<void>;
 }
@@ -25,12 +28,15 @@ interface InspectorCaptionEditorProps {
 export function InspectorCaptionEditor({
   item,
   triggerWord,
+  draftValue,
+  onDraftChange,
+  onRevertDraft,
   onSaveCaption,
   onToggleIncludeTrigger,
 }: InspectorCaptionEditorProps) {
-  const [captionDraft, setCaptionDraft] = useState(item.caption);
   const [saving, setSaving] = useState(false);
 
+  const captionDraft = draftValue ?? item.caption;
   const includeTrigger = item.include_trigger ?? true;
   const trimmedTrigger = triggerWord.trim();
   const isDirty = captionDraft !== item.caption;
@@ -41,7 +47,10 @@ export function InspectorCaptionEditor({
     if (!isDirty || saving) return;
     setSaving(true);
     try {
-      await onSaveCaption(item.id, captionDraft);
+      const saved = await onSaveCaption(item.id, captionDraft);
+      if (saved !== false) {
+        onRevertDraft?.();
+      }
     } finally {
       setSaving(false);
     }
@@ -129,7 +138,7 @@ export function InspectorCaptionEditor({
         id="item-caption"
         rows={6}
         value={captionDraft}
-        onChange={(e) => setCaptionDraft(e.target.value)}
+        onChange={(e) => onDraftChange?.(e.target.value)}
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
             e.preventDefault();
@@ -157,7 +166,7 @@ export function InspectorCaptionEditor({
             size="sm"
             variant="ghost"
             disabled={saving}
-            onClick={() => setCaptionDraft(item.caption)}
+            onClick={() => onRevertDraft?.()}
             title="Revert unsaved caption changes"
           >
             <RotateCcw className="size-3.5" />

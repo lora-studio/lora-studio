@@ -14,6 +14,10 @@ interface DatasetInspectorHostProps {
   onInspectorTabChange: (tab: InspectorTab) => void;
   activeItem: DatasetItem | null;
   imageRevisions: Record<string, number>;
+  captionDraft?: string;
+  unsavedDraftCount?: number;
+  onCaptionDraftChange: (itemId: string, nextCaption: string, savedCaption: string) => void;
+  onRevertCaptionDraft: (itemId: string) => void;
   selectedCount: number;
   tags: TagFrequency[];
   tagMode: TagFrequencyMode;
@@ -33,6 +37,10 @@ export function DatasetInspectorHost({
   onInspectorTabChange,
   activeItem,
   imageRevisions,
+  captionDraft,
+  unsavedDraftCount = 0,
+  onCaptionDraftChange,
+  onRevertCaptionDraft,
   selectedCount,
   tags,
   tagMode,
@@ -52,6 +60,10 @@ export function DatasetInspectorHost({
       onInspectorTabChange={onInspectorTabChange}
       activeItem={activeItem}
       imageRevision={activeItem ? (imageRevisions[activeItem.id] ?? 0) : 0}
+      captionDraft={captionDraft}
+      unsavedDraftCount={unsavedDraftCount}
+      onCaptionDraftChange={onCaptionDraftChange}
+      onRevertCaptionDraft={onRevertCaptionDraft}
       totalItemsCount={dataset.item_count}
       selectedCount={selectedCount}
       defaultTriggerWord={dataset.trigger_word}

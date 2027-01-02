@@ -18,6 +18,7 @@ interface DatasetViewportHostProps {
   activeDatasetId: string | null;
   data: ReturnType<typeof useDatasetData>;
   selection: ReturnType<typeof useDatasetSelection>;
+  unsavedCaptionIds?: Set<string>;
   modalState: ReturnType<typeof useDatasetModalState>;
   importState: ReturnType<typeof useDatasetImport>;
   mutations: ReturnType<typeof useDatasetMutations>;
@@ -41,6 +42,7 @@ export function DatasetViewportHost({
   activeDatasetId,
   data,
   selection,
+  unsavedCaptionIds,
   modalState,
   importState,
   mutations,
@@ -66,6 +68,7 @@ export function DatasetViewportHost({
       onTrainDataset={onTrainDataset}
       selectedIds={selection.selectedIds}
       activeItemId={selection.activeItemId}
+      unsavedCaptionIds={unsavedCaptionIds}
       imageRevisions={data.imageRevisions}
       buckets={data.buckets}
       analytics={data.analytics}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DatasetTaskAction } from "@/components/active-jobs/task-dock-helpers";
 import type { PhotoOpenMode } from "@/features/dataset/gallery/VirtualGallery";
 import type { InspectorTab } from "@/features/dataset/inspector/DatasetInspector";
+import { useInspectorCaptionDrafts } from "@/features/dataset/inspector/useInspectorCaptionDrafts";
 import { DatasetDragOverlay } from "@/features/dataset/studio/DatasetConfirmDialogs";
 import { DatasetInspectorHost } from "@/features/dataset/studio/DatasetInspectorHost";
 import { DatasetWorkspaceSkeleton } from "@/features/dataset/studio/DatasetSkeletons";
@@ -118,6 +119,8 @@ export function DatasetStudio({
     viewMode,
     hasBlockingModal,
   });
+
+  const captionDrafts = useInspectorCaptionDrafts(activeDatasetId, data.allItemsById);
 
   useEffect(() => {
     onPruneSelectionRef.current = selection.pruneSelection;
@@ -309,6 +312,10 @@ export function DatasetStudio({
       onInspectorTabChange={setInspectorTab}
       activeItem={activeItem}
       imageRevisions={data.imageRevisions}
+      captionDraft={activeItem ? captionDrafts.getDraft(activeItem) : undefined}
+      unsavedDraftCount={captionDrafts.unsavedItemIds.size}
+      onCaptionDraftChange={captionDrafts.setDraft}
+      onRevertCaptionDraft={captionDrafts.clearDraft}
       selectedCount={selection.selectedIds.size}
       tags={data.tags}
       tagMode={data.tagMode}
@@ -455,6 +462,7 @@ export function DatasetStudio({
             activeDatasetId={activeDatasetId}
             data={data}
             selection={selection}
+            unsavedCaptionIds={captionDrafts.unsavedItemIds}
             modalState={modalState}
             importState={importState}
             mutations={mutations}

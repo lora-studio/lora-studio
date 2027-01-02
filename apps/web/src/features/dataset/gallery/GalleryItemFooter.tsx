@@ -14,6 +14,7 @@ interface GalleryItemFooterProps {
   isSelected: boolean;
   isActive: boolean;
   isExcluded: boolean;
+  hasUnsavedCaption?: boolean;
 }
 
 export function GalleryItemFooter({
@@ -25,6 +26,7 @@ export function GalleryItemFooter({
   isSelected,
   isActive,
   isExcluded,
+  hasUnsavedCaption = false,
 }: GalleryItemFooterProps) {
   if (displayMode === "media") return null;
 
@@ -41,17 +43,26 @@ export function GalleryItemFooter({
 
   return (
     <div className="px-0.5 pt-1.5 select-none">
-      <div
-        className={`truncate text-[12px] leading-tight font-medium ${
-          isExcluded
-            ? "text-muted-foreground/60 line-through"
-            : isActive || isSelected
-              ? "text-foreground"
-              : "text-foreground/85"
-        }`}
-        title={filename}
-      >
-        {filename}
+      <div className="flex min-w-0 items-center justify-between gap-1.5">
+        <div
+          className={`min-w-0 truncate text-[12px] leading-tight font-medium ${
+            isExcluded
+              ? "text-muted-foreground/60 line-through"
+              : isActive || isSelected
+                ? "text-foreground"
+                : "text-foreground/85"
+          }`}
+          title={filename}
+        >
+          {filename}
+        </div>
+        {hasUnsavedCaption && (
+          <span
+            className="size-2 shrink-0 rounded-full bg-amber-500"
+            title="Unsaved caption draft"
+            aria-label="Unsaved caption draft"
+          />
+        )}
       </div>
       {displayMode === "caption" && (
         <p
