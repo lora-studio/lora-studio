@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.14.1](https://github.com/lora-studio/lora-studio/compare/v1.14.0...v1.14.1) (2027-01-02)
+
+
+### 🐛 Bug Fixes
+
+* **backend:** detach watched desktop stdin pipe to prevent Windows subprocess deadlocks ([#225](https://github.com/lora-studio/lora-studio/issues/225)) ([4aec8ab](https://github.com/lora-studio/lora-studio/commit/4aec8ab448869a82796e55fb1992d29e97b4ada9))
+* **desktop:** fingerprint bundled backend sources to refresh venv on reinstall or update ([#227](https://github.com/lora-studio/lora-studio/issues/227)) ([8c558b7](https://github.com/lora-studio/lora-studio/commit/8c558b7b2d06738158a7e699fdf60886f7eef999))
+
 ## [1.14.0](https://github.com/lora-studio/lora-studio/compare/v1.13.0...v1.14.0) (2027-01-02)
 
 
