@@ -1,11 +1,20 @@
 import { cn } from "cn";
-import { CheckCircle2, Copy, EyeOff, RefreshCw, Sparkles } from "lucide-react";
+import { CheckCircle2, Copy, EyeOff, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
+import { SkeletonRegion } from "@/components/SkeletonRegion";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -21,12 +30,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { SkeletonRegion } from "@/components/SkeletonRegion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
-import { api, type DuplicateGroup, type DuplicatesResponse, resolveApiUrl } from "@/lib/api";
-import { formatFileSize } from "@/lib/format";
+import { DuplicateClusterCard } from "@/features/dataset/studio/DuplicateClusterCard";
+import { useRetainedValue } from "@/hooks/useRetainedValue";
+import { api, type DuplicateGroup, type DuplicatesResponse } from "@/lib/api";
+import { CACHE_KEYS, invalidateCache } from "@/lib/app/query-cache";
+import { getModalityTheme } from "@/lib/theme/modality-theme";
 import { getErrorMessage } from "@/lib/utils";
 
 interface DuplicatesModalProps {
@@ -36,14 +47,68 @@ interface DuplicatesModalProps {
   onChanged: () => void;
 }
 
+interface PendingDeleteRequest {
+  scope: "group" | "all";
+  groupId?: string;
+  itemIds: string[];
+}
+
+function pruneDuplicateItems(
+  prev: DuplicatesResponse | null,
+  removedIds: Set<string>,
+): DuplicatesResponse | null {
+  if (!prev) return prev;
+  const groups = prev.groups
+    .map((group) => {
+      const items = group.items.filter((it) => !removedIds.has(it.item_id));
+      if (items.length < 2) return null;
+      const recommendedKeepId = items.some((it) => it.item_id === group.recommended_keep_id)
+        ? group.recommended_keep_id
+        : items[0].item_id;
+      return {
+        ...group,
+        recommended_keep_id: recommendedKeepId,
+        items,
+      };
+    })
+    .filter((group): group is DuplicateGroup => group !== null);
+
+  return {
+    ...prev,
+    total_groups: groups.length,
+    total_duplicate_items: groups.reduce((acc, g) => acc + Math.max(0, g.items.length - 1), 0),
+    groups,
+  };
+}
+
+function getActionableIdsForGroup(group: DuplicateGroup): string[] {
+  return group.items
+    .filter((it) => it.item_id !== group.recommended_keep_id && it.status !== "excluded")
+    .map((it) => it.item_id);
+}
+
+function getActionableIdsForAllGroups(data: DuplicatesResponse | null): string[] {
+  if (!data) return [];
+  const ids: string[] = [];
+  for (const group of data.groups) {
+    ids.push(...getActionableIdsForGroup(group));
+  }
+  return Array.from(new Set(ids));
+}
+
 export function DuplicatesModal({ open, datasetId, onClose, onChanged }: DuplicatesModalProps) {
   const [threshold, setThreshold] = useState(8);
   const [appliedThreshold, setAppliedThreshold] = useState(8);
   const [loading, setLoading] = useState(false);
-  const [applying, setApplying] = useState(false);
+  const [applyingKey, setApplyingKey] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDeleteRequest | null>(null);
   const [data, setData] = useState<DuplicatesResponse | null>(null);
   const scanSeqRef = useRef(0);
   const mountedRef = useRef(true);
+
+  const applying = applyingKey !== null;
+  const displayPendingDelete = useRetainedValue(pendingDelete);
+  const deleteCount = displayPendingDelete?.itemIds.length ?? 0;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -54,9 +119,12 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
   }, []);
 
   const scan = useCallback(
-    async (dist: number) => {
+    async (dist: number, options?: { silent?: boolean }) => {
       const seq = ++scanSeqRef.current;
-      setLoading(true);
+      const silent = Boolean(options?.silent);
+      if (!silent) {
+        setLoading(true);
+      }
       try {
         const res = await api.getDatasetDuplicates(datasetId, dist);
         if (!mountedRef.current || seq !== scanSeqRef.current) return;
@@ -65,7 +133,7 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
         if (!mountedRef.current || seq !== scanSeqRef.current) return;
         toast.error(getErrorMessage(err, "Failed to scan duplicates"));
       } finally {
-        if (mountedRef.current && seq === scanSeqRef.current) {
+        if (!silent && mountedRef.current && seq === scanSeqRef.current) {
           setLoading(false);
         }
       }
@@ -105,296 +173,312 @@ export function DuplicatesModal({ open, datasetId, onClose, onChanged }: Duplica
   }, [open, datasetId, appliedThreshold]);
 
   const excludeGroupExtras = async (group: DuplicateGroup) => {
-    const toExclude = group.items
-      .filter((it) => it.item_id !== group.recommended_keep_id && it.status !== "excluded")
-      .map((it) => it.item_id);
+    const toExclude = getActionableIdsForGroup(group);
     if (toExclude.length === 0) {
       toast.info("Extra copies in this group are already excluded");
       return;
     }
-    setApplying(true);
+    setApplyingKey(`exclude:${group.group_id}`);
     try {
       await api.batchSetItemStatus(datasetId, { status: "excluded", item_ids: toExclude });
+      setData((prev) => pruneDuplicateItems(prev, new Set(toExclude)));
+      invalidateCache(CACHE_KEYS.datasets);
       toast.success(`Excluded ${toExclude.length} duplicate(s), kept sharpest copy`);
-      await scan(threshold);
       onChanged();
+      await scan(appliedThreshold, { silent: true });
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to exclude duplicates"));
     } finally {
-      if (mountedRef.current) setApplying(false);
+      if (mountedRef.current) setApplyingKey(null);
     }
   };
 
   const excludeAllExtras = async () => {
-    if (!data) return;
-    const toExclude: string[] = [];
-    for (const group of data.groups) {
-      for (const it of group.items) {
-        if (it.item_id !== group.recommended_keep_id && it.status !== "excluded") {
-          toExclude.push(it.item_id);
-        }
-      }
-    }
+    const toExclude = getActionableIdsForAllGroups(data);
     if (toExclude.length === 0) {
       toast.info("All extra duplicates are already excluded");
       return;
     }
-    setApplying(true);
+    setApplyingKey("exclude:all");
     try {
       const res = await api.batchSetItemStatus(datasetId, {
         status: "excluded",
         item_ids: toExclude,
       });
+      setData((prev) => pruneDuplicateItems(prev, new Set(toExclude)));
+      invalidateCache(CACHE_KEYS.datasets);
       toast.success(`Excluded ${res.updated_count} duplicate image(s)`);
-      await scan(threshold);
       onChanged();
+      await scan(appliedThreshold, { silent: true });
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to exclude duplicates"));
     } finally {
-      if (mountedRef.current) setApplying(false);
+      if (mountedRef.current) setApplyingKey(null);
     }
   };
 
-  const actionableExtraCount =
-    data?.groups.reduce(
-      (acc, g) =>
-        acc +
-        g.items.filter((it) => it.item_id !== g.recommended_keep_id && it.status !== "excluded")
-          .length,
-      0,
-    ) ?? 0;
+  const requestDeleteGroupExtras = (group: DuplicateGroup) => {
+    const itemIds = getActionableIdsForGroup(group);
+    if (itemIds.length === 0) {
+      toast.info("No extra copies left to delete in this group");
+      return;
+    }
+    setPendingDelete({ scope: "group", groupId: group.group_id, itemIds });
+  };
+
+  const requestDeleteAllExtras = () => {
+    const itemIds = getActionableIdsForAllGroups(data);
+    if (itemIds.length === 0) {
+      toast.info("No extra duplicates left to delete");
+      return;
+    }
+    setPendingDelete({ scope: "all", itemIds });
+  };
+
+  const confirmDeleteExtras = async () => {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
+    setPendingDelete(null);
+    setApplyingKey(target.scope === "all" ? "delete:all" : `delete:${target.groupId}`);
+    try {
+      const res = await api.deleteItems(datasetId, target.itemIds);
+      setData((prev) => pruneDuplicateItems(prev, new Set(target.itemIds)));
+      invalidateCache(CACHE_KEYS.datasets);
+      invalidateCache(CACHE_KEYS.storageOverview);
+      invalidateCache(CACHE_KEYS.diskUsagePrefix);
+      toast.success(`Removed ${res.updated_count} duplicate image(s)`);
+      onChanged();
+      await scan(appliedThreshold, { silent: true });
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to delete duplicates"));
+    } finally {
+      if (mountedRef.current) setApplyingKey(null);
+    }
+  };
+
+  const handleRescan = () => {
+    if (threshold !== appliedThreshold) {
+      setAppliedThreshold(threshold);
+    } else {
+      void scan(threshold);
+    }
+  };
+
+  const actionableExtraCount = getActionableIdsForAllGroups(data).length;
+  const showInitialSkeleton = loading && data === null;
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && !applying) onClose();
-      }}
-    >
-      <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
-        <DialogHeader className="shrink-0 border-b px-5 py-4 pr-11">
-          <DialogTitle className="flex items-center gap-2">
-            <Copy className={cn("size-4", getModalityTheme("image").iconClass)} />
-            Duplicate &amp; Near-Duplicate Cleaner
-          </DialogTitle>
-          <DialogDescription>
-            Groups exact SHA-256 matches and perceptually similar frames (dHash) so you can keep
-            only the sharpest, highest-resolution shot.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next && !applying && !pendingDelete) onClose();
+        }}
+      >
+        <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+          <DialogHeader className="shrink-0 border-b px-5 py-4 pr-11">
+            <DialogTitle className="flex items-center gap-2">
+              <Copy className={cn("size-4", getModalityTheme("image").iconClass)} />
+              Duplicate &amp; Near-Duplicate Cleaner
+            </DialogTitle>
+            <DialogDescription>
+              Groups exact SHA-256 matches and perceptually similar frames (dHash) so you can keep
+              only the sharpest, highest-resolution shot.
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="shrink-0 border-b bg-muted/20 px-5 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-48 flex-1 items-center gap-3">
-              <span className="shrink-0 text-xs font-medium">
-                Similarity tolerance: <span className="tabular-nums text-primary">{threshold}</span>
-              </span>
-              <Slider
-                min={0}
-                max={18}
-                step={1}
-                value={[threshold]}
-                onValueChange={(vals) => {
-                  const next = Array.isArray(vals) ? vals[0] : vals;
-                  if (typeof next === "number") setThreshold(next);
-                }}
-                onValueCommitted={(vals) => {
-                  const next = Array.isArray(vals) ? vals[0] : vals;
-                  if (typeof next === "number") setAppliedThreshold(next);
-                }}
-                className="max-w-44"
-              />
-              <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                {threshold === 0
-                  ? "Exact only"
-                  : threshold <= 6
-                    ? "Strict"
-                    : threshold <= 10
-                      ? "Balanced"
-                      : "Loose"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={loading || applying}
-                onClick={() => void scan(threshold)}
-              >
-                {loading ? <Spinner className="size-3" /> : <RefreshCw className="size-3" />}
-                Rescan
-              </Button>
-              {actionableExtraCount > 0 && (
+          <div className="shrink-0 border-b bg-muted/20 px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-48 flex-1 items-center gap-3">
+                <span className="shrink-0 text-xs font-medium">
+                  Similarity tolerance:{" "}
+                  <span className="tabular-nums text-primary">{threshold}</span>
+                </span>
+                <Slider
+                  min={0}
+                  max={18}
+                  step={1}
+                  value={[threshold]}
+                  onValueChange={(vals) => {
+                    const next = Array.isArray(vals) ? vals[0] : vals;
+                    if (typeof next === "number") setThreshold(next);
+                  }}
+                  onValueCommitted={(vals) => {
+                    const next = Array.isArray(vals) ? vals[0] : vals;
+                    if (typeof next === "number") setAppliedThreshold(next);
+                  }}
+                  className="max-w-44"
+                />
+                <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                  {threshold === 0
+                    ? "Exact only"
+                    : threshold <= 6
+                      ? "Strict"
+                      : threshold <= 10
+                        ? "Balanced"
+                        : "Loose"}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   size="xs"
+                  variant="outline"
                   disabled={loading || applying}
-                  onClick={() => void excludeAllExtras()}
+                  onClick={handleRescan}
                 >
-                  <EyeOff className="size-3" />
-                  Exclude All Extras ({actionableExtraCount})
+                  {loading ? <Spinner className="size-3" /> : <RefreshCw className="size-3" />}
+                  Rescan
                 </Button>
-              )}
+                {actionableExtraCount > 0 && (
+                  <>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      disabled={loading || applying}
+                      onClick={() => void excludeAllExtras()}
+                    >
+                      {applyingKey === "exclude:all" ? (
+                        <Spinner className="size-3" />
+                      ) : (
+                        <EyeOff className="size-3" />
+                      )}
+                      Exclude All ({actionableExtraCount})
+                    </Button>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="destructive"
+                      disabled={loading || applying}
+                      onClick={requestDeleteAllExtras}
+                    >
+                      {applyingKey === "delete:all" ? (
+                        <Spinner className="size-3" />
+                      ) : (
+                        <Trash2 className="size-3" />
+                      )}
+                      Delete All ({actionableExtraCount})
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-width:thin]">
-          {loading ? (
-            <SkeletonRegion
-              label="Scanning perceptual hashes and sharpness..."
-              className="space-y-3"
-            >
-              <p className="text-xs text-muted-foreground">
-                Scanning perceptual hashes &amp; sharpness...
-              </p>
-              {[0, 1].map((groupIdx) => (
-                <Card key={groupIdx} size="sm">
-                  <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Skeleton className="h-4 w-36" />
-                      <Skeleton className="h-4.5 w-20 rounded-full" />
-                    </div>
-                    <Skeleton className="h-6 w-28 rounded-md" />
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
-                    {[0, 1, 2, 3].map((cardIdx) => (
-                      <div key={cardIdx} className="min-w-0 overflow-hidden rounded-lg border">
-                        <Skeleton className="aspect-square w-full rounded-none" />
-                        <div className="space-y-1 p-2">
-                          <Skeleton className="h-3.5 w-3/4" />
-                          <div className="flex items-center justify-between gap-2">
-                            <Skeleton className="h-3 w-12" />
-                            <Skeleton className="h-3 w-10" />
-                          </div>
-                          <Skeleton className="h-3 w-16" />
-                        </div>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              ))}
-            </SkeletonRegion>
-          ) : !data || data.groups.length === 0 ? (
-            <Empty className="my-4 border border-dashed border-border/70 p-8">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <CheckCircle2 className="text-emerald-500" />
-                </EmptyMedia>
-                <EmptyTitle className="text-sm">No duplicates found</EmptyTitle>
-                <EmptyDescription className="text-xs">
-                  Every image is visually distinct at tolerance {threshold}. Increase the slider to
-                  catch looser pose/angle repeats.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <div className="space-y-3">
-              {data.groups.map((group, idx) => {
-                const extrasActive = group.items.filter(
-                  (it) => it.item_id !== group.recommended_keep_id && it.status !== "excluded",
-                ).length;
-                return (
-                  <Card key={group.group_id} size="sm">
+          <div
+            aria-busy={loading || applying}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-width:thin]"
+          >
+            {showInitialSkeleton ? (
+              <SkeletonRegion
+                label="Scanning perceptual hashes and sharpness..."
+                className="space-y-3"
+              >
+                <p className="text-xs text-muted-foreground">
+                  Scanning perceptual hashes &amp; sharpness...
+                </p>
+                {[0, 1].map((groupIdx) => (
+                  <Card key={groupIdx} size="sm">
                     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <CardTitle className="text-xs">
-                          Cluster #{idx + 1} · {group.items.length} photos
-                        </CardTitle>
-                        <Badge
-                          variant={group.match_type === "exact" ? "destructive" : "secondary"}
-                          className="h-4.5 px-1.5 text-[10px]"
-                        >
-                          {group.match_type === "exact" ? "Exact Match" : "Near Duplicate"}
-                        </Badge>
+                        <Skeleton className="h-4 w-36" />
+                        <Skeleton className="h-4.5 w-20 rounded-full" />
                       </div>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        className="shrink-0"
-                        disabled={applying || extrasActive === 0}
-                        onClick={() => void excludeGroupExtras(group)}
-                      >
-                        <EyeOff className="size-3" />
-                        {extrasActive > 0 ? `Keep Best · Exclude ${extrasActive}` : "Resolved"}
-                      </Button>
+                      <Skeleton className="h-6 w-28 rounded-md" />
                     </CardHeader>
                     <CardContent className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
-                      {group.items.map((entry) => {
-                        const isKeep = entry.item_id === group.recommended_keep_id;
-                        const isExcluded = entry.status === "excluded";
-                        return (
-                          <div
-                            key={entry.item_id}
-                            className={`min-w-0 overflow-hidden rounded-lg border text-xs transition ${
-                              isKeep
-                                ? "border-emerald-500/60 bg-emerald-500/5"
-                                : isExcluded
-                                  ? "border-border/50 opacity-50"
-                                  : "border-border"
-                            }`}
-                          >
-                            <div className="relative aspect-square bg-muted">
-                              <img
-                                src={resolveApiUrl(entry.thumb_url)}
-                                alt={entry.filename}
-                                className="size-full object-cover"
-                              />
-                              <div className="absolute top-1.5 left-1.5 flex gap-1">
-                                {isKeep ? (
-                                  <Badge className="h-4.5 border-0 bg-emerald-500 px-1.5 text-[10px] text-zinc-950">
-                                    <Sparkles className="size-2.5" />
-                                    Best
-                                  </Badge>
-                                ) : isExcluded ? (
-                                  <Badge className="h-4.5 border-0 bg-zinc-900/90 px-1.5 text-[10px] text-zinc-300">
-                                    Excluded
-                                  </Badge>
-                                ) : (
-                                  <Badge className="h-4.5 border-0 bg-amber-500/90 px-1.5 text-[10px] text-zinc-950">
-                                    {entry.is_exact ? "Exact" : `Δ${entry.distance}`}
-                                  </Badge>
-                                )}
-                              </div>
+                      {[0, 1, 2, 3].map((cardIdx) => (
+                        <div key={cardIdx} className="min-w-0 overflow-hidden rounded-lg border">
+                          <Skeleton className="aspect-square w-full rounded-none" />
+                          <div className="space-y-1 p-2">
+                            <Skeleton className="h-3.5 w-3/4" />
+                            <div className="flex items-center justify-between gap-2">
+                              <Skeleton className="h-3 w-12" />
+                              <Skeleton className="h-3 w-10" />
                             </div>
-                            <div className="space-y-0.5 p-2">
-                              <div
-                                className="truncate text-[11px] font-medium"
-                                title={entry.filename}
-                              >
-                                {entry.filename}
-                              </div>
-                              <div className="flex items-center justify-between text-[10px] tabular-nums text-muted-foreground">
-                                <span>
-                                  {entry.width}×{entry.height}
-                                </span>
-                                <span>{formatFileSize(entry.file_size)}</span>
-                              </div>
-                              {entry.blur_score !== null && entry.blur_score !== undefined && (
-                                <div className="text-[10px] tabular-nums text-muted-foreground">
-                                  Sharpness: {Math.round(entry.blur_score)}
-                                </div>
-                              )}
-                            </div>
+                            <Skeleton className="h-3 w-16" />
                           </div>
-                        );
-                      })}
+                        </div>
+                      ))}
                     </CardContent>
                   </Card>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                ))}
+              </SkeletonRegion>
+            ) : !data || data.groups.length === 0 ? (
+              <Empty
+                className={cn(
+                  "my-4 border border-dashed border-border/70 p-8 transition-opacity",
+                  loading && "opacity-60",
+                )}
+              >
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <CheckCircle2 className="text-emerald-500" />
+                  </EmptyMedia>
+                  <EmptyTitle className="text-sm">No duplicates found</EmptyTitle>
+                  <EmptyDescription className="text-xs">
+                    Every image is visually distinct at tolerance {threshold}. Increase the slider
+                    to catch looser pose/angle repeats.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <div className={cn("space-y-3 transition-opacity", loading && "opacity-60")}>
+                {data.groups.map((group, idx) => (
+                  <DuplicateClusterCard
+                    key={group.group_id}
+                    group={group}
+                    index={idx}
+                    applying={applying}
+                    applyingKey={applyingKey}
+                    onExcludeGroup={(target) => void excludeGroupExtras(target)}
+                    onDeleteGroup={requestDeleteGroupExtras}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
 
-        <DialogFooter className="mx-0 mb-0 shrink-0 rounded-none border-t bg-muted/40 px-5 py-3">
-          <Button type="button" size="sm" variant="outline" onClick={onClose} disabled={applying}>
-            Close
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter className="mx-0 mb-0 shrink-0 rounded-none border-t bg-muted/40 px-5 py-3">
+            <Button type="button" size="sm" variant="outline" onClick={onClose} disabled={applying}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(next) => {
+          if (!next && !applying) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Remove {deleteCount} duplicate {deleteCount === 1 ? "image" : "images"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteCount === 1
+                ? "This duplicate image and its caption"
+                : "These duplicate images and their captions"}{" "}
+              will be permanently removed from this dataset while keeping the sharpest copy.
+              External folders on disk will not be touched.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel size="sm">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              size="sm"
+              onClick={() => void confirmDeleteExtras()}
+            >
+              Remove {deleteCount === 1 ? "Image" : "Images"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

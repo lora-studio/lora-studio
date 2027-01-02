@@ -238,6 +238,59 @@ def test_duplicates_blur_analytics_and_safe_revert(client: TestClient, tmp_path:
     assert reverted["has_original_backup"] is False
 
 
+def test_find_duplicates_ignores_excluded_items(client: TestClient, tmp_path: Path) -> None:
+    ds_id = client.post(
+        "/api/datasets",
+        json={"name": "Dup Exclude Test", "trigger_word": "obj", "target_resolution": 1024},
+    ).json()["id"]
+
+    src = tmp_path / "dup_exclude"
+    src.mkdir()
+    for name in ("dup_1.png", "dup_2.png", "dup_3.png"):
+        _make_textured_image(src / name, (1024, 1024), seed=7)
+
+    client.post(f"/api/datasets/{ds_id}/import-folder", json={"folder_path": str(src)})
+
+    dups = client.get(f"/api/datasets/{ds_id}/duplicates?threshold=8").json()
+    assert dups["total_groups"] == 1
+    assert dups["total_duplicate_items"] == 2
+    assert len(dups["groups"][0]["items"]) == 3
+
+    keep_id = dups["groups"][0]["recommended_keep_id"]
+    extras = [it["item_id"] for it in dups["groups"][0]["items"] if it["item_id"] != keep_id]
+
+    res = client.post(
+        f"/api/datasets/{ds_id}/items/status",
+        json={"status": "excluded", "item_ids": [extras[0]]},
+    )
+    assert res.status_code == 200
+
+    dups_after_one = client.get(f"/api/datasets/{ds_id}/duplicates?threshold=8").json()
+    assert dups_after_one["total_groups"] == 1
+    assert dups_after_one["total_duplicate_items"] == 1
+    assert {it["item_id"] for it in dups_after_one["groups"][0]["items"]} == {keep_id, extras[1]}
+
+    res = client.post(
+        f"/api/datasets/{ds_id}/items/status",
+        json={"status": "excluded", "item_ids": [extras[1]]},
+    )
+    assert res.status_code == 200
+
+    dups_after_all = client.get(f"/api/datasets/{ds_id}/duplicates?threshold=8").json()
+    assert dups_after_all["total_groups"] == 0
+    assert dups_after_all["total_duplicate_items"] == 0
+    assert dups_after_all["groups"] == []
+
+    res = client.post(
+        f"/api/datasets/{ds_id}/items/status",
+        json={"status": "ready", "item_ids": [extras[0]]},
+    )
+    assert res.status_code == 200
+
+    dups_re_included = client.get(f"/api/datasets/{ds_id}/duplicates?threshold=8").json()
+    assert dups_re_included["total_groups"] == 1
+
+
 def test_autocrop_and_upscale_offline_workers(client: TestClient, tmp_path: Path) -> None:
     ds_id = client.post(
         "/api/datasets",
