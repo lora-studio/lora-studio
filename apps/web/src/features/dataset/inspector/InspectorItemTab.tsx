@@ -337,9 +337,11 @@ export function InspectorItemTab({
               variant="outline"
               className={
                 activeItem.has_original_backup
-                  ? isExcluded
-                    ? "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
-                    : undefined
+                  ? `min-w-0 ${
+                      isExcluded
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                        : ""
+                    }`
                   : `w-full ${
                       isExcluded
                         ? "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
@@ -363,11 +365,12 @@ export function InspectorItemTab({
                 type="button"
                 size="sm"
                 variant="outline"
+                className="min-w-0"
                 title="Revert to original image backup"
                 onClick={() => void onRevertOriginal(activeItem.id)}
               >
                 <RotateCcw className="size-3.5" />
-                Revert Original
+                Revert
               </Button>
             )}
           </div>

@@ -79,7 +79,7 @@ export function PhotoMetadataInspector({
               {isCaptionDirty && (
                 <Badge
                   variant="outline"
-                  className="h-4 border-amber-500/50 px-1.5 text-[10px] text-amber-500"
+                  className="h-4 border-amber-500/50 bg-amber-500/10 px-1.5 text-[10px] text-amber-700 dark:text-amber-300"
                 >
                   Unsaved
                 </Badge>
@@ -153,7 +153,10 @@ export function PhotoMetadataInspector({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="text-muted-foreground">Project Trigger</span>
-                  <code className="truncate rounded bg-muted px-1 py-0.5 text-[11px] font-medium">
+                  <code
+                    className="truncate rounded bg-muted px-1 py-0.5 text-[11px] font-medium"
+                    title={triggerWord.trim()}
+                  >
                     {triggerWord.trim()}
                   </code>
                 </div>
@@ -218,16 +221,16 @@ export function PhotoMetadataInspector({
               onAppendTag(newTagInput);
               onNewTagInputChange("");
             }}
-            className="flex gap-1.5"
+            className="flex items-center gap-1.5"
           >
             <Input
               type="text"
               value={newTagInput}
               onChange={(e) => onNewTagInputChange(e.target.value)}
               placeholder="Add tag and press Enter..."
-              className="h-7 flex-1 text-xs"
+              className="h-7 flex-1 text-xs md:text-xs"
             />
-            <Button type="submit" size="xs" variant="secondary" disabled={!newTagInput.trim()}>
+            <Button type="submit" size="sm" variant="secondary" disabled={!newTagInput.trim()}>
               <Plus className="size-3" />
               Add
             </Button>
@@ -241,7 +244,9 @@ export function PhotoMetadataInspector({
             <div className="flex flex-wrap gap-1.5">
               {draftTags.map((tag) => (
                 <Badge key={tag} variant="secondary" className="h-6 gap-1 pr-1 pl-2 text-[11px]">
-                  <span className="max-w-44 truncate">{tag}</span>
+                  <span className="max-w-44 truncate" title={tag}>
+                    {tag}
+                  </span>
                   <button
                     type="button"
                     aria-label={`Remove tag ${tag}`}
@@ -267,7 +272,9 @@ export function PhotoMetadataInspector({
                     className="h-5 cursor-pointer gap-1 px-1.5 text-[10px] text-muted-foreground hover:border-primary/50 hover:text-foreground"
                   >
                     <Plus className="size-2.5 opacity-60" />
-                    <span className="max-w-28 truncate">{entry.tag}</span>
+                    <span className="max-w-28 truncate" title={entry.tag}>
+                      {entry.tag}
+                    </span>
                   </Badge>
                 ))}
               </div>

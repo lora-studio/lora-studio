@@ -105,7 +105,7 @@ export function InspectorTagsTab({
           <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 py-1.5 text-[11px]">
             <div className="flex min-w-0 items-center gap-1.5 text-sky-700 dark:text-sky-300">
               <Filter className="size-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">
+              <span className="truncate" title={activeTagFilter}>
                 Filtering: <strong className="font-semibold">{activeTagFilter}</strong>
               </span>
             </div>
@@ -169,7 +169,9 @@ export function InspectorTagsTab({
                   }
                 >
                   <Tag className="size-2.5 shrink-0 opacity-60" aria-hidden="true" />
-                  <span className="max-w-36 truncate">{entry.tag}</span>
+                  <span className="max-w-36 truncate" title={entry.tag}>
+                    {entry.tag}
+                  </span>
                   <span className="shrink-0 tabular-nums text-[10px] opacity-75">
                     {entry.count} ({Math.round(entry.percentage)}%)
                   </span>

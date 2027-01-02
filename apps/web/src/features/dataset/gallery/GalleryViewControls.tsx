@@ -44,7 +44,7 @@ export function GalleryViewControls({
   return (
     <div className="flex items-center gap-1.5">
       {/* Inline compact zoom slider on wider viewports */}
-      <div className="hidden items-center gap-1 @[840px]:flex">
+      <div className="hidden items-center gap-1 @[940px]:flex">
         <Button
           type="button"
           size="icon-xs"

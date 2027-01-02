@@ -73,14 +73,18 @@ export function BucketHealthHeader({
             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>Caption Coverage</span>
               {triggerWord ? (
-                <Badge variant="secondary" className="h-4 max-w-28 truncate px-1.5 text-[10px]">
-                  {triggerWord}
+                <Badge
+                  variant="secondary"
+                  className="h-4 max-w-28 px-1.5 text-[10px]"
+                  title={triggerWord}
+                >
+                  <span className="truncate">{triggerWord}</span>
                 </Badge>
               ) : (
                 <span className="text-[10px] text-muted-foreground/80">No trigger</span>
               )}
             </div>
-            <div className="flex items-baseline gap-2 text-xl font-semibold tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xl font-semibold tabular-nums">
               <span
                 className={
                   uncaptionedCount > 0
@@ -105,7 +109,7 @@ export function BucketHealthHeader({
         <Card size="sm">
           <CardContent className="space-y-1">
             <div className="text-xs text-muted-foreground">Low-Res / Blurry Frames</div>
-            <div className="flex items-baseline gap-2 text-xl font-semibold tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xl font-semibold tabular-nums">
               <span
                 className={
                   (analytics?.resolution.low_res_count ?? 0) > 0
@@ -137,7 +141,7 @@ export function BucketHealthHeader({
         <Card size="sm">
           <CardContent className="space-y-1">
             <div className="text-xs text-muted-foreground">Duplicates &amp; Crop Risk</div>
-            <div className="flex items-baseline gap-2 text-xl font-semibold tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xl font-semibold tabular-nums">
               <span
                 className={
                   (analytics?.duplicate_groups_count ?? 0) > 0

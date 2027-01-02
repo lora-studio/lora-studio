@@ -103,7 +103,7 @@ export function InlineItemFilename({
                 }
               }}
               className={cn(
-                "h-6 min-w-16 flex-1 border-0 bg-transparent px-0 py-0 text-xs shadow-none focus-visible:ring-0",
+                "h-6 min-w-16 flex-1 border-0 bg-transparent px-0 py-0 text-xs shadow-none focus-visible:ring-0 md:text-xs dark:bg-transparent",
                 inputClassName,
               )}
             />
@@ -136,7 +136,7 @@ export function InlineItemFilename({
           </Button>
         </form>
         {validationError && (
-          <p className="truncate text-[10px] text-destructive" role="alert">
+          <p className="truncate text-[10px] text-destructive" role="alert" title={validationError}>
             {validationError}
           </p>
         )}

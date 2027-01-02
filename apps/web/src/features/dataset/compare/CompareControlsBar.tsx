@@ -77,11 +77,11 @@ export function CompareControlsBar({
         <div className="flex items-center gap-1">
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant={loupeEnabled ? "secondary" : "outline"}
             aria-pressed={loupeEnabled}
             onClick={onToggleLoupe}
-            className="text-[11px]"
+            className="px-2 text-[11px]"
           >
             <Search className="size-3" />
             Loupe
@@ -92,10 +92,10 @@ export function CompareControlsBar({
                 <Button
                   key={level}
                   type="button"
-                  size="xs"
+                  size="sm"
                   variant={loupeZoom === level ? "secondary" : "outline"}
                   onClick={() => onLoupeZoomChange(level)}
-                  className="px-1.5 text-[11px] tabular-nums"
+                  className="px-2 text-[11px] tabular-nums"
                 >
                   {level}×
                 </Button>
@@ -110,19 +110,19 @@ export function CompareControlsBar({
         <ButtonGroup>
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="outline"
             aria-label="Zoom out"
             onClick={() => onAdjustZoom(-0.25)}
           >
             <ZoomOut className="size-3.5" />
           </Button>
-          <ButtonGroupText className="h-6 bg-background px-2 text-[11px] tabular-nums text-muted-foreground">
+          <ButtonGroupText className="h-7 bg-background px-2 text-[11px] tabular-nums text-muted-foreground">
             {Math.round(zoom * 100)}%
           </ButtonGroupText>
           <Button
             type="button"
-            size="icon-xs"
+            size="icon-sm"
             variant="outline"
             aria-label="Zoom in"
             onClick={onZoomInStep}
@@ -132,10 +132,10 @@ export function CompareControlsBar({
         </ButtonGroup>
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="ghost"
           onClick={onResetZoom}
-          className="text-[11px]"
+          className="px-2 text-[11px]"
         >
           Fit
         </Button>

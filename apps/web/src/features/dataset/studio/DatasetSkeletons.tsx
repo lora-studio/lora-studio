@@ -209,7 +209,7 @@ export function DatasetWorkspaceSkeleton() {
       </div>
 
       {/* DatasetSubbar */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 sm:px-4">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 sm:px-4">
         <div className="flex items-center gap-2">
           <Skeleton className="h-7 w-44 rounded-lg" />
           <Skeleton className="h-7 w-20 rounded-lg" />

@@ -107,7 +107,7 @@ export function PhotoStageToolbar({
               render={
                 <Button
                   type="button"
-                  size="icon-xs"
+                  size="icon-sm"
                   variant="outline"
                   aria-label="Rotate 90 degrees counter-clockwise"
                   disabled={transforming}
@@ -127,7 +127,7 @@ export function PhotoStageToolbar({
               render={
                 <Button
                   type="button"
-                  size="icon-xs"
+                  size="icon-sm"
                   variant="outline"
                   aria-label="Rotate 90 degrees clockwise"
                   disabled={transforming}
@@ -147,7 +147,7 @@ export function PhotoStageToolbar({
               render={
                 <Button
                   type="button"
-                  size="icon-xs"
+                  size="icon-sm"
                   variant="outline"
                   aria-label="Flip horizontal"
                   disabled={transforming}
@@ -166,7 +166,7 @@ export function PhotoStageToolbar({
             render={
               <Button
                 type="button"
-                size="icon-xs"
+                size="icon-sm"
                 variant="outline"
                 aria-label="More transform actions"
                 disabled={transforming}
@@ -208,11 +208,11 @@ export function PhotoStageToolbar({
               render={
                 <Button
                   type="button"
-                  size="xs"
+                  size="sm"
                   variant="ghost"
                   disabled={transforming}
                   onClick={() => void onRunTransform({ operation: "revert_original" })}
-                  className="text-[11px] text-muted-foreground"
+                  className="px-2 text-[11px] text-muted-foreground"
                 />
               }
             >
@@ -241,10 +241,10 @@ export function PhotoStageToolbar({
                     render={
                       <Button
                         type="button"
-                        size="xs"
+                        size="sm"
                         variant={isPreviewRunning || readyCount > 0 ? "secondary" : "outline"}
                         onClick={onOpenUpscale}
-                        className={`text-[11px] ${
+                        className={`px-2 text-[11px] ${
                           isPreviewRunning
                             ? "border-primary/40 bg-primary/10 text-primary"
                             : readyCount > 0
@@ -300,10 +300,10 @@ export function PhotoStageToolbar({
             {hasCrop && (
               <Button
                 type="button"
-                size="xs"
+                size="sm"
                 variant={showCropOverlay ? "secondary" : "ghost"}
                 onClick={onToggleCropOverlay}
-                className="text-[11px]"
+                className="px-2 text-[11px]"
               >
                 <Crop className="size-3" />
                 Frame
@@ -315,7 +315,7 @@ export function PhotoStageToolbar({
                   render={
                     <Button
                       type="button"
-                      size="icon-xs"
+                      size="icon-sm"
                       variant="outline"
                       aria-label="Zoom out"
                       onClick={() => onAdjustZoom(-0.25)}
@@ -329,7 +329,7 @@ export function PhotoStageToolbar({
                   <Kbd>-</Kbd>
                 </TooltipContent>
               </Tooltip>
-              <ButtonGroupText className="h-6 bg-background px-2 text-[11px] tabular-nums text-muted-foreground">
+              <ButtonGroupText className="h-7 bg-background px-2 text-[11px] tabular-nums text-muted-foreground">
                 {Math.round(zoom * 100)}%
               </ButtonGroupText>
               <Tooltip>
@@ -337,7 +337,7 @@ export function PhotoStageToolbar({
                   render={
                     <Button
                       type="button"
-                      size="icon-xs"
+                      size="icon-sm"
                       variant="outline"
                       aria-label="Zoom in"
                       onClick={onZoomInStep}
@@ -357,10 +357,10 @@ export function PhotoStageToolbar({
                 render={
                   <Button
                     type="button"
-                    size="xs"
+                    size="sm"
                     variant="ghost"
                     onClick={onResetZoom}
-                    className="text-[11px]"
+                    className="px-2 text-[11px]"
                   />
                 }
               >
@@ -380,7 +380,7 @@ export function PhotoStageToolbar({
               render={
                 <Button
                   type="button"
-                  size="icon-xs"
+                  size="icon-sm"
                   variant={showFilmstrip ? "secondary" : "ghost"}
                   aria-pressed={showFilmstrip}
                   aria-label={showFilmstrip ? "Hide filmstrip" : "Show filmstrip"}
