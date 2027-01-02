@@ -2,8 +2,17 @@ import type { CommunityPreset, TrainingConfig } from "@/lib/api";
 import { recommendCheckpointCount, recommendStepsForDataset } from "./trainingConfigHelpers";
 import type { ModelMemoryProfile, TrainingHardwareContext } from "./trainingMemoryProfile";
 
+export type EditableCommunityPresetOverrides = NonNullable<CommunityPreset["overrides"]> & {
+  quantization_precision?: TrainingConfig["quantization_precision"];
+  checkpoint_count?: number;
+};
+
+export type EditableCommunityPreset = Omit<CommunityPreset, "overrides"> & {
+  overrides?: EditableCommunityPresetOverrides;
+};
+
 export interface EvaluatedCommunityPreset {
-  preset: CommunityPreset;
+  preset: EditableCommunityPreset;
   support: "supported" | "unsupported";
   reason?: string;
 }
@@ -143,7 +152,7 @@ export function pickRecommendedCommunityPreset(
 }
 
 export function buildCommunityPresetConfigPatch(
-  preset: CommunityPreset,
+  preset: EditableCommunityPreset,
   options: {
     modality: "image" | "video";
     datasetItemCount?: number;
@@ -163,6 +172,7 @@ export function buildCommunityPresetConfigPatch(
     patch.steps = effectiveSteps;
     patch.checkpoint_count = recommendCheckpointCount(options.datasetItemCount, effectiveSteps);
   }
+  if (o.checkpoint_count != null) patch.checkpoint_count = o.checkpoint_count;
   if (o.learning_rate != null) patch.learning_rate = o.learning_rate;
   if (o.batch_size != null) patch.batch_size = o.batch_size;
   if (o.gradient_accumulation != null) patch.gradient_accumulation = o.gradient_accumulation;
@@ -170,7 +180,7 @@ export function buildCommunityPresetConfigPatch(
   if (o.optimizer != null) patch.optimizer = o.optimizer;
   if (o.dtype != null) patch.dtype = o.dtype;
   if (o.quantize != null) patch.quantize = o.quantize;
-  patch.quantization_precision = "auto";
+  patch.quantization_precision = o.quantization_precision ?? "auto";
   if (o.low_vram != null) patch.low_vram = o.low_vram;
   if (o.gradient_checkpointing != null) patch.gradient_checkpointing = o.gradient_checkpointing;
   if (o.cache_text_embeddings != null) patch.cache_text_embeddings = o.cache_text_embeddings;

@@ -11,6 +11,7 @@ import {
 } from "@/features/dataset/shared/presetMergeHelpers";
 import { useUserPresets } from "@/hooks/useUserPresets";
 import type { CommunityPreset, TrainingConfig, UserPreset } from "@/lib/api";
+import type { EditableCommunityPreset, EditableCommunityPresetOverrides } from "./communityPresets";
 
 export interface TrainingCustomPreset {
   id: string;
@@ -19,10 +20,7 @@ export interface TrainingCustomPreset {
   modality: "image" | "video";
   recommendedVramGb: number;
   targetModels: string[];
-  overrides: NonNullable<CommunityPreset["overrides"]> & {
-    quantization_precision?: TrainingConfig["quantization_precision"];
-    checkpoint_count?: number;
-  };
+  overrides: EditableCommunityPresetOverrides;
   raw: UserPreset;
 }
 
@@ -30,10 +28,7 @@ function parseModality(raw: unknown, fallback: "image" | "video"): "image" | "vi
   return raw === "video" || raw === "image" ? raw : fallback;
 }
 
-function parseOverrides(raw: unknown): NonNullable<CommunityPreset["overrides"]> & {
-  quantization_precision?: TrainingConfig["quantization_precision"];
-  checkpoint_count?: number;
-} {
+function parseOverrides(raw: unknown): EditableCommunityPresetOverrides {
   const o = asRecord(raw);
   const resArr = Array.isArray(o.resolution)
     ? o.resolution.filter((n): n is number => typeof n === "number" && Number.isFinite(n))
@@ -170,7 +165,7 @@ export function useTrainingEditablePresets({
     return map;
   }, [userPresetsState.presets]);
 
-  const mergedCommunityPresets = useMemo<CommunityPreset[]>(() => {
+  const mergedCommunityPresets = useMemo<EditableCommunityPreset[]>(() => {
     return communityPresets.map((preset) => {
       const ov = overrideMap.get(preset.id);
       if (!ov) return preset;
@@ -241,12 +236,15 @@ export function useTrainingEditablePresets({
         (o.optimizer !== undefined && config.optimizer !== o.optimizer) ||
         (o.dtype !== undefined && config.dtype !== o.dtype) ||
         (o.quantize !== undefined && Boolean(config.quantize) !== o.quantize) ||
+        (o.quantization_precision !== undefined &&
+          (config.quantization_precision ?? "auto") !== o.quantization_precision) ||
         (o.low_vram !== undefined && Boolean(config.low_vram) !== o.low_vram) ||
         (o.gradient_checkpointing !== undefined &&
           Boolean(config.gradient_checkpointing) !== o.gradient_checkpointing) ||
         (o.cache_text_embeddings !== undefined &&
           Boolean(config.cache_text_embeddings) !== o.cache_text_embeddings) ||
         (o.preview_mode !== undefined && config.preview_mode !== o.preview_mode) ||
+        (o.checkpoint_count !== undefined && config.checkpoint_count !== o.checkpoint_count) ||
         (modality === "video" &&
           ((o.video_num_frames !== undefined && config.video_num_frames !== o.video_num_frames) ||
             (o.video_fps !== undefined && config.video_fps !== o.video_fps)))
@@ -376,12 +374,14 @@ export function useTrainingEditablePresets({
   );
 
   const handleResetCommunityPreset = useCallback(
-    async (presetId: string) => {
+    async (presetId: string): Promise<CommunityPreset | null> => {
+      const defaultPreset = communityPresets.find((p) => p.id === presetId) ?? null;
       await userPresetsState.deletePreset("training", presetId);
       setIsPresetDirty(false);
       toast.success("Reset preset to registry default");
+      return defaultPreset;
     },
-    [setIsPresetDirty, userPresetsState],
+    [communityPresets, setIsPresetDirty, userPresetsState],
   );
 
   const handleDeleteCustomPreset = useCallback(

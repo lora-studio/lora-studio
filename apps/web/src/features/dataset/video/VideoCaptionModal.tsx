@@ -38,6 +38,7 @@ import { VideoCaptionFineTuneFields } from "./VideoCaptionFineTuneFields";
 import {
   mergeVideoCaptionPresets,
   resolveVideoCaptionCapabilities,
+  VIDEO_CAPTION_PRESETS,
   type VideoCaptionModel,
   type VideoCaptionPreset,
   type VideoCaptionPresetId,
@@ -331,8 +332,20 @@ export function VideoCaptionModal({
 
   const handleResetActivePreset = async () => {
     if (!activePreset?.isBuiltinOverride) return;
-    await userPresetsState.deletePreset("video_caption", activePreset.id);
-    toast.success(`Reset "${activePreset.label}" to default`);
+    const presetId = activePreset.id;
+    const presetLabel = activePreset.label;
+    await userPresetsState.deletePreset("video_caption", presetId);
+    const builtinDefault = VIDEO_CAPTION_PRESETS.find((p) => p.id === presetId);
+    if (builtinDefault) {
+      setPromptStyle(builtinDefault.promptStyle);
+      setCustomPrompt(builtinDefault.customPrompt);
+      setIgnoreTraits(builtinDefault.ignoreTraits ?? "");
+      setFrameCount(builtinDefault.frameCount ?? 6);
+      setSamplingStrategy(builtinDefault.samplingStrategy ?? "uniform");
+      setManualModel(builtinDefault.model ?? null);
+      setManualQuant(builtinDefault.quantization ?? null);
+    }
+    toast.success(`Reset "${presetLabel}" to default`);
   };
 
   const handleDeleteActivePreset = async () => {

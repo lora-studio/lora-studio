@@ -243,10 +243,11 @@ export function TrainingStudio({
                           : nextMemory),
                       }));
                       if (studio.activeCommunityPresetId) {
-                        const activePreset = studio.presetsData?.community_presets?.find(
+                        const activePreset = editablePresets.mergedCommunityPresets.find(
                           (p) => p.id === studio.activeCommunityPresetId,
                         );
                         if (activePreset) {
+                          setIsPresetDirty(false);
                           studio.applyCommunityPreset(activePreset, {
                             modality: activeModality,
                             datasetItemCount: selectedDataset?.item_count,
@@ -371,10 +372,17 @@ export function TrainingStudio({
                   onSaveAsNewPreset={editablePresets.handleSaveAsNew}
                   onRenameActivePreset={editablePresets.handleRenameActive}
                   onResetActivePreset={async () => {
-                    if (studio.activeCommunityPresetId) {
-                      await editablePresets.handleResetCommunityPreset(
-                        studio.activeCommunityPresetId,
-                      );
+                    if (!studio.activeCommunityPresetId) return;
+                    const defaultPreset = await editablePresets.handleResetCommunityPreset(
+                      studio.activeCommunityPresetId,
+                    );
+                    if (defaultPreset) {
+                      studio.applyCommunityPreset(defaultPreset, {
+                        modality: activeModality,
+                        datasetItemCount: selectedDataset?.item_count,
+                        recommendedMemory: caps.recommendedMemory,
+                        autoTuneMemory: caps.effectiveHideUnsupported,
+                      });
                     }
                   }}
                   onDeleteCustomPreset={editablePresets.handleDeleteCustomPreset}

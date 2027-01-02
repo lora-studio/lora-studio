@@ -513,7 +513,10 @@ function UpscaleCompareBridge({
       onSaveActivePreset={() => shared.saveActivePreset(buildComparePresetConfig())}
       onSaveAsNewPreset={(meta) => shared.saveAsNewPreset(meta, buildComparePresetConfig())}
       onRenameActivePreset={(meta) => shared.renameActivePreset(meta, buildComparePresetConfig())}
-      onResetActivePreset={shared.resetActivePreset}
+      onResetActivePreset={async () => {
+        await shared.resetActivePreset();
+        preview.resetSelectionToDefaults();
+      }}
       onDeleteActivePreset={shared.deleteActivePreset}
       preview={preview}
       onOpenSettings={onOpenSettings}
