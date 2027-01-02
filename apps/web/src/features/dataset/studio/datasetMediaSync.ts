@@ -7,6 +7,7 @@ function hasItemMediaChanged(prev: DatasetItem, next: DatasetItem): boolean {
     prev.file_size !== next.file_size ||
     prev.has_original_backup !== next.has_original_backup ||
     prev.active_variant_id !== next.active_variant_id ||
+    (prev.variant_count ?? 0) !== (next.variant_count ?? 0) ||
     prev.duration_sec !== next.duration_sec ||
     prev.fps !== next.fps
   );

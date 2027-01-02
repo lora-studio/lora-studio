@@ -242,7 +242,11 @@ export function UpscaleModal({
   const handleCompareItemUpdated = useCallback(
     (updated: DatasetItem) => {
       onItemUpdated(updated);
-      toast.success(`Saved ${updated.width}×${updated.height} upscaled image`);
+      toast.success(
+        updated.active_variant_id
+          ? `Saved ${updated.width}×${updated.height} upscaled image`
+          : `Restored ${updated.width}×${updated.height} original image`,
+      );
     },
     [onItemUpdated],
   );

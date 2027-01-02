@@ -199,12 +199,14 @@ export function PhotoStageSection({
   const variantSources = useMemo<CompareSource[]>(() => {
     const saved = variantsData?.variants ?? [];
     if (saved.length === 0 || !variantsData) return [];
+    const rev = imageRevisions?.[item.id] ?? 0;
+    const origBaseUrl = resolveApiUrl(variantsData.original_url);
     const list: CompareSource[] = [
       {
         id: "original",
         label: "Original",
         sublabel: `${variantsData.original_width}×${variantsData.original_height} · ${formatFileSize(variantsData.original_file_size)}`,
-        url: resolveApiUrl(variantsData.original_url),
+        url: rev > 0 ? `${origBaseUrl}?v=${rev}` : origBaseUrl,
         width: variantsData.original_width,
         height: variantsData.original_height,
       },
@@ -220,7 +222,7 @@ export function PhotoStageSection({
       });
     }
     return list;
-  }, [variantsData]);
+  }, [imageRevisions, item.id, variantsData]);
 
   const hasVariantCompare = variantSources.length > 1;
   const effectiveCompareMode: CompareViewMode =

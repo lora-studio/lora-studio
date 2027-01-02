@@ -11,7 +11,7 @@ interface UseItemVariantsParams {
   enabled: boolean;
   datasetId: string;
   itemId: string;
-  refreshKey?: number;
+  refreshKey?: number | string;
 }
 
 /**
@@ -49,6 +49,7 @@ export function useItemVariants({
     setPrevSyncKey(syncKey);
     setVariantsData(null);
     setBusyVariantId(null);
+    setLoading(false);
   }
 
   const refresh = useCallback(async (): Promise<ItemVariantsResponse | null> => {
@@ -99,6 +100,16 @@ export function useItemVariants({
           activeKeyRef.current === reqKey
         ) {
           setVariantsData(null);
+        }
+      })
+      .finally(() => {
+        if (
+          active &&
+          mountedRef.current &&
+          seq === seqRef.current &&
+          activeKeyRef.current === reqKey
+        ) {
+          setLoading(false);
         }
       });
     return () => {
